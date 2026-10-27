@@ -12,3 +12,5 @@ database_bak/
 uploads/
 database*/
 backups/
+.aider*
+aider-env/
