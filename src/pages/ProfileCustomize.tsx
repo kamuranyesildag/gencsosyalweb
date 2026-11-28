@@ -118,8 +118,8 @@ function ToggleRow({
   return (
     <div className="flex items-center justify-between gap-4 py-3.5">
       <div className="min-w-0">
-        <p className="text-sm font-semibold text-slate-900 dark:text-slate-100">{title}</p>
-        <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5 leading-relaxed">
+        <p className="text-sm font-semibold text-[var(--md-sys-color-on-surface)]">{title}</p>
+        <p className="text-xs text-[var(--md-sys-color-on-surface-variant)] mt-0.5 leading-relaxed">
           {description}
         </p>
       </div>
@@ -129,13 +129,17 @@ function ToggleRow({
         aria-checked={checked}
         aria-label={title}
         onClick={() => onChange(!checked)}
-        className={`relative inline-flex h-7 w-12 shrink-0 items-center rounded-full transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500/50 ${
-          checked ? "bg-blue-600" : "bg-slate-300 dark:bg-slate-700"
+        className={`relative inline-flex h-8 w-[52px] shrink-0 items-center rounded-full transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--md-sys-color-primary)]/40 ${
+          checked
+            ? "bg-[var(--md-sys-color-primary)]"
+            : "bg-[var(--md-sys-color-surface-container-highest)] border-2 border-[var(--md-sys-color-outline)]"
         }`}
       >
         <span
-          className={`inline-block h-5 w-5 transform rounded-full bg-white shadow-sm transition-transform ${
-            checked ? "translate-x-6" : "translate-x-1"
+          className={`inline-block rounded-full transition-all ${
+            checked
+              ? "h-6 w-6 translate-x-[24px] bg-[var(--md-sys-color-on-primary)]"
+              : "h-4 w-4 translate-x-[6px] bg-[var(--md-sys-color-outline)]"
           }`}
         />
       </button>
@@ -603,19 +607,19 @@ export function ProfileCustomize() {
 
   if (loading) {
     return (
-      <div className="min-h-screen bg-slate-50 dark:bg-[#080E1A] flex flex-col">
-        <div className="h-14 border-b border-slate-200 dark:border-slate-800 bg-white dark:bg-[#0D1526] px-4 flex items-center justify-between">
-          <div className="h-6 w-36 rounded-lg bg-slate-200 dark:bg-slate-800 animate-pulse" />
-          <div className="h-9 w-24 rounded-xl bg-slate-200 dark:bg-slate-800 animate-pulse" />
+      <div className="min-h-screen bg-[var(--md-sys-color-surface)] flex flex-col">
+        <div className="h-16 border-b border-[var(--md-sys-color-outline-variant)] bg-[var(--md-sys-color-surface-container-low)] px-4 flex items-center justify-between">
+          <div className="h-6 w-36 rounded-full bg-[var(--md-sys-color-surface-container-highest)] animate-pulse" />
+          <div className="h-9 w-28 rounded-full bg-[var(--md-sys-color-surface-container-highest)] animate-pulse" />
         </div>
         <div className="max-w-7xl w-full mx-auto p-4 sm:p-6 grid grid-cols-1 lg:grid-cols-12 gap-6">
           <div className="lg:col-span-7 space-y-4">
-            <div className="h-12 rounded-2xl bg-slate-200/70 dark:bg-slate-800/60 animate-pulse" />
-            <div className="h-64 rounded-3xl bg-slate-200/70 dark:bg-slate-800/60 animate-pulse" />
-            <div className="h-48 rounded-3xl bg-slate-200/70 dark:bg-slate-800/60 animate-pulse" />
+            <div className="h-12 rounded-full bg-[var(--md-sys-color-surface-container-high)] animate-pulse" />
+            <div className="h-64 rounded-[28px] bg-[var(--md-sys-color-surface-container-high)] animate-pulse" />
+            <div className="h-48 rounded-[28px] bg-[var(--md-sys-color-surface-container-high)] animate-pulse" />
           </div>
           <div className="hidden lg:block lg:col-span-5">
-            <div className="h-[520px] rounded-3xl bg-slate-200/70 dark:bg-slate-800/60 animate-pulse" />
+            <div className="h-[520px] rounded-[28px] bg-[var(--md-sys-color-surface-container-high)] animate-pulse" />
           </div>
         </div>
       </div>
@@ -623,33 +627,33 @@ export function ProfileCustomize() {
   }
 
   return (
-    <div className="min-h-screen bg-slate-50 dark:bg-[#080E1A] text-slate-900 dark:text-slate-100 flex flex-col">
-      {/* 1. COMPACT STICKY TOP BAR (56px) */}
-      <header className="sticky top-0 z-30 h-14 bg-white/90 dark:bg-[#0B1222]/90 backdrop-blur-xl border-b border-slate-200/80 dark:border-slate-800/80 px-3 sm:px-6 flex items-center justify-between gap-3">
+    <div className="min-h-screen bg-[var(--md-sys-color-surface)] text-[var(--md-sys-color-on-surface)] flex flex-col">
+      {/* 1. COMPACT STICKY M3 TOP APP BAR */}
+      <header className="sticky top-0 z-30 h-16 bg-[var(--md-sys-color-surface)]/92 backdrop-blur-xl border-b border-[var(--md-sys-color-outline-variant)] px-3 sm:px-6 flex items-center justify-between gap-3">
         {/* Left: Back + Title */}
         <div className="flex items-center gap-2.5 min-w-0">
           <button
             type="button"
             onClick={handleNavigateBack}
             aria-label="Profile dön"
-            className="min-w-[44px] min-h-[44px] -ml-1.5 rounded-xl flex items-center justify-center text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors cursor-pointer shrink-0"
+            className="w-10 h-10 -ml-1 rounded-full flex items-center justify-center text-[var(--md-sys-color-on-surface)] hover:bg-[var(--md-sys-color-surface-container-high)] transition-colors cursor-pointer shrink-0"
           >
             <ArrowLeft className="w-5 h-5" />
           </button>
 
           <div className="min-w-0">
             <div className="flex items-center gap-2">
-              <h1 className="text-sm sm:text-base font-bold tracking-tight truncate">
+              <h1 className="text-sm sm:text-base font-extrabold tracking-tight truncate text-[var(--md-sys-color-on-surface)]">
                 Profil Stüdyosu
               </h1>
               {isDirty && (
-                <span className="text-[11px] font-medium text-amber-600 dark:text-amber-400 whitespace-nowrap hidden sm:inline">
+                <span className="text-[11px] font-semibold text-amber-600 dark:text-amber-400 whitespace-nowrap hidden sm:inline">
                   · Kaydedilmedi
                 </span>
               )}
             </div>
             {profileMeta.username && (
-              <p className="text-[11px] text-slate-500 dark:text-slate-400 truncate hidden sm:block">
+              <p className="text-[11px] text-[var(--md-sys-color-on-surface-variant)] truncate hidden sm:block">
                 @{profileMeta.username}
               </p>
             )}
@@ -664,7 +668,7 @@ export function ProfileCustomize() {
             onClick={handleUndo}
             aria-label="Geri Al"
             title="Geri Al"
-            className="min-w-[40px] min-h-[40px] rounded-xl flex items-center justify-center text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 disabled:opacity-35 transition-colors cursor-pointer disabled:cursor-not-allowed"
+            className="w-10 h-10 rounded-full flex items-center justify-center text-[var(--md-sys-color-on-surface-variant)] hover:bg-[var(--md-sys-color-surface-container-high)] disabled:opacity-35 transition-colors cursor-pointer disabled:cursor-not-allowed"
           >
             <Undo2 className="w-4 h-4" />
           </button>
@@ -674,7 +678,7 @@ export function ProfileCustomize() {
             onClick={handleRedo}
             aria-label="İleri Al"
             title="İleri Al"
-            className="min-w-[40px] min-h-[40px] rounded-xl flex items-center justify-center text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 disabled:opacity-35 transition-colors cursor-pointer disabled:cursor-not-allowed"
+            className="w-10 h-10 rounded-full flex items-center justify-center text-[var(--md-sys-color-on-surface-variant)] hover:bg-[var(--md-sys-color-surface-container-high)] disabled:opacity-35 transition-colors cursor-pointer disabled:cursor-not-allowed"
           >
             <Redo2 className="w-4 h-4" />
           </button>
@@ -683,7 +687,7 @@ export function ProfileCustomize() {
             <button
               type="button"
               onClick={() => navigate(`/profile/${profileMeta.username}`)}
-              className="hidden md:inline-flex min-h-[40px] items-center gap-1.5 px-3.5 rounded-xl border border-slate-200 dark:border-slate-700 text-xs font-semibold text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors cursor-pointer"
+              className="hidden md:inline-flex min-h-[40px] items-center gap-1.5 px-4 rounded-full bg-[var(--md-sys-color-surface-container-high)] hover:bg-[var(--md-sys-color-surface-container-highest)] text-xs font-semibold text-[var(--md-sys-color-on-surface)] transition-colors cursor-pointer"
             >
               <ExternalLink className="w-3.5 h-3.5" />
               <span>Profili Gör</span>
@@ -694,7 +698,7 @@ export function ProfileCustomize() {
             type="button"
             disabled={saving || !isDirty}
             onClick={handleSave}
-            className="hidden lg:inline-flex min-h-[40px] items-center gap-2 px-4 rounded-xl bg-blue-600 hover:bg-blue-700 disabled:bg-slate-200 dark:disabled:bg-slate-800 text-white disabled:text-slate-400 text-xs font-semibold transition-colors cursor-pointer disabled:cursor-not-allowed shadow-xs"
+            className="hidden lg:inline-flex min-h-[40px] items-center gap-2 px-5 rounded-full bg-[var(--md-sys-color-primary)] hover:brightness-110 disabled:bg-[var(--md-sys-color-surface-container-highest)] text-[var(--md-sys-color-on-primary)] disabled:text-[var(--md-sys-color-on-surface-variant)] text-xs font-semibold transition-all cursor-pointer disabled:cursor-not-allowed"
           >
             {saving ? <Loader2 className="w-4 h-4 animate-spin" /> : <Save className="w-4 h-4" />}
             <span>{saving ? "Kaydediliyor..." : isDirty ? "Değişiklikleri Kaydet" : "Kaydedildi"}</span>
@@ -711,10 +715,10 @@ export function ProfileCustomize() {
               mobileMode === "preview" ? "hidden lg:block" : "block"
             }`}
           >
-            {/* Horizontal Category Tabs (Not fixed -> keeps sticky < 15% on mobile) */}
+            {/* Horizontal M3 Filter Chip Tabs */}
             <nav
               aria-label="Özelleştirme kategorileri"
-              className="flex items-center gap-1.5 overflow-x-auto pb-1 -mx-1 px-1 no-scrollbar"
+              className="flex items-center gap-2 overflow-x-auto pb-1 -mx-1 px-1 no-scrollbar"
             >
               {STUDIO_TABS.map((tab) => {
                 const Icon = tab.icon;
@@ -724,10 +728,10 @@ export function ProfileCustomize() {
                     key={tab.id}
                     type="button"
                     onClick={() => setActiveTab(tab.id)}
-                    className={`min-h-[44px] px-3.5 rounded-xl text-xs sm:text-[13px] font-semibold whitespace-nowrap shrink-0 inline-flex items-center gap-2 border transition-colors cursor-pointer ${
+                    className={`min-h-[40px] px-4 rounded-full text-xs sm:text-[13px] font-semibold whitespace-nowrap shrink-0 inline-flex items-center gap-2 border transition-all cursor-pointer ${
                       active
-                        ? "bg-slate-900 dark:bg-white text-white dark:text-slate-950 border-slate-900 dark:border-white shadow-xs"
-                        : "bg-white dark:bg-[#111B2E] text-slate-600 dark:text-slate-300 border-slate-200/80 dark:border-slate-800 hover:border-slate-300 dark:hover:border-slate-700"
+                        ? "bg-[var(--md-sys-color-secondary-container)] text-[var(--md-sys-color-on-secondary-container)] border-transparent"
+                        : "bg-[var(--md-sys-color-surface-container-low)] text-[var(--md-sys-color-on-surface-variant)] border-[var(--md-sys-color-outline-variant)] hover:bg-[var(--md-sys-color-surface-container-high)]"
                     }`}
                   >
                     <Icon className="w-4 h-4 shrink-0" />
@@ -740,12 +744,12 @@ export function ProfileCustomize() {
             {/* SECTION 1: TEMPLATES */}
             {activeTab === "templates" && (
               <div className="space-y-5">
-                <section className="bg-white dark:bg-[#111B2E] rounded-2xl border border-slate-200/80 dark:border-slate-800 p-5 sm:p-6 space-y-4">
+                <section className="m3-card rounded-[24px] p-5 sm:p-6 space-y-4">
                   <div className="space-y-1">
-                    <h2 className="text-base font-bold text-slate-900 dark:text-white">
+                    <h2 className="text-base font-bold text-[var(--md-sys-color-on-surface)]">
                       Hazır Stüdyo Temaları
                     </h2>
-                    <p className="text-xs sm:text-sm text-slate-500 dark:text-slate-400">
+                    <p className="text-xs sm:text-sm text-[var(--md-sys-color-on-surface-variant)]">
                       Tek dokunuşla uyumlu arka plan, renk paleti, yazı tipi ve kart stilini uygulayın; ardından dilediğiniz detayı değiştirin.
                     </p>
                   </div>
@@ -767,8 +771,8 @@ export function ProfileCustomize() {
                           }}
                           className={`group rounded-2xl border p-3.5 text-left transition-all cursor-pointer ${
                             isMatch
-                              ? "border-blue-600 ring-2 ring-blue-500/20 bg-blue-50/30 dark:bg-blue-950/20"
-                              : "border-slate-200 dark:border-slate-800 hover:border-slate-300 dark:hover:border-slate-700 bg-slate-50/50 dark:bg-slate-900/40"
+                              ? "border-[var(--md-sys-color-primary)] ring-2 ring-[var(--md-sys-color-primary)]/20 bg-[var(--md-sys-color-primary-container)]/30"
+                              : "border-[var(--md-sys-color-outline-variant)] hover:border-[var(--md-sys-color-outline)] bg-[var(--md-sys-color-surface-container)]"
                           }`}
                         >
                           {/* Mini visual swatch */}
@@ -792,16 +796,16 @@ export function ProfileCustomize() {
                               />
                             </div>
                             {isMatch && (
-                              <span className="w-6 h-6 rounded-full bg-blue-600 text-white flex items-center justify-center shadow-sm">
+                              <span className="w-6 h-6 rounded-full bg-[var(--md-sys-color-primary)] text-[var(--md-sys-color-on-primary)] flex items-center justify-center shadow-sm">
                                 <Check className="w-3.5 h-3.5" />
                               </span>
                             )}
                           </div>
 
-                          <p className="text-sm font-bold text-slate-900 dark:text-slate-100">
+                          <p className="text-sm font-bold text-[var(--md-sys-color-on-surface)]">
                             {tpl.name}
                           </p>
-                          <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5 leading-snug">
+                          <p className="text-xs text-[var(--md-sys-color-on-surface-variant)] mt-0.5 leading-snug">
                             {tpl.description}
                           </p>
                         </button>
@@ -811,12 +815,12 @@ export function ProfileCustomize() {
                 </section>
 
                 {/* Reset Section */}
-                <section className="bg-white dark:bg-[#111B2E] rounded-2xl border border-slate-200/80 dark:border-slate-800 p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                <section className="m3-card rounded-[24px] p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
                   <div className="space-y-0.5">
-                    <h3 className="text-sm font-bold text-slate-900 dark:text-slate-100">
+                    <h3 className="text-sm font-bold text-[var(--md-sys-color-on-surface)]">
                       Varsayılan Tasarıma Dön
                     </h3>
-                    <p className="text-xs text-slate-500 dark:text-slate-400">
+                    <p className="text-xs text-[var(--md-sys-color-on-surface-variant)]">
                       Tüm özel renk, arka plan ve kart ayarlarını sıfırlayarak standart Genç Sosyal görünümüne geçin.
                     </p>
                   </div>
@@ -824,7 +828,7 @@ export function ProfileCustomize() {
                     type="button"
                     disabled={resetting || saving}
                     onClick={handleResetToDefault}
-                    className="min-h-[44px] px-4 rounded-xl border border-slate-200 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800 text-xs font-semibold text-slate-700 dark:text-slate-200 inline-flex items-center justify-center gap-2 shrink-0 transition-colors cursor-pointer disabled:opacity-50"
+                    className="min-h-[42px] px-5 rounded-full border border-[var(--md-sys-color-outline)] hover:bg-[var(--md-sys-color-surface-container-high)] text-xs font-semibold text-[var(--md-sys-color-on-surface)] inline-flex items-center justify-center gap-2 shrink-0 transition-colors cursor-pointer disabled:opacity-50"
                   >
                     {resetting ? (
                       <Loader2 className="w-4 h-4 animate-spin" />
@@ -841,7 +845,7 @@ export function ProfileCustomize() {
             {activeTab === "identity" && (
               <div className="space-y-5">
                 {/* Avatar & Cover Media */}
-                <section className="bg-white dark:bg-[#111B2E] rounded-2xl border border-slate-200/80 dark:border-slate-800 p-5 sm:p-6 space-y-6">
+                <section className="m3-card rounded-[24px] p-5 sm:p-6 space-y-6">
                   <div className="space-y-1">
                     <h2 className="text-base font-bold text-slate-900 dark:text-white">
                       Profil & Kapak Görselleri
@@ -1136,7 +1140,7 @@ export function ProfileCustomize() {
                 </section>
 
                 {/* Identity Info Form */}
-                <section className="bg-white dark:bg-[#111B2E] rounded-2xl border border-slate-200/80 dark:border-slate-800 p-5 sm:p-6 space-y-4">
+                <section className="m3-card rounded-[24px] p-5 sm:p-6 space-y-4">
                   <div className="space-y-1">
                     <h2 className="text-base font-bold text-slate-900 dark:text-white">
                       Profil Bilgileri
@@ -1229,7 +1233,7 @@ export function ProfileCustomize() {
 
             {/* SECTION 3: BACKGROUND */}
             {activeTab === "background" && (
-              <section className="bg-white dark:bg-[#111B2E] rounded-2xl border border-slate-200/80 dark:border-slate-800 p-5 sm:p-6 space-y-6">
+              <section className="m3-card rounded-[24px] p-5 sm:p-6 space-y-6">
                 <div className="space-y-1">
                   <h2 className="text-base font-bold text-slate-900 dark:text-white">
                     Profil Sayfası Arka Planı
@@ -1559,7 +1563,7 @@ export function ProfileCustomize() {
 
             {/* SECTION 4: COLORS */}
             {activeTab === "colors" && (
-              <section className="bg-white dark:bg-[#111B2E] rounded-2xl border border-slate-200/80 dark:border-slate-800 p-5 sm:p-6 space-y-6">
+              <section className="m3-card rounded-[24px] p-5 sm:p-6 space-y-6">
                 <div className="space-y-1">
                   <h2 className="text-base font-bold text-slate-900 dark:text-white">
                     Renk Paleti
@@ -1648,7 +1652,7 @@ export function ProfileCustomize() {
 
             {/* SECTION 5: TYPOGRAPHY */}
             {activeTab === "typography" && (
-              <section className="bg-white dark:bg-[#111B2E] rounded-2xl border border-slate-200/80 dark:border-slate-800 p-5 sm:p-6 space-y-6">
+              <section className="m3-card rounded-[24px] p-5 sm:p-6 space-y-6">
                 <div className="space-y-1">
                   <h2 className="text-base font-bold text-slate-900 dark:text-white">
                     Yazı Tipi & Metin Stili
@@ -1842,7 +1846,7 @@ export function ProfileCustomize() {
             {activeTab === "layout" && (
               <div className="space-y-5">
                 {/* Header Layout & Button Style */}
-                <section className="bg-white dark:bg-[#111B2E] rounded-2xl border border-slate-200/80 dark:border-slate-800 p-5 sm:p-6 space-y-5">
+                <section className="m3-card rounded-[24px] p-5 sm:p-6 space-y-5">
                   <div className="space-y-1">
                     <h2 className="text-base font-bold text-slate-900 dark:text-white">
                       Profil Düzeni & Butonlar
@@ -1916,7 +1920,7 @@ export function ProfileCustomize() {
                 </section>
 
                 {/* Card Styling & Visibility */}
-                <section className="bg-white dark:bg-[#111B2E] rounded-2xl border border-slate-200/80 dark:border-slate-800 p-5 sm:p-6 space-y-5">
+                <section className="m3-card rounded-[24px] p-5 sm:p-6 space-y-5">
                   <h2 className="text-base font-bold text-slate-900 dark:text-white">
                     Kart Yüzeyi & Görünürlük
                   </h2>
@@ -2058,7 +2062,7 @@ export function ProfileCustomize() {
             {activeTab === "links" && (
               <div className="space-y-5">
                 {/* Social Links */}
-                <section className="bg-white dark:bg-[#111B2E] rounded-2xl border border-slate-200/80 dark:border-slate-800 p-5 sm:p-6 space-y-5">
+                <section className="m3-card rounded-[24px] p-5 sm:p-6 space-y-5">
                   <div className="flex items-start justify-between gap-2">
                     <div className="space-y-1">
                       <h2 className="text-base font-bold text-slate-900 dark:text-white">
@@ -2191,7 +2195,7 @@ export function ProfileCustomize() {
                 </section>
 
                 {/* Featured Spotlight Card */}
-                <section className="bg-white dark:bg-[#111B2E] rounded-2xl border border-slate-200/80 dark:border-slate-800 p-5 sm:p-6 space-y-4">
+                <section className="m3-card rounded-[24px] p-5 sm:p-6 space-y-4">
                   <div className="space-y-1">
                     <h2 className="text-base font-bold text-slate-900 dark:text-white">
                       Öne Çıkan Vitrin Kartı
@@ -2294,22 +2298,22 @@ export function ProfileCustomize() {
         </div>
       </main>
 
-      {/* 3. MOBILE THUMB-ZONE BOTTOM BAR (< 60px, total sticky <= 14% viewport) */}
-      <div className="lg:hidden fixed bottom-0 left-0 right-0 z-30 bg-white/95 dark:bg-[#0B1222]/95 backdrop-blur-xl border-t border-slate-200/80 dark:border-slate-800/80 px-3 py-2 pb-[max(0.5rem,env(safe-area-inset-bottom))]">
+      {/* 3. MOBILE M3 BOTTOM ACTION BAR */}
+      <div className="lg:hidden fixed bottom-0 left-0 right-0 z-30 bg-[var(--md-sys-color-surface-container)]/95 backdrop-blur-xl border-t border-[var(--md-sys-color-outline-variant)] px-3 py-2.5 pb-[max(0.625rem,env(safe-area-inset-bottom))]">
         <div className="flex items-center gap-2.5 max-w-lg mx-auto">
           <button
             type="button"
             onClick={() => setMobileMode((m) => (m === "edit" ? "preview" : "edit"))}
-            className="min-h-[44px] flex-1 px-4 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-900 text-slate-800 dark:text-slate-100 text-xs font-semibold inline-flex items-center justify-center gap-2 transition-colors cursor-pointer"
+            className="min-h-[44px] flex-1 px-4 rounded-full bg-[var(--md-sys-color-secondary-container)] text-[var(--md-sys-color-on-secondary-container)] text-xs font-semibold inline-flex items-center justify-center gap-2 transition-all cursor-pointer"
           >
             {mobileMode === "edit" ? (
               <>
-                <Eye className="w-4 h-4 text-blue-600 dark:text-sky-400" />
+                <Eye className="w-4 h-4" />
                 <span>Canlı Önizleme</span>
               </>
             ) : (
               <>
-                <SlidersHorizontal className="w-4 h-4 text-blue-600 dark:text-sky-400" />
+                <SlidersHorizontal className="w-4 h-4" />
                 <span>Düzenlemeye Dön</span>
               </>
             )}
@@ -2319,7 +2323,7 @@ export function ProfileCustomize() {
             type="button"
             disabled={saving || !isDirty}
             onClick={handleSave}
-            className="min-h-[44px] flex-1 px-4 rounded-xl bg-blue-600 hover:bg-blue-700 disabled:bg-slate-200 dark:disabled:bg-slate-800 text-white disabled:text-slate-400 text-xs font-semibold inline-flex items-center justify-center gap-2 transition-colors cursor-pointer disabled:cursor-not-allowed shadow-xs"
+            className="min-h-[44px] flex-1 px-4 rounded-full bg-[var(--md-sys-color-primary)] hover:brightness-110 disabled:bg-[var(--md-sys-color-surface-container-highest)] text-[var(--md-sys-color-on-primary)] disabled:text-[var(--md-sys-color-on-surface-variant)] text-xs font-semibold inline-flex items-center justify-center gap-2 transition-all cursor-pointer disabled:cursor-not-allowed"
           >
             {saving ? <Loader2 className="w-4 h-4 animate-spin" /> : <Save className="w-4 h-4" />}
             <span>{saving ? "Kaydediliyor..." : isDirty ? "Kaydet" : "Kaydedildi"}</span>

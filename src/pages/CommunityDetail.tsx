@@ -23,6 +23,7 @@ import {
   BookOpen,
   Calendar,
   Info,
+  PenLine,
 } from "lucide-react";
 import { PostCard } from "../components/PostCard";
 import { CreatePost } from "../components/CreatePost";
@@ -216,7 +217,7 @@ export function CommunityDetail() {
 
   if (!community) {
     return (
-      <div className="flex flex-col items-center justify-center p-12 text-center min-h-[60vh] bg-white dark:bg-[#080E1A]">
+      <div className="flex flex-col items-center justify-center p-12 text-center min-h-[60vh] bg-[var(--md-sys-color-surface)]">
         <EmptyState
           icon={<Users className="w-7 h-7" />}
           title="Topluluk Bulunamadı"
@@ -252,23 +253,23 @@ export function CommunityDetail() {
     : [];
 
   return (
-    <div className="flex flex-col h-full w-full max-w-5xl mx-auto min-h-screen bg-slate-50/40 dark:bg-[#080E1A] transition-colors">
-      {/* Sticky Top Header */}
-      <header className="sticky top-0 md:top-[60px] z-20 bg-white dark:bg-[#080E1A] border-b border-slate-200/80 dark:border-white/[0.08] px-4 sm:px-6 py-3.5 flex items-center justify-between gap-3 transition-colors">
+    <div className="flex flex-col h-full w-full max-w-5xl mx-auto min-h-screen bg-[var(--md-sys-color-surface)] transition-colors">
+      {/* Sticky M3 Top Header */}
+      <header className="sticky top-0 md:top-[64px] z-20 bg-[var(--md-sys-color-surface)]/92 backdrop-blur-xl border-b border-[var(--md-sys-color-outline-variant)] px-4 sm:px-6 py-3.5 flex items-center justify-between gap-3 transition-colors">
         <div className="flex items-center gap-3 min-w-0">
           <button
             type="button"
             onClick={() => navigate("/communities")}
             aria-label="Topluluklara Dön"
-            className="w-9 h-9 flex items-center justify-center -ml-1 rounded-xl bg-slate-100 dark:bg-[#111A2E] hover:bg-slate-200/80 dark:hover:bg-[#18243F] text-slate-700 dark:text-slate-200 transition-colors cursor-pointer shrink-0"
+            className="w-10 h-10 flex items-center justify-center -ml-1 rounded-full bg-[var(--md-sys-color-surface-container-high)] hover:bg-[var(--md-sys-color-surface-container-highest)] text-[var(--md-sys-color-on-surface)] transition-colors cursor-pointer shrink-0"
           >
             <ArrowLeft className="w-4.5 h-4.5 stroke-[2]" />
           </button>
           <div className="min-w-0">
-            <h1 className="text-base sm:text-lg font-extrabold text-slate-900 dark:text-slate-100 tracking-tight truncate">
+            <h1 className="text-base sm:text-lg font-extrabold text-[var(--md-sys-color-on-surface)] tracking-tight truncate">
               {community.name}
             </h1>
-            <div className="text-xs text-slate-500 dark:text-slate-400 font-medium truncate">
+            <div className="text-xs text-[var(--md-sys-color-on-surface-variant)] font-medium truncate">
               c/{community.slug} · {community.category || "Genel"}
             </div>
           </div>
@@ -280,10 +281,10 @@ export function CommunityDetail() {
               variant="secondary"
               size="sm"
               leftIcon={
-                <ShieldCheck className="w-4 h-4 text-blue-600 dark:text-blue-400" />
+                <ShieldCheck className="w-4 h-4 text-[var(--md-sys-color-primary)]" />
               }
               onClick={() => setShowManageModal(true)}
-              className="rounded-xl font-bold border-blue-200 dark:border-blue-900/50 text-blue-600 dark:text-blue-400 hover:bg-blue-50 dark:hover:bg-blue-950/30"
+              className="rounded-full font-semibold"
             >
               Yönetim Merkezi
             </Button>
@@ -293,7 +294,7 @@ export function CommunityDetail() {
             type="button"
             onClick={handleShare}
             aria-label="Topluluğu Paylaş"
-            className="w-9 h-9 rounded-xl flex items-center justify-center text-slate-500 hover:text-slate-800 dark:text-slate-400 dark:hover:text-slate-100 hover:bg-slate-100 dark:hover:bg-[#111A2E] transition-colors cursor-pointer"
+            className="w-10 h-10 rounded-full flex items-center justify-center text-[var(--md-sys-color-on-surface-variant)] hover:text-[var(--md-sys-color-on-surface)] hover:bg-[var(--md-sys-color-surface-container-high)] transition-colors cursor-pointer"
           >
             <Share2 className="w-4 h-4" />
           </button>
@@ -304,34 +305,31 @@ export function CommunityDetail() {
               <button
                 type="button"
                 aria-label="Diğer Seçenekler"
-                className="w-9 h-9 rounded-xl flex items-center justify-center text-slate-500 hover:text-slate-800 dark:text-slate-400 dark:hover:text-slate-100 hover:bg-slate-100 dark:hover:bg-[#111A2E] transition-colors cursor-pointer"
+                className="w-10 h-10 rounded-full flex items-center justify-center text-[var(--md-sys-color-on-surface-variant)] hover:text-[var(--md-sys-color-on-surface)] hover:bg-[var(--md-sys-color-surface-container-high)] transition-colors cursor-pointer"
               >
                 <MoreVertical className="w-4.5 h-4.5" />
               </button>
             </DropdownTrigger>
-            <DropdownContent
-              align="right"
-              className="w-52 border-slate-200/80 dark:border-white/[0.08]"
-            >
+            <DropdownContent align="right" className="w-52">
               {isModerator && (
                 <DropdownItem
-                  icon={<ShieldCheck className="w-4 h-4 text-blue-600" />}
+                  icon={<ShieldCheck className="w-4 h-4 text-[var(--md-sys-color-primary)]" />}
                   onClick={() => setShowManageModal(true)}
-                  className="font-semibold text-blue-600"
+                  className="font-semibold text-[var(--md-sys-color-primary)]"
                 >
                   Topluluk Yönetimi
                 </DropdownItem>
               )}
 
               <DropdownItem
-                icon={<Share2 className="w-4 h-4 text-slate-600" />}
+                icon={<Share2 className="w-4 h-4" />}
                 onClick={handleShare}
               >
                 Paylaş
               </DropdownItem>
 
               <DropdownItem
-                icon={<Copy className="w-4 h-4 text-slate-600" />}
+                icon={<Copy className="w-4 h-4" />}
                 onClick={handleCopyLink}
               >
                 Bağlantıyı Kopyala
@@ -341,7 +339,7 @@ export function CommunityDetail() {
                 <DropdownItem
                   icon={<LogOut className="w-4 h-4 text-rose-600" />}
                   onClick={handleLeave}
-                  className="text-rose-600 focus:bg-rose-50 dark:focus:bg-rose-950/30 font-semibold"
+                  className="text-rose-600 font-semibold"
                 >
                   Topluluktan Ayrıl
                 </DropdownItem>
@@ -352,14 +350,14 @@ export function CommunityDetail() {
                   <DropdownItem
                     icon={<Crown className="w-4 h-4 text-amber-600" />}
                     onClick={() => setShowManageModal(true)}
-                    className="text-amber-600 focus:bg-amber-50 dark:focus:bg-amber-950/30"
+                    className="text-amber-600"
                   >
                     Sahipliği Devret
                   </DropdownItem>
                   <DropdownItem
                     icon={<Trash2 className="w-4 h-4 text-rose-600" />}
                     onClick={() => setShowManageModal(true)}
-                    className="text-rose-600 focus:bg-rose-50 dark:focus:bg-rose-950/30 font-semibold"
+                    className="text-rose-600 font-semibold"
                   >
                     Topluluğu Sil
                   </DropdownItem>
@@ -367,9 +365,8 @@ export function CommunityDetail() {
               )}
 
               <DropdownItem
-                icon={<AlertTriangle className="w-4 h-4 text-slate-500" />}
+                icon={<AlertTriangle className="w-4 h-4" />}
                 onClick={() => setShowReportDialog(true)}
-                className="text-slate-600 dark:text-slate-400"
               >
                 Topluluğu Bildir
               </DropdownItem>
@@ -379,10 +376,10 @@ export function CommunityDetail() {
       </header>
 
       {/* Editorial Community Hero Header */}
-      <section className="bg-white dark:bg-[#0D1424] border-b border-slate-200/80 dark:border-white/[0.08] transition-colors">
+      <section className="bg-[var(--md-sys-color-surface-container-low)] border-b border-[var(--md-sys-color-outline-variant)] transition-colors">
         {/* Cover Banner */}
         {community.coverUrl ? (
-          <div className="h-32 sm:h-44 w-full bg-slate-100 dark:bg-[#111A2E] overflow-hidden border-b border-slate-200/60 dark:border-white/[0.06]">
+          <div className="h-32 sm:h-44 w-full bg-[var(--md-sys-color-surface-container-high)] overflow-hidden border-b border-[var(--md-sys-color-outline-variant)]">
             <img
               src={community.coverUrl}
               alt=""
@@ -391,14 +388,14 @@ export function CommunityDetail() {
             />
           </div>
         ) : (
-          <div className="h-16 sm:h-24 w-full bg-slate-100/80 dark:bg-[#111A2E] border-b border-slate-200/60 dark:border-white/[0.06]" />
+          <div className="h-20 sm:h-28 w-full bg-gradient-to-r from-[#0B57D0] via-[#1B6EF3] to-[#0842A0] dark:from-[#0842A0] dark:via-[#1450B0] dark:to-[#062E6F]" />
         )}
 
         <div className="px-4 sm:px-6 pb-5">
           {/* Identity Lockup + Action Row */}
-          <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 -mt-8 sm:-mt-10 mb-4">
+          <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 -mt-9 sm:-mt-10 mb-4">
             <div className="flex items-end gap-4 min-w-0">
-              <div className="w-18 h-18 sm:w-20 sm:h-20 rounded-2xl bg-blue-50 dark:bg-[#131F38] border-4 border-white dark:border-[#0D1424] shadow-xs flex items-center justify-center shrink-0 overflow-hidden text-blue-600 dark:text-blue-400 font-extrabold text-2xl">
+              <div className="w-18 h-18 sm:w-20 sm:h-20 rounded-3xl bg-[var(--md-sys-color-primary-container)] text-[var(--md-sys-color-on-primary-container)] border-4 border-[var(--md-sys-color-surface-container-low)] flex items-center justify-center shrink-0 overflow-hidden font-extrabold text-2xl">
                 {community.avatarUrl ? (
                   <img
                     src={community.avatarUrl}
@@ -414,13 +411,12 @@ export function CommunityDetail() {
               </div>
 
               <div className="min-w-0 pb-0.5">
-                <h2 className="text-xl sm:text-2xl font-extrabold text-slate-900 dark:text-slate-100 tracking-tight truncate">
+                <h2 className="text-xl sm:text-2xl font-extrabold text-[var(--md-sys-color-on-surface)] tracking-tight truncate">
                   {community.name}
                 </h2>
 
-                {/* Unboxed Metadata Line */}
-                <div className="flex items-center gap-1.5 flex-wrap text-xs text-slate-500 dark:text-slate-400 mt-0.5">
-                  <span className="font-semibold text-slate-700 dark:text-slate-300">
+                <div className="flex items-center gap-1.5 flex-wrap text-xs text-[var(--md-sys-color-on-surface-variant)] mt-0.5">
+                  <span className="font-semibold text-[var(--md-sys-color-on-surface)]">
                     c/{community.slug}
                   </span>
                   <span aria-hidden="true">·</span>
@@ -445,7 +441,7 @@ export function CommunityDetail() {
                   {community.role && (
                     <>
                       <span aria-hidden="true">·</span>
-                      <span className="inline-flex items-center gap-1 font-semibold text-blue-600 dark:text-blue-400">
+                      <span className="inline-flex items-center gap-1 font-semibold text-[var(--md-sys-color-primary)]">
                         {isOwner ? (
                           <>
                             <Crown className="w-3 h-3 text-amber-500" />
@@ -481,7 +477,7 @@ export function CommunityDetail() {
                     }
                   }}
                   isLoading={isJoining}
-                  className="rounded-xl font-bold"
+                  className="rounded-full font-semibold"
                 >
                   {isOwner ? "Kurucu (Yönet)" : "Üyesiniz · Ayrıl"}
                 </Button>
@@ -492,7 +488,7 @@ export function CommunityDetail() {
                     size="sm"
                     disabled
                     leftIcon={<Clock className="w-4 h-4 text-amber-500" />}
-                    className="rounded-xl font-bold opacity-85"
+                    className="rounded-full font-semibold opacity-85"
                   >
                     Onay Bekliyor
                   </Button>
@@ -503,7 +499,7 @@ export function CommunityDetail() {
                     leftIcon={<UserPlus className="w-4 h-4" />}
                     onClick={handleJoin}
                     isLoading={isJoining}
-                    className="rounded-xl font-bold bg-blue-600 hover:bg-blue-700 text-white"
+                    className="rounded-full font-semibold"
                   >
                     Katılım İsteği Gönder
                   </Button>
@@ -515,7 +511,7 @@ export function CommunityDetail() {
                   leftIcon={<UserPlus className="w-4 h-4" />}
                   onClick={handleJoin}
                   isLoading={isJoining}
-                  className="rounded-xl font-bold bg-blue-600 hover:bg-blue-700 text-white"
+                  className="rounded-full font-semibold"
                 >
                   Topluluğa Katıl
                 </Button>
@@ -525,20 +521,20 @@ export function CommunityDetail() {
 
           {/* Description */}
           {community.description && (
-            <p className="text-xs sm:text-sm text-slate-600 dark:text-slate-300 max-w-3xl leading-relaxed mb-4">
+            <p className="text-xs sm:text-sm text-[var(--md-sys-color-on-surface-variant)] max-w-3xl leading-relaxed mb-4">
               {community.description}
             </p>
           )}
 
           {/* Tabular Metrics & Founder Row */}
-          <div className="flex items-center gap-3 flex-wrap text-xs text-slate-500 dark:text-slate-400 pt-3 border-t border-slate-100 dark:border-white/[0.06] tabular-nums">
+          <div className="flex items-center gap-3 flex-wrap text-xs text-[var(--md-sys-color-on-surface-variant)] pt-3 border-t border-[var(--md-sys-color-outline-variant)] tabular-nums">
             <button
               type="button"
               onClick={() => setActiveTab("members")}
-              className="inline-flex items-center gap-1.5 hover:text-blue-600 dark:hover:text-blue-400 transition-colors cursor-pointer"
+              className="inline-flex items-center gap-1.5 hover:text-[var(--md-sys-color-primary)] transition-colors cursor-pointer"
             >
-              <Users className="w-3.5 h-3.5 text-slate-400" />
-              <span className="font-bold text-slate-900 dark:text-slate-100">
+              <Users className="w-3.5 h-3.5" />
+              <span className="font-bold text-[var(--md-sys-color-on-surface)]">
                 {community.memberCount || 0}
               </span>
               <span>üye</span>
@@ -549,10 +545,10 @@ export function CommunityDetail() {
             <button
               type="button"
               onClick={() => setActiveTab("posts")}
-              className="inline-flex items-center gap-1.5 hover:text-blue-600 dark:hover:text-blue-400 transition-colors cursor-pointer"
+              className="inline-flex items-center gap-1.5 hover:text-[var(--md-sys-color-primary)] transition-colors cursor-pointer"
             >
-              <FileText className="w-3.5 h-3.5 text-slate-400" />
-              <span className="font-bold text-slate-900 dark:text-slate-100">
+              <FileText className="w-3.5 h-3.5" />
+              <span className="font-bold text-[var(--md-sys-color-on-surface)]">
                 {community.postCount || 0}
               </span>
               <span>gönderi</span>
@@ -565,7 +561,7 @@ export function CommunityDetail() {
                   <span>Kurucu:</span>
                   <Link
                     to={`/profile/${community.owner.username}`}
-                    className="font-semibold text-slate-800 dark:text-slate-200 hover:text-blue-600 dark:hover:text-blue-400 hover:underline"
+                    className="font-semibold text-[var(--md-sys-color-on-surface)] hover:text-[var(--md-sys-color-primary)] hover:underline"
                   >
                     @{community.owner.username}
                   </Link>
@@ -579,7 +575,7 @@ export function CommunityDetail() {
                   ·
                 </span>
                 <span className="hidden sm:inline-flex items-center gap-1">
-                  <Calendar className="w-3.5 h-3.5 text-slate-400" />
+                  <Calendar className="w-3.5 h-3.5" />
                   <span>{formattedCreatedDate}</span>
                 </span>
               </>
@@ -587,45 +583,54 @@ export function CommunityDetail() {
           </div>
         </div>
 
-        {/* Navigation Tabs */}
-        <div className="flex items-center gap-1 px-4 sm:px-6 border-t border-slate-200/80 dark:border-white/[0.08] bg-slate-50/50 dark:bg-[#0A101D] overflow-x-auto scrollbar-none">
+        {/* M3 Primary Tabs */}
+        <div className="flex items-center gap-1 px-4 sm:px-6 border-t border-[var(--md-sys-color-outline-variant)] bg-[var(--md-sys-color-surface-container-low)] overflow-x-auto no-scrollbar">
           <button
             type="button"
             onClick={() => setActiveTab("posts")}
-            className={`flex items-center gap-2 py-3 px-4 text-xs sm:text-sm font-bold border-b-2 transition-colors shrink-0 cursor-pointer ${
+            className={`relative flex items-center gap-2 py-3.5 px-4 text-xs sm:text-sm font-semibold transition-colors shrink-0 cursor-pointer ${
               activeTab === "posts"
-                ? "border-blue-600 text-blue-600 dark:text-blue-400"
-                : "border-transparent text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200"
+                ? "text-[var(--md-sys-color-primary)]"
+                : "text-[var(--md-sys-color-on-surface-variant)] hover:text-[var(--md-sys-color-on-surface)]"
             }`}
           >
             <FileText className="w-4 h-4" />
             <span>Gönderiler</span>
+            {activeTab === "posts" && (
+              <span className="absolute bottom-0 inset-x-4 h-[3px] rounded-t-full bg-[var(--md-sys-color-primary)]" />
+            )}
           </button>
 
           <button
             type="button"
             onClick={() => setActiveTab("members")}
-            className={`flex items-center gap-2 py-3 px-4 text-xs sm:text-sm font-bold border-b-2 transition-colors shrink-0 cursor-pointer tabular-nums ${
+            className={`relative flex items-center gap-2 py-3.5 px-4 text-xs sm:text-sm font-semibold transition-colors shrink-0 cursor-pointer tabular-nums ${
               activeTab === "members"
-                ? "border-blue-600 text-blue-600 dark:text-blue-400"
-                : "border-transparent text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200"
+                ? "text-[var(--md-sys-color-primary)]"
+                : "text-[var(--md-sys-color-on-surface-variant)] hover:text-[var(--md-sys-color-on-surface)]"
             }`}
           >
             <Users className="w-4 h-4" />
             <span>Üyeler ({community.memberCount || 0})</span>
+            {activeTab === "members" && (
+              <span className="absolute bottom-0 inset-x-4 h-[3px] rounded-t-full bg-[var(--md-sys-color-primary)]" />
+            )}
           </button>
 
           <button
             type="button"
             onClick={() => setActiveTab("about")}
-            className={`flex items-center gap-2 py-3 px-4 text-xs sm:text-sm font-bold border-b-2 transition-colors shrink-0 cursor-pointer ${
+            className={`relative flex items-center gap-2 py-3.5 px-4 text-xs sm:text-sm font-semibold transition-colors shrink-0 cursor-pointer ${
               activeTab === "about"
-                ? "border-blue-600 text-blue-600 dark:text-blue-400"
-                : "border-transparent text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200"
+                ? "text-[var(--md-sys-color-primary)]"
+                : "text-[var(--md-sys-color-on-surface-variant)] hover:text-[var(--md-sys-color-on-surface)]"
             }`}
           >
             <BookOpen className="w-4 h-4" />
             <span>Hakkında & Kurallar</span>
+            {activeTab === "about" && (
+              <span className="absolute bottom-0 inset-x-4 h-[3px] rounded-t-full bg-[var(--md-sys-color-primary)]" />
+            )}
           </button>
         </div>
       </section>
@@ -638,15 +643,15 @@ export function CommunityDetail() {
             {activeTab === "posts" ? (
               <div className="space-y-4">
                 {isPrivateGated ? (
-                  <div className="p-8 sm:p-12 rounded-2xl border border-slate-200/80 dark:border-white/[0.08] bg-white dark:bg-[#0D1424] text-center flex flex-col items-center justify-center space-y-4">
-                    <div className="w-12 h-12 rounded-2xl bg-amber-50 dark:bg-amber-950/40 text-amber-600 dark:text-amber-400 flex items-center justify-center">
+                  <div className="m3-card p-8 sm:p-12 rounded-[28px] text-center flex flex-col items-center justify-center space-y-4">
+                    <div className="w-14 h-14 rounded-3xl bg-amber-50 dark:bg-amber-950/40 text-amber-600 dark:text-amber-400 flex items-center justify-center">
                       <Lock className="w-6 h-6" />
                     </div>
                     <div className="space-y-1.5 max-w-md">
-                      <h3 className="text-base sm:text-lg font-bold text-slate-900 dark:text-slate-100">
+                      <h3 className="text-base sm:text-lg font-bold text-[var(--md-sys-color-on-surface)]">
                         Bu Özel Bir Topluluktur
                       </h3>
-                      <p className="text-xs sm:text-sm text-slate-500 dark:text-slate-400 leading-relaxed">
+                      <p className="text-xs sm:text-sm text-[var(--md-sys-color-on-surface-variant)] leading-relaxed">
                         Paylaşılan gönderileri, tartışmaları ve çalışmaları görüntülemek için katılım isteği gönderin. Yöneticiler onayladığında topluluk akışına erişebilirsiniz.
                       </p>
                     </div>
@@ -657,7 +662,7 @@ export function CommunityDetail() {
                         onClick={handleJoin}
                         isLoading={isJoining}
                         leftIcon={<UserPlus className="w-4 h-4" />}
-                        className="rounded-xl font-bold bg-blue-600 hover:bg-blue-700 text-white"
+                        className="rounded-full font-semibold"
                       >
                         Katılım İsteği Gönder
                       </Button>
@@ -665,18 +670,18 @@ export function CommunityDetail() {
                   </div>
                 ) : (
                   <>
-                    {/* MOBILE/INLINE RULES & MANAGERS CARDS (Real Community Data) */}
+                    {/* MOBILE/INLINE RULES & MANAGERS CARDS */}
                     {(parsedRules.length > 0 || community.owner) && (
                       <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 lg:hidden">
                         {parsedRules.length > 0 && (
-                          <div className="p-4 rounded-2xl bg-white dark:bg-[#0D1424] border border-slate-200/80 dark:border-white/[0.08] shadow-2xs space-y-2.5">
-                            <h4 className="text-xs font-black text-slate-900 dark:text-white uppercase tracking-wider">
+                          <div className="m3-card p-4 rounded-[24px] space-y-2.5">
+                            <h4 className="text-xs font-bold text-[var(--md-sys-color-on-surface-variant)] uppercase tracking-wider">
                               Topluluk Kuralları
                             </h4>
-                            <ol className="space-y-2 text-xs text-slate-700 dark:text-slate-300">
+                            <ol className="space-y-2 text-xs text-[var(--md-sys-color-on-surface)]">
                               {parsedRules.slice(0, 3).map((rule: string, idx: number) => (
                                 <li key={idx} className="flex items-start gap-2">
-                                  <span className="w-5 h-5 rounded-md bg-slate-100 dark:bg-white/[0.06] text-slate-700 dark:text-slate-200 font-extrabold text-[11px] flex items-center justify-center shrink-0">
+                                  <span className="w-5 h-5 rounded-full bg-[var(--md-sys-color-secondary-container)] text-[var(--md-sys-color-on-secondary-container)] font-bold text-[11px] flex items-center justify-center shrink-0">
                                     {idx + 1}
                                   </span>
                                   <span className="leading-snug">
@@ -689,8 +694,8 @@ export function CommunityDetail() {
                         )}
 
                         {community.owner && (
-                          <div className="p-4 rounded-2xl bg-white dark:bg-[#0D1424] border border-slate-200/80 dark:border-white/[0.08] shadow-2xs space-y-3">
-                            <h4 className="text-xs font-black text-slate-900 dark:text-white uppercase tracking-wider">
+                          <div className="m3-card p-4 rounded-[24px] space-y-3">
+                            <h4 className="text-xs font-bold text-[var(--md-sys-color-on-surface-variant)] uppercase tracking-wider">
                               Yöneticiler
                             </h4>
                             <div className="space-y-2.5">
@@ -705,10 +710,10 @@ export function CommunityDetail() {
                                     size="sm"
                                   />
                                   <div className="min-w-0">
-                                    <div className="text-xs font-black text-slate-900 dark:text-white truncate">
+                                    <div className="text-xs font-bold text-[var(--md-sys-color-on-surface)] truncate">
                                       {community.owner.displayName || community.owner.username}
                                     </div>
-                                    <div className="text-[11px] text-slate-500 dark:text-slate-400">
+                                    <div className="text-[11px] text-[var(--md-sys-color-on-surface-variant)]">
                                       Kurucu
                                     </div>
                                   </div>
@@ -716,7 +721,7 @@ export function CommunityDetail() {
                                 <button
                                   type="button"
                                   onClick={() => navigate(`/profile/${community.owner.username}`)}
-                                  className="px-3 py-1.5 rounded-xl border border-slate-200 dark:border-white/[0.1] text-xs font-bold text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-white/[0.05] cursor-pointer shrink-0"
+                                  className="px-3.5 py-1.5 rounded-full bg-[var(--md-sys-color-surface-container-high)] text-xs font-semibold text-[var(--md-sys-color-on-surface)] hover:bg-[var(--md-sys-color-surface-container-highest)] cursor-pointer shrink-0"
                                 >
                                   Profili Gör
                                 </button>
@@ -729,7 +734,7 @@ export function CommunityDetail() {
 
                     {/* Post Composer for Community Members */}
                     {community.isMember && (
-                      <div id="community-post-composer" className="rounded-2xl border border-slate-200/80 dark:border-white/[0.08] bg-white dark:bg-[#0D1424] p-3 sm:p-4">
+                      <div id="community-post-composer" className="m3-card rounded-[24px] p-3 sm:p-4">
                         <CreatePost
                           communityId={community.id}
                           onPostCreated={(newPost) => {
@@ -743,7 +748,7 @@ export function CommunityDetail() {
                       </div>
                     )}
 
-                    {/* Floating ✏️ Paylaş Button (Mockup 7) */}
+                    {/* M3 Extended FAB */}
                     <button
                       type="button"
                       onClick={() => {
@@ -758,9 +763,9 @@ export function CommunityDetail() {
                           navigate("/create");
                         }
                       }}
-                      className="fixed bottom-20 right-4 sm:bottom-8 sm:right-8 z-30 inline-flex items-center gap-2 px-4 py-3 rounded-2xl bg-[#2563EB] hover:bg-blue-700 text-white font-extrabold text-xs sm:text-sm shadow-lg shadow-blue-600/30 transition-all cursor-pointer"
+                      className="fixed bottom-20 right-4 sm:bottom-8 sm:right-8 z-30 inline-flex items-center gap-2 px-5 py-3.5 rounded-2xl bg-[var(--md-sys-color-primary-container)] text-[var(--md-sys-color-on-primary-container)] hover:brightness-95 dark:hover:brightness-110 font-semibold text-sm shadow-lg transition-all cursor-pointer active:scale-95"
                     >
-                      <span>✏️</span>
+                      <PenLine className="w-4 h-4" />
                       <span>Paylaş</span>
                     </button>
 
@@ -770,7 +775,7 @@ export function CommunityDetail() {
                         <SkeletonCard />
                       </div>
                     ) : posts.length > 0 ? (
-                      <div className="flex flex-col gap-3">
+                      <div className="flex flex-col gap-3.5">
                         <InfiniteScroll
                           items={posts}
                           hasMore={hasMore}
@@ -792,17 +797,15 @@ export function CommunityDetail() {
                         />
                       </div>
                     ) : (
-                      <div className="rounded-2xl border border-slate-200/80 dark:border-white/[0.08] bg-white dark:bg-[#0D1424] p-8">
-                        <EmptyState
-                          icon={<FileText className="w-7 h-7" />}
-                          title="Henüz Gönderi Yok"
-                          description={
-                            isMember
-                              ? "Bu toplulukta henüz bir paylaşım yapılmadı. İlk gönderiyi yukarıdaki alandan siz paylaşın!"
-                              : "Bu toplulukta henüz bir paylaşım yapılmadı. Katılarak ilk tartışmayı başlatabilirsiniz."
-                          }
-                        />
-                      </div>
+                      <EmptyState
+                        icon={<FileText className="w-7 h-7" />}
+                        title="Henüz Gönderi Yok"
+                        description={
+                          isMember
+                            ? "Bu toplulukta henüz bir paylaşım yapılmadı. İlk gönderiyi yukarıdaki alandan siz paylaşın!"
+                            : "Bu toplulukta henüz bir paylaşım yapılmadı. Katılarak ilk tartışmayı başlatabilirsiniz."
+                        }
+                      />
                     )}
                   </>
                 )}
@@ -822,29 +825,29 @@ export function CommunityDetail() {
               />
             ) : (
               <div className="space-y-4">
-                <div className="p-5 sm:p-6 rounded-2xl border border-slate-200/80 dark:border-white/[0.08] bg-white dark:bg-[#0D1424] space-y-3">
-                  <h3 className="font-extrabold text-slate-900 dark:text-slate-100 text-base flex items-center gap-2">
-                    <Info className="w-4.5 h-4.5 text-blue-600 dark:text-blue-400" />
+                <div className="m3-card p-5 sm:p-6 rounded-[24px] space-y-3">
+                  <h3 className="font-bold text-[var(--md-sys-color-on-surface)] text-base flex items-center gap-2">
+                    <Info className="w-4.5 h-4.5 text-[var(--md-sys-color-primary)]" />
                     <span>Topluluk Hakkında</span>
                   </h3>
-                  <p className="text-xs sm:text-sm text-slate-600 dark:text-slate-300 leading-relaxed whitespace-pre-wrap">
+                  <p className="text-xs sm:text-sm text-[var(--md-sys-color-on-surface-variant)] leading-relaxed whitespace-pre-wrap">
                     {community.description || "Bu topluluk için henüz detaylı bir açıklama eklenmemiş."}
                   </p>
                 </div>
 
-                <div className="p-5 sm:p-6 rounded-2xl border border-slate-200/80 dark:border-white/[0.08] bg-white dark:bg-[#0D1424] space-y-3">
-                  <h3 className="font-extrabold text-slate-900 dark:text-slate-100 text-base flex items-center gap-2">
-                    <BookOpen className="w-4.5 h-4.5 text-blue-600 dark:text-blue-400" />
+                <div className="m3-card p-5 sm:p-6 rounded-[24px] space-y-3">
+                  <h3 className="font-bold text-[var(--md-sys-color-on-surface)] text-base flex items-center gap-2">
+                    <BookOpen className="w-4.5 h-4.5 text-[var(--md-sys-color-primary)]" />
                     <span>Topluluk Kuralları</span>
                   </h3>
                   {parsedRules.length > 0 ? (
-                    <ol className="space-y-2.5 text-xs sm:text-sm text-slate-700 dark:text-slate-300">
+                    <ol className="space-y-2.5 text-xs sm:text-sm text-[var(--md-sys-color-on-surface)]">
                       {parsedRules.map((rule: string, idx: number) => (
                         <li
                           key={idx}
-                          className="flex items-start gap-2.5 pb-2.5 border-b border-slate-100 dark:border-white/[0.05] last:border-0 last:pb-0"
+                          className="flex items-start gap-2.5 pb-2.5 border-b border-[var(--md-sys-color-outline-variant)]/60 last:border-0 last:pb-0"
                         >
-                          <span className="font-bold text-blue-600 dark:text-blue-400 tabular-nums shrink-0">
+                          <span className="font-bold text-[var(--md-sys-color-primary)] tabular-nums shrink-0">
                             {idx + 1}.
                           </span>
                           <span className="leading-relaxed">
@@ -854,7 +857,7 @@ export function CommunityDetail() {
                       ))}
                     </ol>
                   ) : (
-                    <p className="text-xs sm:text-sm text-slate-500 dark:text-slate-400">
+                    <p className="text-xs sm:text-sm text-[var(--md-sys-color-on-surface-variant)]">
                       Bu topluluk için özel kural listesi tanımlanmamış. Genç Sosyal genel topluluk ilkeleri geçerlidir.
                     </p>
                   )}
@@ -866,34 +869,34 @@ export function CommunityDetail() {
           {/* Right Contextual Sidebar (Desktop) */}
           <aside className="hidden lg:flex lg:col-span-4 flex-col gap-4 sticky top-[132px]">
             {/* About Card */}
-            <div className="p-5 rounded-2xl border border-slate-200/80 dark:border-white/[0.08] bg-white dark:bg-[#0D1424] space-y-4">
-              <h3 className="text-xs font-extrabold uppercase tracking-wider text-slate-500 dark:text-slate-400">
+            <div className="m3-card p-5 rounded-[24px] space-y-4">
+              <h3 className="text-xs font-bold uppercase tracking-wider text-[var(--md-sys-color-on-surface-variant)]">
                 Topluluk Bilgisi
               </h3>
 
-              <p className="text-xs sm:text-sm text-slate-600 dark:text-slate-300 leading-relaxed">
+              <p className="text-xs sm:text-sm text-[var(--md-sys-color-on-surface-variant)] leading-relaxed">
                 {community.description || "Genç Sosyal çalışma ve üretim topluluğu."}
               </p>
 
-              <div className="space-y-2.5 pt-3 border-t border-slate-100 dark:border-white/[0.06] text-xs">
-                <div className="flex items-center justify-between text-slate-500 dark:text-slate-400">
+              <div className="space-y-2.5 pt-3 border-t border-[var(--md-sys-color-outline-variant)] text-xs">
+                <div className="flex items-center justify-between text-[var(--md-sys-color-on-surface-variant)]">
                   <span>Kategori</span>
-                  <span className="font-bold text-slate-900 dark:text-slate-100">
+                  <span className="font-semibold text-[var(--md-sys-color-on-surface)]">
                     {community.category || "Genel"}
                   </span>
                 </div>
 
-                <div className="flex items-center justify-between text-slate-500 dark:text-slate-400">
+                <div className="flex items-center justify-between text-[var(--md-sys-color-on-surface-variant)]">
                   <span>Erişim</span>
-                  <span className="font-bold text-slate-900 dark:text-slate-100">
+                  <span className="font-semibold text-[var(--md-sys-color-on-surface)]">
                     {community.isPrivate ? "Özel (Onaylı)" : "Herkese Açık"}
                   </span>
                 </div>
 
                 {formattedCreatedDate && (
-                  <div className="flex items-center justify-between text-slate-500 dark:text-slate-400">
+                  <div className="flex items-center justify-between text-[var(--md-sys-color-on-surface-variant)]">
                     <span>Kuruluş</span>
-                    <span className="font-semibold text-slate-800 dark:text-slate-200">
+                    <span className="font-semibold text-[var(--md-sys-color-on-surface)]">
                       {formattedCreatedDate}
                     </span>
                   </div>
@@ -901,13 +904,13 @@ export function CommunityDetail() {
               </div>
 
               {community.owner && (
-                <div className="pt-3 border-t border-slate-100 dark:border-white/[0.06]">
-                  <div className="text-[11px] font-bold uppercase tracking-wider text-slate-400 mb-2">
+                <div className="pt-3 border-t border-[var(--md-sys-color-outline-variant)]">
+                  <div className="text-[11px] font-bold uppercase tracking-wider text-[var(--md-sys-color-on-surface-variant)] mb-2">
                     Topluluk Kurucusu
                   </div>
                   <Link
                     to={`/profile/${community.owner.username}`}
-                    className="flex items-center gap-2.5 p-2 -mx-2 rounded-xl hover:bg-slate-50 dark:hover:bg-white/[0.04] transition-colors"
+                    className="flex items-center gap-2.5 p-2 -mx-2 rounded-2xl hover:bg-[var(--md-sys-color-surface-container-high)] transition-colors"
                   >
                     <Avatar
                       url={community.owner.avatarUrl}
@@ -915,10 +918,10 @@ export function CommunityDetail() {
                       size="sm"
                     />
                     <div className="min-w-0">
-                      <div className="text-xs font-bold text-slate-900 dark:text-slate-100 truncate">
+                      <div className="text-xs font-bold text-[var(--md-sys-color-on-surface)] truncate">
                         {community.owner.displayName || community.owner.username}
                       </div>
-                      <div className="text-[11px] text-slate-500 dark:text-slate-400 truncate">
+                      <div className="text-[11px] text-[var(--md-sys-color-on-surface-variant)] truncate">
                         @{community.owner.username}
                       </div>
                     </div>
@@ -928,22 +931,22 @@ export function CommunityDetail() {
             </div>
 
             {/* Rules Card */}
-            <div className="p-5 rounded-2xl border border-slate-200/80 dark:border-white/[0.08] bg-white dark:bg-[#0D1424] space-y-3">
+            <div className="m3-card p-5 rounded-[24px] space-y-3">
               <div className="flex items-center justify-between">
-                <h3 className="text-xs font-extrabold uppercase tracking-wider text-slate-500 dark:text-slate-400">
+                <h3 className="text-xs font-bold uppercase tracking-wider text-[var(--md-sys-color-on-surface-variant)]">
                   Topluluk Kuralları
                 </h3>
-                <BookOpen className="w-4 h-4 text-slate-400" />
+                <BookOpen className="w-4 h-4 text-[var(--md-sys-color-on-surface-variant)]" />
               </div>
 
               {parsedRules.length > 0 ? (
-                <ol className="space-y-2 text-xs text-slate-600 dark:text-slate-300">
+                <ol className="space-y-2 text-xs text-[var(--md-sys-color-on-surface)]">
                   {parsedRules.map((rule: string, idx: number) => (
                     <li
                       key={idx}
-                      className="flex items-start gap-2 pb-2 border-b border-slate-100 dark:border-white/[0.05] last:border-0 last:pb-0"
+                      className="flex items-start gap-2 pb-2 border-b border-[var(--md-sys-color-outline-variant)]/60 last:border-0 last:pb-0"
                     >
-                      <span className="font-bold text-blue-600 dark:text-blue-400 tabular-nums shrink-0">
+                      <span className="font-bold text-[var(--md-sys-color-primary)] tabular-nums shrink-0">
                         {idx + 1}.
                       </span>
                       <span className="leading-relaxed">
@@ -953,7 +956,7 @@ export function CommunityDetail() {
                   ))}
                 </ol>
               ) : (
-                <p className="text-xs text-slate-500 dark:text-slate-400 leading-relaxed">
+                <p className="text-xs text-[var(--md-sys-color-on-surface-variant)] leading-relaxed">
                   Saygılı, yapıcı ve üretime odaklı iletişim kurun. Spam veya konu dışı paylaşımlardan kaçının.
                 </p>
               )}

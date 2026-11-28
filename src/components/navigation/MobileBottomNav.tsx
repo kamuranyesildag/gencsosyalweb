@@ -1,4 +1,4 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useEffect } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router';
 import { useAuthStore } from '../../context/useAuth';
 import { useAuthModalStore } from '../../context/useAuthModal';
@@ -15,54 +15,11 @@ export function MobileBottomNav() {
   const location = useLocation();
   const navigate = useNavigate();
 
-  const [isVisible, setIsVisible] = useState(true);
-  const lastScrollY = useRef(0);
-
   useEffect(() => {
     if (isAuthenticated) {
       fetchUnread();
     }
   }, [isAuthenticated, fetchUnread]);
-
-  // Reset visibility on route change
-  useEffect(() => {
-    setIsVisible(true);
-    lastScrollY.current = window.scrollY || 0;
-  }, [location.pathname]);
-
-  // Auto-hide when page is scrolled up (moving down the feed) and show when scrolled back
-  useEffect(() => {
-    const handleScroll = (e: Event) => {
-      const target = e.target as HTMLElement | Document;
-      let currentScrollY = window.scrollY || document.documentElement.scrollTop || 0;
-
-      if (target && target !== document && 'scrollTop' in target) {
-        const el = target as HTMLElement;
-        if (el.scrollHeight > el.clientHeight + 40 && el.clientHeight > 200) {
-          currentScrollY = el.scrollTop;
-        }
-      }
-
-      const delta = currentScrollY - lastScrollY.current;
-
-      if (currentScrollY <= 20) {
-        setIsVisible(true);
-      } else if (delta > 7) {
-        // Page pushed up (scrolling down) -> hide
-        setIsVisible(false);
-      } else if (delta < -7) {
-        // Page pulled down (scrolling up) -> show
-        setIsVisible(true);
-      }
-
-      lastScrollY.current = Math.max(0, currentScrollY);
-    };
-
-    window.addEventListener('scroll', handleScroll, { passive: true, capture: true });
-    return () => {
-      window.removeEventListener('scroll', handleScroll, { capture: true } as EventListenerOptions);
-    };
-  }, []);
 
   // Hide on active chat room to give full keyboard space
   if (/^\/messages\/\d+/.test(location.pathname)) {
@@ -70,7 +27,9 @@ export function MobileBottomNav() {
   }
 
   const isActive = (path: string) => {
-    if (path === '/') return location.pathname === '/' || location.pathname === '/home' || location.pathname === '/feed';
+    if (path === '/') {
+      return location.pathname === '/' || location.pathname === '/home' || location.pathname === '/feed';
+    }
     return location.pathname.startsWith(path);
   };
 
@@ -96,32 +55,37 @@ export function MobileBottomNav() {
   return (
     <nav
       aria-label="Mobil Alt Gezinme Çubuğu"
-      className={cn(
-        'md:hidden fixed bottom-[calc(0.75rem+env(safe-area-inset-bottom,0px))] left-1/2 -translate-x-1/2 z-40 w-[calc(100%-3.5rem)] max-w-[272px] rounded-full bg-white/95 dark:bg-[#0B1221]/95 backdrop-blur-xl border border-slate-200/90 dark:border-white/[0.12] select-none shadow-[0_8px_28px_rgba(15,23,42,0.12)] dark:shadow-[0_10px_30px_rgba(0,0,0,0.5)] transition-all duration-300 ease-out',
-        isVisible
-          ? 'translate-y-0 opacity-100 scale-100'
-          : 'translate-y-24 opacity-0 scale-95 pointer-events-none'
-      )}
+      className="md:hidden fixed bottom-0 inset-x-0 z-40 bg-[var(--md-sys-color-surface-container)]/98 backdrop-blur-xl border-t border-[var(--md-sys-color-outline-variant)]/35 pb-safe select-none"
     >
-      <div className="grid grid-cols-5 items-center h-[46px] px-1.5">
+      <div className="grid grid-cols-5 items-center h-[68px] px-1.5 max-w-lg mx-auto">
         {/* 1. Ana Sayfa */}
         <Link
           to="/"
           onClick={(e) => handleNavClick('/', false, e)}
           aria-label="Ana Sayfa"
           aria-current={homeActive ? 'page' : undefined}
-          className="flex items-center justify-center h-full group active:scale-90 transition-transform"
+          className="flex flex-col items-center justify-center gap-1 h-full group active:scale-95 transition-transform"
         >
-          <div
+          <span
             className={cn(
-              'w-9 h-9 rounded-full flex items-center justify-center transition-colors',
+              'w-14 h-8 rounded-full flex items-center justify-center transition-colors duration-200',
               homeActive
-                ? 'bg-blue-50 dark:bg-blue-950/70 text-blue-600 dark:text-blue-400 ring-1 ring-blue-200/70 dark:ring-blue-800/50'
-                : 'text-slate-500 dark:text-slate-400 group-hover:text-slate-900 dark:group-hover:text-slate-200'
+                ? 'bg-[var(--md-sys-color-secondary-container)] text-[var(--md-sys-color-on-secondary-container)]'
+                : 'text-[var(--md-sys-color-on-surface-variant)]'
             )}
           >
-            <Home className={cn('w-[18px] h-[18px]', homeActive ? 'stroke-[2.4]' : 'stroke-[1.9]')} />
-          </div>
+            <Home className={cn('w-5 h-5', homeActive ? 'stroke-[2.3]' : 'stroke-[1.85]')} />
+          </span>
+          <span
+            className={cn(
+              'text-[11px] leading-none tracking-tight',
+              homeActive
+                ? 'font-bold text-[var(--md-sys-color-on-surface)]'
+                : 'font-medium text-[var(--md-sys-color-on-surface-variant)]'
+            )}
+          >
+            Akış
+          </span>
         </Link>
 
         {/* 2. Keşfet */}
@@ -130,21 +94,31 @@ export function MobileBottomNav() {
           onClick={(e) => handleNavClick('/explore', false, e)}
           aria-label="Keşfet"
           aria-current={exploreActive ? 'page' : undefined}
-          className="flex items-center justify-center h-full group active:scale-90 transition-transform"
+          className="flex flex-col items-center justify-center gap-1 h-full group active:scale-95 transition-transform"
         >
-          <div
+          <span
             className={cn(
-              'w-9 h-9 rounded-full flex items-center justify-center transition-colors',
+              'w-14 h-8 rounded-full flex items-center justify-center transition-colors duration-200',
               exploreActive
-                ? 'bg-blue-50 dark:bg-blue-950/70 text-blue-600 dark:text-blue-400 ring-1 ring-blue-200/70 dark:ring-blue-800/50'
-                : 'text-slate-500 dark:text-slate-400 group-hover:text-slate-900 dark:group-hover:text-slate-200'
+                ? 'bg-[var(--md-sys-color-secondary-container)] text-[var(--md-sys-color-on-secondary-container)]'
+                : 'text-[var(--md-sys-color-on-surface-variant)]'
             )}
           >
-            <Compass className={cn('w-[18px] h-[18px]', exploreActive ? 'stroke-[2.4]' : 'stroke-[1.9]')} />
-          </div>
+            <Compass className={cn('w-5 h-5', exploreActive ? 'stroke-[2.3]' : 'stroke-[1.85]')} />
+          </span>
+          <span
+            className={cn(
+              'text-[11px] leading-none tracking-tight',
+              exploreActive
+                ? 'font-bold text-[var(--md-sys-color-on-surface)]'
+                : 'font-medium text-[var(--md-sys-color-on-surface-variant)]'
+            )}
+          >
+            Keşfet
+          </span>
         </Link>
 
-        {/* 3. Oluştur (Center Primary Action) */}
+        {/* 3. Oluştur (M3 Primary Container FAB) */}
         <button
           type="button"
           onClick={(e) => {
@@ -157,16 +131,16 @@ export function MobileBottomNav() {
             navigate('/create');
           }}
           aria-label="Yeni Gönderi Oluştur"
-          className="flex items-center justify-center h-full group active:scale-90 transition-transform cursor-pointer"
+          className="flex items-center justify-center h-full active:scale-95 transition-transform cursor-pointer"
         >
-          <div
+          <span
             className={cn(
-              'w-9 h-9 rounded-full bg-blue-600 hover:bg-blue-700 text-white flex items-center justify-center shadow-sm shadow-blue-600/30 transition-all',
-              createActive && 'ring-2 ring-blue-300 dark:ring-blue-800'
+              'w-12 h-12 rounded-2xl bg-[var(--md-sys-color-primary-container)] text-[var(--md-sys-color-on-primary-container)] flex items-center justify-center shadow-[var(--md-elevation-2)] transition-all',
+              createActive && 'ring-2 ring-[var(--md-sys-color-primary)]'
             )}
           >
-            <Plus className="w-[18px] h-[18px] stroke-[2.6]" />
-          </div>
+            <Plus className="w-6 h-6 stroke-[2.3]" />
+          </span>
         </button>
 
         {/* 4. Bildirimler */}
@@ -175,23 +149,33 @@ export function MobileBottomNav() {
           onClick={(e) => handleNavClick('/notifications', true, e)}
           aria-label="Bildirimler"
           aria-current={notifActive ? 'page' : undefined}
-          className="flex items-center justify-center h-full group active:scale-90 transition-transform"
+          className="flex flex-col items-center justify-center gap-1 h-full group active:scale-95 transition-transform"
         >
-          <div
+          <span
             className={cn(
-              'relative w-9 h-9 rounded-full flex items-center justify-center transition-colors',
+              'relative w-14 h-8 rounded-full flex items-center justify-center transition-colors duration-200',
               notifActive
-                ? 'bg-blue-50 dark:bg-blue-950/70 text-blue-600 dark:text-blue-400 ring-1 ring-blue-200/70 dark:ring-blue-800/50'
-                : 'text-slate-500 dark:text-slate-400 group-hover:text-slate-900 dark:group-hover:text-slate-200'
+                ? 'bg-[var(--md-sys-color-secondary-container)] text-[var(--md-sys-color-on-secondary-container)]'
+                : 'text-[var(--md-sys-color-on-surface-variant)]'
             )}
           >
-            <Bell className={cn('w-[18px] h-[18px]', notifActive ? 'stroke-[2.4]' : 'stroke-[1.9]')} />
+            <Bell className={cn('w-5 h-5', notifActive ? 'stroke-[2.3]' : 'stroke-[1.85]')} />
             {unreadNotifications > 0 && (
-              <span className="absolute top-0.5 right-0.5 min-w-[14px] h-[14px] px-1 rounded-full bg-rose-600 text-[8.5px] font-extrabold text-white flex items-center justify-center ring-2 ring-white dark:ring-[#0B1221]">
+              <span className="absolute -top-0.5 right-2.5 min-w-[16px] h-4 px-1 rounded-full bg-[var(--md-sys-color-error)] text-[9px] font-bold text-[var(--md-sys-color-on-error)] flex items-center justify-center">
                 {unreadNotifications > 99 ? '99+' : unreadNotifications}
               </span>
             )}
-          </div>
+          </span>
+          <span
+            className={cn(
+              'text-[11px] leading-none tracking-tight',
+              notifActive
+                ? 'font-bold text-[var(--md-sys-color-on-surface)]'
+                : 'font-medium text-[var(--md-sys-color-on-surface-variant)]'
+            )}
+          >
+            Bildirim
+          </span>
         </Link>
 
         {/* 5. Profil */}
@@ -200,14 +184,14 @@ export function MobileBottomNav() {
           onClick={(e) => handleNavClick(profilePath, true, e)}
           aria-label="Profil"
           aria-current={profileActive ? 'page' : undefined}
-          className="flex items-center justify-center h-full group active:scale-90 transition-transform"
+          className="flex flex-col items-center justify-center gap-1 h-full group active:scale-95 transition-transform"
         >
-          <div
+          <span
             className={cn(
-              'w-9 h-9 rounded-full flex items-center justify-center transition-colors',
+              'w-14 h-8 rounded-full flex items-center justify-center transition-colors duration-200',
               profileActive
-                ? 'bg-blue-50 dark:bg-blue-950/70 text-blue-600 dark:text-blue-400 ring-1 ring-blue-200/70 dark:ring-blue-800/50'
-                : 'text-slate-500 dark:text-slate-400'
+                ? 'bg-[var(--md-sys-color-secondary-container)] text-[var(--md-sys-color-on-secondary-container)]'
+                : 'text-[var(--md-sys-color-on-surface-variant)]'
             )}
           >
             {isAuthenticated && user ? (
@@ -215,17 +199,22 @@ export function MobileBottomNav() {
                 url={user.avatarUrl}
                 name={user.displayName || user.username}
                 size="xs"
-                className={cn(
-                  'w-6 h-6 rounded-full transition-all',
-                  profileActive
-                    ? 'ring-2 ring-blue-600 dark:ring-blue-400'
-                    : 'ring-1 ring-slate-200 dark:ring-white/15'
-                )}
+                className="w-6 h-6 rounded-full"
               />
             ) : (
-              <User className={cn('w-[18px] h-[18px]', profileActive ? 'stroke-[2.4]' : 'stroke-[1.9]')} />
+              <User className={cn('w-5 h-5', profileActive ? 'stroke-[2.3]' : 'stroke-[1.85]')} />
             )}
-          </div>
+          </span>
+          <span
+            className={cn(
+              'text-[11px] leading-none tracking-tight',
+              profileActive
+                ? 'font-bold text-[var(--md-sys-color-on-surface)]'
+                : 'font-medium text-[var(--md-sys-color-on-surface-variant)]'
+            )}
+          >
+            Profil
+          </span>
         </Link>
       </div>
     </nav>

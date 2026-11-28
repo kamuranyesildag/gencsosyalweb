@@ -245,12 +245,12 @@ export function Teams() {
         animate={{ opacity: 1, y: 0 }}
         transition={{ duration: 0.22, delay: Math.min(index * 0.03, 0.24) }}
         onClick={() => navigate(`/teams/${team.slug}`)}
-        className="group relative bg-white dark:bg-[#111B2E] border border-slate-200/80 dark:border-white/[0.08] hover:border-blue-500/40 dark:hover:border-blue-400/40 rounded-3xl overflow-hidden shadow-xs hover:shadow-md transition-all cursor-pointer flex flex-col"
+        className="group relative m3-card hover:border-[var(--md-sys-color-primary)]/50 rounded-[28px] overflow-hidden transition-all cursor-pointer flex flex-col"
       >
         {/* Top Accent Strip */}
         <div
           className="h-2 w-full"
-          style={{ backgroundColor: team.bannerColor || "#2563EB" }}
+          style={{ backgroundColor: team.bannerColor || "#0B57D0" }}
         />
 
         <div className="p-5 flex-1 flex flex-col gap-3.5">
@@ -300,11 +300,11 @@ export function Teams() {
           )}
 
           {/* Footer metrics & capacity bar */}
-          <div className="mt-auto pt-3 border-t border-slate-100 dark:border-white/[0.06] flex items-center justify-between gap-3">
+          <div className="mt-auto pt-3 border-t border-[var(--md-sys-color-outline-variant)] flex items-center justify-between gap-3">
             <div className="flex-1 min-w-0">
               <div className="flex items-center justify-between text-xs mb-1.5">
-                <span className="font-semibold text-slate-700 dark:text-slate-200 tabular-nums flex items-center gap-1.5">
-                  <Users className="w-3.5 h-3.5 text-slate-400" />
+                <span className="font-semibold text-[var(--md-sys-color-on-surface)] tabular-nums flex items-center gap-1.5">
+                  <Users className="w-3.5 h-3.5 text-[var(--md-sys-color-on-surface-variant)]" />
                   {team.memberCount} / {team.maxMembers} üye
                 </span>
                 <span
@@ -313,7 +313,7 @@ export function Teams() {
                       ? "text-amber-600 dark:text-amber-400"
                       : team.isRecruiting && team.memberCount < team.maxMembers
                       ? "text-emerald-600 dark:text-emerald-400"
-                      : "text-slate-400"
+                      : "text-[var(--md-sys-color-on-surface-variant)]"
                   }`}
                 >
                   {team.isLocked
@@ -325,18 +325,18 @@ export function Teams() {
                     : "Alım Kapalı"}
                 </span>
               </div>
-              <div className="h-1.5 w-full rounded-full bg-slate-100 dark:bg-white/[0.08] overflow-hidden">
+              <div className="h-1.5 w-full rounded-full bg-[var(--md-sys-color-surface-container-highest)] overflow-hidden">
                 <div
                   className="h-full rounded-full transition-all duration-300"
                   style={{
                     width: `${capacityPct}%`,
-                    backgroundColor: team.bannerColor || "#2563EB",
+                    backgroundColor: team.bannerColor || "#0B57D0",
                   }}
                 />
               </div>
             </div>
 
-            <div className="w-8 h-8 rounded-xl bg-slate-100 dark:bg-white/[0.06] group-hover:bg-blue-600 group-hover:text-white text-slate-500 dark:text-slate-300 flex items-center justify-center transition-colors shrink-0">
+            <div className="w-9 h-9 rounded-full bg-[var(--md-sys-color-surface-container-high)] group-hover:bg-[var(--md-sys-color-primary)] group-hover:text-[var(--md-sys-color-on-primary)] text-[var(--md-sys-color-on-surface-variant)] flex items-center justify-center transition-colors shrink-0">
               <ArrowRight className="w-4 h-4" />
             </div>
           </div>
@@ -347,12 +347,12 @@ export function Teams() {
 
   return (
     <div className="w-full max-w-5xl mx-auto px-4 sm:px-6 py-6 pb-24 space-y-6">
-      {/* Editorial Hero Section */}
-      <section className="relative overflow-hidden rounded-3xl bg-gradient-to-br from-[#0F2557] via-[#1D4ED8] to-[#4F46E5] p-6 sm:p-8 text-white shadow-sm">
+      {/* M3 Editorial Hero Section */}
+      <section className="relative overflow-hidden rounded-[28px] bg-gradient-to-br from-[#0B57D0] via-[#1B6EF3] to-[#0842A0] p-6 sm:p-8 text-white">
         <div className="relative z-10 flex flex-col md:flex-row md:items-end justify-between gap-6">
           <div className="max-w-xl space-y-2.5">
             <div className="inline-flex items-center gap-2 text-xs font-bold tracking-wide text-blue-100">
-              <Shield className="w-4 h-4 text-sky-300" />
+              <Shield className="w-4 h-4 text-sky-200" />
               <span>GÜVENLİ TAKIM & PROJE MERKEZİ</span>
             </div>
             <h1 className="text-2xl sm:text-3xl font-extrabold tracking-tight leading-tight">
@@ -367,7 +367,7 @@ export function Teams() {
             <button
               type="button"
               onClick={handleOpenCodeJoin}
-              className="h-11 px-4 rounded-2xl bg-white/15 hover:bg-white/25 active:scale-[0.98] text-white font-semibold text-sm flex items-center gap-2 transition-all cursor-pointer border border-white/20"
+              className="h-11 px-5 rounded-full bg-white/15 hover:bg-white/25 active:scale-[0.98] text-white font-semibold text-sm flex items-center gap-2 transition-all cursor-pointer border border-white/20"
             >
               <KeyRound className="w-4 h-4" />
               <span>Kod ile Katıl</span>
@@ -375,7 +375,7 @@ export function Teams() {
             <button
               type="button"
               onClick={handleOpenCreate}
-              className="h-11 px-5 rounded-2xl bg-white hover:bg-blue-50 active:scale-[0.98] text-[#0F2557] font-bold text-sm flex items-center gap-2 transition-all cursor-pointer shadow-sm"
+              className="h-11 px-6 rounded-full bg-white hover:bg-blue-50 active:scale-[0.98] text-[#0B57D0] font-bold text-sm flex items-center gap-2 transition-all cursor-pointer"
             >
               <Plus className="w-4 h-4 stroke-[2.5]" />
               <span>Takım Kur</span>
@@ -384,9 +384,9 @@ export function Teams() {
         </div>
       </section>
 
-      {/* Segmented Navigation Bar */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-slate-200/80 dark:border-white/[0.08] pb-3">
-        <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar">
+      {/* M3 Filter Chip Navigation Bar */}
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-[var(--md-sys-color-outline-variant)] pb-3">
+        <div className="flex items-center gap-2 overflow-x-auto no-scrollbar">
           {[
             { id: "discover" as const, label: "Takımları Keşfet", count: null },
             { id: "my" as const, label: "Takımlarım", count: isAuthenticated ? myTeams.length : null },
@@ -404,17 +404,19 @@ export function Teams() {
                   }
                   setActiveTab(tab.id);
                 }}
-                className={`h-10 px-4 rounded-xl text-sm font-semibold transition-all cursor-pointer whitespace-nowrap flex items-center gap-2 ${
+                className={`h-10 px-4 rounded-full text-sm font-semibold transition-all cursor-pointer whitespace-nowrap flex items-center gap-2 border ${
                   active
-                    ? "bg-blue-600 text-white shadow-xs"
-                    : "text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-white/[0.05] hover:text-slate-900 dark:hover:text-white"
+                    ? "bg-[var(--md-sys-color-secondary-container)] text-[var(--md-sys-color-on-secondary-container)] border-transparent"
+                    : "bg-[var(--md-sys-color-surface-container-low)] text-[var(--md-sys-color-on-surface-variant)] border-[var(--md-sys-color-outline-variant)] hover:bg-[var(--md-sys-color-surface-container-high)]"
                 }`}
               >
                 <span>{tab.label}</span>
                 {tab.count !== null && (
                   <span
-                    className={`text-xs font-bold tabular-nums px-1.5 py-0.5 rounded-md ${
-                      active ? "bg-white/20 text-white" : "bg-slate-200/70 dark:bg-white/10 text-slate-700 dark:text-slate-200"
+                    className={`text-xs font-bold tabular-nums px-2 py-0.5 rounded-full ${
+                      active
+                        ? "bg-[var(--md-sys-color-primary)] text-[var(--md-sys-color-on-primary)]"
+                        : "bg-[var(--md-sys-color-surface-container-highest)] text-[var(--md-sys-color-on-surface)]"
                     }`}
                   >
                     {tab.count}
@@ -426,12 +428,12 @@ export function Teams() {
         </div>
 
         {activeTab === "discover" && (
-          <label className="inline-flex items-center gap-2 text-xs font-semibold text-slate-600 dark:text-slate-300 cursor-pointer select-none">
+          <label className="inline-flex items-center gap-2 text-xs font-semibold text-[var(--md-sys-color-on-surface-variant)] cursor-pointer select-none">
             <input
               type="checkbox"
               checked={recruitingOnly}
               onChange={(e) => setRecruitingOnly(e.target.checked)}
-              className="w-4 h-4 rounded border-slate-300 text-blue-600 focus:ring-blue-600"
+              className="w-4 h-4 rounded accent-[var(--md-sys-color-primary)]"
             />
             <span>Sadece üye alımı açık olanlar</span>
           </label>
@@ -444,13 +446,13 @@ export function Teams() {
           {/* Search & Category Controls */}
           <div className="flex flex-col sm:flex-row gap-3">
             <div className="relative flex-1">
-              <Search className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+              <Search className="w-4 h-4 text-[var(--md-sys-color-on-surface-variant)] absolute left-4 top-1/2 -translate-y-1/2 pointer-events-none" />
               <input
                 type="text"
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
                 placeholder="Takım adı, etiket veya proje konusu ara..."
-                className="w-full h-11 pl-10 pr-4 rounded-2xl bg-white dark:bg-[#111B2E] border border-slate-200/80 dark:border-white/[0.08] text-sm text-slate-900 dark:text-white placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-blue-600/30 focus:border-blue-600"
+                className="w-full h-11 pl-11 pr-4 rounded-full bg-[var(--md-sys-color-surface-container-high)] focus:bg-[var(--md-sys-color-surface-container-highest)] border border-transparent focus:border-[var(--md-sys-color-primary)] text-sm text-[var(--md-sys-color-on-surface)] placeholder:text-[var(--md-sys-color-on-surface-variant)] focus:outline-none transition-all"
               />
             </div>
 
@@ -458,7 +460,7 @@ export function Teams() {
               value={selectedCategory}
               onChange={(e) => setSelectedCategory(e.target.value)}
               aria-label="Kategori filtresi"
-              className="h-11 px-4 rounded-2xl bg-white dark:bg-[#111B2E] border border-slate-200/80 dark:border-white/[0.08] text-sm font-medium text-slate-700 dark:text-slate-200 focus:outline-none focus:ring-2 focus:ring-blue-600/30 focus:border-blue-600 cursor-pointer"
+              className="h-11 px-4 rounded-full bg-[var(--md-sys-color-surface-container-high)] border border-transparent focus:border-[var(--md-sys-color-primary)] text-sm font-medium text-[var(--md-sys-color-on-surface)] focus:outline-none cursor-pointer"
             >
               <option value="ALL">Tüm Kategoriler</option>
               {TEAM_CATEGORY_OPTIONS.map((opt) => (
@@ -517,27 +519,27 @@ export function Teams() {
             invitations.map((inv) => (
               <div
                 key={inv.id}
-                className="bg-white dark:bg-[#111B2E] border border-slate-200/80 dark:border-white/[0.08] rounded-3xl p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4"
+                className="m3-card rounded-[28px] p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4"
               >
                 <div className="flex items-start gap-3.5 min-w-0">
                   <div
                     className="w-12 h-12 rounded-2xl flex items-center justify-center text-white font-black text-sm shrink-0"
-                    style={{ backgroundColor: inv.teamBannerColor || "#2563EB" }}
+                    style={{ backgroundColor: inv.teamBannerColor || "#0B57D0" }}
                   >
                     {inv.teamTag || inv.teamName?.slice(0, 2).toUpperCase()}
                   </div>
                   <div className="min-w-0 space-y-1">
-                    <h3 className="text-base font-bold text-slate-900 dark:text-white truncate">
+                    <h3 className="text-base font-bold text-[var(--md-sys-color-on-surface)] truncate">
                       {inv.teamName}
                     </h3>
-                    <p className="text-xs text-slate-500 dark:text-slate-400">
-                      <span className="font-semibold text-slate-700 dark:text-slate-200">
+                    <p className="text-xs text-[var(--md-sys-color-on-surface-variant)]">
+                      <span className="font-semibold text-[var(--md-sys-color-on-surface)]">
                         @{inv.inviterUsername}
                       </span>{" "}
                       seni bu takıma davet etti · {inv.teamMemberCount}/{inv.teamMaxMembers} üye
                     </p>
                     {inv.message && (
-                      <p className="text-xs text-slate-600 dark:text-slate-300 bg-slate-50 dark:bg-white/[0.04] rounded-xl px-3 py-2 mt-1.5">
+                      <p className="text-xs text-[var(--md-sys-color-on-surface)] bg-[var(--md-sys-color-surface-container-high)] rounded-2xl px-3.5 py-2 mt-1.5">
                         “{inv.message}”
                       </p>
                     )}
@@ -548,7 +550,7 @@ export function Teams() {
                   <button
                     type="button"
                     onClick={() => handleRespondInvite(inv.id, "DECLINE")}
-                    className="h-10 px-4 rounded-xl bg-slate-100 dark:bg-white/[0.06] hover:bg-rose-50 dark:hover:bg-rose-500/15 text-slate-700 dark:text-slate-200 hover:text-rose-600 text-xs font-bold flex items-center gap-1.5 transition-colors cursor-pointer"
+                    className="h-10 px-4 rounded-full bg-[var(--md-sys-color-surface-container-high)] hover:bg-rose-50 dark:hover:bg-rose-500/15 text-[var(--md-sys-color-on-surface)] hover:text-rose-600 text-xs font-semibold flex items-center gap-1.5 transition-colors cursor-pointer"
                   >
                     <X className="w-4 h-4" />
                     <span>Reddet</span>
@@ -556,7 +558,7 @@ export function Teams() {
                   <button
                     type="button"
                     onClick={() => handleRespondInvite(inv.id, "ACCEPT")}
-                    className="h-10 px-4 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold flex items-center gap-1.5 transition-colors cursor-pointer"
+                    className="h-10 px-5 rounded-full bg-[var(--md-sys-color-primary)] hover:brightness-110 text-[var(--md-sys-color-on-primary)] text-xs font-semibold flex items-center gap-1.5 transition-all cursor-pointer"
                   >
                     <Check className="w-4 h-4" />
                     <span>Kabul Et</span>
@@ -585,7 +587,7 @@ export function Teams() {
               initial="hidden"
               animate="visible"
               exit="exit"
-              className="relative z-10 w-full max-w-md bg-white dark:bg-[#111B2E] border border-slate-200/80 dark:border-white/[0.1] rounded-3xl p-6 shadow-2xl space-y-5"
+              className="relative z-10 w-full max-w-md bg-[var(--md-sys-color-surface-container-high)] border border-[var(--md-sys-color-outline-variant)] rounded-[28px] p-6 shadow-2xl space-y-5"
             >
               <div className="flex items-center justify-between">
                 <div className="flex items-center gap-2.5">
@@ -662,15 +664,15 @@ export function Teams() {
               initial="hidden"
               animate="visible"
               exit="exit"
-              className="relative z-10 w-full max-w-2xl max-h-[90vh] bg-white dark:bg-[#111B2E] border border-slate-200/80 dark:border-white/[0.1] rounded-3xl shadow-2xl flex flex-col overflow-hidden"
+              className="relative z-10 w-full max-w-2xl max-h-[90vh] bg-[var(--md-sys-color-surface-container-high)] border border-[var(--md-sys-color-outline-variant)] rounded-[28px] shadow-2xl flex flex-col overflow-hidden"
             >
               {/* Modal Header */}
-              <div className="px-6 py-4 border-b border-slate-100 dark:border-white/[0.07] flex items-center justify-between shrink-0">
+              <div className="px-6 py-4 border-b border-[var(--md-sys-color-outline-variant)] flex items-center justify-between shrink-0">
                 <div>
-                  <h2 className="text-lg font-extrabold text-slate-900 dark:text-white">
+                  <h2 className="text-lg font-extrabold text-[var(--md-sys-color-on-surface)]">
                     Yeni Takım Kur
                   </h2>
-                  <p className="text-xs text-slate-500 dark:text-slate-400">
+                  <p className="text-xs text-[var(--md-sys-color-on-surface-variant)]">
                     Görünürlük, katılım politikası ve güvenlik kurallarını en baştan belirle
                   </p>
                 </div>
@@ -678,7 +680,7 @@ export function Teams() {
                   type="button"
                   onClick={() => setShowCreateModal(false)}
                   aria-label="Kapat"
-                  className="w-9 h-9 rounded-xl hover:bg-slate-100 dark:hover:bg-white/[0.06] flex items-center justify-center text-slate-500 cursor-pointer"
+                  className="w-9 h-9 rounded-full hover:bg-[var(--md-sys-color-surface-container-highest)] flex items-center justify-center text-[var(--md-sys-color-on-surface-variant)] cursor-pointer"
                 >
                   <X className="w-5 h-5" />
                 </button>
@@ -891,18 +893,18 @@ export function Teams() {
                   />
                 </div>
 
-                <div className="flex items-center justify-end gap-2.5 pt-2 border-t border-slate-100 dark:border-white/[0.07]">
+                <div className="flex items-center justify-end gap-2.5 pt-3 border-t border-[var(--md-sys-color-outline-variant)]">
                   <button
                     type="button"
                     onClick={() => setShowCreateModal(false)}
-                    className="h-11 px-4 rounded-xl text-sm font-semibold text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-white/[0.06] cursor-pointer"
+                    className="h-11 px-5 rounded-full text-sm font-semibold text-[var(--md-sys-color-on-surface-variant)] hover:bg-[var(--md-sys-color-surface-container-highest)] cursor-pointer"
                   >
                     İptal
                   </button>
                   <button
                     type="submit"
                     disabled={creating}
-                    className="h-11 px-6 rounded-xl bg-blue-600 hover:bg-blue-700 disabled:opacity-50 text-white text-sm font-bold shadow-xs cursor-pointer transition-all"
+                    className="h-11 px-6 rounded-full bg-[var(--md-sys-color-primary)] hover:brightness-110 disabled:opacity-50 text-[var(--md-sys-color-on-primary)] text-sm font-semibold cursor-pointer transition-all"
                   >
                     {creating ? "Oluşturuluyor..." : "Takımı Oluştur"}
                   </button>

@@ -208,14 +208,14 @@ export function SuggestedUsers({ onFollowChange, limit = 5, className = "" }: Su
   // 2. Error State with Retry
   if (error) {
     return (
-      <div className={`p-4 text-center rounded-2xl bg-slate-50 dark:bg-slate-900/40 border border-slate-200/60 dark:border-slate-800/60 ${className}`}>
-        <p className="text-xs text-slate-500 dark:text-slate-400 font-medium mb-2.5">
+      <div className={`p-4 text-center rounded-2xl bg-[var(--md-sys-color-surface-container-high)]/70 ${className}`}>
+        <p className="text-xs text-[var(--md-sys-color-on-surface-variant)] font-medium mb-2.5">
           Öneriler yüklenirken bir sorun oluştu.
         </p>
         <button
           type="button"
           onClick={fetchUsers}
-          className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-bold text-slate-900 dark:text-white bg-slate-200/70 dark:bg-slate-800 hover:bg-slate-300 dark:hover:bg-slate-700 rounded-xl transition-colors cursor-pointer"
+          className="inline-flex items-center gap-1.5 px-3.5 py-1.5 text-xs font-semibold text-[var(--md-sys-color-on-secondary-container)] bg-[var(--md-sys-color-secondary-container)] hover:opacity-90 rounded-full transition-opacity cursor-pointer"
         >
           <RotateCw className="w-3 h-3" />
           Yeniden Dene
@@ -227,14 +227,14 @@ export function SuggestedUsers({ onFollowChange, limit = 5, className = "" }: Su
   // 3. Empty State: Graceful, friendly message
   if (users.length === 0) {
     return (
-      <div className={`p-5 text-center rounded-2xl bg-slate-50/70 dark:bg-slate-900/30 border border-dashed border-slate-200 dark:border-slate-800 ${className}`}>
-        <div className="w-9 h-9 rounded-full bg-slate-100 dark:bg-slate-800 flex items-center justify-center mx-auto mb-2 text-slate-400">
+      <div className={`p-5 text-center rounded-2xl bg-[var(--md-sys-color-surface-container-high)]/50 ${className}`}>
+        <div className="w-9 h-9 rounded-full bg-[var(--md-sys-color-secondary-container)] text-[var(--md-sys-color-on-secondary-container)] flex items-center justify-center mx-auto mb-2">
           <Users className="w-4 h-4" />
         </div>
-        <p className="text-xs font-semibold text-slate-700 dark:text-slate-300">
+        <p className="text-xs font-semibold text-[var(--md-sys-color-on-surface)]">
           Şu anda yeni takip önerisi bulunamadı.
         </p>
-        <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-1">
+        <p className="text-[11px] text-[var(--md-sys-color-on-surface-variant)] mt-1">
           Daha fazla kişiyi keşfetmek için arama yapabilirsin.
         </p>
       </div>
@@ -243,7 +243,7 @@ export function SuggestedUsers({ onFollowChange, limit = 5, className = "" }: Su
 
   // 4. Recommendation Cards List
   return (
-    <div className={`flex flex-col gap-2.5 ${className}`}>
+    <div className={`flex flex-col gap-2 ${className}`}>
       <AnimatePresence mode="popLayout">
         {users.map((user) => {
           const isFollowing = followingMap[user.id] !== undefined
@@ -259,14 +259,14 @@ export function SuggestedUsers({ onFollowChange, limit = 5, className = "" }: Su
               animate={{ opacity: 1, y: 0 }}
               exit={{ opacity: 0, scale: 0.94 }}
               transition={{ duration: 0.2 }}
-              className="group relative flex items-center justify-between p-2.5 sm:p-3 rounded-2xl bg-slate-50/60 dark:bg-slate-900/40 border border-slate-100 dark:border-slate-800/70 hover:bg-slate-100/70 dark:hover:bg-slate-800/50 transition-all"
+              className="group relative flex items-center justify-between p-2.5 sm:p-3 rounded-2xl bg-[var(--md-sys-color-surface-container-high)]/55 hover:bg-[var(--md-sys-color-surface-container-high)] transition-colors"
             >
               {/* Dismiss button (X) */}
               <button
                 type="button"
                 onClick={(e) => handleDismiss(user.id, e)}
                 aria-label={`${user.username} önerisini gizle`}
-                className="absolute top-2 right-2 opacity-0 group-hover:opacity-100 focus:opacity-100 w-5 h-5 rounded-full flex items-center justify-center text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 hover:bg-slate-200/60 dark:hover:bg-slate-700/60 transition-all z-10"
+                className="absolute top-2 right-2 opacity-0 group-hover:opacity-100 focus:opacity-100 w-5 h-5 rounded-full flex items-center justify-center text-[var(--md-sys-color-on-surface-variant)] hover:text-[var(--md-sys-color-on-surface)] hover:bg-[var(--md-sys-color-surface-container-highest)] transition-all z-10"
               >
                 <X className="w-3 h-3" />
               </button>
@@ -281,10 +281,10 @@ export function SuggestedUsers({ onFollowChange, limit = 5, className = "" }: Su
                     url={user.avatarUrl || user.avatar}
                     name={user.displayName || user.username}
                     size="md"
-                    className="ring-1 ring-slate-200/80 dark:ring-slate-700/80"
+                    className="ring-1 ring-[var(--md-sys-color-outline-variant)]"
                   />
                   {user.isVerified && (
-                    <div className="absolute -bottom-0.5 -right-0.5 bg-sky-500 text-white rounded-full p-0.5 ring-2 ring-white dark:ring-slate-900">
+                    <div className="absolute -bottom-0.5 -right-0.5 bg-[var(--md-sys-color-primary)] text-[var(--md-sys-color-on-primary)] rounded-full p-0.5 ring-2 ring-[var(--md-sys-color-surface-container-low)]">
                       <BadgeCheck className="w-2.5 h-2.5 fill-current" />
                     </div>
                   )}
@@ -292,17 +292,17 @@ export function SuggestedUsers({ onFollowChange, limit = 5, className = "" }: Su
 
                 <div className="flex-1 min-w-0">
                   <div className="flex items-center gap-1.5">
-                    <p className="font-bold text-xs sm:text-sm text-slate-900 dark:text-slate-100 truncate">
+                    <p className="font-semibold text-xs sm:text-sm text-[var(--md-sys-color-on-surface)] truncate">
                       {user.displayName || user.username}
                     </p>
                   </div>
-                  <p className="text-[11px] font-medium text-slate-500 dark:text-slate-400 truncate">
+                  <p className="text-[11px] font-medium text-[var(--md-sys-color-on-surface-variant)] truncate">
                     @{user.username}
                   </p>
 
                   {/* Recommendation signal reason */}
                   {user.reason && (
-                    <div className="flex items-center gap-1 mt-1 text-[11px] font-medium text-slate-600 dark:text-slate-400 truncate">
+                    <div className="flex items-center gap-1 mt-1 text-[11px] font-medium text-[var(--md-sys-color-on-surface-variant)] truncate">
                       {getReasonIcon(user.reason)}
                       <span className="truncate">{user.reason}</span>
                     </div>
@@ -312,18 +312,14 @@ export function SuggestedUsers({ onFollowChange, limit = 5, className = "" }: Su
 
               {/* Follow button */}
               <Button
-                variant={isFollowing ? "outline" : "primary"}
+                variant={isFollowing ? "secondary" : "primary"}
                 size="sm"
                 disabled={isPending}
                 onClick={() => handleFollow(user.id)}
-                className={`shrink-0 rounded-full px-3.5 py-1.5 text-xs font-bold transition-all min-h-[36px] ${
-                  isFollowing
-                    ? "border-slate-300 dark:border-slate-700 text-slate-700 dark:text-slate-300 bg-white dark:bg-slate-900 hover:bg-rose-50 dark:hover:bg-rose-950/30 hover:text-rose-600 hover:border-rose-300"
-                    : "bg-slate-900 dark:bg-white text-white dark:text-slate-900 hover:bg-slate-800 dark:hover:bg-slate-100 shadow-xs"
-                }`}
+                className="shrink-0 px-3.5 py-1.5 text-xs min-h-[34px]"
                 leftIcon={
                   isFollowing ? (
-                    <Check className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400" />
+                    <Check className="w-3.5 h-3.5" />
                   ) : (
                     <UserPlus className="w-3.5 h-3.5" />
                   )

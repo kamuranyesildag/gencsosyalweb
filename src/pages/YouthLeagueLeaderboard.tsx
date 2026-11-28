@@ -85,22 +85,22 @@ export default function YouthLeagueLeaderboard() {
         <div className="space-y-1">
           <Link
             to="/youth-league"
-            className="inline-flex items-center gap-1.5 text-xs font-semibold text-slate-500 hover:text-slate-800 dark:hover:text-slate-200"
+            className="inline-flex items-center gap-1.5 text-xs font-semibold text-[var(--md-sys-color-on-surface-variant)] hover:text-[var(--md-sys-color-on-surface)] transition-colors"
           >
             <ArrowLeft className="w-3.5 h-3.5" />
             Gençlik Ligi Ana Sayfası
           </Link>
-          <h1 className="text-xl sm:text-3xl font-black text-slate-900 dark:text-white flex items-center gap-2">
+          <h1 className="text-xl sm:text-3xl font-black text-[var(--md-sys-color-on-surface)] flex items-center gap-2">
             <Trophy className="w-6 h-6 sm:w-7 sm:h-7 text-amber-500 shrink-0" />
             <span>Canlı Liderlik Tablosu</span>
           </h1>
-          <p className="text-[11px] sm:text-xs text-slate-500 dark:text-slate-400">
+          <p className="text-[11px] sm:text-xs text-[var(--md-sys-color-on-surface-variant)]">
             Öğrenci güvenliği ve gizliliği gereği sadece platform içi kullanıcı adı ve yarışma skorları listelenir.
           </p>
         </div>
 
         {/* Age Group Filters */}
-        <div className="flex items-center gap-1.5 bg-slate-100 dark:bg-slate-800/80 p-1.5 rounded-2xl shrink-0 overflow-x-auto no-scrollbar max-w-full">
+        <div className="flex items-center gap-1 bg-[var(--md-sys-color-surface-container-high)] p-1.5 rounded-full shrink-0 overflow-x-auto no-scrollbar max-w-full border border-[var(--md-sys-color-outline-variant)]">
           {[
             { key: "all", label: "Tümü" },
             { key: "13-15", label: "13–15 Yaş" },
@@ -113,10 +113,10 @@ export default function YouthLeagueLeaderboard() {
                 setAgeGroup(f.key);
                 setPage(1);
               }}
-              className={`px-3 py-1.5 rounded-xl font-bold text-xs transition-all ${
+              className={`px-3.5 py-1.5 rounded-full font-bold text-xs transition-all cursor-pointer whitespace-nowrap ${
                 ageGroup === f.key
-                  ? "bg-white dark:bg-slate-900 text-slate-900 dark:text-white shadow-sm"
-                  : "text-slate-600 dark:text-slate-400 hover:text-slate-900"
+                  ? "bg-[var(--md-sys-color-primary)] text-[var(--md-sys-color-on-primary)]"
+                  : "text-[var(--md-sys-color-on-surface-variant)] hover:text-[var(--md-sys-color-on-surface)]"
               }`}
             >
               {f.label}
@@ -127,25 +127,25 @@ export default function YouthLeagueLeaderboard() {
 
       {/* Search Input */}
       <div className="relative">
-        <Search className="w-4 h-4 text-slate-400 absolute left-4 top-1/2 -translate-y-1/2" />
+        <Search className="w-4 h-4 text-[var(--md-sys-color-on-surface-variant)] absolute left-4 top-1/2 -translate-y-1/2" />
         <input
           type="text"
           value={searchQuery}
           onChange={(e) => setSearchQuery(e.target.value)}
           placeholder="Yarışmacı kullanıcı adı ara..."
-          className="w-full pl-11 pr-4 py-3 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl text-sm focus:outline-none focus:ring-2 focus:ring-blue-500"
+          className="w-full pl-11 pr-4 py-3 bg-[var(--md-sys-color-surface-container-high)] focus:bg-[var(--md-sys-color-surface-container-highest)] border border-transparent focus:border-[var(--md-sys-color-primary)] text-[var(--md-sys-color-on-surface)] rounded-full text-sm focus:outline-none transition-colors"
         />
       </div>
 
       {/* Leaderboard Table Card */}
-      <Card className="rounded-3xl border border-slate-200 dark:border-slate-800 overflow-hidden shadow-sm">
+      <Card className="m3-card rounded-[28px] overflow-hidden">
         {loading ? (
           <div className="flex flex-col items-center justify-center p-12 space-y-3">
             <RefreshCw className="w-6 h-6 text-amber-500 animate-spin" />
-            <p className="text-xs text-slate-500">Sıralama yükleniyor...</p>
+            <p className="text-xs text-[var(--md-sys-color-on-surface-variant)]">Sıralama yükleniyor...</p>
           </div>
         ) : filteredList.length > 0 ? (
-          <div className="divide-y divide-slate-100 dark:divide-slate-800">
+          <div className="divide-y divide-[var(--md-sys-color-outline-variant)]">
             {filteredList.map((p) => {
               const isCurrentUser = user?.username === p.username;
               return (
@@ -153,25 +153,25 @@ export default function YouthLeagueLeaderboard() {
                   key={p.id}
                   className={`flex items-center justify-between p-4 px-6 transition-colors ${
                     isCurrentUser
-                      ? "bg-blue-50/70 dark:bg-blue-950/30"
-                      : "hover:bg-slate-50 dark:hover:bg-slate-800/40"
+                      ? "bg-[var(--md-sys-color-secondary-container)]/50"
+                      : "hover:bg-[var(--md-sys-color-surface-container-high)]/60"
                   }`}
                 >
                   <div className="flex items-center gap-4">
-                    <span className="font-mono font-black text-sm w-7 text-center">
+                    <span className="font-mono font-black text-sm w-7 text-center text-[var(--md-sys-color-on-surface-variant)]">
                       {p.rank === 1 ? "🥇" : p.rank === 2 ? "🥈" : p.rank === 3 ? "🥉" : `#${p.rank}`}
                     </span>
 
                     <Avatar url={p.avatarUrl || undefined} name={p.username} size="sm" />
 
                     <div>
-                      <div className="font-extrabold text-sm text-slate-900 dark:text-white flex items-center gap-2">
+                      <div className="font-extrabold text-sm text-[var(--md-sys-color-on-surface)] flex items-center gap-2">
                         @{p.username}
                         {isCurrentUser && (
                           <Badge variant="primary" className="text-[10px]">Sen</Badge>
                         )}
                       </div>
-                      <div className="text-xs text-slate-400">
+                      <div className="text-xs text-[var(--md-sys-color-on-surface-variant)]">
                         {p.ageGroup} Kategorisi
                       </div>
                     </div>
@@ -179,22 +179,22 @@ export default function YouthLeagueLeaderboard() {
 
                   <div className="flex items-center gap-6 text-right">
                     <div className="hidden sm:block">
-                      <div className="text-[10px] text-slate-400">Galibiyet / Maç</div>
-                      <div className="text-xs font-bold text-slate-700 dark:text-slate-300">
+                      <div className="text-[10px] text-[var(--md-sys-color-on-surface-variant)]">Galibiyet / Maç</div>
+                      <div className="text-xs font-bold text-[var(--md-sys-color-on-surface)]">
                         {p.matchesWon} / {p.matchesPlayed}
                       </div>
                     </div>
 
                     <div className="hidden md:block">
-                      <div className="text-[10px] text-slate-400">Doğru Cevap</div>
+                      <div className="text-[10px] text-[var(--md-sys-color-on-surface-variant)]">Doğru Cevap</div>
                       <div className="text-xs font-bold text-emerald-600 dark:text-emerald-400">
                         {p.correctAnswersCount}
                       </div>
                     </div>
 
                     <div className="min-w-[70px]">
-                      <div className="text-[10px] text-slate-400">Toplam Puan</div>
-                      <div className="text-base font-black text-blue-600 dark:text-blue-400 font-mono">
+                      <div className="text-[10px] text-[var(--md-sys-color-on-surface-variant)]">Toplam Puan</div>
+                      <div className="text-base font-black text-[var(--md-sys-color-primary)] font-mono">
                         {p.totalPoints}
                       </div>
                     </div>
@@ -204,24 +204,24 @@ export default function YouthLeagueLeaderboard() {
             })}
           </div>
         ) : (
-          <div className="p-12 text-center text-sm text-slate-500">
+          <div className="p-12 text-center text-sm text-[var(--md-sys-color-on-surface-variant)]">
             {searchQuery ? "Arama kriterine uygun yarışmacı bulunamadı." : "Bu kategoride henüz yarışmacı bulunmuyor."}
           </div>
         )}
 
         {/* Pagination controls */}
         {totalPages > 1 && (
-          <div className="p-4 border-t border-slate-100 dark:border-slate-800 flex items-center justify-between text-xs">
+          <div className="p-4 border-t border-[var(--md-sys-color-outline-variant)] flex items-center justify-between text-xs">
             <Button
               variant="outline"
               size="sm"
               disabled={page <= 1}
               onClick={() => setPage((p) => Math.max(1, p - 1))}
-              className="rounded-xl flex items-center gap-1"
+              className="rounded-full flex items-center gap-1"
             >
               <ChevronLeft className="w-4 h-4" /> Önceki
             </Button>
-            <span className="font-semibold text-slate-500">
+            <span className="font-semibold text-[var(--md-sys-color-on-surface-variant)]">
               Sayfa {page} / {totalPages}
             </span>
             <Button
@@ -229,7 +229,7 @@ export default function YouthLeagueLeaderboard() {
               size="sm"
               disabled={page >= totalPages}
               onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
-              className="rounded-xl flex items-center gap-1"
+              className="rounded-full flex items-center gap-1"
             >
               Sonraki <ChevronRight className="w-4 h-4" />
             </Button>

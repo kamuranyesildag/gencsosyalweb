@@ -1455,7 +1455,16 @@ teamsRouter.post("/:slug/join", teamMutationLimiter, requireAuth, async (req: Re
     }
 
     // Notify captain asynchronously
-    notify(userId, team.ownerId, outcome.joined ? "team_member_joined" : "team_join_request").catch(() => {});
+    notify(
+      userId,
+      team.ownerId,
+      outcome.joined ? "team_member_joined" : "team_join_request",
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      `"${team.name}" takımı (/teams/${team.slug})`
+    ).catch(() => {});
 
     res.json({
       success: true,
@@ -1692,7 +1701,16 @@ teamsRouter.post("/:slug/requests/:requestId", teamMutationLimiter, requireAuth,
     }
 
     if (outcome.approved && outcome.targetUserId) {
-      notify(userId, outcome.targetUserId, "team_request_approved").catch(() => {});
+      notify(
+        userId,
+        outcome.targetUserId,
+        "team_request_approved",
+        undefined,
+        undefined,
+        undefined,
+        undefined,
+        `"${team.name}" takımı (/teams/${team.slug})`
+      ).catch(() => {});
     }
 
     res.json({ success: true, data: { message: outcome.message } });
@@ -1863,7 +1881,16 @@ teamsRouter.post("/:slug/invitations", teamMutationLimiter, requireAuth, async (
       target.id
     );
 
-    notify(userId, target.id, "team_invitation").catch(() => {});
+    notify(
+      userId,
+      target.id,
+      "team_invitation",
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      `"${team.name}" takımı (/teams/${team.slug})`
+    ).catch(() => {});
 
     res.status(201).json({
       success: true,

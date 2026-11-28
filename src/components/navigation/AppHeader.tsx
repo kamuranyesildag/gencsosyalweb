@@ -8,7 +8,6 @@ import {
   Search,
   Bell,
   Mail,
-  Plus,
   Menu,
   X,
   Sun,
@@ -21,6 +20,7 @@ import { VerifiedBadge } from '../VerifiedBadge';
 import { UserMenu } from './UserMenu';
 import { Button } from '../ui/Button';
 import { motion, AnimatePresence } from 'motion/react';
+import { cn } from '../../lib/utils';
 
 interface AppHeaderProps {
   onMenuClick?: () => void;
@@ -43,6 +43,7 @@ export function AppHeader({ onMenuClick }: AppHeaderProps) {
   const [query, setQuery] = useState('');
   const [searchFocused, setSearchFocused] = useState(false);
   const [mobileSearchOpen, setMobileSearchOpen] = useState(false);
+  const [isScrolled, setIsScrolled] = useState(false);
   const searchInputRef = useRef<HTMLInputElement>(null);
   const mobileSearchInputRef = useRef<HTMLInputElement>(null);
   const searchContainerRef = useRef<HTMLDivElement>(null);
@@ -50,7 +51,13 @@ export function AppHeader({ onMenuClick }: AppHeaderProps) {
 
   const { results: searchResults, loading: searchLoading } = useLiveSearch(query, 'users');
 
-  // 1. Fetch unread counts on mount and poll
+  // M3 Top App Bar scroll elevation shift (surface -> surface-container)
+  useEffect(() => {
+    const onScroll = () => setIsScrolled(window.scrollY > 8);
+    window.addEventListener('scroll', onScroll, { passive: true });
+    return () => window.removeEventListener('scroll', onScroll);
+  }, []);
+
   useEffect(() => {
     if (isAuthenticated) {
       fetchUnread();
@@ -64,7 +71,6 @@ export function AppHeader({ onMenuClick }: AppHeaderProps) {
     }
   }, [isAuthenticated, fetchUnread]);
 
-  // 2. Mark as read based on active page & close mobile search on navigation
   useEffect(() => {
     setMobileSearchOpen(false);
     if (location.pathname === '/notifications') {
@@ -74,7 +80,6 @@ export function AppHeader({ onMenuClick }: AppHeaderProps) {
     }
   }, [location.pathname, markNotificationsRead, markMessagesRead]);
 
-  // 3. Global keyboard shortcut listener for search (/ or Cmd/Ctrl+K)
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
       const activeTag = document.activeElement?.tagName?.toLowerCase();
@@ -102,7 +107,6 @@ export function AppHeader({ onMenuClick }: AppHeaderProps) {
     return () => window.removeEventListener('keydown', handleKeyDown);
   }, [searchFocused, mobileSearchOpen]);
 
-  // 4. Click outside search container
   useEffect(() => {
     const handleClickOutside = (e: MouseEvent) => {
       if (searchContainerRef.current && !searchContainerRef.current.contains(e.target as Node)) {
@@ -130,20 +134,17 @@ export function AppHeader({ onMenuClick }: AppHeaderProps) {
     e.preventDefault();
     if (query.trim()) {
       navigate(`/explore?q=${encodeURIComponent(query.trim())}`);
-      setSearchFocused(false);
-      setMobileSearchOpen(false);
     } else {
       navigate('/explore');
-      setSearchFocused(false);
-      setMobileSearchOpen(false);
     }
+    setSearchFocused(false);
+    setMobileSearchOpen(false);
   };
 
   const isNotificationsActive = location.pathname === '/notifications';
-  const isMessagesActive = location.pathname === '/messages';
+  const isMessagesActive = location.pathname.startsWith('/messages');
   const isExploreActive = location.pathname.startsWith('/explore');
 
-  // Dynamic context label for active section
   const getContextLabel = () => {
     const p = location.pathname;
     if (p.startsWith('/explore')) return 'Keşfet';
@@ -151,6 +152,8 @@ export function AppHeader({ onMenuClick }: AppHeaderProps) {
     if (p.startsWith('/communities')) return 'Topluluklar';
     if (p.startsWith('/teams')) return 'Takımlar';
     if (p.startsWith('/teknofest')) return 'Teknofest';
+    if (p.startsWith('/quiz')) return 'Genç Quiz';
+    if (p.startsWith('/youth-league')) return 'Gençlik Ligi';
     if (p.startsWith('/notifications')) return 'Bildirimler';
     if (p.startsWith('/messages')) return 'Mesajlar';
     if (p.startsWith('/bookmarks')) return 'Kaydedilenler';
@@ -170,15 +173,15 @@ export function AppHeader({ onMenuClick }: AppHeaderProps) {
           animate={{ opacity: 1, y: 0 }}
           exit={{ opacity: 0, y: 6 }}
           transition={{ duration: 0.15 }}
-          className="absolute top-full left-0 right-0 mt-2 bg-white/98 dark:bg-[#0B1329]/98 backdrop-blur-2xl rounded-2xl shadow-2xl border border-slate-200/90 dark:border-white/[0.10] overflow-hidden z-50"
+          className="absolute top-full left-0 right-0 mt-2 bg-[var(--md-sys-color-surface-container-high)] rounded-[24px] shadow-[var(--md-elevation-3)] overflow-hidden z-50"
         >
           {searchLoading ? (
-            <div className="p-4 text-center text-xs text-slate-400 font-medium">
+            <div className="p-4 text-center text-xs text-[var(--md-sys-color-on-surface-variant)] font-medium">
               Aranıyor...
             </div>
           ) : searchResults.length > 0 ? (
             <div className="py-2 max-h-72 overflow-y-auto">
-              <div className="px-3.5 py-1 text-[11px] font-semibold text-slate-400 dark:text-slate-500 uppercase tracking-wider">
+              <div className="px-4 py-1.5 text-[11px] font-semibold text-[var(--md-sys-color-on-surface-variant)] uppercase tracking-wider">
                 Kişiler
               </div>
               {searchResults.map((u: any) => (
@@ -191,23 +194,19 @@ export function AppHeader({ onMenuClick }: AppHeaderProps) {
                     setSearchFocused(false);
                     setMobileSearchOpen(false);
                   }}
-                  className="flex items-center gap-3 w-full px-4 py-2 hover:bg-slate-50 dark:hover:bg-white/[0.04] text-left transition-colors cursor-pointer"
+                  className="flex items-center gap-3 w-full px-4 py-2.5 hover:bg-[var(--md-sys-color-on-surface)]/8 text-left transition-colors cursor-pointer"
                 >
-                  <Avatar
-                    url={u.avatarUrl}
-                    name={u.displayName || u.username}
-                    size="sm"
-                  />
+                  <Avatar url={u.avatarUrl} name={u.displayName || u.username} size="sm" />
                   <div className="flex-1 min-w-0">
                     <div className="flex items-center gap-1">
-                      <span className="text-sm font-semibold text-slate-900 dark:text-slate-100 truncate">
+                      <span className="text-sm font-semibold text-[var(--md-sys-color-on-surface)] truncate">
                         {u.displayName || u.username}
                       </span>
                       {u.isVerified && (
-                        <VerifiedBadge iconClassName="w-3.5 h-3.5 text-blue-500" />
+                        <VerifiedBadge iconClassName="w-3.5 h-3.5 text-[var(--md-sys-color-primary)]" />
                       )}
                     </div>
-                    <div className="text-xs text-slate-500 dark:text-slate-400 truncate">
+                    <div className="text-xs text-[var(--md-sys-color-on-surface-variant)] truncate">
                       @{u.username}
                     </div>
                   </div>
@@ -221,14 +220,14 @@ export function AppHeader({ onMenuClick }: AppHeaderProps) {
                   setSearchFocused(false);
                   setMobileSearchOpen(false);
                 }}
-                className="flex items-center justify-between w-full px-4 py-2.5 mt-1 border-t border-slate-100 dark:border-white/[0.06] text-xs font-semibold text-blue-600 dark:text-blue-400 hover:bg-blue-50/50 dark:hover:bg-blue-950/20 transition-colors cursor-pointer"
+                className="flex items-center justify-between w-full px-4 py-3 mt-1 border-t border-[var(--md-sys-color-outline-variant)]/40 text-xs font-semibold text-[var(--md-sys-color-primary)] hover:bg-[var(--md-sys-color-primary)]/8 transition-colors cursor-pointer"
               >
                 <span>&quot;{query}&quot; için tüm sonuçları gör</span>
                 <ArrowRight className="w-3.5 h-3.5" />
               </button>
             </div>
           ) : (
-            <div className="p-4 text-center text-xs text-slate-500 dark:text-slate-400">
+            <div className="p-4 text-center text-xs text-[var(--md-sys-color-on-surface-variant)]">
               Sonuç bulunamadı
             </div>
           )}
@@ -240,16 +239,15 @@ export function AppHeader({ onMenuClick }: AppHeaderProps) {
   return (
     <header
       role="banner"
-      className="sticky top-0 left-0 right-0 z-40 h-[60px] bg-white/88 dark:bg-[#080E1A]/88 backdrop-blur-xl border-b border-slate-200/80 dark:border-white/[0.08] flex items-center justify-center transition-colors"
+      className={cn(
+        'sticky top-0 left-0 right-0 z-40 h-[64px] flex items-center justify-center transition-colors duration-200',
+        isScrolled
+          ? 'bg-[var(--md-sys-color-surface-container)]/95 backdrop-blur-xl shadow-[var(--md-elevation-1)]'
+          : 'bg-[var(--md-sys-color-surface)]/95 backdrop-blur-xl'
+      )}
     >
-      {/* Subtle Top Ambient Accent Line */}
-      <div
-        aria-hidden="true"
-        className="pointer-events-none absolute inset-x-0 top-0 h-[1.5px] bg-gradient-to-r from-transparent via-blue-500/45 to-transparent"
-      />
-
-      <div className="w-full max-w-7xl px-3 sm:px-4 md:px-6 flex items-center justify-between h-full relative">
-        {/* ===================== MOBILE HEADER ===================== */}
+      <div className="w-full max-w-[1360px] px-3 sm:px-4 md:px-6 flex items-center justify-between h-full relative">
+        {/* ===================== MOBILE M3 TOP APP BAR ===================== */}
         <div
           ref={mobileSearchContainerRef}
           className="md:hidden flex items-center justify-between w-full h-full relative"
@@ -267,15 +265,15 @@ export function AppHeader({ onMenuClick }: AppHeaderProps) {
                 role="search"
               >
                 <div className="relative flex-1">
-                  <Search className="w-4 h-4 text-blue-600 dark:text-blue-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+                  <Search className="w-4 h-4 text-[var(--md-sys-color-primary)] absolute left-4 top-1/2 -translate-y-1/2 pointer-events-none" />
                   <input
                     ref={mobileSearchInputRef}
                     type="search"
                     value={query}
                     onChange={(e) => setQuery(e.target.value)}
-                    placeholder="Genç Sosyal'de kişi veya konu ara..."
+                    placeholder="Genç Sosyal'de ara..."
                     aria-label="Genç Sosyal içinde ara"
-                    className="w-full h-10 pl-9 pr-9 rounded-full bg-slate-100/90 dark:bg-white/[0.07] border border-blue-500/50 dark:border-blue-400/40 text-sm text-slate-900 dark:text-slate-100 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-blue-500/20"
+                    className="w-full h-11 pl-10 pr-10 rounded-full bg-[var(--md-sys-color-surface-container-high)] text-sm text-[var(--md-sys-color-on-surface)] placeholder:text-[var(--md-sys-color-on-surface-variant)] focus:outline-none focus:ring-2 focus:ring-[var(--md-sys-color-primary)]"
                   />
                   {query && (
                     <button
@@ -285,16 +283,16 @@ export function AppHeader({ onMenuClick }: AppHeaderProps) {
                         mobileSearchInputRef.current?.focus();
                       }}
                       aria-label="Aramayı temizle"
-                      className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 p-1"
+                      className="absolute right-2.5 top-1/2 -translate-y-1/2 text-[var(--md-sys-color-on-surface-variant)] p-1.5 rounded-full hover:bg-[var(--md-sys-color-on-surface)]/10"
                     >
-                      <X className="w-3.5 h-3.5" />
+                      <X className="w-4 h-4" />
                     </button>
                   )}
                 </div>
                 <button
                   type="button"
                   onClick={() => setMobileSearchOpen(false)}
-                  className="px-2.5 py-1.5 text-xs font-semibold text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white shrink-0 cursor-pointer"
+                  className="px-3 py-2 text-xs font-semibold text-[var(--md-sys-color-primary)] rounded-full hover:bg-[var(--md-sys-color-primary)]/10 shrink-0 cursor-pointer"
                 >
                   Vazgeç
                 </button>
@@ -309,13 +307,13 @@ export function AppHeader({ onMenuClick }: AppHeaderProps) {
                 transition={{ duration: 0.14 }}
                 className="flex items-center justify-between w-full h-full"
               >
-                {/* Left Actions: Menu Trigger + Quick Search */}
-                <div className="flex items-center gap-1 shrink-0 z-10">
+                {/* Left Actions */}
+                <div className="flex items-center gap-0.5 shrink-0 z-10">
                   <button
                     type="button"
                     onClick={onMenuClick}
                     aria-label="Gezinme menüsünü aç"
-                    className="flex items-center justify-center w-9 h-9 -ml-1 text-slate-700 dark:text-slate-200 hover:bg-slate-100/80 dark:hover:bg-white/[0.06] rounded-xl transition-colors active:scale-95 cursor-pointer"
+                    className="flex items-center justify-center w-10 h-10 -ml-1 text-[var(--md-sys-color-on-surface)] hover:bg-[var(--md-sys-color-on-surface)]/8 rounded-full transition-colors active:scale-95 cursor-pointer"
                   >
                     <Menu className="w-5 h-5 stroke-[2]" />
                   </button>
@@ -324,31 +322,30 @@ export function AppHeader({ onMenuClick }: AppHeaderProps) {
                     type="button"
                     onClick={() => setMobileSearchOpen(true)}
                     aria-label="Arama aç"
-                    className={`flex items-center justify-center w-9 h-9 rounded-xl transition-colors active:scale-95 cursor-pointer ${
+                    className={cn(
+                      'flex items-center justify-center w-10 h-10 rounded-full transition-colors active:scale-95 cursor-pointer',
                       isExploreActive
-                        ? 'bg-blue-50 dark:bg-blue-950/40 text-blue-600 dark:text-blue-400'
-                        : 'text-slate-600 dark:text-slate-300 hover:bg-slate-100/80 dark:hover:bg-white/[0.06]'
-                    }`}
+                        ? 'bg-[var(--md-sys-color-secondary-container)] text-[var(--md-sys-color-on-secondary-container)]'
+                        : 'text-[var(--md-sys-color-on-surface-variant)] hover:bg-[var(--md-sys-color-on-surface)]/8'
+                    )}
                   >
-                    <Search className="w-4.5 h-4.5 stroke-[2]" />
+                    <Search className="w-5 h-5 stroke-[1.9]" />
                   </button>
                 </div>
 
-                {/* Center Brand Wordmark (No GS Box, "Sosyal" in Blue) */}
+                {/* Center Brand Wordmark (Preserved: Genç Sosyal, blue Sosyal) */}
                 <div className="absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 flex flex-col items-center justify-center pointer-events-auto">
                   <Link
                     to="/"
                     aria-label="Genç Sosyal Ana Sayfa"
-                    className="group flex flex-col items-center justify-center select-none px-2 py-1 rounded-xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600"
+                    className="group flex flex-col items-center justify-center select-none px-2 py-1 rounded-full"
                   >
-                    <span className="text-[19px] font-black tracking-[-0.03em] leading-none text-slate-900 dark:text-white flex items-center gap-1">
+                    <span className="text-[19px] font-black tracking-[-0.03em] leading-none text-[var(--md-sys-color-on-surface)] flex items-center gap-1">
                       <span>Genç</span>
-                      <span className="text-blue-600 dark:text-blue-400 group-hover:text-blue-500 transition-colors">
-                        Sosyal
-                      </span>
+                      <span className="text-[var(--md-sys-color-primary)]">Sosyal</span>
                     </span>
                     {contextLabel && (
-                      <span className="text-[10px] font-semibold tracking-wide text-slate-400 dark:text-slate-500 leading-none mt-1">
+                      <span className="text-[10px] font-semibold tracking-wide text-[var(--md-sys-color-on-surface-variant)] leading-none mt-1">
                         {contextLabel}
                       </span>
                     )}
@@ -356,51 +353,25 @@ export function AppHeader({ onMenuClick }: AppHeaderProps) {
                 </div>
 
                 {/* Right Mobile Actions */}
-                <div className="flex items-center gap-1 shrink-0 z-10">
+                <div className="flex items-center gap-0.5 shrink-0 z-10">
                   {isAuthenticated ? (
                     <>
                       <button
                         type="button"
                         onClick={() => navigate('/messages')}
                         aria-label="Mesajlar"
-                        className={`relative flex items-center justify-center w-9 h-9 rounded-xl transition-colors active:scale-95 cursor-pointer ${
+                        className={cn(
+                          'relative flex items-center justify-center w-10 h-10 rounded-full transition-colors active:scale-95 cursor-pointer',
                           isMessagesActive
-                            ? 'bg-blue-50 dark:bg-blue-950/40 text-blue-600 dark:text-blue-400'
-                            : 'text-slate-700 dark:text-slate-200 hover:bg-slate-100/80 dark:hover:bg-white/[0.06]'
-                        }`}
+                            ? 'bg-[var(--md-sys-color-secondary-container)] text-[var(--md-sys-color-on-secondary-container)]'
+                            : 'text-[var(--md-sys-color-on-surface-variant)] hover:bg-[var(--md-sys-color-on-surface)]/8'
+                        )}
                       >
-                        <svg
-                          className="w-5 h-5"
-                          viewBox="0 0 24 24"
-                          fill="none"
-                          stroke="currentColor"
-                          strokeWidth="1.9"
-                          strokeLinecap="round"
-                          strokeLinejoin="round"
-                        >
-                          <path d="M22 2L11 13" />
-                          <path d="M22 2L15 22L11 13L2 9L22 2Z" />
-                        </svg>
+                        <Mail className="w-5 h-5 stroke-[1.9]" />
                         {unreadMessages > 0 && (
-                          <span className="absolute top-0.5 right-0.5 min-w-[16px] h-4 px-1 rounded-full bg-blue-600 text-[9.5px] font-extrabold text-white flex items-center justify-center ring-2 ring-white dark:ring-[#080E1A]">
+                          <span className="absolute top-1 right-1 min-w-[16px] h-4 px-1 rounded-full bg-[var(--md-sys-color-error)] text-[9.5px] font-bold text-[var(--md-sys-color-on-error)] flex items-center justify-center">
                             {unreadMessages > 9 ? '9+' : unreadMessages}
                           </span>
-                        )}
-                      </button>
-
-                      <button
-                        type="button"
-                        onClick={() => navigate('/notifications')}
-                        aria-label="Bildirimler"
-                        className={`relative flex items-center justify-center w-9 h-9 rounded-xl transition-colors active:scale-95 cursor-pointer ${
-                          isNotificationsActive
-                            ? 'bg-blue-50 dark:bg-blue-950/40 text-blue-600 dark:text-blue-400'
-                            : 'text-slate-700 dark:text-slate-200 hover:bg-slate-100/80 dark:hover:bg-white/[0.06]'
-                        }`}
-                      >
-                        <Bell className="w-5 h-5 stroke-[1.9]" />
-                        {unreadNotifications > 0 && (
-                          <span className="absolute top-1.5 right-2 w-2.5 h-2.5 rounded-full bg-rose-500 ring-2 ring-white dark:ring-[#080E1A]" />
                         )}
                       </button>
 
@@ -413,7 +384,7 @@ export function AppHeader({ onMenuClick }: AppHeaderProps) {
                       variant="primary"
                       size="sm"
                       onClick={() => navigate('/login')}
-                      className="ml-1 px-3.5 py-1.5 text-xs font-bold rounded-xl bg-blue-600 hover:bg-blue-700 text-white"
+                      className="px-4 text-xs"
                     >
                       Giriş Yap
                     </Button>
@@ -424,14 +395,14 @@ export function AppHeader({ onMenuClick }: AppHeaderProps) {
           </AnimatePresence>
         </div>
 
-        {/* ===================== DESKTOP HEADER ===================== */}
+        {/* ===================== DESKTOP M3 TOP APP BAR ===================== */}
         <div className="hidden md:grid md:grid-cols-3 items-center w-full h-full gap-4">
-          {/* 1. Left Zone: Global Search + Active Section Tag */}
-          <div className="flex items-center gap-3 min-w-0 justify-self-start w-full max-w-xs lg:max-w-sm">
+          {/* 1. Left Zone: M3 Pill Search Bar */}
+          <div className="flex items-center gap-3 min-w-0 justify-self-start w-full max-w-xs lg:max-w-[360px]">
             <div ref={searchContainerRef} className="w-full relative">
               <form onSubmit={handleSearchSubmit} className="w-full relative group" role="search">
-                <div className="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-slate-400 group-focus-within:text-blue-600 dark:group-focus-within:text-blue-400 transition-colors">
-                  <Search className="h-4 w-4 stroke-[1.9]" />
+                <div className="absolute inset-y-0 left-0 pl-4 flex items-center pointer-events-none text-[var(--md-sys-color-on-surface-variant)] group-focus-within:text-[var(--md-sys-color-primary)] transition-colors">
+                  <Search className="h-4 w-4 stroke-[2]" />
                 </div>
                 <input
                   ref={searchInputRef}
@@ -441,7 +412,7 @@ export function AppHeader({ onMenuClick }: AppHeaderProps) {
                   onFocus={() => setSearchFocused(true)}
                   placeholder="Kişi, proje veya konu ara..."
                   aria-label="Arama Yap"
-                  className="w-full pl-9 pr-12 py-1.5 h-9.5 bg-slate-100/75 dark:bg-white/[0.05] hover:bg-slate-100 dark:hover:bg-white/[0.08] border border-slate-200/80 dark:border-white/[0.08] focus:bg-white dark:focus:bg-[#0B1329] focus:border-blue-600 dark:focus:border-blue-500 focus:ring-2 focus:ring-blue-500/15 rounded-full text-[13px] font-normal text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-500 focus:outline-none transition-all"
+                  className="w-full pl-11 pr-12 h-11 bg-[var(--md-sys-color-surface-container-high)] hover:bg-[var(--md-sys-color-surface-container-highest)]/85 focus:bg-[var(--md-sys-color-surface-container-lowest)] dark:focus:bg-[var(--md-sys-color-surface-container-highest)] focus:ring-2 focus:ring-[var(--md-sys-color-primary)] rounded-full text-[13.5px] font-normal text-[var(--md-sys-color-on-surface)] placeholder:text-[var(--md-sys-color-on-surface-variant)] focus:outline-none transition-all"
                 />
 
                 {query ? (
@@ -452,13 +423,13 @@ export function AppHeader({ onMenuClick }: AppHeaderProps) {
                       searchInputRef.current?.focus();
                     }}
                     aria-label="Aramayı temizle"
-                    className="absolute inset-y-0 right-0 pr-3 flex items-center text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 transition-all active:scale-[0.95] cursor-pointer"
+                    className="absolute inset-y-0 right-1.5 flex items-center justify-center w-8 h-8 my-auto rounded-full text-[var(--md-sys-color-on-surface-variant)] hover:bg-[var(--md-sys-color-on-surface)]/10 transition-all cursor-pointer"
                   >
                     <X className="w-3.5 h-3.5" />
                   </button>
                 ) : (
-                  <div className="absolute inset-y-0 right-0 pr-3 flex items-center pointer-events-none">
-                    <kbd className="px-1.5 py-0.5 rounded text-[10px] font-mono text-slate-400 dark:text-slate-500 bg-slate-200/60 dark:bg-white/[0.08] border border-slate-300/40 dark:border-white/[0.08]">
+                  <div className="absolute inset-y-0 right-3.5 flex items-center pointer-events-none">
+                    <kbd className="px-2 py-0.5 rounded-full text-[10px] font-mono font-semibold text-[var(--md-sys-color-on-surface-variant)] bg-[var(--md-sys-color-surface-container-lowest)]/80 dark:bg-white/[0.08]">
                       ⌘K
                     </kbd>
                   </div>
@@ -469,144 +440,112 @@ export function AppHeader({ onMenuClick }: AppHeaderProps) {
             </div>
           </div>
 
-          {/* 2. Center Zone: Iconic Centered "Genç Sosyal" Wordmark (No GS Box) */}
+          {/* 2. Center Zone: Centered "Genç Sosyal" Wordmark */}
           <div className="flex items-center justify-center justify-self-center">
             <Link
               to="/"
               aria-label="Genç Sosyal Ana Sayfa"
-              className="group relative flex flex-col items-center justify-center select-none px-4 py-1.5 rounded-2xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600 transition-transform active:scale-[0.98]"
+              className="group relative flex flex-col items-center justify-center select-none px-4 py-1.5 rounded-full transition-transform active:scale-[0.98]"
             >
               <div className="flex items-center gap-1.5">
-                <span className="text-[22px] lg:text-[23px] font-black tracking-[-0.035em] text-slate-900 dark:text-white leading-none transition-colors">
+                <span className="text-[22px] lg:text-[23px] font-black tracking-[-0.035em] text-[var(--md-sys-color-on-surface)] leading-none">
                   Genç
                 </span>
-                <span className="text-[22px] lg:text-[23px] font-black tracking-[-0.035em] text-blue-600 dark:text-blue-400 group-hover:text-blue-500 dark:group-hover:text-blue-300 leading-none transition-colors">
+                <span className="text-[22px] lg:text-[23px] font-black tracking-[-0.035em] text-[var(--md-sys-color-primary)] leading-none">
                   Sosyal
                 </span>
               </div>
-
-              <div className="flex items-center gap-1.5 mt-1">
-                <span className="h-[2px] w-4 rounded-full bg-blue-600/70 dark:bg-blue-400/70 group-hover:w-7 transition-all duration-300" />
-                {contextLabel ? (
-                  <span className="text-[10px] font-bold uppercase tracking-[0.14em] text-blue-600 dark:text-blue-400 leading-none">
-                    {contextLabel}
-                  </span>
-                ) : (
-                  <span className="text-[10px] font-semibold uppercase tracking-[0.12em] text-slate-400 dark:text-slate-500 leading-none">
-                    Üretici Ağı
-                  </span>
-                )}
-                <span className="h-[2px] w-4 rounded-full bg-blue-600/70 dark:bg-blue-400/70 group-hover:w-7 transition-all duration-300" />
-              </div>
+              {contextLabel && (
+                <span className="text-[10px] font-semibold uppercase tracking-[0.14em] text-[var(--md-sys-color-on-surface-variant)] leading-none mt-1">
+                  {contextLabel}
+                </span>
+              )}
             </Link>
           </div>
 
-          {/* 3. Right Zone: Modern Quick Action Bar */}
-          <div className="flex items-center justify-end gap-1.5 lg:gap-2 justify-self-end shrink-0">
-            {/* Explore quick shortcut on desktop */}
+          {/* 3. Right Zone: M3 Action Icons */}
+          <div className="flex items-center justify-end gap-1 justify-self-end shrink-0">
             <button
               type="button"
               onClick={() => navigate('/explore')}
               aria-label="Keşfet"
               title="Keşfet"
-              className={`flex items-center justify-center w-9 h-9 rounded-full transition-colors active:scale-95 cursor-pointer ${
+              className={cn(
+                'flex items-center justify-center w-10 h-10 rounded-full transition-colors active:scale-95 cursor-pointer',
                 isExploreActive
-                  ? 'bg-blue-50 dark:bg-blue-950/40 text-blue-600 dark:text-blue-400'
-                  : 'text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white hover:bg-slate-100/80 dark:hover:bg-white/[0.06]'
-              }`}
+                  ? 'bg-[var(--md-sys-color-secondary-container)] text-[var(--md-sys-color-on-secondary-container)]'
+                  : 'text-[var(--md-sys-color-on-surface-variant)] hover:text-[var(--md-sys-color-on-surface)] hover:bg-[var(--md-sys-color-on-surface)]/8'
+              )}
             >
-              <Compass className={`w-4.5 h-4.5 ${isExploreActive ? 'stroke-[2.2]' : 'stroke-[1.8]'}`} />
+              <Compass className={cn('w-5 h-5', isExploreActive ? 'stroke-[2.2]' : 'stroke-[1.8]')} />
             </button>
 
-            {/* Quick Theme Switcher */}
             <button
               type="button"
               onClick={toggleTheme}
               aria-label={actualTheme === 'dark' ? 'Açık temaya geç' : 'Koyu temaya geç'}
               title={actualTheme === 'dark' ? 'Açık Tema' : 'Koyu Tema'}
-              className="flex items-center justify-center w-9 h-9 rounded-full text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white hover:bg-slate-100/80 dark:hover:bg-white/[0.06] transition-colors active:scale-95 cursor-pointer"
+              className="flex items-center justify-center w-10 h-10 rounded-full text-[var(--md-sys-color-on-surface-variant)] hover:text-[var(--md-sys-color-on-surface)] hover:bg-[var(--md-sys-color-on-surface)]/8 transition-colors active:scale-95 cursor-pointer"
             >
               {actualTheme === 'dark' ? (
-                <Sun className="w-4.5 h-4.5 stroke-[1.8] text-amber-400 transition-transform hover:rotate-45" />
+                <Sun className="w-5 h-5 stroke-[1.8] text-amber-300" />
               ) : (
-                <Moon className="w-4.5 h-4.5 stroke-[1.8] text-slate-600 transition-transform hover:-rotate-12" />
+                <Moon className="w-5 h-5 stroke-[1.8]" />
               )}
             </button>
 
             {isAuthenticated ? (
               <>
-                {/* Quick Post Creator Button */}
-                <button
-                  type="button"
-                  onClick={() => navigate('/create')}
-                  aria-label="Yeni Gönderi Oluştur"
-                  className="flex items-center gap-1.5 px-3.5 py-1.5 rounded-full bg-blue-600 hover:bg-blue-700 text-white font-semibold text-xs transition-all active:scale-95 cursor-pointer shadow-xs"
-                >
-                  <Plus className="w-4 h-4 stroke-[2.3]" />
-                  <span className="hidden xl:inline">Paylaş</span>
-                </button>
-
-                {/* Direct Messages Icon with Badge */}
                 <button
                   type="button"
                   onClick={() => navigate('/messages')}
                   aria-label="Mesajlar"
                   title="Mesajlar"
-                  className={`relative flex items-center justify-center w-9 h-9 rounded-full transition-colors active:scale-95 cursor-pointer ${
+                  className={cn(
+                    'relative flex items-center justify-center w-10 h-10 rounded-full transition-colors active:scale-95 cursor-pointer',
                     isMessagesActive
-                      ? 'bg-blue-50 dark:bg-blue-950/40 text-blue-600 dark:text-blue-400'
-                      : 'text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white hover:bg-slate-100/80 dark:hover:bg-white/[0.06]'
-                  }`}
+                      ? 'bg-[var(--md-sys-color-secondary-container)] text-[var(--md-sys-color-on-secondary-container)]'
+                      : 'text-[var(--md-sys-color-on-surface-variant)] hover:text-[var(--md-sys-color-on-surface)] hover:bg-[var(--md-sys-color-on-surface)]/8'
+                  )}
                 >
-                  <Mail className={`w-4.5 h-4.5 ${isMessagesActive ? 'stroke-[2.2]' : 'stroke-[1.8]'}`} />
+                  <Mail className={cn('w-5 h-5', isMessagesActive ? 'stroke-[2.2]' : 'stroke-[1.8]')} />
                   {unreadMessages > 0 && (
-                    <span className="absolute -top-0.5 -right-0.5 min-w-[18px] h-[18px] px-1 rounded-full bg-blue-600 text-[10px] font-bold text-white flex items-center justify-center ring-2 ring-white dark:ring-[#080E1A] shadow-xs">
+                    <span className="absolute top-1 right-1 min-w-[17px] h-[17px] px-1 rounded-full bg-[var(--md-sys-color-primary)] text-[10px] font-bold text-[var(--md-sys-color-on-primary)] flex items-center justify-center">
                       {unreadMessages > 9 ? '9+' : unreadMessages}
                     </span>
                   )}
                 </button>
 
-                {/* Notifications Icon with Badge */}
                 <button
                   type="button"
                   onClick={() => navigate('/notifications')}
                   aria-label="Bildirimler"
                   title="Bildirimler"
-                  className={`relative flex items-center justify-center w-9 h-9 rounded-full transition-colors active:scale-95 cursor-pointer ${
+                  className={cn(
+                    'relative flex items-center justify-center w-10 h-10 rounded-full transition-colors active:scale-95 cursor-pointer',
                     isNotificationsActive
-                      ? 'bg-blue-50 dark:bg-blue-950/40 text-blue-600 dark:text-blue-400'
-                      : 'text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white hover:bg-slate-100/80 dark:hover:bg-white/[0.06]'
-                  }`}
+                      ? 'bg-[var(--md-sys-color-secondary-container)] text-[var(--md-sys-color-on-secondary-container)]'
+                      : 'text-[var(--md-sys-color-on-surface-variant)] hover:text-[var(--md-sys-color-on-surface)] hover:bg-[var(--md-sys-color-on-surface)]/8'
+                  )}
                 >
-                  <Bell className={`w-4.5 h-4.5 ${isNotificationsActive ? 'stroke-[2.2]' : 'stroke-[1.8]'}`} />
+                  <Bell className={cn('w-5 h-5', isNotificationsActive ? 'stroke-[2.2]' : 'stroke-[1.8]')} />
                   {unreadNotifications > 0 && (
-                    <span className="absolute -top-0.5 -right-0.5 min-w-[18px] h-[18px] px-1 rounded-full bg-rose-600 text-[10px] font-bold text-white flex items-center justify-center ring-2 ring-white dark:ring-[#080E1A] shadow-xs">
+                    <span className="absolute top-1 right-1 min-w-[17px] h-[17px] px-1 rounded-full bg-[var(--md-sys-color-error)] text-[10px] font-bold text-[var(--md-sys-color-on-error)] flex items-center justify-center">
                       {unreadNotifications > 9 ? '9+' : unreadNotifications}
                     </span>
                   )}
                 </button>
 
-                {/* User Menu Avatar Dropdown */}
-                <div className="ml-1 pl-2 border-l border-slate-200/80 dark:border-white/[0.08]">
+                <div className="ml-1.5">
                   <UserMenu />
                 </div>
               </>
             ) : (
-              <div className="flex items-center gap-2">
-                <Button
-                  variant="ghost"
-                  size="sm"
-                  onClick={() => navigate('/login')}
-                  className="rounded-xl font-semibold text-xs"
-                >
+              <div className="flex items-center gap-2 ml-1">
+                <Button variant="ghost" size="sm" onClick={() => navigate('/login')}>
                   Giriş Yap
                 </Button>
-                <Button
-                  variant="primary"
-                  size="sm"
-                  onClick={() => navigate('/register')}
-                  className="rounded-xl font-semibold text-xs shadow-xs"
-                >
+                <Button variant="primary" size="sm" onClick={() => navigate('/register')}>
                   Kayıt Ol
                 </Button>
               </div>

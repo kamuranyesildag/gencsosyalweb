@@ -706,7 +706,7 @@ export function Teknofest() {
   return (
     <div className="w-full max-w-6xl mx-auto px-3 sm:px-6 py-4 sm:py-6 space-y-7 pb-24">
       {/* 1. EDITORIAL HERO BANNER */}
-      <section className="relative overflow-hidden rounded-3xl border border-slate-200/80 dark:border-white/10 bg-[#081020] min-h-[300px] sm:min-h-[360px] flex flex-col justify-between shadow-lg">
+      <section className="relative overflow-hidden rounded-[28px] border border-[var(--md-sys-color-outline-variant)] bg-[#081020] min-h-[300px] sm:min-h-[360px] flex flex-col justify-between shadow-lg">
         {/* Background Photography */}
         <img
           src={heroCover}
@@ -731,13 +731,13 @@ export function Teknofest() {
           </span>
 
           {allEvents.length > 1 && (
-            <div className="flex items-center gap-1.5 bg-white/10 backdrop-blur-md p-1 rounded-xl border border-white/15">
+            <div className="flex items-center gap-1.5 bg-white/10 backdrop-blur-md p-1 rounded-full border border-white/15">
               {allEvents.map((item) => (
                 <button
                   key={item.slug}
                   type="button"
                   onClick={() => navigate(`/teknofest/${item.slug}`)}
-                  className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors cursor-pointer ${
+                  className={`px-3.5 py-1.5 rounded-full text-xs font-semibold transition-colors cursor-pointer ${
                     item.slug === ev.slug
                       ? "bg-white text-slate-950"
                       : "text-slate-200 hover:text-white hover:bg-white/10"
@@ -793,7 +793,7 @@ export function Teknofest() {
             <button
               type="button"
               onClick={() => openSubmitModal("MEMORY")}
-              className="min-h-[44px] inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-white hover:bg-slate-100 text-slate-950 text-sm font-semibold transition-colors shadow-sm cursor-pointer"
+              className="min-h-[44px] inline-flex items-center gap-2 px-5 py-2.5 rounded-full bg-white hover:bg-slate-100 text-slate-950 text-sm font-semibold transition-colors shadow-sm cursor-pointer"
             >
               <PenLine className="w-4 h-4" />
               Anı Paylaş
@@ -801,7 +801,7 @@ export function Teknofest() {
             <button
               type="button"
               onClick={() => openSubmitModal("PHOTO")}
-              className="min-h-[44px] inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-white/12 hover:bg-white/20 text-white border border-white/20 backdrop-blur-md text-sm font-semibold transition-colors cursor-pointer"
+              className="min-h-[44px] inline-flex items-center gap-2 px-5 py-2.5 rounded-full bg-white/12 hover:bg-white/20 text-white border border-white/20 backdrop-blur-md text-sm font-semibold transition-colors cursor-pointer"
             >
               <Camera className="w-4 h-4" />
               Fotoğraf / Video Yükle
@@ -813,7 +813,7 @@ export function Teknofest() {
       {/* 2. NAVIGATION TABS */}
       <nav
         aria-label="TEKNOFEST Köşesi Bölümleri"
-        className="flex items-center gap-1 border-b border-slate-200 dark:border-slate-800/90 overflow-x-auto no-scrollbar"
+        className="flex items-center gap-1 border-b border-[var(--md-sys-color-outline-variant)] overflow-x-auto no-scrollbar"
       >
         {navTabs.map((tab) => {
           const Icon = tab.icon;
@@ -825,8 +825,8 @@ export function Teknofest() {
               onClick={() => setActiveSection(tab.id)}
               className={`relative min-h-[44px] px-4 py-3 text-sm font-semibold whitespace-nowrap inline-flex items-center gap-2 transition-colors cursor-pointer ${
                 isActive
-                  ? "text-blue-600 dark:text-sky-400"
-                  : "text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-100"
+                  ? "text-[var(--md-sys-color-primary)]"
+                  : "text-[var(--md-sys-color-on-surface-variant)] hover:text-[var(--md-sys-color-on-surface)]"
               }`}
             >
               <Icon className="w-4 h-4" />
@@ -834,7 +834,7 @@ export function Teknofest() {
               {isActive && (
                 <motion.span
                   layoutId="teknofest-active-tab"
-                  className="absolute bottom-0 left-2 right-2 h-0.5 bg-blue-600 dark:bg-sky-400 rounded-full"
+                  className="absolute bottom-0 left-3 right-3 h-[3px] bg-[var(--md-sys-color-primary)] rounded-t-full"
                   transition={{ type: "spring", stiffness: 450, damping: 35 }}
                 />
               )}
@@ -849,10 +849,10 @@ export function Teknofest() {
           {/* Section Header + Search / Filter */}
           <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
             <div className="space-y-1">
-              <h2 className="text-xl sm:text-2xl font-bold tracking-tight text-slate-900 dark:text-white">
+              <h2 className="text-xl sm:text-2xl font-bold tracking-tight text-[var(--md-sys-color-on-surface)]">
                 Gençlerin Anıları
               </h2>
-              <p className="text-sm text-slate-500 dark:text-slate-400">
+              <p className="text-sm text-[var(--md-sys-color-on-surface-variant)]">
                 Yarışmacıların, gönüllülerin ve ziyaretçilerin TEKNOFEST hikâyeleri.
               </p>
             </div>
@@ -860,27 +860,27 @@ export function Teknofest() {
             <div className="flex flex-wrap items-center gap-2.5">
               {memoriesList.length > 0 && (
                 <div className="relative flex-1 sm:flex-initial">
-                  <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+                  <Search className="w-4 h-4 text-[var(--md-sys-color-on-surface-variant)] absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
                   <input
                     type="search"
                     value={memorySearch}
                     onChange={(e) => setMemorySearch(e.target.value)}
                     placeholder="Anılarda ara..."
                     aria-label="Anılarda ara"
-                    className="w-full sm:w-56 min-h-[40px] pl-9 pr-3 py-2 rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#111B2E] text-sm text-slate-900 dark:text-slate-100 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-blue-500/30 focus:border-blue-500"
+                    className="w-full sm:w-56 min-h-[40px] pl-10 pr-4 py-2 rounded-full border border-transparent bg-[var(--md-sys-color-surface-container-high)] focus:bg-[var(--md-sys-color-surface-container-highest)] text-sm text-[var(--md-sys-color-on-surface)] placeholder:text-[var(--md-sys-color-on-surface-variant)] focus:outline-none focus:border-[var(--md-sys-color-primary)]"
                   />
                 </div>
               )}
 
               {hasFeaturedMemories && (
-                <div className="inline-flex p-1 rounded-xl bg-slate-100 dark:bg-slate-800/80 border border-slate-200/70 dark:border-slate-700/60">
+                <div className="inline-flex p-1 rounded-full bg-[var(--md-sys-color-surface-container-high)] border border-[var(--md-sys-color-outline-variant)]">
                   <button
                     type="button"
                     onClick={() => setMemoryFilter("all")}
-                    className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors cursor-pointer ${
+                    className={`px-3.5 py-1.5 rounded-full text-xs font-semibold transition-colors cursor-pointer ${
                       memoryFilter === "all"
-                        ? "bg-white dark:bg-slate-900 text-slate-900 dark:text-white shadow-xs"
-                        : "text-slate-500 dark:text-slate-400 hover:text-slate-800 dark:hover:text-slate-200"
+                        ? "bg-[var(--md-sys-color-secondary-container)] text-[var(--md-sys-color-on-secondary-container)]"
+                        : "text-[var(--md-sys-color-on-surface-variant)] hover:text-[var(--md-sys-color-on-surface)]"
                     }`}
                   >
                     Tümü
@@ -888,10 +888,10 @@ export function Teknofest() {
                   <button
                     type="button"
                     onClick={() => setMemoryFilter("featured")}
-                    className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors cursor-pointer ${
+                    className={`px-3.5 py-1.5 rounded-full text-xs font-semibold transition-colors cursor-pointer ${
                       memoryFilter === "featured"
-                        ? "bg-white dark:bg-slate-900 text-slate-900 dark:text-white shadow-xs"
-                        : "text-slate-500 dark:text-slate-400 hover:text-slate-800 dark:hover:text-slate-200"
+                        ? "bg-[var(--md-sys-color-secondary-container)] text-[var(--md-sys-color-on-secondary-container)]"
+                        : "text-[var(--md-sys-color-on-surface-variant)] hover:text-[var(--md-sys-color-on-surface)]"
                     }`}
                   >
                     Öne Çıkanlar
@@ -902,20 +902,20 @@ export function Teknofest() {
           </div>
 
           {/* Subtle Editorial Composer Prompt */}
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 p-5 rounded-2xl bg-white dark:bg-[#111B2E] border border-slate-200/80 dark:border-slate-800/80">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 p-5 m3-card rounded-[24px]">
             <div className="flex items-center gap-3.5">
               {isAuthenticated && user ? (
                 <Avatar url={user.avatarUrl} name={user.displayName || user.username} size="md" />
               ) : (
-                <div className="w-11 h-11 rounded-full bg-blue-50 dark:bg-blue-950/50 text-blue-600 dark:text-sky-400 flex items-center justify-center shrink-0">
+                <div className="w-11 h-11 rounded-full bg-[var(--md-sys-color-primary-container)] text-[var(--md-sys-color-on-primary-container)] flex items-center justify-center shrink-0">
                   <Quote className="w-5 h-5" />
                 </div>
               )}
               <div>
-                <p className="text-sm font-semibold text-slate-900 dark:text-slate-100">
+                <p className="text-sm font-semibold text-[var(--md-sys-color-on-surface)]">
                   Senin unutamadığın TEKNOFEST anı hangisi?
                 </p>
-                <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
+                <p className="text-xs text-[var(--md-sys-color-on-surface-variant)] mt-0.5">
                   Festival alanından bir anını, sahne heyecanını veya çektiğin bir kareyi arşive bırak.
                 </p>
               </div>
@@ -925,7 +925,7 @@ export function Teknofest() {
               size="sm"
               onClick={() => openSubmitModal("MEMORY")}
               leftIcon={<PenLine className="w-4 h-4" />}
-              className="shrink-0 min-h-[42px]"
+              className="shrink-0 min-h-[42px] rounded-full"
             >
               Anını Yaz
             </Button>
@@ -935,26 +935,26 @@ export function Teknofest() {
           {loadingMemories ? (
             <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
               {[0, 1, 2, 3].map((i) => (
-                <div key={i} className="h-44 rounded-2xl bg-slate-100 dark:bg-slate-800/60 animate-pulse" />
+                <div key={i} className="h-44 rounded-[24px] bg-[var(--md-sys-color-surface-container-high)] animate-pulse" />
               ))}
             </div>
           ) : filteredMemories.length === 0 ? (
-            <div className="py-16 px-6 text-center rounded-3xl bg-white dark:bg-[#111B2E] border border-slate-200/80 dark:border-slate-800/80 space-y-4">
-              <div className="w-12 h-12 rounded-2xl bg-slate-100 dark:bg-slate-800 text-slate-400 flex items-center justify-center mx-auto">
+            <div className="py-16 px-6 text-center m3-card rounded-[28px] space-y-4">
+              <div className="w-12 h-12 rounded-2xl bg-[var(--md-sys-color-surface-container-high)] text-[var(--md-sys-color-on-surface-variant)] flex items-center justify-center mx-auto">
                 <Quote className="w-6 h-6" />
               </div>
               <div className="space-y-1 max-w-md mx-auto">
-                <h3 className="text-base font-semibold text-slate-900 dark:text-slate-100">
+                <h3 className="text-base font-semibold text-[var(--md-sys-color-on-surface)]">
                   {memorySearch.trim() ? "Aramanızla eşleşen anı bulunamadı" : "Henüz paylaşılmış bir anı yok"}
                 </h3>
-                <p className="text-sm text-slate-500 dark:text-slate-400">
+                <p className="text-sm text-[var(--md-sys-color-on-surface-variant)]">
                   {memorySearch.trim()
                     ? "Farklı bir anahtar kelimeyle yeniden arayabilir veya filtreyi temizleyebilirsiniz."
                     : "Bu etkinliğin ilk anısını paylaşarak arşivi başlatabilirsiniz."}
                 </p>
               </div>
               {!memorySearch.trim() && (
-                <Button variant="primary" size="sm" onClick={() => openSubmitModal("MEMORY")} leftIcon={<Plus className="w-4 h-4" />}>
+                <Button variant="primary" size="sm" onClick={() => openSubmitModal("MEMORY")} leftIcon={<Plus className="w-4 h-4" />} className="rounded-full">
                   İlk Anıyı Paylaş
                 </Button>
               )}
@@ -964,32 +964,32 @@ export function Teknofest() {
               {filteredMemories.map((mem) => (
                 <article
                   key={mem.id}
-                  className="group bg-white dark:bg-[#111B2E] rounded-2xl border border-slate-200/80 dark:border-slate-800/80 hover:border-slate-300 dark:hover:border-slate-700 p-6 flex flex-col justify-between gap-5 transition-colors"
+                  className="group m3-card rounded-[24px] p-6 flex flex-col justify-between gap-5 transition-all hover:shadow-md"
                 >
                   <div className="space-y-3.5">
                     <div className="flex items-center justify-between gap-3">
-                      <Quote className="w-5 h-5 text-blue-600/35 dark:text-sky-400/40 shrink-0" />
+                      <Quote className="w-5 h-5 text-[var(--md-sys-color-primary)]/40 shrink-0" />
                       {mem.isFeatured && (
-                        <span className="inline-flex items-center gap-1 text-[11px] font-semibold tracking-wide uppercase text-blue-600 dark:text-sky-400">
+                        <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-[var(--md-sys-color-primary-container)] text-[11px] font-semibold tracking-wide uppercase text-[var(--md-sys-color-on-primary-container)]">
                           <Sparkles className="w-3.5 h-3.5" />
                           Seçkin Anı
                         </span>
                       )}
                     </div>
 
-                    <p className="text-[15px] text-slate-800 dark:text-slate-100 leading-[1.7] whitespace-pre-line">
+                    <p className="text-[15px] text-[var(--md-sys-color-on-surface)] leading-[1.7] whitespace-pre-line">
                       “{mem.content}”
                     </p>
                   </div>
 
-                  <footer className="pt-4 border-t border-slate-100 dark:border-slate-800/80 flex items-center justify-between gap-3">
+                  <footer className="pt-4 border-t border-[var(--md-sys-color-outline-variant)] flex items-center justify-between gap-3">
                     <div className="flex items-center gap-3 min-w-0">
                       <Avatar url={mem.avatarUrl} name={mem.displayAuthor} size="sm" />
                       <div className="min-w-0">
-                        <p className="text-sm font-semibold text-slate-900 dark:text-slate-100 truncate">
+                        <p className="text-sm font-semibold text-[var(--md-sys-color-on-surface)] truncate">
                           {mem.displayAuthor}
                         </p>
-                        <p className="text-xs text-slate-500 dark:text-slate-400 truncate">
+                        <p className="text-xs text-[var(--md-sys-color-on-surface-variant)] truncate">
                           {[mem.authorTitle, formatShortDate(mem.createdAt)].filter(Boolean).join(" · ")}
                         </p>
                       </div>
@@ -999,7 +999,7 @@ export function Teknofest() {
                       <Link
                         to={`/profile/${mem.username}`}
                         aria-label={`${mem.displayAuthor} profiline git`}
-                        className="w-9 h-9 rounded-xl flex items-center justify-center text-slate-400 hover:text-blue-600 dark:hover:text-sky-400 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors shrink-0"
+                        className="w-9 h-9 rounded-full flex items-center justify-center text-[var(--md-sys-color-on-surface-variant)] hover:text-[var(--md-sys-color-primary)] hover:bg-[var(--md-sys-color-surface-container-high)] transition-colors shrink-0"
                       >
                         <ArrowUpRight className="w-4 h-4" />
                       </Link>
@@ -1018,16 +1018,16 @@ export function Teknofest() {
           {/* Header + Media Type Toggle */}
           <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
             <div className="space-y-1">
-              <h2 className="text-xl sm:text-2xl font-bold tracking-tight text-slate-900 dark:text-white">
+              <h2 className="text-xl sm:text-2xl font-bold tracking-tight text-[var(--md-sys-color-on-surface)]">
                 Fotoğraf & Video Galerisi
               </h2>
-              <p className="text-sm text-slate-500 dark:text-slate-400">
+              <p className="text-sm text-[var(--md-sys-color-on-surface-variant)]">
                 Gösteri uçuşları, yarışma alanları ve festivalden seçkin kareler.
               </p>
             </div>
 
             <div className="flex flex-wrap items-center gap-2.5">
-              <div className="inline-flex p-1 rounded-xl bg-slate-100 dark:bg-slate-800/80 border border-slate-200/70 dark:border-slate-700/60">
+              <div className="inline-flex p-1 rounded-full bg-[var(--md-sys-color-surface-container-high)] border border-[var(--md-sys-color-outline-variant)]">
                 {(
                   [
                     { id: "ALL", label: "Tümü" },
@@ -1039,10 +1039,10 @@ export function Teknofest() {
                     key={item.id}
                     type="button"
                     onClick={() => setMediaTypeFilter(item.id)}
-                    className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors cursor-pointer ${
+                    className={`px-3.5 py-1.5 rounded-full text-xs font-semibold transition-colors cursor-pointer ${
                       mediaTypeFilter === item.id
-                        ? "bg-white dark:bg-slate-900 text-slate-900 dark:text-white shadow-xs"
-                        : "text-slate-500 dark:text-slate-400 hover:text-slate-800 dark:hover:text-slate-200"
+                        ? "bg-[var(--md-sys-color-secondary-container)] text-[var(--md-sys-color-on-secondary-container)]"
+                        : "text-[var(--md-sys-color-on-surface-variant)] hover:text-[var(--md-sys-color-on-surface)]"
                     }`}
                   >
                     {item.label}
@@ -1055,7 +1055,7 @@ export function Teknofest() {
                 size="sm"
                 onClick={() => openSubmitModal("PHOTO")}
                 leftIcon={<Plus className="w-4 h-4" />}
-                className="min-h-[38px]"
+                className="min-h-[38px] rounded-full"
               >
                 Kare Gönder
               </Button>
@@ -1068,10 +1068,10 @@ export function Teknofest() {
               <button
                 type="button"
                 onClick={() => setActiveCategory("all")}
-                className={`min-h-[38px] px-3.5 py-1.5 rounded-xl text-xs font-semibold whitespace-nowrap border transition-colors cursor-pointer ${
+                className={`min-h-[38px] px-4 py-1.5 rounded-full text-xs font-semibold whitespace-nowrap border transition-colors cursor-pointer ${
                   activeCategory === "all"
-                    ? "bg-slate-900 dark:bg-white text-white dark:text-slate-950 border-slate-900 dark:border-white"
-                    : "bg-white dark:bg-[#111B2E] text-slate-600 dark:text-slate-300 border-slate-200 dark:border-slate-800 hover:border-slate-300 dark:hover:border-slate-700"
+                    ? "bg-[var(--md-sys-color-secondary-container)] text-[var(--md-sys-color-on-secondary-container)] border-transparent"
+                    : "bg-[var(--md-sys-color-surface-container-low)] text-[var(--md-sys-color-on-surface-variant)] border-[var(--md-sys-color-outline-variant)] hover:bg-[var(--md-sys-color-surface-container-high)]"
                 }`}
               >
                 Tüm Kategoriler
@@ -1081,10 +1081,10 @@ export function Teknofest() {
                   key={cat.id}
                   type="button"
                   onClick={() => setActiveCategory(cat.slug)}
-                  className={`min-h-[38px] px-3.5 py-1.5 rounded-xl text-xs font-semibold whitespace-nowrap border transition-colors cursor-pointer ${
+                  className={`min-h-[38px] px-4 py-1.5 rounded-full text-xs font-semibold whitespace-nowrap border transition-colors cursor-pointer ${
                     activeCategory === cat.slug
-                      ? "bg-slate-900 dark:bg-white text-white dark:text-slate-950 border-slate-900 dark:border-white"
-                      : "bg-white dark:bg-[#111B2E] text-slate-600 dark:text-slate-300 border-slate-200 dark:border-slate-800 hover:border-slate-300 dark:hover:border-slate-700"
+                      ? "bg-[var(--md-sys-color-secondary-container)] text-[var(--md-sys-color-on-secondary-container)] border-transparent"
+                      : "bg-[var(--md-sys-color-surface-container-low)] text-[var(--md-sys-color-on-surface-variant)] border-[var(--md-sys-color-outline-variant)] hover:bg-[var(--md-sys-color-surface-container-high)]"
                   }`}
                 >
                   {cat.name}
@@ -1100,24 +1100,24 @@ export function Teknofest() {
                 <div
                   key={i}
                   style={{ height: `${h}px` }}
-                  className="break-inside-avoid rounded-2xl bg-slate-100 dark:bg-slate-800/60 animate-pulse"
+                  className="break-inside-avoid rounded-[24px] bg-[var(--md-sys-color-surface-container-high)] animate-pulse"
                 />
               ))}
             </div>
           ) : mediaList.length === 0 ? (
-            <div className="py-16 px-6 text-center rounded-3xl bg-white dark:bg-[#111B2E] border border-slate-200/80 dark:border-slate-800/80 space-y-4">
-              <div className="w-12 h-12 rounded-2xl bg-slate-100 dark:bg-slate-800 text-slate-400 flex items-center justify-center mx-auto">
+            <div className="py-16 px-6 text-center m3-card rounded-[28px] space-y-4">
+              <div className="w-12 h-12 rounded-2xl bg-[var(--md-sys-color-surface-container-high)] text-[var(--md-sys-color-on-surface-variant)] flex items-center justify-center mx-auto">
                 <ImageIcon className="w-6 h-6" />
               </div>
               <div className="space-y-1 max-w-md mx-auto">
-                <h3 className="text-base font-semibold text-slate-900 dark:text-slate-100">
+                <h3 className="text-base font-semibold text-[var(--md-sys-color-on-surface)]">
                   Bu filtrede henüz medya bulunmuyor
                 </h3>
-                <p className="text-sm text-slate-500 dark:text-slate-400">
+                <p className="text-sm text-[var(--md-sys-color-on-surface-variant)]">
                   Festivalden çektiğiniz fotoğraf veya videoları galeriye gönderebilirsiniz.
                 </p>
               </div>
-              <Button variant="primary" size="sm" onClick={() => openSubmitModal("PHOTO")} leftIcon={<Camera className="w-4 h-4" />}>
+              <Button variant="primary" size="sm" onClick={() => openSubmitModal("PHOTO")} leftIcon={<Camera className="w-4 h-4" />} className="rounded-full">
                 Fotoğraf / Video Yükle
               </Button>
             </div>
@@ -1210,38 +1210,38 @@ export function Teknofest() {
       {activeSection === "timeline" && (
         <section className="space-y-6">
           <div className="space-y-1">
-            <h2 className="text-xl sm:text-2xl font-bold tracking-tight text-slate-900 dark:text-white">
+            <h2 className="text-xl sm:text-2xl font-bold tracking-tight text-[var(--md-sys-color-on-surface)]">
               Festival Zaman Tüneli
             </h2>
-            <p className="text-sm text-slate-500 dark:text-slate-400">
+            <p className="text-sm text-[var(--md-sys-color-on-surface-variant)]">
               {ev.title} süresince öne çıkan günler ve dönüm noktaları.
             </p>
           </div>
 
           {!ev.timeline || ev.timeline.length === 0 ? (
-            <div className="py-16 px-6 text-center rounded-3xl bg-white dark:bg-[#111B2E] border border-slate-200/80 dark:border-slate-800/80 space-y-2">
-              <Clock className="w-8 h-8 text-slate-400 mx-auto" />
-              <p className="text-sm font-semibold text-slate-800 dark:text-slate-200">
+            <div className="py-16 px-6 text-center m3-card rounded-[28px] space-y-2">
+              <Clock className="w-8 h-8 text-[var(--md-sys-color-on-surface-variant)] mx-auto" />
+              <p className="text-sm font-semibold text-[var(--md-sys-color-on-surface)]">
                 Bu etkinlik için zaman tüneli kaydı henüz eklenmedi
               </p>
             </div>
           ) : (
-            <ol className="relative border-l border-slate-200 dark:border-slate-800 ml-3 sm:ml-4 space-y-8 py-2">
+            <ol className="relative border-l border-[var(--md-sys-color-outline-variant)] ml-3 sm:ml-4 space-y-8 py-2">
               {ev.timeline.map((item) => (
                 <li key={item.id} className="relative pl-7 sm:pl-9">
                   <span
                     aria-hidden="true"
-                    className="absolute -left-[5px] top-1.5 w-2.5 h-2.5 rounded-full bg-blue-600 dark:bg-sky-400 ring-4 ring-slate-50 dark:ring-[#0B1120]"
+                    className="absolute -left-[5px] top-1.5 w-2.5 h-2.5 rounded-full bg-[var(--md-sys-color-primary)] ring-4 ring-[var(--md-sys-color-surface)]"
                   />
-                  <div className="bg-white dark:bg-[#111B2E] rounded-2xl border border-slate-200/80 dark:border-slate-800/80 p-5 sm:p-6 max-w-2xl space-y-1.5">
-                    <time className="block text-xs font-semibold tracking-wider uppercase text-blue-600 dark:text-sky-400">
+                  <div className="m3-card rounded-[24px] p-5 sm:p-6 max-w-2xl space-y-1.5">
+                    <time className="block text-xs font-semibold tracking-wider uppercase text-[var(--md-sys-color-primary)]">
                       {item.dateLabel}
                     </time>
-                    <h3 className="text-base font-bold text-slate-900 dark:text-slate-100">
+                    <h3 className="text-base font-bold text-[var(--md-sys-color-on-surface)]">
                       {item.title}
                     </h3>
                     {item.description && (
-                      <p className="text-sm text-slate-600 dark:text-slate-300 leading-relaxed">
+                      <p className="text-sm text-[var(--md-sys-color-on-surface-variant)] leading-relaxed">
                         {item.description}
                       </p>
                     )}
@@ -1258,17 +1258,17 @@ export function Teknofest() {
         <section className="space-y-6">
           <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-3">
             <div className="space-y-1">
-              <h2 className="text-xl sm:text-2xl font-bold tracking-tight text-slate-900 dark:text-white">
+              <h2 className="text-xl sm:text-2xl font-bold tracking-tight text-[var(--md-sys-color-on-surface)]">
                 Festival Projeleri
               </h2>
-              <p className="text-sm text-slate-500 dark:text-slate-400">
+              <p className="text-sm text-[var(--md-sys-color-on-surface-variant)]">
                 Topluluk üyelerinin TEKNOFEST kapsamında paylaştığı gerçek projeler.
               </p>
             </div>
 
             <Link
               to="/projects"
-              className="inline-flex items-center gap-1.5 text-sm font-semibold text-blue-600 dark:text-sky-400 hover:underline"
+              className="inline-flex items-center gap-1.5 text-sm font-semibold text-[var(--md-sys-color-primary)] hover:underline"
             >
               <span>Tüm Projeleri İncele</span>
               <ChevronRight className="w-4 h-4" />
@@ -1278,22 +1278,22 @@ export function Teknofest() {
           {loadingProjects ? (
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5">
               {[0, 1, 2].map((i) => (
-                <div key={i} className="h-56 rounded-2xl bg-slate-100 dark:bg-slate-800/60 animate-pulse" />
+                <div key={i} className="h-56 rounded-[24px] bg-[var(--md-sys-color-surface-container-high)] animate-pulse" />
               ))}
             </div>
           ) : projectsList.length === 0 ? (
-            <div className="py-16 px-6 text-center rounded-3xl bg-white dark:bg-[#111B2E] border border-slate-200/80 dark:border-slate-800/80 space-y-3">
-              <Rocket className="w-8 h-8 text-slate-400 mx-auto" />
+            <div className="py-16 px-6 text-center m3-card rounded-[28px] space-y-3">
+              <Rocket className="w-8 h-8 text-[var(--md-sys-color-on-surface-variant)] mx-auto" />
               <div className="space-y-1">
-                <p className="text-sm font-semibold text-slate-800 dark:text-slate-200">
+                <p className="text-sm font-semibold text-[var(--md-sys-color-on-surface)]">
                   Henüz TEKNOFEST etiketiyle paylaşılmış proje yok
                 </p>
-                <p className="text-xs text-slate-500 dark:text-slate-400">
+                <p className="text-xs text-[var(--md-sys-color-on-surface-variant)]">
                   Projeler bölümünden TEKNOFEST etiketli yeni bir proje yayınlayabilirsiniz.
                 </p>
               </div>
               <Link to="/projects" className="inline-block pt-1">
-                <Button variant="primary" size="sm">
+                <Button variant="primary" size="sm" className="rounded-full">
                   Projeler Sayfasına Git
                 </Button>
               </Link>
@@ -1304,10 +1304,10 @@ export function Teknofest() {
                 <Link
                   key={proj.id}
                   to={`/projects/${proj.id}`}
-                  className="group bg-white dark:bg-[#111B2E] rounded-2xl border border-slate-200/80 dark:border-slate-800/80 hover:border-slate-300 dark:hover:border-slate-700 overflow-hidden flex flex-col justify-between transition-colors"
+                  className="group m3-card rounded-[24px] overflow-hidden flex flex-col justify-between transition-all hover:shadow-md"
                 >
                   {proj.imageUrl && (
-                    <div className="aspect-video bg-slate-100 dark:bg-slate-950 overflow-hidden">
+                    <div className="aspect-video bg-[var(--md-sys-color-surface-container-high)] overflow-hidden">
                       <img
                         src={proj.imageUrl}
                         alt={proj.title}
@@ -1320,23 +1320,23 @@ export function Teknofest() {
                   <div className="p-5 flex-1 flex flex-col justify-between gap-4">
                     <div className="space-y-1.5">
                       {proj.category && (
-                        <span className="block text-[11px] font-semibold tracking-wider uppercase text-blue-600 dark:text-sky-400">
+                        <span className="block text-[11px] font-semibold tracking-wider uppercase text-[var(--md-sys-color-primary)]">
                           {proj.category}
                         </span>
                       )}
-                      <h3 className="text-base font-bold text-slate-900 dark:text-slate-100 group-hover:text-blue-600 dark:group-hover:text-sky-400 transition-colors line-clamp-1">
+                      <h3 className="text-base font-bold text-[var(--md-sys-color-on-surface)] group-hover:text-[var(--md-sys-color-primary)] transition-colors line-clamp-1">
                         {proj.title}
                       </h3>
-                      <p className="text-xs sm:text-sm text-slate-500 dark:text-slate-400 line-clamp-2 leading-relaxed">
+                      <p className="text-xs sm:text-sm text-[var(--md-sys-color-on-surface-variant)] line-clamp-2 leading-relaxed">
                         {proj.description}
                       </p>
                     </div>
 
-                    <div className="pt-3 border-t border-slate-100 dark:border-slate-800/80 flex items-center justify-between text-xs">
-                      <span className="text-slate-500 dark:text-slate-400">
+                    <div className="pt-3 border-t border-[var(--md-sys-color-outline-variant)] flex items-center justify-between text-xs">
+                      <span className="text-[var(--md-sys-color-on-surface-variant)]">
                         {proj.authorUsername ? `@${proj.authorUsername}` : "Genç Sosyal"}
                       </span>
-                      <span className="font-semibold text-blue-600 dark:text-sky-400 inline-flex items-center gap-1">
+                      <span className="font-semibold text-[var(--md-sys-color-primary)] inline-flex items-center gap-1">
                         İncele <ArrowUpRight className="w-3.5 h-3.5" />
                       </span>
                     </div>
@@ -1353,10 +1353,10 @@ export function Teknofest() {
         <section className="space-y-6">
           <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-3">
             <div className="space-y-1">
-              <h2 className="text-xl sm:text-2xl font-bold tracking-tight text-slate-900 dark:text-white">
+              <h2 className="text-xl sm:text-2xl font-bold tracking-tight text-[var(--md-sys-color-on-surface)]">
                 Gönderilerim
               </h2>
-              <p className="text-sm text-slate-500 dark:text-slate-400">
+              <p className="text-sm text-[var(--md-sys-color-on-surface-variant)]">
                 TEKNOFEST Köşesi için gönderdiğiniz anı, fotoğraf ve videoların inceleme durumu.
               </p>
             </div>
@@ -1365,6 +1365,7 @@ export function Teknofest() {
               size="sm"
               onClick={() => openSubmitModal("MEMORY")}
               leftIcon={<Plus className="w-4 h-4" />}
+              className="rounded-full"
             >
               Yeni İçerik Gönder
             </Button>
@@ -1373,16 +1374,16 @@ export function Teknofest() {
           {loadingMySubmissions ? (
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5">
               {[0, 1, 2].map((i) => (
-                <div key={i} className="h-44 rounded-2xl bg-slate-100 dark:bg-slate-800/60 animate-pulse" />
+                <div key={i} className="h-44 rounded-[24px] bg-[var(--md-sys-color-surface-container-high)] animate-pulse" />
               ))}
             </div>
           ) : mySubmissions.length === 0 ? (
-            <div className="py-16 px-6 text-center rounded-3xl bg-white dark:bg-[#111B2E] border border-slate-200/80 dark:border-slate-800/80 space-y-3">
-              <CheckCircle2 className="w-8 h-8 text-slate-400 mx-auto" />
-              <p className="text-sm font-semibold text-slate-800 dark:text-slate-200">
+            <div className="py-16 px-6 text-center m3-card rounded-[28px] space-y-3">
+              <CheckCircle2 className="w-8 h-8 text-[var(--md-sys-color-on-surface-variant)] mx-auto" />
+              <p className="text-sm font-semibold text-[var(--md-sys-color-on-surface)]">
                 Henüz gönderilmiş bir içeriğiniz bulunmuyor
               </p>
-              <Button variant="primary" size="sm" onClick={() => openSubmitModal("MEMORY")}>
+              <Button variant="primary" size="sm" onClick={() => openSubmitModal("MEMORY")} className="rounded-full">
                 İlk Anını veya Fotoğrafını Gönder
               </Button>
             </div>
@@ -1399,21 +1400,21 @@ export function Teknofest() {
                 return (
                   <article
                     key={`${sub.type}-${sub.id}`}
-                    className="bg-white dark:bg-[#111B2E] rounded-2xl border border-slate-200/80 dark:border-slate-800/80 p-5 space-y-3.5"
+                    className="m3-card rounded-[24px] p-5 space-y-3.5"
                   >
                     <div className="flex items-center justify-between gap-2 text-xs">
                       <span className={`inline-flex items-center gap-1.5 font-semibold ${statusMeta.text}`}>
                         <span className={`w-2 h-2 rounded-full ${statusMeta.dot}`} />
                         {statusMeta.label}
                       </span>
-                      <span className="text-slate-400">
+                      <span className="text-[var(--md-sys-color-on-surface-variant)]">
                         {sub.type === "MEMORY" ? "Anı" : sub.mediaType === "VIDEO" ? "Video" : "Fotoğraf"} ·{" "}
                         {formatShortDate(sub.createdAt)}
                       </span>
                     </div>
 
                     {sub.mediaUrl && (
-                      <div className="aspect-video bg-slate-100 dark:bg-slate-950 rounded-xl overflow-hidden">
+                      <div className="aspect-video bg-[var(--md-sys-color-surface-container-high)] rounded-2xl overflow-hidden">
                         {sub.mediaType === "VIDEO" ? (
                           <video src={sub.mediaUrl} className="w-full h-full object-cover" muted />
                         ) : (
@@ -1428,11 +1429,11 @@ export function Teknofest() {
                     )}
 
                     <div className="space-y-1">
-                      <h3 className="text-sm font-semibold text-slate-900 dark:text-slate-100 line-clamp-1">
+                      <h3 className="text-sm font-semibold text-[var(--md-sys-color-on-surface)] line-clamp-1">
                         {sub.title || sub.eventTitle}
                       </h3>
                       {sub.caption && (
-                        <p className="text-xs text-slate-600 dark:text-slate-400 line-clamp-3 leading-relaxed">
+                        <p className="text-xs text-[var(--md-sys-color-on-surface-variant)] line-clamp-3 leading-relaxed">
                           {sub.caption}
                         </p>
                       )}
@@ -1619,15 +1620,15 @@ export function Teknofest() {
           >
             <div
               onClick={(e) => e.stopPropagation()}
-              className="bg-white dark:bg-[#111B2E] rounded-3xl max-w-lg w-full p-6 space-y-5 border border-slate-200 dark:border-slate-800 shadow-2xl my-8"
+              className="bg-[var(--md-sys-color-surface-container-high)] rounded-[28px] max-w-lg w-full p-6 space-y-5 border border-[var(--md-sys-color-outline-variant)] shadow-2xl my-8"
             >
               {/* Modal Header */}
               <div className="flex items-start justify-between gap-3">
                 <div>
-                  <h3 className="text-lg font-bold text-slate-900 dark:text-slate-100">
+                  <h3 className="text-lg font-bold text-[var(--md-sys-color-on-surface)]">
                     TEKNOFEST Arşivine Ekle
                   </h3>
-                  <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
+                  <p className="text-xs text-[var(--md-sys-color-on-surface-variant)] mt-0.5">
                     Anınızı, fotoğrafınızı veya videonuzu toplulukla paylaşın.
                   </p>
                 </div>
@@ -1636,21 +1637,21 @@ export function Teknofest() {
                   type="button"
                   onClick={() => setShowSubmitModal(false)}
                   aria-label="Kapat"
-                  className="w-9 h-9 rounded-full hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-400 flex items-center justify-center transition-colors cursor-pointer"
+                  className="w-9 h-9 rounded-full hover:bg-[var(--md-sys-color-surface-container-highest)] text-[var(--md-sys-color-on-surface-variant)] flex items-center justify-center transition-colors cursor-pointer"
                 >
                   <X className="w-5 h-5" />
                 </button>
               </div>
 
               {/* Type Switcher */}
-              <div className="grid grid-cols-3 gap-1.5 bg-slate-100 dark:bg-slate-800/80 p-1 rounded-xl text-xs font-semibold">
+              <div className="grid grid-cols-3 gap-1.5 bg-[var(--md-sys-color-surface-container)] p-1 rounded-full text-xs font-semibold">
                 <button
                   type="button"
                   onClick={() => setSubmitType("MEMORY")}
-                  className={`min-h-[38px] rounded-lg transition-colors inline-flex items-center justify-center gap-1.5 cursor-pointer ${
+                  className={`min-h-[38px] rounded-full transition-colors inline-flex items-center justify-center gap-1.5 cursor-pointer ${
                     submitType === "MEMORY"
-                      ? "bg-white dark:bg-slate-900 text-blue-600 dark:text-sky-400 shadow-xs"
-                      : "text-slate-500 dark:text-slate-400"
+                      ? "bg-[var(--md-sys-color-secondary-container)] text-[var(--md-sys-color-on-secondary-container)]"
+                      : "text-[var(--md-sys-color-on-surface-variant)]"
                   }`}
                 >
                   <Quote className="w-3.5 h-3.5" /> Anı
@@ -1658,10 +1659,10 @@ export function Teknofest() {
                 <button
                   type="button"
                   onClick={() => setSubmitType("PHOTO")}
-                  className={`min-h-[38px] rounded-lg transition-colors inline-flex items-center justify-center gap-1.5 cursor-pointer ${
+                  className={`min-h-[38px] rounded-full transition-colors inline-flex items-center justify-center gap-1.5 cursor-pointer ${
                     submitType === "PHOTO"
-                      ? "bg-white dark:bg-slate-900 text-blue-600 dark:text-sky-400 shadow-xs"
-                      : "text-slate-500 dark:text-slate-400"
+                      ? "bg-[var(--md-sys-color-secondary-container)] text-[var(--md-sys-color-on-secondary-container)]"
+                      : "text-[var(--md-sys-color-on-surface-variant)]"
                   }`}
                 >
                   <Camera className="w-3.5 h-3.5" /> Fotoğraf
@@ -1669,10 +1670,10 @@ export function Teknofest() {
                 <button
                   type="button"
                   onClick={() => setSubmitType("VIDEO")}
-                  className={`min-h-[38px] rounded-lg transition-colors inline-flex items-center justify-center gap-1.5 cursor-pointer ${
+                  className={`min-h-[38px] rounded-full transition-colors inline-flex items-center justify-center gap-1.5 cursor-pointer ${
                     submitType === "VIDEO"
-                      ? "bg-white dark:bg-slate-900 text-blue-600 dark:text-sky-400 shadow-xs"
-                      : "text-slate-500 dark:text-slate-400"
+                      ? "bg-[var(--md-sys-color-secondary-container)] text-[var(--md-sys-color-on-secondary-container)]"
+                      : "text-[var(--md-sys-color-on-surface-variant)]"
                   }`}
                 >
                   <Film className="w-3.5 h-3.5" /> Video
@@ -1683,14 +1684,14 @@ export function Teknofest() {
                 {submitType !== "MEMORY" && (
                   <div className="space-y-3">
                     {/* Source Switcher */}
-                    <div className="flex p-1 bg-slate-100 dark:bg-slate-800 rounded-xl">
+                    <div className="flex p-1 bg-[var(--md-sys-color-surface-container)] rounded-full">
                       <button
                         type="button"
                         onClick={() => setSubmitSourceTab("file")}
-                        className={`flex-1 py-2 text-xs font-semibold rounded-lg transition-all inline-flex items-center justify-center gap-1.5 cursor-pointer ${
+                        className={`flex-1 py-2 text-xs font-semibold rounded-full transition-all inline-flex items-center justify-center gap-1.5 cursor-pointer ${
                           submitSourceTab === "file"
-                            ? "bg-white dark:bg-slate-900 text-blue-600 dark:text-sky-400 shadow-xs"
-                            : "text-slate-500 hover:text-slate-800 dark:hover:text-slate-200"
+                            ? "bg-[var(--md-sys-color-secondary-container)] text-[var(--md-sys-color-on-secondary-container)]"
+                            : "text-[var(--md-sys-color-on-surface-variant)] hover:text-[var(--md-sys-color-on-surface)]"
                         }`}
                       >
                         <UploadCloud className="w-3.5 h-3.5" />
@@ -1699,10 +1700,10 @@ export function Teknofest() {
                       <button
                         type="button"
                         onClick={() => setSubmitSourceTab("url")}
-                        className={`flex-1 py-2 text-xs font-semibold rounded-lg transition-all inline-flex items-center justify-center gap-1.5 cursor-pointer ${
+                        className={`flex-1 py-2 text-xs font-semibold rounded-full transition-all inline-flex items-center justify-center gap-1.5 cursor-pointer ${
                           submitSourceTab === "url"
-                            ? "bg-white dark:bg-slate-900 text-blue-600 dark:text-sky-400 shadow-xs"
-                            : "text-slate-500 hover:text-slate-800 dark:hover:text-slate-200"
+                            ? "bg-[var(--md-sys-color-secondary-container)] text-[var(--md-sys-color-on-secondary-container)]"
+                            : "text-[var(--md-sys-color-on-surface-variant)] hover:text-[var(--md-sys-color-on-surface)]"
                         }`}
                       >
                         <ExternalLink className="w-3.5 h-3.5" />
@@ -1743,7 +1744,7 @@ export function Teknofest() {
                             type="button"
                             onClick={handleClearSubmitFile}
                             aria-label="Dosyayı kaldır"
-                            className="p-2 rounded-lg text-slate-400 hover:text-white hover:bg-slate-800 cursor-pointer"
+                            className="p-2 rounded-full text-slate-400 hover:text-white hover:bg-slate-800 cursor-pointer"
                           >
                             <X className="w-4 h-4" />
                           </button>
@@ -1765,8 +1766,8 @@ export function Teknofest() {
                           }}
                           className={`border-2 border-dashed rounded-2xl p-6 text-center cursor-pointer transition-colors ${
                             isDraggingFile
-                              ? "border-blue-500 bg-blue-50/50 dark:bg-blue-950/20"
-                              : "border-slate-300 dark:border-slate-700 hover:border-blue-500 bg-slate-50 dark:bg-slate-800/40"
+                              ? "border-[var(--md-sys-color-primary)] bg-[var(--md-sys-color-primary-container)]/35"
+                              : "border-[var(--md-sys-color-outline-variant)] hover:border-[var(--md-sys-color-primary)] bg-[var(--md-sys-color-surface-container)]"
                           }`}
                         >
                           <input
@@ -1785,20 +1786,20 @@ export function Teknofest() {
                             }}
                             className="hidden"
                           />
-                          <div className="w-10 h-10 rounded-xl bg-blue-50 dark:bg-blue-950/50 text-blue-600 dark:text-sky-400 flex items-center justify-center mx-auto mb-2">
+                          <div className="w-10 h-10 rounded-full bg-[var(--md-sys-color-primary-container)] text-[var(--md-sys-color-on-primary-container)] flex items-center justify-center mx-auto mb-2">
                             <UploadCloud className="w-5 h-5" />
                           </div>
-                          <p className="text-xs font-semibold text-slate-800 dark:text-slate-200">
+                          <p className="text-xs font-semibold text-[var(--md-sys-color-on-surface)]">
                             {submitType === "VIDEO" ? "Video seçin veya sürükleyip bırakın" : "Fotoğraf seçin veya sürükleyip bırakın"}
                           </p>
-                          <p className="text-[11px] text-slate-500 mt-0.5">
+                          <p className="text-[11px] text-[var(--md-sys-color-on-surface-variant)] mt-0.5">
                             {submitType === "VIDEO" ? "MP4, MOV, WebM (Maks. 100 MB)" : "JPG, PNG, WEBP (Maks. 15 MB)"}
                           </p>
                         </div>
                       )
                     ) : (
                       <div>
-                        <label className="text-xs font-semibold text-slate-700 dark:text-slate-300">
+                        <label className="text-xs font-semibold text-[var(--md-sys-color-on-surface)]">
                           Medya Bağlantısı *
                         </label>
                         <input
@@ -1807,7 +1808,7 @@ export function Teknofest() {
                           placeholder="https://"
                           value={submitForm.mediaUrl}
                           onChange={(e) => setSubmitForm({ ...submitForm, mediaUrl: e.target.value })}
-                          className="w-full min-h-[42px] px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-sm text-slate-900 dark:text-slate-100 mt-1 focus:outline-none focus:ring-2 focus:ring-blue-500/30 focus:border-blue-500"
+                          className="w-full min-h-[42px] px-3.5 py-2 rounded-2xl border border-transparent focus:border-[var(--md-sys-color-primary)] bg-[var(--md-sys-color-surface-container-highest)] text-sm text-[var(--md-sys-color-on-surface)] mt-1 focus:outline-none"
                         />
                       </div>
                     )}
@@ -1815,13 +1816,13 @@ export function Teknofest() {
                     {/* Optional Category Select */}
                     {ev.categories && ev.categories.length > 0 && (
                       <div>
-                        <label className="text-xs font-semibold text-slate-700 dark:text-slate-300">
+                        <label className="text-xs font-semibold text-[var(--md-sys-color-on-surface)]">
                           Kategori (İsteğe Bağlı)
                         </label>
                         <select
                           value={submitForm.categoryId}
                           onChange={(e) => setSubmitForm({ ...submitForm, categoryId: e.target.value })}
-                          className="w-full min-h-[42px] px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-sm text-slate-900 dark:text-slate-100 mt-1 focus:outline-none focus:ring-2 focus:ring-blue-500/30 focus:border-blue-500"
+                          className="w-full min-h-[42px] px-3.5 py-2 rounded-2xl border border-transparent focus:border-[var(--md-sys-color-primary)] bg-[var(--md-sys-color-surface-container-highest)] text-sm text-[var(--md-sys-color-on-surface)] mt-1 focus:outline-none"
                         >
                           <option value="">Kategori seçin</option>
                           {ev.categories.map((cat) => (
@@ -1836,7 +1837,7 @@ export function Teknofest() {
                 )}
 
                 <div>
-                  <label className="text-xs font-semibold text-slate-700 dark:text-slate-300">
+                  <label className="text-xs font-semibold text-[var(--md-sys-color-on-surface)]">
                     {submitType === "MEMORY" ? "Katılım Rolü / Unvan (İsteğe Bağlı)" : "Başlık (İsteğe Bağlı)"}
                   </label>
                   <input
@@ -1850,12 +1851,12 @@ export function Teknofest() {
                         setSubmitForm({ ...submitForm, title: e.target.value });
                       }
                     }}
-                    className="w-full min-h-[42px] px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-sm text-slate-900 dark:text-slate-100 mt-1 focus:outline-none focus:ring-2 focus:ring-blue-500/30 focus:border-blue-500"
+                    className="w-full min-h-[42px] px-3.5 py-2 rounded-2xl border border-transparent focus:border-[var(--md-sys-color-primary)] bg-[var(--md-sys-color-surface-container-highest)] text-sm text-[var(--md-sys-color-on-surface)] mt-1 focus:outline-none"
                   />
                 </div>
 
                 <div>
-                  <label className="text-xs font-semibold text-slate-700 dark:text-slate-300">
+                  <label className="text-xs font-semibold text-[var(--md-sys-color-on-surface)]">
                     {submitType === "MEMORY" ? "Anınız (En az 10 karakter) *" : "Açıklama (İsteğe Bağlı)"}
                   </label>
                   <textarea
@@ -1868,13 +1869,13 @@ export function Teknofest() {
                     }
                     value={submitForm.caption}
                     onChange={(e) => setSubmitForm({ ...submitForm, caption: e.target.value })}
-                    className="w-full px-3 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-sm text-slate-900 dark:text-slate-100 mt-1 focus:outline-none focus:ring-2 focus:ring-blue-500/30 focus:border-blue-500 resize-y"
+                    className="w-full px-3.5 py-2.5 rounded-2xl border border-transparent focus:border-[var(--md-sys-color-primary)] bg-[var(--md-sys-color-surface-container-highest)] text-sm text-[var(--md-sys-color-on-surface)] mt-1 focus:outline-none resize-y"
                   />
                 </div>
 
                 {/* Moderation Note */}
-                <div className="p-3 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200/80 dark:border-slate-700/60 text-xs text-slate-600 dark:text-slate-300 flex items-start gap-2">
-                  <Info className="w-4 h-4 text-blue-500 dark:text-sky-400 shrink-0 mt-0.5" />
+                <div className="p-3 rounded-2xl bg-[var(--md-sys-color-surface-container)] border border-[var(--md-sys-color-outline-variant)] text-xs text-[var(--md-sys-color-on-surface-variant)] flex items-start gap-2">
+                  <Info className="w-4 h-4 text-[var(--md-sys-color-primary)] shrink-0 mt-0.5" />
                   <span>
                     Gönderilen içerikler moderasyon incelemesinden sonra TEKNOFEST Köşesi’nde yayınlanır.
                   </span>
@@ -1886,18 +1887,18 @@ export function Teknofest() {
                     required
                     checked={submitForm.rightsAgreed}
                     onChange={(e) => setSubmitForm({ ...submitForm, rightsAgreed: e.target.checked })}
-                    className="w-4 h-4 mt-0.5 rounded-sm text-blue-600 cursor-pointer"
+                    className="w-4 h-4 mt-0.5 rounded-sm accent-[var(--md-sys-color-primary)] cursor-pointer"
                   />
-                  <span className="text-xs text-slate-700 dark:text-slate-300 leading-relaxed">
+                  <span className="text-xs text-[var(--md-sys-color-on-surface-variant)] leading-relaxed">
                     Bu içeriğin paylaşım ve telif haklarına sahip olduğumu onaylıyorum.
                   </span>
                 </label>
 
-                <div className="flex justify-end gap-2 pt-3 border-t border-slate-100 dark:border-slate-800">
-                  <Button variant="ghost" size="sm" type="button" onClick={() => setShowSubmitModal(false)}>
+                <div className="flex justify-end gap-2 pt-3 border-t border-[var(--md-sys-color-outline-variant)]">
+                  <Button variant="ghost" size="sm" type="button" onClick={() => setShowSubmitModal(false)} className="rounded-full">
                     Vazgeç
                   </Button>
-                  <Button variant="primary" size="sm" type="submit" disabled={isSubmitting}>
+                  <Button variant="primary" size="sm" type="submit" disabled={isSubmitting} className="rounded-full">
                     {isSubmitting ? "Gönderiliyor..." : "İncelemeye Gönder"}
                   </Button>
                 </div>

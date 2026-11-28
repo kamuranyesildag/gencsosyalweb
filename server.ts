@@ -322,8 +322,8 @@ async function startServer() {
     app.use(createSeoMiddleware(vite));
   } else {
     const distPath = path.join(process.cwd(), 'dist');
-    // Serve static files with dotfiles denied (returns 403 Forbidden)
-    app.use(express.static(distPath, { dotfiles: 'deny' }));
+    // Serve static files with dotfiles denied and index: false so "/" always passes through dynamic SSR SEO middleware
+    app.use(express.static(distPath, { dotfiles: 'deny', index: false }));
 
     // SPA fallback masking: Prevent sensitive routes and unhandled extensions from returning 200 OK index.html
     // Return 403 Forbidden for security scanning tools

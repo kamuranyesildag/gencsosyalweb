@@ -405,16 +405,16 @@ export function ChatThreadPanel({
       : null;
 
   return (
-    <div className="flex flex-col h-full w-full bg-[#F8FAFC] dark:bg-[#080E1A] relative overflow-hidden">
-      {/* STICKY HEADER */}
-      <header className="h-16 px-3 sm:px-5 bg-white/95 dark:bg-[#0D1424]/95 backdrop-blur-xl border-b border-slate-200/80 dark:border-white/[0.08] flex items-center justify-between gap-3 shrink-0 z-10">
+    <div className="flex flex-col h-full w-full bg-[var(--md-sys-color-surface)] relative overflow-hidden">
+      {/* STICKY M3 HEADER */}
+      <header className="h-16 px-3 sm:px-5 bg-[var(--md-sys-color-surface-container-low)]/95 backdrop-blur-xl border-b border-[var(--md-sys-color-outline-variant)] flex items-center justify-between gap-3 shrink-0 z-10">
         <div className="flex items-center gap-2.5 sm:gap-3 min-w-0 flex-1">
           {showBackButton && onBack && (
             <button
               type="button"
               onClick={onBack}
               aria-label="Mesajlara Dön"
-              className="md:hidden w-11 h-11 -ml-1.5 rounded-xl flex items-center justify-center text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-white/[0.06] active:scale-95 transition-all shrink-0 cursor-pointer"
+              className="md:hidden w-10 h-10 -ml-1 rounded-full flex items-center justify-center text-[var(--md-sys-color-on-surface)] hover:bg-[var(--md-sys-color-surface-container-high)] active:scale-95 transition-all shrink-0 cursor-pointer"
             >
               <ArrowLeft className="w-5 h-5" />
             </button>
@@ -422,10 +422,10 @@ export function ChatThreadPanel({
 
           {loading && !detail ? (
             <div className="flex items-center gap-3 min-w-0">
-              <div className="w-10 h-10 rounded-2xl bg-slate-200 dark:bg-white/[0.08] animate-pulse shrink-0" />
+              <div className="w-10 h-10 rounded-full bg-[var(--md-sys-color-surface-container-highest)] animate-pulse shrink-0" />
               <div className="space-y-1.5">
-                <div className="h-3.5 w-28 rounded bg-slate-200 dark:bg-white/[0.08] animate-pulse" />
-                <div className="h-3 w-20 rounded bg-slate-100 dark:bg-white/[0.05] animate-pulse" />
+                <div className="h-3.5 w-28 rounded-full bg-[var(--md-sys-color-surface-container-highest)] animate-pulse" />
+                <div className="h-3 w-20 rounded-full bg-[var(--md-sys-color-surface-container-high)] animate-pulse" />
               </div>
             </div>
           ) : isGroup && detail ? (
@@ -441,15 +441,15 @@ export function ChatThreadPanel({
                 size="md"
               />
               <div className="min-w-0">
-                <h2 className="font-extrabold text-sm sm:text-[15px] text-slate-900 dark:text-white group-hover:text-blue-600 dark:group-hover:text-blue-400 transition-colors truncate">
+                <h2 className="font-bold text-sm sm:text-[15px] text-[var(--md-sys-color-on-surface)] group-hover:text-[var(--md-sys-color-primary)] transition-colors truncate">
                   {detail.name || "Grup Sohbeti"}
                 </h2>
                 <p
                   className={cn(
                     "text-xs truncate tabular-nums",
                     typingLabel
-                      ? "text-blue-600 dark:text-blue-400 font-semibold"
-                      : "text-slate-500 dark:text-slate-400"
+                      ? "text-[var(--md-sys-color-primary)] font-semibold"
+                      : "text-[var(--md-sys-color-on-surface-variant)]"
                   )}
                 >
                   {typingLabel || `${detail.memberCount} üye · ${liveGroupOnlineCount} çevrimiçi`}
@@ -466,18 +466,18 @@ export function ChatThreadPanel({
                   url={otherUser.avatarUrl}
                   name={otherUser.displayName || otherUser.username}
                   size="md"
-                  className="ring-1 ring-slate-200 dark:ring-white/10"
+                  className="ring-1 ring-[var(--md-sys-color-outline-variant)]"
                 />
                 {isOtherOnline && (
                   <span
                     title="Çevrimiçi"
-                    className="absolute bottom-0 right-0 w-3 h-3 rounded-full bg-emerald-500 ring-2 ring-white dark:ring-[#0D1424]"
+                    className="absolute bottom-0 right-0 w-3 h-3 rounded-full bg-emerald-500 ring-2 ring-[var(--md-sys-color-surface-container-low)]"
                   />
                 )}
               </div>
               <div className="min-w-0">
                 <div className="flex items-center gap-1.5 min-w-0">
-                  <h2 className="font-extrabold text-sm sm:text-[15px] text-slate-900 dark:text-white group-hover:text-blue-600 dark:group-hover:text-blue-400 transition-colors truncate">
+                  <h2 className="font-bold text-sm sm:text-[15px] text-[var(--md-sys-color-on-surface)] group-hover:text-[var(--md-sys-color-primary)] transition-colors truncate">
                     {otherUser.displayName || otherUser.username}
                   </h2>
                   {otherUser.isVerified && (
@@ -488,10 +488,10 @@ export function ChatThreadPanel({
                   className={cn(
                     "text-xs truncate",
                     typingLabel
-                      ? "text-blue-600 dark:text-blue-400 font-semibold"
+                      ? "text-[var(--md-sys-color-primary)] font-semibold"
                       : isOtherOnline
                       ? "text-emerald-600 dark:text-emerald-400 font-medium"
-                      : "text-slate-500 dark:text-slate-400"
+                      : "text-[var(--md-sys-color-on-surface-variant)]"
                   )}
                 >
                   {typingLabel || (isOtherOnline ? "Çevrimiçi" : `@${otherUser.username}`)}
@@ -499,7 +499,7 @@ export function ChatThreadPanel({
               </div>
             </Link>
           ) : (
-            <div className="font-bold text-slate-800 dark:text-slate-200 text-sm">Sohbet</div>
+            <div className="font-bold text-[var(--md-sys-color-on-surface)] text-sm">Sohbet</div>
           )}
         </div>
 
@@ -512,9 +512,9 @@ export function ChatThreadPanel({
                 onClick={() => setShowGroupInfo(true)}
                 aria-label="Grup bilgileri ve üyeler"
                 title="Grup bilgileri ve üyeler"
-                className="inline-flex items-center gap-1.5 min-h-[42px] px-3 rounded-xl text-xs font-bold text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-white/[0.06] border border-slate-200/80 dark:border-white/[0.08] transition-colors cursor-pointer"
+                className="inline-flex items-center gap-1.5 min-h-[40px] px-4 rounded-full text-xs font-semibold text-[var(--md-sys-color-on-secondary-container)] bg-[var(--md-sys-color-secondary-container)] hover:brightness-95 dark:hover:brightness-110 transition-all cursor-pointer"
               >
-                <Users className="w-4 h-4 text-blue-600 dark:text-blue-400" />
+                <Users className="w-4 h-4" />
                 <span className="hidden sm:inline">Grup Bilgisi</span>
               </button>
             ) : otherUser ? (
@@ -522,7 +522,7 @@ export function ChatThreadPanel({
                 to={`/profile/${otherUser.username}`}
                 aria-label="Profili Gör"
                 title="Profili Gör"
-                className="w-10 h-10 rounded-xl flex items-center justify-center text-slate-500 hover:text-blue-600 dark:text-slate-400 dark:hover:text-blue-400 hover:bg-slate-100 dark:hover:bg-white/[0.06] transition-colors"
+                className="w-10 h-10 rounded-full flex items-center justify-center text-[var(--md-sys-color-on-surface-variant)] hover:text-[var(--md-sys-color-primary)] hover:bg-[var(--md-sys-color-surface-container-high)] transition-colors"
               >
                 <ExternalLink className="w-4.5 h-4.5" />
               </Link>
@@ -538,24 +538,24 @@ export function ChatThreadPanel({
         className="flex-1 overflow-y-auto px-3 sm:px-6 py-4 space-y-1.5"
       >
         {loading ? (
-          <div className="flex flex-col items-center justify-center h-full gap-3 text-slate-400">
-            <Loader2 className="w-7 h-7 animate-spin text-blue-600 dark:text-blue-400" />
+          <div className="flex flex-col items-center justify-center h-full gap-3 text-[var(--md-sys-color-on-surface-variant)]">
+            <Loader2 className="w-7 h-7 animate-spin text-[var(--md-sys-color-primary)]" />
             <span className="text-xs font-medium">Mesajlar yükleniyor...</span>
           </div>
         ) : errorMsg ? (
           <div className="flex flex-col items-center justify-center h-full text-center px-6">
-            <Info className="w-8 h-8 text-slate-400 mb-2" />
-            <p className="text-sm font-bold text-slate-800 dark:text-slate-200">{errorMsg}</p>
+            <Info className="w-8 h-8 text-[var(--md-sys-color-on-surface-variant)] mb-2" />
+            <p className="text-sm font-bold text-[var(--md-sys-color-on-surface)]">{errorMsg}</p>
           </div>
         ) : messages.length === 0 ? (
           <div className="flex flex-col items-center justify-center h-full text-center px-6">
-            <div className="w-14 h-14 rounded-2xl bg-blue-50 dark:bg-blue-950/40 text-blue-600 dark:text-blue-400 flex items-center justify-center mb-3">
+            <div className="w-14 h-14 rounded-3xl bg-[var(--md-sys-color-primary-container)] text-[var(--md-sys-color-on-primary-container)] flex items-center justify-center mb-3">
               <MessageSquare className="w-6 h-6" />
             </div>
-            <h3 className="text-base font-extrabold text-slate-900 dark:text-white">
+            <h3 className="text-base font-bold text-[var(--md-sys-color-on-surface)]">
               Sohbeti Başlatın
             </h3>
-            <p className="text-xs sm:text-sm text-slate-500 dark:text-slate-400 mt-1 max-w-xs">
+            <p className="text-xs sm:text-sm text-[var(--md-sys-color-on-surface-variant)] mt-1 max-w-xs">
               {isGroup
                 ? `"${detail?.name}" grubunda ilk mesajı siz yazın.`
                 : "Aşağıdan ilk mesajınızı veya bir fotoğraf gönderin."}
@@ -565,7 +565,7 @@ export function ChatThreadPanel({
           <>
             {loadingOlder && (
               <div className="flex justify-center py-2">
-                <Loader2 className="w-5 h-5 animate-spin text-blue-600 dark:text-blue-400" />
+                <Loader2 className="w-5 h-5 animate-spin text-[var(--md-sys-color-primary)]" />
               </div>
             )}
 
@@ -581,13 +581,13 @@ export function ChatThreadPanel({
                   <React.Fragment key={msg.id}>
                     {showDateDivider && (
                       <div className="flex justify-center py-3">
-                        <span className="text-[11px] font-bold text-slate-400 dark:text-slate-500 tracking-wide">
+                        <span className="px-3 py-1 rounded-full bg-[var(--md-sys-color-surface-container)] text-[11px] font-semibold text-[var(--md-sys-color-on-surface-variant)] tracking-wide">
                           {formatDateDivider(msg.createdAt)}
                         </span>
                       </div>
                     )}
                     <div className="flex justify-center py-1.5">
-                      <p className="text-xs text-slate-500 dark:text-slate-400 text-center max-w-md px-3">
+                      <p className="text-xs text-[var(--md-sys-color-on-surface-variant)] text-center max-w-md px-3">
                         {msg.content}
                       </p>
                     </div>
@@ -619,7 +619,7 @@ export function ChatThreadPanel({
                 <React.Fragment key={msg.id}>
                   {showDateDivider && (
                     <div className="flex justify-center py-3">
-                      <span className="text-[11px] font-bold text-slate-400 dark:text-slate-500 tracking-wide">
+                      <span className="px-3 py-1 rounded-full bg-[var(--md-sys-color-surface-container)] text-[11px] font-semibold text-[var(--md-sys-color-on-surface-variant)] tracking-wide">
                         {formatDateDivider(msg.createdAt)}
                       </span>
                     </div>
@@ -641,7 +641,7 @@ export function ChatThreadPanel({
                               url={msg.sender.avatarUrl}
                               name={msg.sender.displayName || msg.sender.username}
                               size="xs"
-                              className="w-7 h-7 ring-1 ring-slate-200 dark:ring-white/10"
+                              className="w-7 h-7 ring-1 ring-[var(--md-sys-color-outline-variant)]"
                             />
                           </Link>
                         )}
@@ -658,7 +658,7 @@ export function ChatThreadPanel({
                         <Link
                           to={`/profile/${msg.sender.username}`}
                           className={cn(
-                            "text-[11px] font-bold mb-1 ml-1 hover:underline",
+                            "text-[11px] font-bold mb-1 ml-2 hover:underline",
                             getSenderNameColor(msg.sender.id)
                           )}
                         >
@@ -668,16 +668,16 @@ export function ChatThreadPanel({
 
                       <div
                         className={cn(
-                          "rounded-2xl text-sm sm:text-[15px] leading-relaxed overflow-hidden",
-                          msg.mediaUrl && !msg.content ? "p-1.5" : "px-3.5 py-2.5",
+                          "rounded-[22px] text-sm sm:text-[15px] leading-relaxed overflow-hidden",
+                          msg.mediaUrl && !msg.content ? "p-1.5" : "px-4 py-2.5",
                           isMe
                             ? cn(
-                                "bg-blue-600 text-white shadow-xs shadow-blue-600/15",
-                                !sameSenderAsNext && "rounded-br-sm"
+                                "bg-[var(--md-sys-color-primary)] text-[var(--md-sys-color-on-primary)]",
+                                !sameSenderAsNext && "rounded-br-md"
                               )
                             : cn(
-                                "bg-white dark:bg-[#111A2E] text-slate-900 dark:text-slate-100 border border-slate-200/80 dark:border-white/[0.08] shadow-2xs",
-                                !sameSenderAsNext && "rounded-bl-sm"
+                                "bg-[var(--md-sys-color-surface-container-high)] text-[var(--md-sys-color-on-surface)]",
+                                !sameSenderAsNext && "rounded-bl-md"
                               )
                         )}
                       >
@@ -686,14 +686,14 @@ export function ChatThreadPanel({
                             type="button"
                             onClick={() => setLightboxUrl(msg.mediaUrl || null)}
                             className={cn(
-                              "block overflow-hidden rounded-xl cursor-zoom-in",
+                              "block overflow-hidden rounded-2xl cursor-zoom-in",
                               msg.content ? "mb-2" : ""
                             )}
                           >
                             <img
                               src={msg.mediaUrl}
                               alt="Mesaj eki"
-                              className="max-h-72 w-auto max-w-full object-cover rounded-xl"
+                              className="max-h-72 w-auto max-w-full object-cover rounded-2xl"
                               loading="lazy"
                             />
                           </button>
@@ -709,7 +709,9 @@ export function ChatThreadPanel({
                           className={cn(
                             "flex items-center justify-end gap-1 text-[10px] font-medium mt-1 tabular-nums",
                             msg.mediaUrl && !msg.content ? "px-1.5 pb-0.5" : "",
-                            isMe ? "text-blue-100/90" : "text-slate-400 dark:text-slate-500"
+                            isMe
+                              ? "text-[var(--md-sys-color-on-primary)]/80"
+                              : "text-[var(--md-sys-color-on-surface-variant)]"
                           )}
                         >
                           <span>
@@ -721,9 +723,9 @@ export function ChatThreadPanel({
                           {isMe && !isGroup && (
                             <span>
                               {msg.isRead ? (
-                                <CheckCheck className="w-3.5 h-3.5 text-sky-200" />
+                                <CheckCheck className="w-3.5 h-3.5 text-[var(--md-sys-color-on-primary)]" />
                               ) : (
-                                <Check className="w-3.5 h-3.5 text-blue-200/75" />
+                                <Check className="w-3.5 h-3.5 text-[var(--md-sys-color-on-primary)]/70" />
                               )}
                             </span>
                           )}
@@ -738,11 +740,11 @@ export function ChatThreadPanel({
             {/* Live Typing Indicator Row */}
             {typingLabel && (
               <div className="flex items-center gap-2 pt-2 pl-1">
-                <div className="inline-flex items-center gap-2 px-3 py-2 rounded-2xl bg-white dark:bg-[#111A2E] border border-slate-200/80 dark:border-white/[0.08] text-xs text-slate-500 dark:text-slate-400">
+                <div className="inline-flex items-center gap-2 px-3.5 py-2 rounded-full bg-[var(--md-sys-color-surface-container-high)] text-xs text-[var(--md-sys-color-on-surface-variant)]">
                   <span className="flex items-center gap-1">
-                    <span className="w-1.5 h-1.5 rounded-full bg-blue-500 animate-bounce [animation-delay:0ms]" />
-                    <span className="w-1.5 h-1.5 rounded-full bg-blue-500 animate-bounce [animation-delay:150ms]" />
-                    <span className="w-1.5 h-1.5 rounded-full bg-blue-500 animate-bounce [animation-delay:300ms]" />
+                    <span className="w-1.5 h-1.5 rounded-full bg-[var(--md-sys-color-primary)] animate-bounce [animation-delay:0ms]" />
+                    <span className="w-1.5 h-1.5 rounded-full bg-[var(--md-sys-color-primary)] animate-bounce [animation-delay:150ms]" />
+                    <span className="w-1.5 h-1.5 rounded-full bg-[var(--md-sys-color-primary)] animate-bounce [animation-delay:300ms]" />
                   </span>
                   <span className="font-medium">{typingLabel}</span>
                 </div>
@@ -754,12 +756,12 @@ export function ChatThreadPanel({
         )}
       </div>
 
-      {/* COMPOSER BAR */}
+      {/* M3 COMPOSER BAR */}
       {!errorMsg && (
-        <div className="px-3 sm:px-5 pt-2.5 pb-[calc(0.75rem+env(safe-area-inset-bottom,0px))] sm:py-3.5 bg-white/95 dark:bg-[#0D1424]/95 backdrop-blur-xl border-t border-slate-200/80 dark:border-white/[0.08] shrink-0">
+        <div className="px-3 sm:px-5 pt-2.5 pb-[calc(0.75rem+env(safe-area-inset-bottom,0px))] sm:py-3.5 bg-[var(--md-sys-color-surface-container-low)]/95 backdrop-blur-xl border-t border-[var(--md-sys-color-outline-variant)] shrink-0">
           {/* Pending Media Preview */}
           {pendingMediaUrl && (
-            <div className="mb-2.5 flex items-center gap-3 p-2 rounded-2xl bg-slate-50 dark:bg-white/[0.04] border border-slate-200/80 dark:border-white/[0.08] w-fit">
+            <div className="mb-2.5 flex items-center gap-3 p-2 rounded-2xl bg-[var(--md-sys-color-surface-container-high)] border border-[var(--md-sys-color-outline-variant)] w-fit">
               <img
                 src={pendingMediaUrl}
                 alt="Gönderilecek görsel"
@@ -769,7 +771,7 @@ export function ChatThreadPanel({
                 type="button"
                 onClick={() => setPendingMediaUrl(null)}
                 aria-label="Görseli kaldır"
-                className="w-8 h-8 rounded-lg flex items-center justify-center text-slate-500 hover:text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/40 cursor-pointer"
+                className="w-8 h-8 rounded-full flex items-center justify-center text-[var(--md-sys-color-on-surface-variant)] hover:text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/40 cursor-pointer"
               >
                 <X className="w-4 h-4" />
               </button>
@@ -790,16 +792,16 @@ export function ChatThreadPanel({
               disabled={uploadingMedia || sending}
               aria-label="Görsel ekle"
               title="Görsel ekle"
-              className="w-11 h-11 rounded-xl flex items-center justify-center text-slate-500 dark:text-slate-400 hover:text-blue-600 dark:hover:text-blue-400 hover:bg-slate-100 dark:hover:bg-white/[0.06] border border-slate-200/80 dark:border-white/[0.08] transition-colors shrink-0 cursor-pointer disabled:opacity-50"
+              className="w-11 h-11 rounded-full flex items-center justify-center bg-[var(--md-sys-color-surface-container-high)] text-[var(--md-sys-color-on-surface-variant)] hover:text-[var(--md-sys-color-primary)] hover:bg-[var(--md-sys-color-surface-container-highest)] transition-colors shrink-0 cursor-pointer disabled:opacity-50"
             >
               {uploadingMedia ? (
-                <Loader2 className="w-5 h-5 animate-spin text-blue-600" />
+                <Loader2 className="w-5 h-5 animate-spin text-[var(--md-sys-color-primary)]" />
               ) : (
                 <ImagePlus className="w-5 h-5" />
               )}
             </button>
 
-            <div className="flex-1 flex items-end bg-slate-100/80 dark:bg-[#080E1A] focus-within:bg-white dark:focus-within:bg-[#080E1A] rounded-2xl border border-slate-200/90 dark:border-white/[0.1] focus-within:border-blue-500 focus-within:ring-2 focus-within:ring-blue-500/15 transition-all px-3.5 py-1.5">
+            <div className="flex-1 flex items-end bg-[var(--md-sys-color-surface-container-high)] focus-within:bg-[var(--md-sys-color-surface-container-highest)] rounded-[24px] border border-transparent focus-within:border-[var(--md-sys-color-primary)] transition-all px-4 py-1.5">
               <textarea
                 ref={textareaRef}
                 rows={1}
@@ -812,7 +814,7 @@ export function ChatThreadPanel({
                     handleSend();
                   }
                 }}
-                className="flex-1 bg-transparent py-1.5 outline-none text-sm sm:text-[15px] text-slate-900 dark:text-white placeholder:text-slate-400 resize-none max-h-[132px] leading-snug"
+                className="flex-1 bg-transparent py-1.5 outline-none text-sm sm:text-[15px] text-[var(--md-sys-color-on-surface)] placeholder:text-[var(--md-sys-color-on-surface-variant)] resize-none max-h-[132px] leading-snug"
               />
             </div>
 
@@ -821,7 +823,7 @@ export function ChatThreadPanel({
               onClick={handleSend}
               disabled={(!content.trim() && !pendingMediaUrl) || sending || uploadingMedia}
               aria-label="Mesaj Gönder"
-              className="w-11 h-11 rounded-xl bg-blue-600 hover:bg-blue-700 active:scale-95 disabled:opacity-40 disabled:hover:bg-blue-600 text-white flex items-center justify-center shadow-sm shadow-blue-600/20 transition-all shrink-0 cursor-pointer"
+              className="w-11 h-11 rounded-full bg-[var(--md-sys-color-primary)] hover:brightness-110 active:scale-95 disabled:opacity-40 text-[var(--md-sys-color-on-primary)] flex items-center justify-center transition-all shrink-0 cursor-pointer disabled:cursor-not-allowed"
             >
               {sending ? (
                 <Loader2 className="w-4.5 h-4.5 animate-spin" />
@@ -858,7 +860,7 @@ export function ChatThreadPanel({
             type="button"
             onClick={() => setLightboxUrl(null)}
             aria-label="Kapat"
-            className="absolute top-4 right-4 w-11 h-11 rounded-xl bg-white/10 hover:bg-white/20 text-white flex items-center justify-center cursor-pointer"
+            className="absolute top-4 right-4 w-11 h-11 rounded-full bg-white/15 hover:bg-white/25 text-white flex items-center justify-center cursor-pointer"
           >
             <X className="w-5 h-5" />
           </button>
@@ -866,7 +868,7 @@ export function ChatThreadPanel({
             src={lightboxUrl}
             alt="Büyük görsel önizleme"
             onClick={(e) => e.stopPropagation()}
-            className="max-h-[88vh] max-w-[92vw] rounded-2xl object-contain shadow-2xl cursor-default"
+            className="max-h-[88vh] max-w-[92vw] rounded-3xl object-contain shadow-2xl cursor-default"
           />
         </div>
       )}

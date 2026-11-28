@@ -568,22 +568,22 @@ export function TeamDetail() {
       <button
         type="button"
         onClick={() => navigate("/teams")}
-        className="inline-flex items-center gap-1.5 text-sm font-semibold text-slate-600 dark:text-slate-400 hover:text-blue-600 dark:hover:text-blue-400 transition-colors cursor-pointer"
+        className="inline-flex items-center gap-2 px-3 py-1.5 -ml-3 rounded-full text-sm font-semibold text-[var(--md-sys-color-on-surface-variant)] hover:text-[var(--md-sys-color-primary)] hover:bg-[var(--md-sys-color-surface-container-high)] transition-colors cursor-pointer"
       >
         <ArrowLeft className="w-4 h-4" />
         <span>Tüm Takımlar</span>
       </button>
 
       {/* Main Team Header Card */}
-      <section className="bg-white dark:bg-[#111B2E] border border-slate-200/80 dark:border-white/[0.08] rounded-3xl overflow-hidden shadow-xs">
+      <section className="m3-card rounded-[28px] overflow-hidden">
         <div
           className="h-24 sm:h-28 w-full relative"
           style={{
-            background: `linear-gradient(135deg, ${team.bannerColor || "#2563EB"}, #0F2557)`,
+            background: `linear-gradient(135deg, ${team.bannerColor || "#0B57D0"}, #0842A0)`,
           }}
         >
           {team.isLocked && (
-            <div className="absolute top-3.5 right-4 inline-flex items-center gap-1.5 px-3 py-1 rounded-xl bg-amber-500/95 text-slate-950 text-xs font-extrabold shadow-xs">
+            <div className="absolute top-3.5 right-4 inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-amber-500/95 text-slate-950 text-xs font-extrabold shadow-xs">
               <Lock className="w-3.5 h-3.5" />
               <span>Güvenlik Kilidi Aktif</span>
             </div>
@@ -594,18 +594,18 @@ export function TeamDetail() {
           <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
             <div className="flex items-end gap-4 min-w-0">
               <div
-                className="w-18 h-18 rounded-2xl border-4 border-white dark:border-[#111B2E] flex items-center justify-center text-white font-black text-lg tracking-tight shadow-md shrink-0"
-                style={{ backgroundColor: team.bannerColor || "#2563EB" }}
+                className="w-18 h-18 rounded-[20px] border-4 border-[var(--md-sys-color-surface-container-low)] flex items-center justify-center text-white font-black text-lg tracking-tight shadow-md shrink-0"
+                style={{ backgroundColor: team.bannerColor || "#0B57D0" }}
               >
                 {team.tag || team.name.slice(0, 2).toUpperCase()}
               </div>
               <div className="min-w-0 pb-0.5">
-                <h1 className="text-xl sm:text-2xl font-extrabold text-slate-900 dark:text-white tracking-tight truncate">
+                <h1 className="text-xl sm:text-2xl font-extrabold text-[var(--md-sys-color-on-surface)] tracking-tight truncate">
                   {team.name}
                 </h1>
-                <div className="text-xs font-medium text-slate-500 dark:text-slate-400 mt-0.5">
+                <div className="text-xs font-medium text-[var(--md-sys-color-on-surface-variant)] mt-0.5">
                   {getCategoryLabel(team.category)} · {getVisibilityLabel(team.visibility)} ·{" "}
-                  <span className="font-semibold text-slate-700 dark:text-slate-200 tabular-nums">
+                  <span className="font-semibold text-[var(--md-sys-color-on-surface)] tabular-nums">
                     {team.memberCount}/{team.maxMembers} Üye
                   </span>
                 </div>
@@ -620,7 +620,7 @@ export function TeamDetail() {
                     <button
                       type="button"
                       onClick={() => setShowInviteModal(true)}
-                      className="h-10 px-4 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold flex items-center gap-1.5 transition-colors cursor-pointer"
+                      className="h-10 px-4 rounded-full bg-[var(--md-sys-color-primary)] hover:opacity-92 text-[var(--md-sys-color-on-primary)] text-xs font-bold flex items-center gap-1.5 transition-all cursor-pointer"
                     >
                       <UserPlus className="w-4 h-4" />
                       <span>Üye Davet Et</span>
@@ -630,7 +630,7 @@ export function TeamDetail() {
                     <button
                       type="button"
                       onClick={handleLeaveTeam}
-                      className="h-10 px-3.5 rounded-xl bg-slate-100 dark:bg-white/[0.06] hover:bg-rose-50 dark:hover:bg-rose-500/15 text-slate-700 dark:text-slate-200 hover:text-rose-600 text-xs font-bold flex items-center gap-1.5 transition-colors cursor-pointer"
+                      className="h-10 px-4 rounded-full bg-[var(--md-sys-color-surface-container-high)] hover:bg-rose-50 dark:hover:bg-rose-500/15 text-[var(--md-sys-color-on-surface)] hover:text-rose-600 text-xs font-bold flex items-center gap-1.5 transition-colors cursor-pointer"
                     >
                       <LogOut className="w-4 h-4" />
                       <span>Ayrıl</span>
@@ -643,12 +643,12 @@ export function TeamDetail() {
                   <span>Bu takıma katılımınız engellendi</span>
                 </div>
               ) : team.hasPendingRequest ? (
-                <div className="h-10 px-4 rounded-xl bg-amber-50 dark:bg-amber-500/15 text-amber-700 dark:text-amber-300 text-xs font-bold flex items-center gap-1.5 border border-amber-200/70 dark:border-amber-500/20">
+                <div className="h-10 px-4 rounded-full bg-amber-50 dark:bg-amber-500/15 text-amber-700 dark:text-amber-300 text-xs font-bold flex items-center gap-1.5 border border-amber-200/70 dark:border-amber-500/20">
                   <CheckCircle2 className="w-4 h-4" />
                   <span>Başvurun Değerlendiriliyor</span>
                 </div>
               ) : team.isLocked || !team.isRecruiting || team.memberCount >= team.maxMembers ? (
-                <div className="h-10 px-4 rounded-xl bg-slate-100 dark:bg-white/[0.06] text-slate-500 dark:text-slate-400 text-xs font-bold flex items-center gap-1.5">
+                <div className="h-10 px-4 rounded-full bg-[var(--md-sys-color-surface-container-high)] text-[var(--md-sys-color-on-surface-variant)] text-xs font-bold flex items-center gap-1.5">
                   <Lock className="w-4 h-4" />
                   <span>
                     {team.isLocked
@@ -659,7 +659,7 @@ export function TeamDetail() {
                   </span>
                 </div>
               ) : team.joinPolicy === "INVITE_ONLY" || team.visibility === "INVITE_ONLY" ? (
-                <div className="h-10 px-4 rounded-xl bg-slate-100 dark:bg-white/[0.06] text-slate-600 dark:text-slate-300 text-xs font-bold flex items-center gap-1.5">
+                <div className="h-10 px-4 rounded-full bg-[var(--md-sys-color-surface-container-high)] text-[var(--md-sys-color-on-surface-variant)] text-xs font-bold flex items-center gap-1.5">
                   <KeyRound className="w-4 h-4" />
                   <span>Yalnızca Davetle Katılım</span>
                 </div>
@@ -668,7 +668,7 @@ export function TeamDetail() {
                   type="button"
                   disabled={submittingJoin}
                   onClick={() => handleJoinAction()}
-                  className="h-10 px-5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold flex items-center gap-1.5 transition-colors cursor-pointer"
+                  className="h-10 px-5 rounded-full bg-[var(--md-sys-color-primary)] hover:opacity-92 text-[var(--md-sys-color-on-primary)] text-xs font-bold flex items-center gap-1.5 transition-all cursor-pointer"
                 >
                   <UserPlus className="w-4 h-4" />
                   <span>{submittingJoin ? "Katılınıyor..." : "Takıma Katıl"}</span>
@@ -683,7 +683,7 @@ export function TeamDetail() {
                     }
                     setShowApplyModal(true);
                   }}
-                  className="h-10 px-5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold flex items-center gap-1.5 transition-colors cursor-pointer"
+                  className="h-10 px-5 rounded-full bg-[var(--md-sys-color-primary)] hover:opacity-92 text-[var(--md-sys-color-on-primary)] text-xs font-bold flex items-center gap-1.5 transition-all cursor-pointer"
                 >
                   <UserPlus className="w-4 h-4" />
                   <span>Katılım Başvurusu Yap</span>
@@ -693,13 +693,13 @@ export function TeamDetail() {
           </div>
 
           {/* Description & Metadata */}
-          <p className="mt-4 text-sm leading-relaxed text-slate-700 dark:text-slate-300 whitespace-pre-line">
+          <p className="mt-4 text-sm leading-relaxed text-[var(--md-sys-color-on-surface)] whitespace-pre-line">
             {team.description}
           </p>
 
-          <div className="mt-4 flex flex-wrap items-center gap-x-5 gap-y-2 text-xs text-slate-500 dark:text-slate-400">
+          <div className="mt-4 flex flex-wrap items-center gap-x-5 gap-y-2 text-xs text-[var(--md-sys-color-on-surface-variant)]">
             <span>
-              <strong className="text-slate-700 dark:text-slate-200">Katılım:</strong>{" "}
+              <strong className="text-[var(--md-sys-color-on-surface)]">Katılım:</strong>{" "}
               {getJoinPolicyLabel(team.joinPolicy)}
             </span>
             {team.requireVerifiedEmailToJoin && (
@@ -710,18 +710,18 @@ export function TeamDetail() {
             )}
             {team.skillsNeeded && team.skillsNeeded.length > 0 && (
               <span>
-                <strong className="text-slate-700 dark:text-slate-200">Aranan Yetkinlikler:</strong>{" "}
+                <strong className="text-[var(--md-sys-color-on-surface)]">Aranan Yetkinlikler:</strong>{" "}
                 {team.skillsNeeded.join(" · ")}
               </span>
             )}
           </div>
 
           {team.rules && !team.restricted && (
-            <div className="mt-4 p-3.5 rounded-2xl bg-slate-50 dark:bg-white/[0.03] border border-slate-200/70 dark:border-white/[0.06]">
-              <div className="text-xs font-bold text-slate-800 dark:text-slate-200 mb-1">
+            <div className="mt-4 p-4 rounded-2xl bg-[var(--md-sys-color-surface-container)] border border-[var(--md-sys-color-outline-variant)]">
+              <div className="text-xs font-bold text-[var(--md-sys-color-on-surface)] mb-1">
                 Takım Kuralları
               </div>
-              <p className="text-xs leading-relaxed text-slate-600 dark:text-slate-400 whitespace-pre-line">
+              <p className="text-xs leading-relaxed text-[var(--md-sys-color-on-surface-variant)] whitespace-pre-line">
                 {team.rules}
               </p>
             </div>
@@ -729,14 +729,14 @@ export function TeamDetail() {
 
           {/* Secure Invite Code Banner for Authorized Members */}
           {team.inviteCode && (
-            <div className="mt-4 p-3.5 rounded-2xl bg-blue-50/70 dark:bg-blue-950/30 border border-blue-200/70 dark:border-blue-500/20 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div className="mt-4 p-4 rounded-2xl bg-[var(--md-sys-color-primary-container)]/50 border border-[var(--md-sys-color-primary)]/20 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
               <div className="flex items-center gap-2.5 min-w-0">
-                <KeyRound className="w-4 h-4 text-blue-600 dark:text-blue-400 shrink-0" />
+                <KeyRound className="w-4 h-4 text-[var(--md-sys-color-primary)] shrink-0" />
                 <div className="min-w-0">
-                  <div className="text-[11px] font-bold text-blue-800 dark:text-blue-300 uppercase tracking-wide">
+                  <div className="text-[11px] font-bold text-[var(--md-sys-color-primary)] uppercase tracking-wide">
                     Güvenli Davet Kodu {team.inviteCodeEnabled ? "" : "(Devre Dışı)"}
                   </div>
-                  <div className="font-mono text-sm font-extrabold tracking-[0.18em] text-slate-900 dark:text-white">
+                  <div className="font-mono text-sm font-extrabold tracking-[0.18em] text-[var(--md-sys-color-on-surface)]">
                     {team.inviteCode}
                   </div>
                 </div>
@@ -745,7 +745,7 @@ export function TeamDetail() {
                 <button
                   type="button"
                   onClick={handleCopyInviteCode}
-                  className="h-9 px-3 rounded-xl bg-white dark:bg-white/[0.08] hover:bg-blue-100 dark:hover:bg-white/[0.12] border border-blue-200/70 dark:border-white/10 text-xs font-bold text-blue-700 dark:text-blue-300 flex items-center gap-1.5 cursor-pointer"
+                  className="h-9 px-3.5 rounded-full bg-[var(--md-sys-color-surface-container-low)] hover:bg-[var(--md-sys-color-surface-container-high)] border border-[var(--md-sys-color-outline-variant)] text-xs font-bold text-[var(--md-sys-color-primary)] flex items-center gap-1.5 cursor-pointer"
                 >
                   <Copy className="w-3.5 h-3.5" />
                   <span>Kopyala</span>
@@ -755,7 +755,7 @@ export function TeamDetail() {
                     type="button"
                     disabled={rotatingCode}
                     onClick={handleRotateInviteCode}
-                    className="h-9 px-3 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
+                    className="h-9 px-3.5 rounded-full bg-[var(--md-sys-color-primary)] hover:opacity-92 text-[var(--md-sys-color-on-primary)] text-xs font-bold flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
                   >
                     <RefreshCw className={`w-3.5 h-3.5 ${rotatingCode ? "animate-spin" : ""}`} />
                     <span>Yenile</span>
@@ -769,28 +769,28 @@ export function TeamDetail() {
 
       {/* Restricted Private Team Notice */}
       {team.restricted ? (
-        <div className="bg-white dark:bg-[#111B2E] border border-slate-200/80 dark:border-white/[0.08] rounded-3xl p-8 text-center space-y-2.5">
-          <div className="w-12 h-12 rounded-2xl bg-slate-100 dark:bg-white/[0.06] text-slate-500 mx-auto flex items-center justify-center">
+        <div className="m3-card rounded-[28px] p-8 text-center space-y-2.5">
+          <div className="w-12 h-12 rounded-2xl bg-[var(--md-sys-color-surface-container-high)] text-[var(--md-sys-color-on-surface-variant)] mx-auto flex items-center justify-center">
             <Lock className="w-6 h-6" />
           </div>
-          <h2 className="text-base font-bold text-slate-900 dark:text-white">
+          <h2 className="text-base font-bold text-[var(--md-sys-color-on-surface)]">
             Bu Takım Gizlilik Koruması Altında
           </h2>
-          <p className="text-sm text-slate-500 dark:text-slate-400 max-w-md mx-auto">
+          <p className="text-sm text-[var(--md-sys-color-on-surface-variant)] max-w-md mx-auto">
             Üye listesi, takım kuralları ve iç detaylar yalnızca onaylı takım üyeleri tarafından görüntülenebilir.
           </p>
         </div>
       ) : (
         <>
           {/* Section Navigation Tabs */}
-          <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar border-b border-slate-200/80 dark:border-white/[0.08] pb-3">
+          <div className="flex items-center gap-2 overflow-x-auto no-scrollbar border-b border-[var(--md-sys-color-outline-variant)] pb-3">
             <button
               type="button"
               onClick={() => setActiveTab("members")}
-              className={`h-10 px-4 rounded-xl text-sm font-semibold whitespace-nowrap flex items-center gap-2 cursor-pointer transition-colors ${
+              className={`h-10 px-4 rounded-full text-sm font-semibold whitespace-nowrap flex items-center gap-2 cursor-pointer transition-colors ${
                 activeTab === "members"
-                  ? "bg-blue-600 text-white"
-                  : "text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-white/[0.05]"
+                  ? "bg-[var(--md-sys-color-secondary-container)] text-[var(--md-sys-color-on-secondary-container)]"
+                  : "text-[var(--md-sys-color-on-surface-variant)] hover:bg-[var(--md-sys-color-surface-container-high)]"
               }`}
             >
               <Users className="w-4 h-4" />
@@ -802,16 +802,16 @@ export function TeamDetail() {
                 <button
                   type="button"
                   onClick={() => setActiveTab("requests")}
-                  className={`h-10 px-4 rounded-xl text-sm font-semibold whitespace-nowrap flex items-center gap-2 cursor-pointer transition-colors ${
+                  className={`h-10 px-4 rounded-full text-sm font-semibold whitespace-nowrap flex items-center gap-2 cursor-pointer transition-colors ${
                     activeTab === "requests"
-                      ? "bg-blue-600 text-white"
-                      : "text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-white/[0.05]"
+                      ? "bg-[var(--md-sys-color-secondary-container)] text-[var(--md-sys-color-on-secondary-container)]"
+                      : "text-[var(--md-sys-color-on-surface-variant)] hover:bg-[var(--md-sys-color-surface-container-high)]"
                   }`}
                 >
                   <UserPlus className="w-4 h-4" />
                   <span>Başvurular & Davetler</span>
                   {joinRequests.length > 0 && (
-                    <span className="px-1.5 py-0.5 rounded-md text-[11px] font-bold bg-amber-400 text-slate-950">
+                    <span className="px-2 py-0.5 rounded-full text-[11px] font-bold bg-amber-400 text-slate-950">
                       {joinRequests.length}
                     </span>
                   )}
@@ -820,10 +820,10 @@ export function TeamDetail() {
                 <button
                   type="button"
                   onClick={() => setActiveTab("settings")}
-                  className={`h-10 px-4 rounded-xl text-sm font-semibold whitespace-nowrap flex items-center gap-2 cursor-pointer transition-colors ${
+                  className={`h-10 px-4 rounded-full text-sm font-semibold whitespace-nowrap flex items-center gap-2 cursor-pointer transition-colors ${
                     activeTab === "settings"
-                      ? "bg-blue-600 text-white"
-                      : "text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-white/[0.05]"
+                      ? "bg-[var(--md-sys-color-secondary-container)] text-[var(--md-sys-color-on-secondary-container)]"
+                      : "text-[var(--md-sys-color-on-surface-variant)] hover:bg-[var(--md-sys-color-surface-container-high)]"
                   }`}
                 >
                   <Settings className="w-4 h-4" />
@@ -833,10 +833,10 @@ export function TeamDetail() {
                 <button
                   type="button"
                   onClick={() => setActiveTab("audit")}
-                  className={`h-10 px-4 rounded-xl text-sm font-semibold whitespace-nowrap flex items-center gap-2 cursor-pointer transition-colors ${
+                  className={`h-10 px-4 rounded-full text-sm font-semibold whitespace-nowrap flex items-center gap-2 cursor-pointer transition-colors ${
                     activeTab === "audit"
-                      ? "bg-blue-600 text-white"
-                      : "text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-white/[0.05]"
+                      ? "bg-[var(--md-sys-color-secondary-container)] text-[var(--md-sys-color-on-secondary-container)]"
+                      : "text-[var(--md-sys-color-on-surface-variant)] hover:bg-[var(--md-sys-color-surface-container-high)]"
                   }`}
                 >
                   <ClipboardList className="w-4 h-4" />
@@ -860,7 +860,7 @@ export function TeamDetail() {
                 return (
                   <div
                     key={member.userId}
-                    className="bg-white dark:bg-[#111B2E] border border-slate-200/80 dark:border-white/[0.08] rounded-2xl p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3"
+                    className="m3-card rounded-[24px] p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3"
                   >
                     <div className="flex items-center gap-3 min-w-0">
                       <Link to={`/profile/${member.username}`} className="shrink-0">
@@ -875,25 +875,25 @@ export function TeamDetail() {
                         <div className="flex items-center gap-2 flex-wrap">
                           <Link
                             to={`/profile/${member.username}`}
-                            className="text-sm font-bold text-slate-900 dark:text-white hover:text-blue-600 truncate"
+                            className="text-sm font-bold text-[var(--md-sys-color-on-surface)] hover:text-[var(--md-sys-color-primary)] truncate"
                           >
                             {member.displayName || member.username}
                           </Link>
-                          <span className="text-xs text-slate-400">@{member.username}</span>
+                          <span className="text-xs text-[var(--md-sys-color-on-surface-variant)]">@{member.username}</span>
                           {member.role === "CAPTAIN" && (
-                            <span className="inline-flex items-center gap-1 text-[11px] font-bold text-amber-600 dark:text-amber-400">
+                            <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-amber-500/12 text-[11px] font-bold text-amber-600 dark:text-amber-400">
                               <Crown className="w-3.5 h-3.5" />
                               Kaptan
                             </span>
                           )}
                           {member.role === "CO_CAPTAIN" && (
-                            <span className="inline-flex items-center gap-1 text-[11px] font-bold text-blue-600 dark:text-blue-400">
+                            <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-[var(--md-sys-color-primary-container)] text-[11px] font-bold text-[var(--md-sys-color-on-primary-container)]">
                               <Shield className="w-3.5 h-3.5" />
                               Yardımcı Kaptan
                             </span>
                           )}
                         </div>
-                        <div className="text-xs text-slate-500 dark:text-slate-400 mt-0.5 flex items-center gap-2">
+                        <div className="text-xs text-[var(--md-sys-color-on-surface-variant)] mt-0.5 flex items-center gap-2">
                           <span>{member.position || getRoleLabel(member.role)}</span>
                           {canEditPos && (
                             <button
@@ -902,7 +902,7 @@ export function TeamDetail() {
                                 setEditPositionTarget(member);
                                 setPositionInput(member.position || "");
                               }}
-                              className="inline-flex items-center gap-1 text-[11px] font-semibold text-blue-600 dark:text-blue-400 hover:underline cursor-pointer"
+                              className="inline-flex items-center gap-1 text-[11px] font-semibold text-[var(--md-sys-color-primary)] hover:underline cursor-pointer"
                             >
                               <Edit3 className="w-3 h-3" />
                               Unvan
@@ -921,7 +921,7 @@ export function TeamDetail() {
                             onClick={() =>
                               handleChangeRole(member, member.role === "CO_CAPTAIN" ? "MEMBER" : "CO_CAPTAIN")
                             }
-                            className="h-9 px-3 rounded-xl bg-slate-100 dark:bg-white/[0.06] hover:bg-blue-50 dark:hover:bg-blue-500/15 text-slate-700 dark:text-slate-200 hover:text-blue-600 text-xs font-semibold cursor-pointer transition-colors"
+                            className="h-9 px-3.5 rounded-full bg-[var(--md-sys-color-surface-container-high)] hover:bg-[var(--md-sys-color-secondary-container)] text-[var(--md-sys-color-on-surface)] hover:text-[var(--md-sys-color-on-secondary-container)] text-xs font-semibold cursor-pointer transition-colors"
                           >
                             {member.role === "CO_CAPTAIN" ? "Üyeye Düşür" : "Yrd. Kaptan Yap"}
                           </button>
@@ -929,7 +929,7 @@ export function TeamDetail() {
                         <button
                           type="button"
                           onClick={() => handleKickMember(member)}
-                          className="h-9 px-3 rounded-xl bg-slate-100 dark:bg-white/[0.06] hover:bg-amber-50 dark:hover:bg-amber-500/15 text-slate-700 dark:text-slate-200 hover:text-amber-700 text-xs font-semibold flex items-center gap-1 cursor-pointer transition-colors"
+                          className="h-9 px-3.5 rounded-full bg-[var(--md-sys-color-surface-container-high)] hover:bg-amber-50 dark:hover:bg-amber-500/15 text-[var(--md-sys-color-on-surface)] hover:text-amber-700 text-xs font-semibold flex items-center gap-1 cursor-pointer transition-colors"
                         >
                           <UserMinus className="w-3.5 h-3.5" />
                           <span>Çıkar</span>
@@ -940,7 +940,7 @@ export function TeamDetail() {
                             setBanTarget(member);
                             setBanReason("");
                           }}
-                          className="h-9 px-3 rounded-xl bg-rose-50 dark:bg-rose-500/12 hover:bg-rose-100 dark:hover:bg-rose-500/20 text-rose-600 dark:text-rose-400 text-xs font-semibold flex items-center gap-1 cursor-pointer transition-colors"
+                          className="h-9 px-3.5 rounded-full bg-rose-50 dark:bg-rose-500/12 hover:bg-rose-100 dark:hover:bg-rose-500/20 text-rose-600 dark:text-rose-400 text-xs font-semibold flex items-center gap-1 cursor-pointer transition-colors"
                         >
                           <Ban className="w-3.5 h-3.5" />
                           <span>Engelle</span>
@@ -958,18 +958,18 @@ export function TeamDetail() {
             <div className="space-y-6">
               {/* Pending Join Requests */}
               <div className="space-y-3">
-                <h2 className="text-sm font-extrabold text-slate-900 dark:text-white">
+                <h2 className="text-sm font-extrabold text-[var(--md-sys-color-on-surface)]">
                   Bekleyen Katılım Başvuruları ({joinRequests.length})
                 </h2>
                 {joinRequests.length === 0 ? (
-                  <div className="p-6 rounded-2xl bg-white dark:bg-[#111B2E] border border-slate-200/80 dark:border-white/[0.08] text-center text-sm text-slate-500">
+                  <div className="p-6 m3-card rounded-[24px] text-center text-sm text-[var(--md-sys-color-on-surface-variant)]">
                     Bekleyen katılım başvurusu bulunmuyor.
                   </div>
                 ) : (
                   joinRequests.map((reqItem) => (
                     <div
                       key={reqItem.id}
-                      className="bg-white dark:bg-[#111B2E] border border-slate-200/80 dark:border-white/[0.08] rounded-2xl p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-4"
+                      className="m3-card rounded-[24px] p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-4"
                     >
                       <div className="flex items-start gap-3 min-w-0">
                         <Avatar
@@ -980,10 +980,10 @@ export function TeamDetail() {
                         />
                         <div className="min-w-0">
                           <div className="flex items-center gap-2">
-                            <span className="text-sm font-bold text-slate-900 dark:text-white">
+                            <span className="text-sm font-bold text-[var(--md-sys-color-on-surface)]">
                               {reqItem.displayName || reqItem.username}
                             </span>
-                            <span className="text-xs text-slate-400">@{reqItem.username}</span>
+                            <span className="text-xs text-[var(--md-sys-color-on-surface-variant)]">@{reqItem.username}</span>
                             {reqItem.emailVerified && (
                               <span className="text-[11px] font-semibold text-emerald-600 dark:text-emerald-400">
                                 Doğrulanmış
@@ -991,7 +991,7 @@ export function TeamDetail() {
                             )}
                           </div>
                           {reqItem.note && (
-                            <p className="text-xs text-slate-600 dark:text-slate-300 mt-1">
+                            <p className="text-xs text-[var(--md-sys-color-on-surface-variant)] mt-1">
                               “{reqItem.note}”
                             </p>
                           )}
@@ -1001,7 +1001,7 @@ export function TeamDetail() {
                         <button
                           type="button"
                           onClick={() => handleReviewRequest(reqItem.id, "REJECT")}
-                          className="h-9 px-3.5 rounded-xl bg-slate-100 dark:bg-white/[0.06] hover:bg-rose-50 text-slate-700 dark:text-slate-200 hover:text-rose-600 text-xs font-bold flex items-center gap-1 cursor-pointer"
+                          className="h-9 px-3.5 rounded-full bg-[var(--md-sys-color-surface-container-high)] hover:bg-rose-50 text-[var(--md-sys-color-on-surface)] hover:text-rose-600 text-xs font-bold flex items-center gap-1 cursor-pointer"
                         >
                           <X className="w-4 h-4" />
                           <span>Reddet</span>
@@ -1009,7 +1009,7 @@ export function TeamDetail() {
                         <button
                           type="button"
                           onClick={() => handleReviewRequest(reqItem.id, "APPROVE")}
-                          className="h-9 px-3.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold flex items-center gap-1 cursor-pointer"
+                          className="h-9 px-3.5 rounded-full bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold flex items-center gap-1 cursor-pointer"
                         >
                           <Check className="w-4 h-4" />
                           <span>Onayla</span>
@@ -1023,13 +1023,13 @@ export function TeamDetail() {
               {/* Outgoing Pending Invitations */}
               <div className="space-y-3">
                 <div className="flex items-center justify-between">
-                  <h2 className="text-sm font-extrabold text-slate-900 dark:text-white">
+                  <h2 className="text-sm font-extrabold text-[var(--md-sys-color-on-surface)]">
                     Gönderilen Bekleyen Davetler ({sentInvites.length})
                   </h2>
                   <button
                     type="button"
                     onClick={() => setShowInviteModal(true)}
-                    className="h-9 px-3.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold flex items-center gap-1.5 cursor-pointer"
+                    className="h-9 px-4 rounded-full bg-[var(--md-sys-color-primary)] hover:opacity-92 text-[var(--md-sys-color-on-primary)] text-xs font-bold flex items-center gap-1.5 cursor-pointer"
                   >
                     <UserPlus className="w-3.5 h-3.5" />
                     <span>Yeni Davet Gönder</span>
@@ -1037,14 +1037,14 @@ export function TeamDetail() {
                 </div>
 
                 {sentInvites.length === 0 ? (
-                  <div className="p-6 rounded-2xl bg-white dark:bg-[#111B2E] border border-slate-200/80 dark:border-white/[0.08] text-center text-sm text-slate-500">
+                  <div className="p-6 m3-card rounded-[24px] text-center text-sm text-[var(--md-sys-color-on-surface-variant)]">
                     Bekleyen davet bulunmuyor.
                   </div>
                 ) : (
                   sentInvites.map((inv) => (
                     <div
                       key={inv.id}
-                      className="bg-white dark:bg-[#111B2E] border border-slate-200/80 dark:border-white/[0.08] rounded-2xl p-4 flex items-center justify-between gap-3"
+                      className="m3-card rounded-[24px] p-4 flex items-center justify-between gap-3"
                     >
                       <div className="flex items-center gap-3 min-w-0">
                         <Avatar
@@ -1054,19 +1054,19 @@ export function TeamDetail() {
                           className="w-9 h-9"
                         />
                         <div className="min-w-0">
-                          <div className="text-sm font-bold text-slate-900 dark:text-white truncate">
+                          <div className="text-sm font-bold text-[var(--md-sys-color-on-surface)] truncate">
                             {inv.displayName || inv.username}{" "}
-                            <span className="text-xs font-normal text-slate-400">@{inv.username}</span>
+                            <span className="text-xs font-normal text-[var(--md-sys-color-on-surface-variant)]">@{inv.username}</span>
                           </div>
                           {inv.message && (
-                            <div className="text-xs text-slate-500 truncate">{inv.message}</div>
+                            <div className="text-xs text-[var(--md-sys-color-on-surface-variant)] truncate">{inv.message}</div>
                           )}
                         </div>
                       </div>
                       <button
                         type="button"
                         onClick={() => handleRevokeInvite(inv.id)}
-                        className="h-9 px-3 rounded-xl bg-rose-50 dark:bg-rose-500/12 hover:bg-rose-100 text-rose-600 dark:text-rose-400 text-xs font-bold cursor-pointer shrink-0"
+                        className="h-9 px-3.5 rounded-full bg-rose-50 dark:bg-rose-500/12 hover:bg-rose-100 text-rose-600 dark:text-rose-400 text-xs font-bold cursor-pointer shrink-0"
                       >
                         İptal Et
                       </button>
@@ -1081,23 +1081,23 @@ export function TeamDetail() {
           {activeTab === "settings" && isLeadership && (
             <div className="space-y-6">
               {!isCaptain && (
-                <div className="p-4 rounded-2xl bg-blue-50 dark:bg-blue-950/30 border border-blue-200/70 dark:border-blue-500/20 text-xs font-medium text-blue-800 dark:text-blue-200">
+                <div className="p-4 rounded-2xl bg-[var(--md-sys-color-primary-container)]/50 border border-[var(--md-sys-color-primary)]/20 text-xs font-medium text-[var(--md-sys-color-on-primary-container)]">
                   Yardımcı Kaptan olarak ayarları görüntüleyebilirsiniz; temel takım ve güvenlik ayarlarını değiştirme yetkisi yalnızca Takım Kaptanına aittir.
                 </div>
               )}
 
               <form
                 onSubmit={handleSaveSettings}
-                className="bg-white dark:bg-[#111B2E] border border-slate-200/80 dark:border-white/[0.08] rounded-3xl p-5 sm:p-6 space-y-5"
+                className="m3-card rounded-[28px] p-5 sm:p-6 space-y-5"
               >
-                <div className="flex items-center gap-2 text-base font-extrabold text-slate-900 dark:text-white">
-                  <Settings className="w-5 h-5 text-blue-600 dark:text-blue-400" />
+                <div className="flex items-center gap-2 text-base font-extrabold text-[var(--md-sys-color-on-surface)]">
+                  <Settings className="w-5 h-5 text-[var(--md-sys-color-primary)]" />
                   <span>Genel Bilgiler ve Güvenlik Politikaları</span>
                 </div>
 
                 <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
                   <div className="sm:col-span-2 space-y-1.5">
-                    <label className="text-xs font-bold text-slate-700 dark:text-slate-200">Takım Adı</label>
+                    <label className="text-xs font-bold text-[var(--md-sys-color-on-surface)]">Takım Adı</label>
                     <input
                       type="text"
                       disabled={!isCaptain}
@@ -1105,30 +1105,30 @@ export function TeamDetail() {
                       onChange={(e) => setFormName(e.target.value)}
                       minLength={3}
                       maxLength={80}
-                      className="w-full h-11 px-3.5 rounded-xl bg-slate-50 dark:bg-white/[0.04] border border-slate-200 dark:border-white/[0.1] text-sm text-slate-900 dark:text-white disabled:opacity-60"
+                      className="w-full h-11 px-3.5 rounded-2xl bg-[var(--md-sys-color-surface-container-high)] border border-transparent focus:border-[var(--md-sys-color-primary)] focus:outline-none text-sm text-[var(--md-sys-color-on-surface)] disabled:opacity-60"
                     />
                   </div>
                   <div className="space-y-1.5">
-                    <label className="text-xs font-bold text-slate-700 dark:text-slate-200">Kısa Etiket</label>
+                    <label className="text-xs font-bold text-[var(--md-sys-color-on-surface)]">Kısa Etiket</label>
                     <input
                       type="text"
                       disabled={!isCaptain}
                       value={formTag}
                       onChange={(e) => setFormTag(e.target.value.toUpperCase().replace(/[^A-Z0-9]/g, ""))}
                       maxLength={10}
-                      className="w-full h-11 px-3.5 rounded-xl bg-slate-50 dark:bg-white/[0.04] border border-slate-200 dark:border-white/[0.1] text-sm font-mono uppercase text-slate-900 dark:text-white disabled:opacity-60"
+                      className="w-full h-11 px-3.5 rounded-2xl bg-[var(--md-sys-color-surface-container-high)] border border-transparent focus:border-[var(--md-sys-color-primary)] focus:outline-none text-sm font-mono uppercase text-[var(--md-sys-color-on-surface)] disabled:opacity-60"
                     />
                   </div>
                 </div>
 
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                   <div className="space-y-1.5">
-                    <label className="text-xs font-bold text-slate-700 dark:text-slate-200">Kategori</label>
+                    <label className="text-xs font-bold text-[var(--md-sys-color-on-surface)]">Kategori</label>
                     <select
                       disabled={!isCaptain}
                       value={formCategory}
                       onChange={(e) => setFormCategory(e.target.value)}
-                      className="w-full h-11 px-3.5 rounded-xl bg-slate-50 dark:bg-white/[0.04] border border-slate-200 dark:border-white/[0.1] text-sm text-slate-900 dark:text-white disabled:opacity-60"
+                      className="w-full h-11 px-3.5 rounded-2xl bg-[var(--md-sys-color-surface-container-high)] border border-transparent focus:border-[var(--md-sys-color-primary)] focus:outline-none text-sm text-[var(--md-sys-color-on-surface)] disabled:opacity-60"
                     >
                       {TEAM_CATEGORY_OPTIONS.map((opt) => (
                         <option key={opt.value} value={opt.value}>
@@ -1138,7 +1138,7 @@ export function TeamDetail() {
                     </select>
                   </div>
                   <div className="space-y-1.5">
-                    <label className="text-xs font-bold text-slate-700 dark:text-slate-200">
+                    <label className="text-xs font-bold text-[var(--md-sys-color-on-surface)]">
                       Maksimum Üye Kapasitesi ({formMaxMembers} kişi)
                     </label>
                     <input
@@ -1148,25 +1148,25 @@ export function TeamDetail() {
                       max={50}
                       value={formMaxMembers}
                       onChange={(e) => setFormMaxMembers(Number(e.target.value))}
-                      className="w-full accent-blue-600 mt-2.5"
+                      className="w-full accent-[var(--md-sys-color-primary)] mt-2.5"
                     />
                   </div>
                 </div>
 
                 <div className="space-y-1.5">
-                  <label className="text-xs font-bold text-slate-700 dark:text-slate-200">Açıklama</label>
+                  <label className="text-xs font-bold text-[var(--md-sys-color-on-surface)]">Açıklama</label>
                   <textarea
                     disabled={!isCaptain}
                     rows={3}
                     value={formDescription}
                     onChange={(e) => setFormDescription(e.target.value)}
                     maxLength={1200}
-                    className="w-full p-3.5 rounded-xl bg-slate-50 dark:bg-white/[0.04] border border-slate-200 dark:border-white/[0.1] text-sm text-slate-900 dark:text-white resize-none disabled:opacity-60"
+                    className="w-full p-3.5 rounded-2xl bg-[var(--md-sys-color-surface-container-high)] border border-transparent focus:border-[var(--md-sys-color-primary)] focus:outline-none text-sm text-[var(--md-sys-color-on-surface)] resize-none disabled:opacity-60"
                   />
                 </div>
 
                 <div className="space-y-1.5">
-                  <label className="text-xs font-bold text-slate-700 dark:text-slate-200">
+                  <label className="text-xs font-bold text-[var(--md-sys-color-on-surface)]">
                     Aranan Yetkinlikler (virgülle ayır)
                   </label>
                   <input
@@ -1174,24 +1174,24 @@ export function TeamDetail() {
                     disabled={!isCaptain}
                     value={formSkills}
                     onChange={(e) => setFormSkills(e.target.value)}
-                    className="w-full h-11 px-3.5 rounded-xl bg-slate-50 dark:bg-white/[0.04] border border-slate-200 dark:border-white/[0.1] text-sm text-slate-900 dark:text-white disabled:opacity-60"
+                    className="w-full h-11 px-3.5 rounded-2xl bg-[var(--md-sys-color-surface-container-high)] border border-transparent focus:border-[var(--md-sys-color-primary)] focus:outline-none text-sm text-[var(--md-sys-color-on-surface)] disabled:opacity-60"
                   />
                 </div>
 
                 <div className="space-y-1.5">
-                  <label className="text-xs font-bold text-slate-700 dark:text-slate-200">Takım Kuralları</label>
+                  <label className="text-xs font-bold text-[var(--md-sys-color-on-surface)]">Takım Kuralları</label>
                   <textarea
                     disabled={!isCaptain}
                     rows={3}
                     value={formRules}
                     onChange={(e) => setFormRules(e.target.value)}
                     maxLength={2000}
-                    className="w-full p-3.5 rounded-xl bg-slate-50 dark:bg-white/[0.04] border border-slate-200 dark:border-white/[0.1] text-sm text-slate-900 dark:text-white resize-none disabled:opacity-60"
+                    className="w-full p-3.5 rounded-2xl bg-[var(--md-sys-color-surface-container-high)] border border-transparent focus:border-[var(--md-sys-color-primary)] focus:outline-none text-sm text-[var(--md-sys-color-on-surface)] resize-none disabled:opacity-60"
                   />
                 </div>
 
                 <div className="space-y-2">
-                  <label className="text-xs font-bold text-slate-700 dark:text-slate-200">Tema Rengi</label>
+                  <label className="text-xs font-bold text-[var(--md-sys-color-on-surface)]">Tema Rengi</label>
                   <div className="flex flex-wrap gap-2">
                     {TEAM_BANNER_COLORS.map((c) => (
                       <button
@@ -1199,9 +1199,9 @@ export function TeamDetail() {
                         type="button"
                         disabled={!isCaptain}
                         onClick={() => setFormBannerColor(c.hex)}
-                        className={`w-8 h-8 rounded-xl flex items-center justify-center cursor-pointer disabled:opacity-60 ${
+                        className={`w-8 h-8 rounded-full flex items-center justify-center cursor-pointer disabled:opacity-60 ${
                           formBannerColor === c.hex
-                            ? "ring-2 ring-offset-2 ring-blue-600 dark:ring-offset-[#111B2E]"
+                            ? "ring-2 ring-offset-2 ring-[var(--md-sys-color-primary)] ring-offset-[var(--md-sys-color-surface-container-low)]"
                             : ""
                         }`}
                         style={{ backgroundColor: c.hex }}
@@ -1213,15 +1213,15 @@ export function TeamDetail() {
                 </div>
 
                 {/* Security Controls Box */}
-                <div className="p-4 rounded-2xl bg-slate-50 dark:bg-white/[0.03] border border-slate-200/80 dark:border-white/[0.08] space-y-4">
-                  <div className="flex items-center gap-2 text-xs font-extrabold text-slate-900 dark:text-white">
-                    <Shield className="w-4 h-4 text-blue-600 dark:text-blue-400" />
+                <div className="p-4 rounded-2xl bg-[var(--md-sys-color-surface-container)] border border-[var(--md-sys-color-outline-variant)] space-y-4">
+                  <div className="flex items-center gap-2 text-xs font-extrabold text-[var(--md-sys-color-on-surface)]">
+                    <Shield className="w-4 h-4 text-[var(--md-sys-color-primary)]" />
                     <span>Erişim & Güvenlik Kontrolleri</span>
                   </div>
 
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                     <div className="space-y-1">
-                      <label className="text-xs font-semibold text-slate-600 dark:text-slate-300">Görünürlük</label>
+                      <label className="text-xs font-semibold text-[var(--md-sys-color-on-surface-variant)]">Görünürlük</label>
                       <select
                         disabled={!isCaptain}
                         value={formVisibility}
@@ -1230,7 +1230,7 @@ export function TeamDetail() {
                           setFormVisibility(v);
                           if (v === "INVITE_ONLY") setFormJoinPolicy("INVITE_ONLY");
                         }}
-                        className="w-full h-10 px-3 rounded-xl bg-white dark:bg-[#0B1120] border border-slate-200 dark:border-white/[0.1] text-xs font-semibold text-slate-900 dark:text-white disabled:opacity-60"
+                        className="w-full h-10 px-3 rounded-xl bg-[var(--md-sys-color-surface-container-high)] border border-[var(--md-sys-color-outline-variant)] text-xs font-semibold text-[var(--md-sys-color-on-surface)] disabled:opacity-60"
                       >
                         <option value="PUBLIC">Herkese Açık</option>
                         <option value="PRIVATE">Gizli (Üye Dışına İzole)</option>
@@ -1239,14 +1239,14 @@ export function TeamDetail() {
                     </div>
 
                     <div className="space-y-1">
-                      <label className="text-xs font-semibold text-slate-600 dark:text-slate-300">
+                      <label className="text-xs font-semibold text-[var(--md-sys-color-on-surface-variant)]">
                         Katılım Politikası
                       </label>
                       <select
                         disabled={!isCaptain || formVisibility === "INVITE_ONLY"}
                         value={formVisibility === "INVITE_ONLY" ? "INVITE_ONLY" : formJoinPolicy}
                         onChange={(e) => setFormJoinPolicy(e.target.value as "OPEN" | "APPROVAL" | "INVITE_ONLY")}
-                        className="w-full h-10 px-3 rounded-xl bg-white dark:bg-[#0B1120] border border-slate-200 dark:border-white/[0.1] text-xs font-semibold text-slate-900 dark:text-white disabled:opacity-60"
+                        className="w-full h-10 px-3 rounded-xl bg-[var(--md-sys-color-surface-container-high)] border border-[var(--md-sys-color-outline-variant)] text-xs font-semibold text-[var(--md-sys-color-on-surface)] disabled:opacity-60"
                       >
                         <option value="APPROVAL">Kaptan Onayı Gerekli</option>
                         <option value="OPEN">Doğrudan Katılım</option>
@@ -1294,11 +1294,11 @@ export function TeamDetail() {
                           disabled={!isCaptain}
                           checked={toggle.checked}
                           onChange={(e) => toggle.onChange(e.target.checked)}
-                          className="mt-0.5 w-4 h-4 rounded border-slate-300 text-blue-600 focus:ring-blue-600"
+                          className="mt-0.5 w-4 h-4 rounded border-[var(--md-sys-color-outline-variant)] accent-[var(--md-sys-color-primary)]"
                         />
                         <div className="text-xs leading-snug">
-                          <div className="font-bold text-slate-800 dark:text-slate-100">{toggle.title}</div>
-                          <div className="text-slate-500 dark:text-slate-400">{toggle.desc}</div>
+                          <div className="font-bold text-[var(--md-sys-color-on-surface)]">{toggle.title}</div>
+                          <div className="text-[var(--md-sys-color-on-surface-variant)]">{toggle.desc}</div>
                         </div>
                       </label>
                     ))}
@@ -1310,7 +1310,7 @@ export function TeamDetail() {
                     <button
                       type="submit"
                       disabled={savingSettings}
-                      className="h-11 px-6 rounded-xl bg-blue-600 hover:bg-blue-700 disabled:opacity-50 text-white text-sm font-bold cursor-pointer transition-all"
+                      className="h-11 px-6 rounded-full bg-[var(--md-sys-color-primary)] hover:opacity-92 disabled:opacity-50 text-[var(--md-sys-color-on-primary)] text-sm font-bold cursor-pointer transition-all"
                     >
                       {savingSettings ? "Kaydediliyor..." : "Ayarları Kaydet"}
                     </button>
@@ -1319,13 +1319,13 @@ export function TeamDetail() {
               </form>
 
               {/* Banned Users Management */}
-              <div className="bg-white dark:bg-[#111B2E] border border-slate-200/80 dark:border-white/[0.08] rounded-3xl p-5 sm:p-6 space-y-4">
-                <div className="flex items-center gap-2 text-sm font-extrabold text-slate-900 dark:text-white">
+              <div className="m3-card rounded-[28px] p-5 sm:p-6 space-y-4">
+                <div className="flex items-center gap-2 text-sm font-extrabold text-[var(--md-sys-color-on-surface)]">
                   <Ban className="w-4 h-4 text-rose-500" />
                   <span>Engellenen Kullanıcılar ({bans.length})</span>
                 </div>
                 {bans.length === 0 ? (
-                  <p className="text-xs text-slate-500 dark:text-slate-400">
+                  <p className="text-xs text-[var(--md-sys-color-on-surface-variant)]">
                     Bu takımdan engellenmiş kullanıcı bulunmuyor.
                   </p>
                 ) : (
@@ -1333,15 +1333,15 @@ export function TeamDetail() {
                     {bans.map((b) => (
                       <div
                         key={b.id}
-                        className="flex items-center justify-between gap-3 p-3 rounded-2xl bg-slate-50 dark:bg-white/[0.03]"
+                        className="flex items-center justify-between gap-3 p-3 rounded-2xl bg-[var(--md-sys-color-surface-container)]"
                       >
                         <div className="min-w-0">
-                          <div className="text-xs font-bold text-slate-900 dark:text-white">
+                          <div className="text-xs font-bold text-[var(--md-sys-color-on-surface)]">
                             {b.displayName || b.username}{" "}
-                            <span className="font-normal text-slate-400">@{b.username}</span>
+                            <span className="font-normal text-[var(--md-sys-color-on-surface-variant)]">@{b.username}</span>
                           </div>
                           {b.reason && (
-                            <div className="text-[11px] text-slate-500 dark:text-slate-400 truncate">
+                            <div className="text-[11px] text-[var(--md-sys-color-on-surface-variant)] truncate">
                               Sebep: {b.reason}
                             </div>
                           )}
@@ -1350,7 +1350,7 @@ export function TeamDetail() {
                           <button
                             type="button"
                             onClick={() => handleUnbanMember(b)}
-                            className="h-8 px-3 rounded-xl bg-white dark:bg-white/[0.08] border border-slate-200 dark:border-white/10 text-xs font-bold text-slate-700 dark:text-slate-200 hover:text-blue-600 cursor-pointer shrink-0"
+                            className="h-8 px-3.5 rounded-full bg-[var(--md-sys-color-surface-container-high)] border border-[var(--md-sys-color-outline-variant)] text-xs font-bold text-[var(--md-sys-color-on-surface)] hover:text-[var(--md-sys-color-primary)] cursor-pointer shrink-0"
                           >
                             Engeli Kaldır
                           </button>
@@ -1363,7 +1363,7 @@ export function TeamDetail() {
 
               {/* Captaincy Transfer & Danger Zone (CAPTAIN ONLY) */}
               {isCaptain && (
-                <div className="bg-white dark:bg-[#111B2E] border border-rose-200/70 dark:border-rose-500/20 rounded-3xl p-5 sm:p-6 space-y-5">
+                <div className="m3-card border-rose-500/30 rounded-[28px] p-5 sm:p-6 space-y-5">
                   <div className="flex items-center gap-2 text-sm font-extrabold text-rose-600 dark:text-rose-400">
                     <AlertTriangle className="w-4 h-4" />
                     <span>Kritik Takım İşlemleri</span>
@@ -1371,16 +1371,16 @@ export function TeamDetail() {
 
                   {/* Transfer Captaincy */}
                   {otherMembers.length > 0 && (
-                    <div className="flex flex-col sm:flex-row sm:items-end gap-3 pb-4 border-b border-slate-100 dark:border-white/[0.06]">
+                    <div className="flex flex-col sm:flex-row sm:items-end gap-3 pb-4 border-b border-[var(--md-sys-color-outline-variant)]">
                       <div className="flex-1 space-y-1.5">
-                        <label className="text-xs font-bold text-slate-700 dark:text-slate-200 flex items-center gap-1.5">
+                        <label className="text-xs font-bold text-[var(--md-sys-color-on-surface)] flex items-center gap-1.5">
                           <ArrowRightLeft className="w-3.5 h-3.5 text-amber-500" />
                           Kaptanlığı Başka Bir Üyeye Devret
                         </label>
                         <select
                           value={transferTargetId}
                           onChange={(e) => setTransferTargetId(e.target.value)}
-                          className="w-full h-10 px-3 rounded-xl bg-slate-50 dark:bg-white/[0.04] border border-slate-200 dark:border-white/[0.1] text-xs font-semibold text-slate-900 dark:text-white"
+                          className="w-full h-10 px-3 rounded-xl bg-[var(--md-sys-color-surface-container-high)] border border-[var(--md-sys-color-outline-variant)] text-xs font-semibold text-[var(--md-sys-color-on-surface)]"
                         >
                           <option value="">Yeni Kaptan Seçin...</option>
                           {otherMembers.map((m) => (
@@ -1394,7 +1394,7 @@ export function TeamDetail() {
                         type="button"
                         disabled={!transferTargetId}
                         onClick={handleTransferCaptaincy}
-                        className="h-10 px-4 rounded-xl bg-amber-500 hover:bg-amber-600 disabled:opacity-50 text-slate-950 text-xs font-bold cursor-pointer shrink-0"
+                        className="h-10 px-4 rounded-full bg-amber-500 hover:bg-amber-600 disabled:opacity-50 text-slate-950 text-xs font-bold cursor-pointer shrink-0"
                       >
                         Kaptanlığı Devret
                       </button>
@@ -1404,15 +1404,15 @@ export function TeamDetail() {
                   {/* Delete / Close Team */}
                   <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                     <div>
-                      <div className="text-xs font-bold text-slate-900 dark:text-white">Takımı Kapat</div>
-                      <div className="text-xs text-slate-500 dark:text-slate-400">
+                      <div className="text-xs font-bold text-[var(--md-sys-color-on-surface)]">Takımı Kapat</div>
+                      <div className="text-xs text-[var(--md-sys-color-on-surface-variant)]">
                         Takım arşivlenir, tüm davet kodları ve bekleyen davetler anında iptal edilir.
                       </div>
                     </div>
                     <button
                       type="button"
                       onClick={handleDeleteTeam}
-                      className="h-10 px-4 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs font-bold flex items-center gap-1.5 cursor-pointer shrink-0"
+                      className="h-10 px-4 rounded-full bg-rose-600 hover:bg-rose-700 text-white text-xs font-bold flex items-center gap-1.5 cursor-pointer shrink-0"
                     >
                       <Trash2 className="w-3.5 h-3.5" />
                       <span>Takımı Kapat</span>
@@ -1425,35 +1425,35 @@ export function TeamDetail() {
 
           {/* TAB 4: SECURITY AUDIT LOGS */}
           {activeTab === "audit" && isLeadership && (
-            <div className="bg-white dark:bg-[#111B2E] border border-slate-200/80 dark:border-white/[0.08] rounded-3xl p-5 sm:p-6 space-y-3">
-              <div className="flex items-center gap-2 text-sm font-extrabold text-slate-900 dark:text-white mb-2">
-                <ShieldCheck className="w-4 h-4 text-blue-600 dark:text-blue-400" />
+            <div className="m3-card rounded-[28px] p-5 sm:p-6 space-y-3">
+              <div className="flex items-center gap-2 text-sm font-extrabold text-[var(--md-sys-color-on-surface)] mb-2">
+                <ShieldCheck className="w-4 h-4 text-[var(--md-sys-color-primary)]" />
                 <span>Güvenlik ve İşlem Günlüğü</span>
               </div>
               {auditLogs.length === 0 ? (
-                <p className="text-xs text-slate-500">Henüz kayıtlı bir işlem bulunmuyor.</p>
+                <p className="text-xs text-[var(--md-sys-color-on-surface-variant)]">Henüz kayıtlı bir işlem bulunmuyor.</p>
               ) : (
-                <div className="divide-y divide-slate-100 dark:divide-white/[0.06]">
+                <div className="divide-y divide-[var(--md-sys-color-outline-variant)]">
                   {auditLogs.map((log) => (
                     <div key={log.id} className="py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-1.5">
                       <div className="space-y-0.5">
-                        <div className="text-xs font-bold text-slate-900 dark:text-white">
+                        <div className="text-xs font-bold text-[var(--md-sys-color-on-surface)]">
                           {getAuditActionLabel(log.action)}
                           {log.actor && (
-                            <span className="font-normal text-slate-500"> · @{log.actor.username}</span>
+                            <span className="font-normal text-[var(--md-sys-color-on-surface-variant)]"> · @{log.actor.username}</span>
                           )}
                           {log.target && log.target.username !== log.actor?.username && (
-                            <span className="font-normal text-blue-600 dark:text-blue-400">
+                            <span className="font-normal text-[var(--md-sys-color-primary)]">
                               {" "}
                               → @{log.target.username}
                             </span>
                           )}
                         </div>
                         {log.details && (
-                          <div className="text-xs text-slate-500 dark:text-slate-400">{log.details}</div>
+                          <div className="text-xs text-[var(--md-sys-color-on-surface-variant)]">{log.details}</div>
                         )}
                       </div>
-                      <time className="text-[11px] font-medium text-slate-400 tabular-nums shrink-0">
+                      <time className="text-[11px] font-medium text-[var(--md-sys-color-on-surface-variant)] tabular-nums shrink-0">
                         {new Date(log.createdAt).toLocaleString("tr-TR")}
                       </time>
                     </div>
@@ -1482,14 +1482,14 @@ export function TeamDetail() {
               initial="hidden"
               animate="visible"
               exit="exit"
-              className="relative z-10 w-full max-w-md bg-white dark:bg-[#111B2E] border border-slate-200/80 dark:border-white/[0.1] rounded-3xl p-6 shadow-2xl space-y-4"
+              className="relative z-10 w-full max-w-md bg-[var(--md-sys-color-surface-container-high)] border border-[var(--md-sys-color-outline-variant)] rounded-[28px] p-6 shadow-2xl space-y-4"
             >
               <div className="flex items-center justify-between">
-                <h2 className="text-base font-bold text-slate-900 dark:text-white">Katılım Başvurusu</h2>
+                <h2 className="text-base font-bold text-[var(--md-sys-color-on-surface)]">Katılım Başvurusu</h2>
                 <button
                   type="button"
                   onClick={() => setShowApplyModal(false)}
-                  className="w-8 h-8 rounded-xl hover:bg-slate-100 dark:hover:bg-white/[0.06] flex items-center justify-center cursor-pointer"
+                  className="w-8 h-8 rounded-full hover:bg-[var(--md-sys-color-surface-container-highest)] text-[var(--md-sys-color-on-surface-variant)] flex items-center justify-center cursor-pointer"
                 >
                   <X className="w-4 h-4" />
                 </button>
@@ -1500,13 +1500,13 @@ export function TeamDetail() {
                 value={applyNote}
                 onChange={(e) => setApplyNote(e.target.value)}
                 placeholder="Kendinden, yetkinliklerinden ve takıma nasıl katkı sağlayacağından kısaca bahset (opsiyonel)..."
-                className="w-full p-3.5 rounded-2xl bg-slate-50 dark:bg-white/[0.04] border border-slate-200 dark:border-white/[0.1] text-sm text-slate-900 dark:text-white resize-none"
+                className="w-full p-3.5 rounded-2xl bg-[var(--md-sys-color-surface-container-highest)] border border-transparent focus:border-[var(--md-sys-color-primary)] focus:outline-none text-sm text-[var(--md-sys-color-on-surface)] resize-none"
               />
               <div className="flex justify-end gap-2">
                 <button
                   type="button"
                   onClick={() => setShowApplyModal(false)}
-                  className="h-10 px-4 rounded-xl text-xs font-semibold text-slate-600 dark:text-slate-300 cursor-pointer"
+                  className="h-10 px-4 rounded-full text-xs font-semibold text-[var(--md-sys-color-on-surface-variant)] hover:bg-[var(--md-sys-color-surface-container-highest)] cursor-pointer"
                 >
                   Vazgeç
                 </button>
@@ -1514,7 +1514,7 @@ export function TeamDetail() {
                   type="button"
                   disabled={submittingJoin}
                   onClick={() => handleJoinAction(applyNote)}
-                  className="h-10 px-5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold cursor-pointer disabled:opacity-50"
+                  className="h-10 px-5 rounded-full bg-[var(--md-sys-color-primary)] hover:opacity-92 text-[var(--md-sys-color-on-primary)] text-xs font-bold cursor-pointer disabled:opacity-50"
                 >
                   {submittingJoin ? "Gönderiliyor..." : "Başvuruyu Gönder"}
                 </button>
@@ -1541,53 +1541,53 @@ export function TeamDetail() {
               initial="hidden"
               animate="visible"
               exit="exit"
-              className="relative z-10 w-full max-w-md bg-white dark:bg-[#111B2E] border border-slate-200/80 dark:border-white/[0.1] rounded-3xl p-6 shadow-2xl space-y-4"
+              className="relative z-10 w-full max-w-md bg-[var(--md-sys-color-surface-container-high)] border border-[var(--md-sys-color-outline-variant)] rounded-[28px] p-6 shadow-2xl space-y-4"
             >
               <div className="flex items-center justify-between">
-                <h2 className="text-base font-bold text-slate-900 dark:text-white">Kullanıcı Davet Et</h2>
+                <h2 className="text-base font-bold text-[var(--md-sys-color-on-surface)]">Kullanıcı Davet Et</h2>
                 <button
                   type="button"
                   onClick={() => setShowInviteModal(false)}
-                  className="w-8 h-8 rounded-xl hover:bg-slate-100 dark:hover:bg-white/[0.06] flex items-center justify-center cursor-pointer"
+                  className="w-8 h-8 rounded-full hover:bg-[var(--md-sys-color-surface-container-highest)] text-[var(--md-sys-color-on-surface-variant)] flex items-center justify-center cursor-pointer"
                 >
                   <X className="w-4 h-4" />
                 </button>
               </div>
               <form onSubmit={handleSendInvite} className="space-y-3.5">
                 <div className="space-y-1">
-                  <label className="text-xs font-bold text-slate-700 dark:text-slate-200">Kullanıcı Adı *</label>
+                  <label className="text-xs font-bold text-[var(--md-sys-color-on-surface)]">Kullanıcı Adı *</label>
                   <input
                     type="text"
                     required
                     value={inviteUsername}
                     onChange={(e) => setInviteUsername(e.target.value)}
                     placeholder="Kullanıcı adını girin"
-                    className="w-full h-11 px-3.5 rounded-xl bg-slate-50 dark:bg-white/[0.04] border border-slate-200 dark:border-white/[0.1] text-sm text-slate-900 dark:text-white"
+                    className="w-full h-11 px-3.5 rounded-2xl bg-[var(--md-sys-color-surface-container-highest)] border border-transparent focus:border-[var(--md-sys-color-primary)] focus:outline-none text-sm text-[var(--md-sys-color-on-surface)]"
                   />
                 </div>
                 <div className="space-y-1">
-                  <label className="text-xs font-bold text-slate-700 dark:text-slate-200">Davet Mesajı (Opsiyonel)</label>
+                  <label className="text-xs font-bold text-[var(--md-sys-color-on-surface)]">Davet Mesajı (Opsiyonel)</label>
                   <textarea
                     rows={3}
                     maxLength={300}
                     value={inviteMessage}
                     onChange={(e) => setInviteMessage(e.target.value)}
                     placeholder="Davet notu yazın (opsiyonel)"
-                    className="w-full p-3 rounded-xl bg-slate-50 dark:bg-white/[0.04] border border-slate-200 dark:border-white/[0.1] text-sm text-slate-900 dark:text-white resize-none"
+                    className="w-full p-3 rounded-2xl bg-[var(--md-sys-color-surface-container-highest)] border border-transparent focus:border-[var(--md-sys-color-primary)] focus:outline-none text-sm text-[var(--md-sys-color-on-surface)] resize-none"
                   />
                 </div>
                 <div className="flex justify-end gap-2">
                   <button
                     type="button"
                     onClick={() => setShowInviteModal(false)}
-                    className="h-10 px-4 rounded-xl text-xs font-semibold text-slate-600 dark:text-slate-300 cursor-pointer"
+                    className="h-10 px-4 rounded-full text-xs font-semibold text-[var(--md-sys-color-on-surface-variant)] hover:bg-[var(--md-sys-color-surface-container-highest)] cursor-pointer"
                   >
                     Vazgeç
                   </button>
                   <button
                     type="submit"
                     disabled={sendingInvite}
-                    className="h-10 px-5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold cursor-pointer disabled:opacity-50"
+                    className="h-10 px-5 rounded-full bg-[var(--md-sys-color-primary)] hover:opacity-92 text-[var(--md-sys-color-on-primary)] text-xs font-bold cursor-pointer disabled:opacity-50"
                   >
                     {sendingInvite ? "Gönderiliyor..." : "Davet Gönder"}
                   </button>
@@ -1615,7 +1615,7 @@ export function TeamDetail() {
               initial="hidden"
               animate="visible"
               exit="exit"
-              className="relative z-10 w-full max-w-md bg-white dark:bg-[#111B2E] border border-slate-200/80 dark:border-white/[0.1] rounded-3xl p-6 shadow-2xl space-y-4"
+              className="relative z-10 w-full max-w-md bg-[var(--md-sys-color-surface-container-high)] border border-[var(--md-sys-color-outline-variant)] rounded-[28px] p-6 shadow-2xl space-y-4"
             >
               <div className="flex items-center justify-between">
                 <h2 className="text-base font-bold text-rose-600 dark:text-rose-400">
@@ -1624,12 +1624,12 @@ export function TeamDetail() {
                 <button
                   type="button"
                   onClick={() => setBanTarget(null)}
-                  className="w-8 h-8 rounded-xl hover:bg-slate-100 dark:hover:bg-white/[0.06] flex items-center justify-center cursor-pointer"
+                  className="w-8 h-8 rounded-full hover:bg-[var(--md-sys-color-surface-container-highest)] text-[var(--md-sys-color-on-surface-variant)] flex items-center justify-center cursor-pointer"
                 >
                   <X className="w-4 h-4" />
                 </button>
               </div>
-              <p className="text-xs text-slate-500 dark:text-slate-400">
+              <p className="text-xs text-[var(--md-sys-color-on-surface-variant)]">
                 Engellenen kullanıcı takımdan çıkarılır ve engeli kaldırılmadığı sürece davet koduyla dahi tekrar katılamaz.
               </p>
               <form onSubmit={handleBanMember} className="space-y-3.5">
@@ -1639,20 +1639,20 @@ export function TeamDetail() {
                   value={banReason}
                   onChange={(e) => setBanReason(e.target.value)}
                   placeholder="Engelleme sebebi (opsiyonel)..."
-                  className="w-full p-3 rounded-xl bg-slate-50 dark:bg-white/[0.04] border border-slate-200 dark:border-white/[0.1] text-sm text-slate-900 dark:text-white resize-none"
+                  className="w-full p-3 rounded-2xl bg-[var(--md-sys-color-surface-container-highest)] border border-transparent focus:border-[var(--md-sys-color-primary)] focus:outline-none text-sm text-[var(--md-sys-color-on-surface)] resize-none"
                 />
                 <div className="flex justify-end gap-2">
                   <button
                     type="button"
                     onClick={() => setBanTarget(null)}
-                    className="h-10 px-4 rounded-xl text-xs font-semibold text-slate-600 dark:text-slate-300 cursor-pointer"
+                    className="h-10 px-4 rounded-full text-xs font-semibold text-[var(--md-sys-color-on-surface-variant)] hover:bg-[var(--md-sys-color-surface-container-highest)] cursor-pointer"
                   >
                     Vazgeç
                   </button>
                   <button
                     type="submit"
                     disabled={banning}
-                    className="h-10 px-5 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs font-bold cursor-pointer disabled:opacity-50"
+                    className="h-10 px-5 rounded-full bg-rose-600 hover:bg-rose-700 text-white text-xs font-bold cursor-pointer disabled:opacity-50"
                   >
                     {banning ? "Engelleniyor..." : "Takımdan Engelle"}
                   </button>
@@ -1680,9 +1680,9 @@ export function TeamDetail() {
               initial="hidden"
               animate="visible"
               exit="exit"
-              className="relative z-10 w-full max-w-sm bg-white dark:bg-[#111B2E] border border-slate-200/80 dark:border-white/[0.1] rounded-3xl p-6 shadow-2xl space-y-4"
+              className="relative z-10 w-full max-w-sm bg-[var(--md-sys-color-surface-container-high)] border border-[var(--md-sys-color-outline-variant)] rounded-[28px] p-6 shadow-2xl space-y-4"
             >
-              <h2 className="text-base font-bold text-slate-900 dark:text-white">
+              <h2 className="text-base font-bold text-[var(--md-sys-color-on-surface)]">
                 Görev Unvanını Düzenle
               </h2>
               <form onSubmit={handleSavePosition} className="space-y-4">
@@ -1692,19 +1692,19 @@ export function TeamDetail() {
                   value={positionInput}
                   onChange={(e) => setPositionInput(e.target.value)}
                   placeholder="Görev unvanını girin"
-                  className="w-full h-11 px-3.5 rounded-xl bg-slate-50 dark:bg-white/[0.04] border border-slate-200 dark:border-white/[0.1] text-sm text-slate-900 dark:text-white"
+                  className="w-full h-11 px-3.5 rounded-2xl bg-[var(--md-sys-color-surface-container-highest)] border border-transparent focus:border-[var(--md-sys-color-primary)] focus:outline-none text-sm text-[var(--md-sys-color-on-surface)]"
                 />
                 <div className="flex justify-end gap-2">
                   <button
                     type="button"
                     onClick={() => setEditPositionTarget(null)}
-                    className="h-10 px-4 rounded-xl text-xs font-semibold text-slate-600 dark:text-slate-300 cursor-pointer"
+                    className="h-10 px-4 rounded-full text-xs font-semibold text-[var(--md-sys-color-on-surface-variant)] hover:bg-[var(--md-sys-color-surface-container-highest)] cursor-pointer"
                   >
                     İptal
                   </button>
                   <button
                     type="submit"
-                    className="h-10 px-5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold cursor-pointer"
+                    className="h-10 px-5 rounded-full bg-[var(--md-sys-color-primary)] hover:opacity-92 text-[var(--md-sys-color-on-primary)] text-xs font-bold cursor-pointer"
                   >
                     Kaydet
                   </button>

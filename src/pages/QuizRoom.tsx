@@ -658,20 +658,20 @@ export function QuizRoom() {
   if (status === "CONNECTING") {
     return (
       <div className="w-full max-w-2xl mx-auto px-4 py-16">
-        <div className="rounded-[24px] bg-white dark:bg-[#111B2E] border border-slate-200/80 dark:border-white/[0.08] p-10 text-center space-y-4 shadow-xs">
+        <div className="m3-card rounded-[28px] p-10 text-center space-y-4">
           <motion.div
             animate={prefersReducedMotion ? undefined : { rotate: [0, 8, -8, 0] }}
             transition={{ duration: 2, repeat: Infinity, ease: "easeInOut" }}
-            className="w-14 h-14 rounded-2xl bg-blue-50 dark:bg-blue-950/50 text-[#2563EB] dark:text-blue-400 flex items-center justify-center mx-auto"
+            className="w-14 h-14 rounded-2xl bg-[var(--md-sys-color-primary-container)] text-[var(--md-sys-color-on-primary-container)] flex items-center justify-center mx-auto"
           >
             <Gamepad2 className="w-7 h-7" />
           </motion.div>
           <div className="space-y-1">
-            <h1 className="text-xl font-extrabold text-slate-900 dark:text-white">
+            <h1 className="text-xl font-extrabold text-[var(--md-sys-color-on-surface)]">
               Odaya Bağlanılıyor...
             </h1>
-            <p className="text-sm text-slate-500 dark:text-slate-400">
-              Oda <span className="font-mono font-bold text-[#2563EB]">#{code}</span> hazırlanıyor.
+            <p className="text-sm text-[var(--md-sys-color-on-surface-variant)]">
+              Oda <span className="font-mono font-bold text-[var(--md-sys-color-primary)]">#{code}</span> hazırlanıyor.
             </p>
           </div>
         </div>
@@ -695,7 +695,7 @@ export function QuizRoom() {
               variant="primary"
               onClick={() => navigate("/quiz")}
               leftIcon={<ArrowLeft className="w-4 h-4" />}
-              className="rounded-2xl font-bold"
+              className="rounded-full font-bold"
             >
               Quiz Merkezine Dön
             </Button>
@@ -720,7 +720,7 @@ export function QuizRoom() {
               className="absolute flex flex-col items-center gap-1 select-none"
             >
               <span className="text-3xl sm:text-4xl drop-shadow-sm">{r.emoji}</span>
-              <span className="text-[10px] font-bold bg-slate-900/75 text-white px-2 py-0.5 rounded-full">
+              <span className="text-[10px] font-bold bg-black/70 text-white px-2.5 py-0.5 rounded-full">
                 {r.username}
               </span>
             </motion.div>
@@ -736,7 +736,7 @@ export function QuizRoom() {
             animate={{ opacity: 1, y: 0 }}
             exit={{ opacity: 0, y: -12 }}
             role="alert"
-            className="rounded-[18px] bg-amber-50 dark:bg-amber-950/35 border border-amber-200 dark:border-amber-500/30 px-4 py-3 text-amber-800 dark:text-amber-300 flex items-center gap-2.5 text-xs sm:text-sm font-semibold"
+            className="rounded-[20px] bg-amber-50 dark:bg-amber-950/35 border border-amber-200 dark:border-amber-500/30 px-4 py-3 text-amber-800 dark:text-amber-300 flex items-center gap-2.5 text-xs sm:text-sm font-semibold"
           >
             <ShieldAlert className="w-4 h-4 shrink-0" />
             <span>{cheatWarning}</span>
@@ -748,19 +748,19 @@ export function QuizRoom() {
           UNIFIED ARENA TOP BAR
           Logo/Icon · Room Name · Question # · Player Score · Sound · Leave
           ===================================================================== */}
-      <header className="rounded-[20px] bg-white dark:bg-[#111B2E] border border-slate-200/85 dark:border-white/[0.08] px-3.5 sm:px-5 py-3 flex items-center justify-between gap-3 shadow-[0_2px_10px_rgba(15,23,42,0.03)]">
+      <header className="m3-card rounded-[24px] px-4 sm:px-5 py-3 flex items-center justify-between gap-3">
         {/* Left: Brand Icon + Room Name */}
         <div className="flex items-center gap-2.5 sm:gap-3 min-w-0">
-          <div className="w-9 h-9 rounded-xl bg-gradient-to-br from-[#0F2557] to-[#2563EB] text-white flex items-center justify-center shrink-0">
+          <div className="w-10 h-10 rounded-2xl bg-gradient-to-br from-[#0B57D0] to-[#1B6EF3] text-white flex items-center justify-center shrink-0">
             <Gamepad2 className="w-4.5 h-4.5" />
           </div>
           <div className="min-w-0">
-            <div className="flex items-center gap-1.5 text-[11px] font-semibold text-slate-400 dark:text-slate-500">
+            <div className="flex items-center gap-1.5 text-[11px] font-semibold text-[var(--md-sys-color-on-surface-variant)]">
               <span>Genç Quiz</span>
               <span aria-hidden="true">·</span>
-              <span className="font-mono text-[#2563EB] dark:text-blue-400">#{code}</span>
+              <span className="font-mono text-[var(--md-sys-color-primary)]">#{code}</span>
             </div>
-            <h2 className="text-sm sm:text-base font-bold text-slate-900 dark:text-white truncate">
+            <h2 className="text-sm sm:text-base font-bold text-[var(--md-sys-color-on-surface)] truncate">
               {room?.title || "Canlı Yarışma Odası"}
             </h2>
           </div>
@@ -769,11 +769,11 @@ export function QuizRoom() {
         {/* Right: Score (during game) + Sound + Exit */}
         <div className="flex items-center gap-2 shrink-0">
           {(status === "QUESTION_ACTIVE" || status === "QUESTION_RESULT") && currentPlayer && (
-            <div className="hidden xs:flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-slate-50 dark:bg-[#0B1120] border border-slate-200/80 dark:border-white/[0.08]">
+            <div className="hidden xs:flex items-center gap-1.5 px-3.5 py-1.5 rounded-full bg-[var(--md-sys-color-surface-container)] border border-[var(--md-sys-color-outline-variant)]">
               <Trophy className="w-3.5 h-3.5 text-[#F59E0B]" />
               <AnimatedScore
                 value={currentPlayer.score}
-                className="text-xs sm:text-sm font-extrabold text-slate-900 dark:text-white"
+                className="text-xs sm:text-sm font-extrabold text-[var(--md-sys-color-on-surface)]"
               />
               {currentPlayer.streak > 1 && (
                 <span className="inline-flex items-center gap-0.5 text-[11px] font-bold text-amber-600 dark:text-amber-400 ml-1 tabular-nums">
@@ -793,12 +793,12 @@ export function QuizRoom() {
             }}
             aria-label={soundEnabled ? "Sesi Kapat" : "Sesi Aç"}
             title={soundEnabled ? "Sesi Kapat" : "Sesi Aç"}
-            className="w-9 h-9 rounded-xl bg-slate-50 dark:bg-[#0B1120] border border-slate-200/80 dark:border-white/[0.08] flex items-center justify-center text-slate-600 dark:text-slate-300 hover:text-[#2563EB] hover:border-[#2563EB]/40 transition-colors cursor-pointer"
+            className="w-9 h-9 rounded-full bg-[var(--md-sys-color-surface-container-high)] border border-[var(--md-sys-color-outline-variant)] flex items-center justify-center text-[var(--md-sys-color-on-surface-variant)] hover:text-[var(--md-sys-color-primary)] hover:border-[var(--md-sys-color-primary)]/40 transition-colors cursor-pointer"
           >
             {soundEnabled ? (
-              <Volume2 className="w-4 h-4 text-[#2563EB] dark:text-blue-400" />
+              <Volume2 className="w-4 h-4 text-[var(--md-sys-color-primary)]" />
             ) : (
-              <VolumeX className="w-4 h-4 text-slate-400" />
+              <VolumeX className="w-4 h-4 text-[var(--md-sys-color-on-surface-variant)]" />
             )}
           </button>
 
@@ -807,7 +807,7 @@ export function QuizRoom() {
             onClick={handleLeaveRoom}
             aria-label="Odadan Çık"
             title="Odadan Çık"
-            className="inline-flex items-center gap-1.5 h-9 px-3 rounded-xl bg-slate-50 dark:bg-[#0B1120] border border-slate-200/80 dark:border-white/[0.08] text-xs font-semibold text-slate-600 dark:text-slate-300 hover:text-[#EF4444] hover:border-rose-300 dark:hover:border-rose-500/40 transition-colors cursor-pointer"
+            className="inline-flex items-center gap-1.5 h-9 px-3.5 rounded-full bg-[var(--md-sys-color-surface-container-high)] border border-[var(--md-sys-color-outline-variant)] text-xs font-semibold text-[var(--md-sys-color-on-surface-variant)] hover:text-rose-600 hover:border-rose-400/50 transition-colors cursor-pointer"
           >
             <LogOut className="w-3.5 h-3.5" />
             <span className="hidden sm:inline">Çık</span>
@@ -829,11 +829,10 @@ export function QuizRoom() {
             className="space-y-6"
           >
             {/* Lobby Hero & Code Deck */}
-            <div className="rounded-[24px] bg-gradient-to-br from-[#0F2557] via-[#1D4ED8] to-[#4338CA] text-white p-5 sm:p-8 shadow-[0_14px_34px_-12px_rgba(15,37,87,0.36)] space-y-6">
+            <div className="rounded-[28px] bg-gradient-to-br from-[#0B57D0] via-[#1B6EF3] to-[#0842A0] text-white p-5 sm:p-8 shadow-sm space-y-6">
               {/* Top Meta Row */}
               <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-4 pb-5 border-b border-white/15">
                 <div className="space-y-2">
-                  {/* Real WebSocket Connection Status */}
                   <div className="inline-flex items-center gap-2 text-xs font-semibold text-blue-100">
                     {wsState === "connected" ? (
                       <>
@@ -878,7 +877,7 @@ export function QuizRoom() {
               {/* Code Card + Start/Waiting Deck */}
               <div className="grid grid-cols-1 md:grid-cols-12 gap-4 sm:gap-5 items-stretch">
                 {/* Large Copyable Room Code */}
-                <div className="md:col-span-7 rounded-[20px] bg-white/[0.11] border border-white/20 p-5 flex flex-col justify-between gap-4">
+                <div className="md:col-span-7 rounded-[24px] bg-white/[0.12] border border-white/20 p-5 flex flex-col justify-between gap-4">
                   <div className="flex items-center justify-between gap-2">
                     <span className="text-xs font-semibold text-blue-100">
                       Oda Katılım Kodu
@@ -908,7 +907,7 @@ export function QuizRoom() {
                     <button
                       type="button"
                       onClick={handleCopyCode}
-                      className="min-h-[40px] px-3 py-2 rounded-xl bg-white/15 hover:bg-white/25 text-white text-xs font-bold inline-flex items-center justify-center gap-1.5 transition-colors cursor-pointer"
+                      className="min-h-[40px] px-3 py-2 rounded-full bg-white/15 hover:bg-white/25 text-white text-xs font-bold inline-flex items-center justify-center gap-1.5 transition-colors cursor-pointer"
                     >
                       {copied ? (
                         <Check className="w-3.5 h-3.5 text-emerald-300" />
@@ -921,7 +920,7 @@ export function QuizRoom() {
                     <button
                       type="button"
                       onClick={handleShare}
-                      className="min-h-[40px] px-3 py-2 rounded-xl bg-white/15 hover:bg-white/25 text-white text-xs font-bold inline-flex items-center justify-center gap-1.5 transition-colors cursor-pointer"
+                      className="min-h-[40px] px-3 py-2 rounded-full bg-white/15 hover:bg-white/25 text-white text-xs font-bold inline-flex items-center justify-center gap-1.5 transition-colors cursor-pointer"
                     >
                       <Share2 className="w-3.5 h-3.5" />
                       <span>Paylaş</span>
@@ -931,7 +930,7 @@ export function QuizRoom() {
                       <button
                         type="button"
                         onClick={() => setShowInviteModal(true)}
-                        className="min-h-[40px] px-3 py-2 rounded-xl bg-white/15 hover:bg-white/25 text-white text-xs font-bold inline-flex items-center justify-center gap-1.5 transition-colors cursor-pointer"
+                        className="min-h-[40px] px-3 py-2 rounded-full bg-white/15 hover:bg-white/25 text-white text-xs font-bold inline-flex items-center justify-center gap-1.5 transition-colors cursor-pointer"
                       >
                         <UserPlus className="w-3.5 h-3.5" />
                         <span>Davet Et</span>
@@ -940,7 +939,7 @@ export function QuizRoom() {
                       <button
                         type="button"
                         onClick={() => setShowQrModal(true)}
-                        className="min-h-[40px] px-3 py-2 rounded-xl bg-white/15 hover:bg-white/25 text-white text-xs font-bold inline-flex items-center justify-center gap-1.5 transition-colors cursor-pointer"
+                        className="min-h-[40px] px-3 py-2 rounded-full bg-white/15 hover:bg-white/25 text-white text-xs font-bold inline-flex items-center justify-center gap-1.5 transition-colors cursor-pointer"
                       >
                         <QrCode className="w-3.5 h-3.5" />
                         <span>QR Göster</span>
@@ -952,7 +951,7 @@ export function QuizRoom() {
                 {/* Host Launch / Participant Waiting Column */}
                 <div className="md:col-span-5 flex flex-col justify-between gap-3">
                   {isHost ? (
-                    <div className="rounded-[20px] bg-white/[0.11] border border-white/20 p-5 flex-1 flex flex-col justify-between gap-4">
+                    <div className="rounded-[24px] bg-white/[0.12] border border-white/20 p-5 flex-1 flex flex-col justify-between gap-4">
                       <div className="space-y-1">
                         <div className="inline-flex items-center gap-1.5 text-xs font-bold text-amber-200">
                           <Crown className="w-3.5 h-3.5" />
@@ -970,13 +969,13 @@ export function QuizRoom() {
                         onClick={handleStartQuiz}
                         disabled={players.length === 0 || wsState !== "connected"}
                         leftIcon={<Play className="w-4 h-4 fill-current" />}
-                        className="rounded-2xl bg-white hover:bg-blue-50 text-[#0F2557] border-transparent font-extrabold text-sm shadow-md"
+                        className="rounded-full bg-white hover:bg-blue-50 text-[#0842A0] border-transparent font-extrabold text-sm shadow-sm"
                       >
                         Yarışmayı Başlat ({players.length})
                       </Button>
                     </div>
                   ) : (
-                    <div className="rounded-[20px] bg-white/[0.11] border border-white/20 p-5 flex-1 flex flex-col items-center justify-center text-center space-y-2.5">
+                    <div className="rounded-[24px] bg-white/[0.12] border border-white/20 p-5 flex-1 flex flex-col items-center justify-center text-center space-y-2.5">
                       <div className="w-11 h-11 rounded-2xl bg-white/15 flex items-center justify-center text-white">
                         <Clock className="w-5 h-5" />
                       </div>
@@ -1001,14 +1000,14 @@ export function QuizRoom() {
             </div>
 
             {/* Participants Section */}
-            <section className="rounded-[22px] bg-white dark:bg-[#111B2E] border border-slate-200/85 dark:border-white/[0.08] p-5 sm:p-6 space-y-5 shadow-[0_2px_10px_rgba(15,23,42,0.03)]">
+            <section className="m3-card rounded-[28px] p-5 sm:p-6 space-y-5">
               <div className="flex flex-wrap items-center justify-between gap-3">
                 <div className="flex items-center gap-2.5">
-                  <h3 className="text-base font-bold text-slate-900 dark:text-white flex items-center gap-2">
-                    <Users className="w-4.5 h-4.5 text-[#2563EB]" />
+                  <h3 className="text-base font-bold text-[var(--md-sys-color-on-surface)] flex items-center gap-2">
+                    <Users className="w-4.5 h-4.5 text-[var(--md-sys-color-primary)]" />
                     <span>Katılımcılar</span>
                   </h3>
-                  <span className="text-xs font-bold text-slate-500 dark:text-slate-400 tabular-nums">
+                  <span className="text-xs font-bold text-[var(--md-sys-color-on-surface-variant)] tabular-nums">
                     {players.length} / {room?.maxPlayers || 30}
                   </span>
                 </div>
@@ -1017,7 +1016,7 @@ export function QuizRoom() {
                   <button
                     type="button"
                     onClick={() => setShowInviteModal(true)}
-                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-blue-50 dark:bg-blue-950/40 text-[#2563EB] dark:text-blue-400 text-xs font-bold hover:bg-blue-100/80 dark:hover:bg-blue-950/70 transition-colors cursor-pointer"
+                    className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full bg-[var(--md-sys-color-secondary-container)] text-[var(--md-sys-color-on-secondary-container)] text-xs font-bold hover:opacity-90 transition-opacity cursor-pointer"
                   >
                     <UserPlus className="w-3.5 h-3.5" />
                     <span>Arkadaş Davet Et</span>
@@ -1040,10 +1039,10 @@ export function QuizRoom() {
                         exit={prefersReducedMotion ? undefined : { opacity: 0, scale: 0.92 }}
                         transition={{ duration: 0.22 }}
                         className={cn(
-                          "p-3.5 rounded-[18px] border flex items-center gap-3 transition-colors",
+                          "p-3.5 rounded-[20px] border flex items-center gap-3 transition-colors",
                           isCurrent
-                            ? "bg-blue-50/70 dark:bg-blue-950/30 border-[#2563EB]/50"
-                            : "bg-[#F8FAFC] dark:bg-[#0B1120] border-slate-200/80 dark:border-white/[0.07]"
+                            ? "bg-[var(--md-sys-color-secondary-container)]/60 border-[var(--md-sys-color-primary)]/50"
+                            : "bg-[var(--md-sys-color-surface-container)] border-[var(--md-sys-color-outline-variant)]"
                         )}
                       >
                         <div className="relative shrink-0">
@@ -1051,12 +1050,12 @@ export function QuizRoom() {
                             url={p.avatarUrl}
                             name={p.username}
                             size="md"
-                            className="ring-2 ring-white dark:ring-[#111B2E]"
+                            className="ring-2 ring-[var(--md-sys-color-surface)]"
                           />
                           {p.isHost && (
                             <span
                               title="Oda Kurucusu"
-                              className="absolute -top-1.5 -right-1.5 w-5 h-5 rounded-full bg-amber-400 text-[#0F2557] flex items-center justify-center ring-2 ring-white dark:ring-[#111B2E]"
+                              className="absolute -top-1.5 -right-1.5 w-5 h-5 rounded-full bg-amber-400 text-[#0842A0] flex items-center justify-center ring-2 ring-[var(--md-sys-color-surface)]"
                             >
                               <Crown className="w-3 h-3 fill-current" />
                             </span>
@@ -1065,20 +1064,20 @@ export function QuizRoom() {
 
                         <div className="min-w-0 flex-1">
                           <div className="flex items-center gap-1.5">
-                            <span className="font-bold text-xs sm:text-sm text-slate-900 dark:text-white truncate">
+                            <span className="font-bold text-xs sm:text-sm text-[var(--md-sys-color-on-surface)] truncate">
                               {p.username}
                             </span>
                             {isCurrent && (
-                              <span className="text-[10px] font-bold text-[#2563EB] dark:text-blue-400 shrink-0">
+                              <span className="text-[10px] font-bold text-[var(--md-sys-color-primary)] shrink-0">
                                 (Sen)
                               </span>
                             )}
                           </div>
-                          <div className="flex items-center gap-1.5 text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">
+                          <div className="flex items-center gap-1.5 text-[11px] text-[var(--md-sys-color-on-surface-variant)] mt-0.5">
                             <span
                               className={cn(
                                 "w-1.5 h-1.5 rounded-full shrink-0",
-                                p.isConnected ? "bg-[#16A34A]" : "bg-slate-400"
+                                p.isConnected ? "bg-emerald-500" : "bg-slate-400"
                               )}
                             />
                             <span className="truncate">
@@ -1097,7 +1096,7 @@ export function QuizRoom() {
                             onClick={() => handleKickPlayer(p.userId, p.username)}
                             title="Odadan Çıkar"
                             aria-label={`${p.username} oyuncusunu odadan çıkar`}
-                            className="w-8 h-8 rounded-lg flex items-center justify-center text-slate-400 hover:text-[#EF4444] hover:bg-rose-50 dark:hover:bg-rose-950/40 transition-colors cursor-pointer shrink-0"
+                            className="w-8 h-8 rounded-full flex items-center justify-center text-[var(--md-sys-color-on-surface-variant)] hover:text-rose-600 hover:bg-rose-500/10 transition-colors cursor-pointer shrink-0"
                           >
                             <UserX className="w-4 h-4" />
                           </button>
@@ -1111,7 +1110,7 @@ export function QuizRoom() {
                 <button
                   type="button"
                   onClick={handleShare}
-                  className="p-3.5 rounded-[18px] border border-dashed border-slate-300 dark:border-white/[0.14] flex items-center gap-3 text-slate-500 dark:text-slate-400 hover:border-[#2563EB] hover:text-[#2563EB] dark:hover:text-blue-400 transition-colors cursor-pointer text-left"
+                  className="p-3.5 rounded-[20px] border border-dashed border-[var(--md-sys-color-outline)] flex items-center gap-3 text-[var(--md-sys-color-on-surface-variant)] hover:border-[var(--md-sys-color-primary)] hover:text-[var(--md-sys-color-primary)] transition-colors cursor-pointer text-left"
                 >
                   <div className="w-10 h-10 rounded-full border border-dashed border-current flex items-center justify-center shrink-0">
                     <Plus className="w-4 h-4" />
@@ -1124,8 +1123,8 @@ export function QuizRoom() {
               </div>
 
               {/* Lobby Reactions Bar */}
-              <div className="pt-4 border-t border-slate-100 dark:border-white/[0.06] flex items-center justify-between gap-3">
-                <span className="text-xs font-semibold text-slate-500 dark:text-slate-400 shrink-0">
+              <div className="pt-4 border-t border-[var(--md-sys-color-outline-variant)] flex items-center justify-between gap-3">
+                <span className="text-xs font-semibold text-[var(--md-sys-color-on-surface-variant)] shrink-0">
                   Lobi Tepkisi
                 </span>
                 <div className="flex items-center gap-1.5 sm:gap-2 overflow-x-auto no-scrollbar">
@@ -1134,7 +1133,7 @@ export function QuizRoom() {
                       key={emoji}
                       type="button"
                       onClick={() => handleSendReaction(emoji)}
-                      className="w-9 h-9 rounded-xl bg-[#F8FAFC] dark:bg-[#0B1120] border border-slate-200/80 dark:border-white/[0.08] hover:border-[#2563EB]/40 hover:scale-110 active:scale-95 transition-all text-base flex items-center justify-center cursor-pointer shrink-0"
+                      className="w-9 h-9 rounded-full bg-[var(--md-sys-color-surface-container-high)] border border-[var(--md-sys-color-outline-variant)] hover:border-[var(--md-sys-color-primary)]/40 hover:scale-110 active:scale-95 transition-all text-base flex items-center justify-center cursor-pointer shrink-0"
                     >
                       {emoji}
                     </button>
@@ -1158,13 +1157,13 @@ export function QuizRoom() {
             className="max-w-2xl mx-auto space-y-5"
           >
             {/* Progress Bar + Circular Countdown Timer */}
-            <div className="rounded-[20px] bg-white dark:bg-[#111B2E] border border-slate-200/85 dark:border-white/[0.08] p-4 sm:p-5 flex items-center justify-between gap-4 shadow-[0_2px_10px_rgba(15,23,42,0.03)]">
+            <div className="m3-card rounded-[24px] p-4 sm:p-5 flex items-center justify-between gap-4">
               <SegmentedProgress
                 total={currentQuestion.totalCount}
                 currentIndex={currentQuestion.currentIndex}
                 rightLabel={
-                  <span className="text-xs font-medium text-slate-500 dark:text-slate-400 inline-flex items-center gap-1.5 tabular-nums">
-                    <Users className="w-3.5 h-3.5 text-[#2563EB]" />
+                  <span className="text-xs font-medium text-[var(--md-sys-color-on-surface-variant)] inline-flex items-center gap-1.5 tabular-nums">
+                    <Users className="w-3.5 h-3.5 text-[var(--md-sys-color-primary)]" />
                     {players.filter((p) => p.hasAnsweredCurrent).length} / {players.length} cevapladı
                   </span>
                 }
@@ -1178,21 +1177,21 @@ export function QuizRoom() {
             </div>
 
             {/* Central Question Card */}
-            <div className="rounded-[24px] bg-white dark:bg-[#111B2E] border border-slate-200/85 dark:border-white/[0.08] p-6 sm:p-8 shadow-[0_10px_28px_-14px_rgba(15,23,42,0.08)] space-y-4">
+            <div className="m3-card rounded-[28px] p-6 sm:p-8 space-y-4">
               <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
-                <div className="flex items-center gap-2 font-semibold text-slate-500 dark:text-slate-400">
-                  <span className="font-bold text-[#2563EB] dark:text-blue-400">
+                <div className="flex items-center gap-2 font-semibold text-[var(--md-sys-color-on-surface-variant)]">
+                  <span className="font-bold text-[var(--md-sys-color-primary)]">
                     {currentQuestion.category}
                   </span>
                   <span aria-hidden="true">·</span>
                   <span>{currentQuestion.difficulty}</span>
                 </div>
-                <span className="font-semibold text-slate-500 dark:text-slate-400 tabular-nums">
+                <span className="font-semibold text-[var(--md-sys-color-on-surface-variant)] tabular-nums">
                   100+ puan · Hız bonusu
                 </span>
               </div>
 
-              <h1 className="text-xl sm:text-2xl font-extrabold text-slate-900 dark:text-white leading-snug [text-wrap:balance]">
+              <h1 className="text-xl sm:text-2xl font-extrabold text-[var(--md-sys-color-on-surface)] leading-snug [text-wrap:balance]">
                 {currentQuestion.questionText}
               </h1>
             </div>
@@ -1228,7 +1227,7 @@ export function QuizRoom() {
                   initial={prefersReducedMotion ? false : { opacity: 0, y: 8 }}
                   animate={{ opacity: 1, y: 0 }}
                   exit={prefersReducedMotion ? undefined : { opacity: 0 }}
-                  className="rounded-[18px] bg-blue-50/80 dark:bg-blue-950/35 border border-blue-200/80 dark:border-blue-500/25 px-4 py-3.5 flex items-center justify-center gap-2 text-xs sm:text-sm font-semibold text-[#1D4ED8] dark:text-blue-300"
+                  className="rounded-full bg-[var(--md-sys-color-secondary-container)] border border-[var(--md-sys-color-outline-variant)] px-5 py-3 flex items-center justify-center gap-2 text-xs sm:text-sm font-semibold text-[var(--md-sys-color-on-secondary-container)]"
                 >
                   <CheckCircle2 className="w-4 h-4 shrink-0" />
                   <span>Cevabın kilitlendi. Süre tamamlandığında sonuç açıklanacak.</span>
@@ -1251,12 +1250,12 @@ export function QuizRoom() {
             className="max-w-2xl mx-auto space-y-5"
           >
             {/* Outcome Hero Card */}
-            <div className="rounded-[24px] bg-white dark:bg-[#111B2E] border border-slate-200/85 dark:border-white/[0.08] p-5 sm:p-7 shadow-[0_10px_28px_-14px_rgba(15,23,42,0.08)] space-y-5">
+            <div className="m3-card rounded-[28px] p-5 sm:p-7 space-y-5">
               {/* Outcome Banner */}
               {selectedOption ? (
                 selectedOption === revealedResult.correctOptionKey ? (
-                  <div className="rounded-[18px] bg-emerald-50/90 dark:bg-emerald-950/30 border border-emerald-200 dark:border-emerald-500/30 p-4 sm:p-5 flex items-start gap-3.5">
-                    <div className="w-10 h-10 rounded-xl bg-[#16A34A] text-white flex items-center justify-center shrink-0">
+                  <div className="rounded-[20px] bg-emerald-50/90 dark:bg-emerald-950/30 border border-emerald-200 dark:border-emerald-500/30 p-4 sm:p-5 flex items-start gap-3.5">
+                    <div className="w-10 h-10 rounded-2xl bg-emerald-600 text-white flex items-center justify-center shrink-0">
                       <CheckCircle2 className="w-5 h-5" />
                     </div>
                     <div className="space-y-1">
@@ -1272,8 +1271,8 @@ export function QuizRoom() {
                     </div>
                   </div>
                 ) : (
-                  <div className="rounded-[18px] bg-rose-50/90 dark:bg-rose-950/30 border border-rose-200 dark:border-rose-500/30 p-4 sm:p-5 flex items-start gap-3.5">
-                    <div className="w-10 h-10 rounded-xl bg-[#EF4444] text-white flex items-center justify-center shrink-0">
+                  <div className="rounded-[20px] bg-rose-50/90 dark:bg-rose-950/30 border border-rose-200 dark:border-rose-500/30 p-4 sm:p-5 flex items-start gap-3.5">
+                    <div className="w-10 h-10 rounded-2xl bg-rose-600 text-white flex items-center justify-center shrink-0">
                       <XCircle className="w-5 h-5" />
                     </div>
                     <div className="space-y-1">
@@ -1290,8 +1289,8 @@ export function QuizRoom() {
                   </div>
                 )
               ) : (
-                <div className="rounded-[18px] bg-amber-50/90 dark:bg-amber-950/25 border border-amber-200 dark:border-amber-500/30 p-4 sm:p-5 flex items-start gap-3.5">
-                  <div className="w-10 h-10 rounded-xl bg-[#F59E0B] text-white flex items-center justify-center shrink-0">
+                <div className="rounded-[20px] bg-amber-50/90 dark:bg-amber-950/25 border border-amber-200 dark:border-amber-500/30 p-4 sm:p-5 flex items-start gap-3.5">
+                  <div className="w-10 h-10 rounded-2xl bg-amber-500 text-white flex items-center justify-center shrink-0">
                     <Clock className="w-5 h-5" />
                   </div>
                   <div className="space-y-1">
@@ -1334,25 +1333,25 @@ export function QuizRoom() {
 
               {/* Explanation if provided */}
               {revealedResult.explanation && (
-                <div className="rounded-2xl bg-[#F8FAFC] dark:bg-[#0B1120] border border-slate-200/80 dark:border-white/[0.07] p-4 flex items-start gap-2.5 text-xs sm:text-sm text-slate-700 dark:text-slate-300 leading-relaxed">
-                  <Lightbulb className="w-4 h-4 text-[#2563EB] shrink-0 mt-0.5" />
+                <div className="rounded-[20px] bg-[var(--md-sys-color-surface-container)] border border-[var(--md-sys-color-outline-variant)] p-4 flex items-start gap-2.5 text-xs sm:text-sm text-[var(--md-sys-color-on-surface-variant)] leading-relaxed">
+                  <Lightbulb className="w-4 h-4 text-[var(--md-sys-color-primary)] shrink-0 mt-0.5" />
                   <span>{revealedResult.explanation}</span>
                 </div>
               )}
 
-              <p className="text-center text-xs font-medium text-slate-400 dark:text-slate-500">
+              <p className="text-center text-xs font-medium text-[var(--md-sys-color-on-surface-variant)]">
                 Sonraki soruya geçiliyor...
               </p>
             </div>
 
             {/* Live Top 5 Standings */}
-            <div className="rounded-[22px] bg-white dark:bg-[#111B2E] border border-slate-200/85 dark:border-white/[0.08] p-5 space-y-3.5 shadow-[0_2px_10px_rgba(15,23,42,0.03)]">
+            <div className="m3-card rounded-[24px] p-5 space-y-3.5">
               <div className="flex items-center justify-between">
-                <h4 className="text-sm font-bold text-slate-900 dark:text-white flex items-center gap-2">
+                <h4 className="text-sm font-bold text-[var(--md-sys-color-on-surface)] flex items-center gap-2">
                   <Trophy className="w-4 h-4 text-[#F59E0B]" />
                   <span>Anlık Sıralama</span>
                 </h4>
-                <span className="text-xs text-slate-400 tabular-nums">İlk 5 oyuncu</span>
+                <span className="text-xs text-[var(--md-sys-color-on-surface-variant)] tabular-nums">İlk 5 oyuncu</span>
               </div>
 
               <div className="space-y-2">
@@ -1365,25 +1364,25 @@ export function QuizRoom() {
                       className={cn(
                         "px-3.5 py-2.5 rounded-2xl border flex items-center justify-between gap-3",
                         isMe
-                          ? "bg-blue-50/75 dark:bg-blue-950/35 border-[#2563EB]/45"
-                          : "bg-[#F8FAFC] dark:bg-[#0B1120] border-slate-200/70 dark:border-white/[0.06]"
+                          ? "bg-[var(--md-sys-color-secondary-container)]/60 border-[var(--md-sys-color-primary)]/45"
+                          : "bg-[var(--md-sys-color-surface-container)] border-[var(--md-sys-color-outline-variant)]"
                       )}
                     >
                       <div className="flex items-center gap-3 min-w-0">
-                        <span className="w-6 text-center font-mono text-xs font-extrabold text-slate-400 tabular-nums">
+                        <span className="w-6 text-center font-mono text-xs font-extrabold text-[var(--md-sys-color-on-surface-variant)] tabular-nums">
                           #{idx + 1}
                         </span>
                         <Avatar url={p.avatarUrl} name={p.username} size="xs" className="shrink-0" />
-                        <span className="font-bold text-xs sm:text-sm text-slate-900 dark:text-white truncate">
+                        <span className="font-bold text-xs sm:text-sm text-[var(--md-sys-color-on-surface)] truncate">
                           {p.username}
                           {isMe && (
-                            <span className="ml-1.5 text-[11px] font-semibold text-[#2563EB] dark:text-blue-400">
+                            <span className="ml-1.5 text-[11px] font-semibold text-[var(--md-sys-color-primary)]">
                               (Sen)
                             </span>
                           )}
                         </span>
                       </div>
-                      <span className="font-mono font-extrabold text-xs sm:text-sm text-slate-900 dark:text-white tabular-nums shrink-0">
+                      <span className="font-mono font-extrabold text-xs sm:text-sm text-[var(--md-sys-color-on-surface)] tabular-nums shrink-0">
                         {p.score.toLocaleString("tr-TR")} puan
                       </span>
                     </motion.div>
@@ -1406,15 +1405,15 @@ export function QuizRoom() {
             className="max-w-3xl mx-auto space-y-6"
           >
             {/* Championship Header & Podium Card */}
-            <div className="rounded-[24px] bg-white dark:bg-[#111B2E] border border-slate-200/85 dark:border-white/[0.08] p-6 sm:p-8 pb-0 overflow-hidden shadow-[0_12px_32px_-16px_rgba(15,23,42,0.1)] space-y-6">
+            <div className="m3-card rounded-[28px] p-6 sm:p-8 pb-0 overflow-hidden space-y-6">
               <div className="text-center space-y-1.5">
-                <p className="text-xs font-bold text-[#2563EB] dark:text-blue-400">
+                <p className="text-xs font-bold text-[var(--md-sys-color-primary)]">
                   {room?.title || "Genç Quiz"} · {finishedData.totalQuestions} Soru
                 </p>
-                <h1 className="text-2xl sm:text-3xl font-extrabold text-slate-900 dark:text-white tracking-tight">
+                <h1 className="text-2xl sm:text-3xl font-extrabold text-[var(--md-sys-color-on-surface)] tracking-tight">
                   Yarışma Tamamlandı!
                 </h1>
-                <p className="text-sm text-slate-500 dark:text-slate-400">
+                <p className="text-sm text-[var(--md-sys-color-on-surface-variant)]">
                   Tüm sorular cevaplandı. İşte podyum ve genel sıralama.
                 </p>
               </div>
@@ -1424,43 +1423,43 @@ export function QuizRoom() {
 
             {/* Personal Scorecard */}
             {currentPlayer && (
-              <div className="rounded-[22px] bg-white dark:bg-[#111B2E] border border-slate-200/85 dark:border-white/[0.08] p-5 sm:p-6 space-y-4">
+              <div className="m3-card rounded-[24px] p-5 sm:p-6 space-y-4">
                 <div className="flex flex-wrap items-center justify-between gap-2">
-                  <h2 className="text-sm sm:text-base font-bold text-slate-900 dark:text-white">
+                  <h2 className="text-sm sm:text-base font-bold text-[var(--md-sys-color-on-surface)]">
                     Senin Performans Özetin
                   </h2>
-                  <span className="text-xs font-bold text-[#2563EB] dark:text-blue-400 tabular-nums">
+                  <span className="text-xs font-bold text-[var(--md-sys-color-primary)] tabular-nums">
                     {currentPlayer.rank}. Sıra / {finishedData.leaderboard.length || players.length} Oyuncu
                   </span>
                 </div>
 
                 <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
-                  <div className="rounded-2xl bg-[#F8FAFC] dark:bg-[#0B1120] border border-slate-200/70 dark:border-white/[0.07] p-3.5 text-center">
-                    <span className="text-xs text-slate-500 dark:text-slate-400 block">
+                  <div className="rounded-[20px] bg-[var(--md-sys-color-surface-container)] border border-[var(--md-sys-color-outline-variant)] p-3.5 text-center">
+                    <span className="text-xs text-[var(--md-sys-color-on-surface-variant)] block">
                       Toplam Puan
                     </span>
-                    <span className="text-xl font-extrabold text-[#2563EB] dark:text-blue-400 font-mono tabular-nums mt-0.5 block">
+                    <span className="text-xl font-extrabold text-[var(--md-sys-color-primary)] font-mono tabular-nums mt-0.5 block">
                       {currentPlayer.score.toLocaleString("tr-TR")}
                     </span>
                   </div>
-                  <div className="rounded-2xl bg-[#F8FAFC] dark:bg-[#0B1120] border border-slate-200/70 dark:border-white/[0.07] p-3.5 text-center">
-                    <span className="text-xs text-slate-500 dark:text-slate-400 block">
+                  <div className="rounded-[20px] bg-[var(--md-sys-color-surface-container)] border border-[var(--md-sys-color-outline-variant)] p-3.5 text-center">
+                    <span className="text-xs text-[var(--md-sys-color-on-surface-variant)] block">
                       Doğru Cevap
                     </span>
-                    <span className="text-xl font-extrabold text-[#16A34A] dark:text-emerald-400 font-mono tabular-nums mt-0.5 block">
+                    <span className="text-xl font-extrabold text-emerald-600 dark:text-emerald-400 font-mono tabular-nums mt-0.5 block">
                       {currentPlayer.correctAnswersCount}
                     </span>
                   </div>
-                  <div className="rounded-2xl bg-[#F8FAFC] dark:bg-[#0B1120] border border-slate-200/70 dark:border-white/[0.07] p-3.5 text-center">
-                    <span className="text-xs text-slate-500 dark:text-slate-400 block">
+                  <div className="rounded-[20px] bg-[var(--md-sys-color-surface-container)] border border-[var(--md-sys-color-outline-variant)] p-3.5 text-center">
+                    <span className="text-xs text-[var(--md-sys-color-on-surface-variant)] block">
                       Yanlış Cevap
                     </span>
-                    <span className="text-xl font-extrabold text-[#EF4444] dark:text-rose-400 font-mono tabular-nums mt-0.5 block">
+                    <span className="text-xl font-extrabold text-rose-600 dark:text-rose-400 font-mono tabular-nums mt-0.5 block">
                       {currentPlayer.wrongAnswersCount}
                     </span>
                   </div>
-                  <div className="rounded-2xl bg-[#F8FAFC] dark:bg-[#0B1120] border border-slate-200/70 dark:border-white/[0.07] p-3.5 text-center">
-                    <span className="text-xs text-slate-500 dark:text-slate-400 block">
+                  <div className="rounded-[20px] bg-[var(--md-sys-color-surface-container)] border border-[var(--md-sys-color-outline-variant)] p-3.5 text-center">
+                    <span className="text-xs text-[var(--md-sys-color-on-surface-variant)] block">
                       En İyi Seri
                     </span>
                     <span className="text-xl font-extrabold text-amber-600 dark:text-amber-400 font-mono tabular-nums mt-0.5 block">
@@ -1472,8 +1471,8 @@ export function QuizRoom() {
             )}
 
             {/* Full Rankings Table */}
-            <div className="rounded-[22px] bg-white dark:bg-[#111B2E] border border-slate-200/85 dark:border-white/[0.08] overflow-hidden divide-y divide-slate-100 dark:divide-white/[0.06]">
-              <div className="px-5 py-3.5 bg-[#F8FAFC] dark:bg-[#0B1120] flex items-center justify-between text-xs font-bold text-slate-500 dark:text-slate-400">
+            <div className="m3-card rounded-[24px] overflow-hidden divide-y divide-[var(--md-sys-color-outline-variant)]">
+              <div className="px-5 py-3.5 bg-[var(--md-sys-color-surface-container)] flex items-center justify-between text-xs font-bold text-[var(--md-sys-color-on-surface-variant)]">
                 <span>Genel Sıralama</span>
                 <span>Doğru · Puan</span>
               </div>
@@ -1485,18 +1484,18 @@ export function QuizRoom() {
                     key={p.userId}
                     className={cn(
                       "px-5 py-3.5 flex items-center justify-between gap-3",
-                      isMe && "bg-blue-50/70 dark:bg-blue-950/30"
+                      isMe && "bg-[var(--md-sys-color-secondary-container)]/50"
                     )}
                   >
                     <div className="flex items-center gap-3 min-w-0">
-                      <span className="w-6 font-mono text-xs font-extrabold text-slate-400 tabular-nums shrink-0">
+                      <span className="w-6 font-mono text-xs font-extrabold text-[var(--md-sys-color-on-surface-variant)] tabular-nums shrink-0">
                         #{idx + 1}
                       </span>
                       <Avatar url={p.avatarUrl} name={p.username} size="sm" className="shrink-0" />
-                      <span className="font-bold text-sm text-slate-900 dark:text-white truncate">
+                      <span className="font-bold text-sm text-[var(--md-sys-color-on-surface)] truncate">
                         {p.username}
                         {isMe && (
-                          <span className="ml-1.5 text-xs font-semibold text-[#2563EB] dark:text-blue-400">
+                          <span className="ml-1.5 text-xs font-semibold text-[var(--md-sys-color-primary)]">
                             (Sen)
                           </span>
                         )}
@@ -1504,10 +1503,10 @@ export function QuizRoom() {
                     </div>
 
                     <div className="flex items-center gap-4 shrink-0 text-right tabular-nums">
-                      <span className="text-xs font-semibold text-[#16A34A] dark:text-emerald-400 hidden xs:inline">
+                      <span className="text-xs font-semibold text-emerald-600 dark:text-emerald-400 hidden xs:inline">
                         {p.correctAnswersCount} doğru
                       </span>
-                      <span className="font-mono font-extrabold text-sm text-slate-900 dark:text-white">
+                      <span className="font-mono font-extrabold text-sm text-[var(--md-sys-color-on-surface)]">
                         {p.score.toLocaleString("tr-TR")} puan
                       </span>
                     </div>
@@ -1523,7 +1522,7 @@ export function QuizRoom() {
                 size="lg"
                 onClick={() => navigate("/quiz")}
                 leftIcon={<ArrowLeft className="w-4 h-4" />}
-                className="w-full sm:w-auto rounded-2xl font-bold"
+                className="w-full sm:w-auto rounded-full font-bold"
               >
                 Quiz Merkezine Dön
               </Button>
@@ -1532,7 +1531,7 @@ export function QuizRoom() {
                 size="lg"
                 onClick={() => navigate("/quiz", { state: { tab: "create" } })}
                 leftIcon={<Plus className="w-4 h-4" />}
-                className="w-full sm:w-auto rounded-2xl font-bold shadow-md shadow-blue-600/20"
+                className="w-full sm:w-auto rounded-full font-bold"
               >
                 Yeni Quiz Başlat
               </Button>
@@ -1546,29 +1545,29 @@ export function QuizRoom() {
           ===================================================================== */}
       <AnimatePresence>
         {showInviteModal && (
-          <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/60 backdrop-blur-xs">
+          <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/50 backdrop-blur-xs">
             <motion.div
               initial={prefersReducedMotion ? false : { scale: 0.96, opacity: 0 }}
               animate={{ scale: 1, opacity: 1 }}
               exit={prefersReducedMotion ? undefined : { scale: 0.96, opacity: 0 }}
               transition={{ duration: 0.18 }}
-              className="bg-white dark:bg-[#111B2E] rounded-[24px] max-w-md w-full p-6 space-y-4 shadow-2xl border border-slate-200/80 dark:border-white/[0.1]"
+              className="bg-[var(--md-sys-color-surface-container-high)] rounded-[28px] max-w-md w-full p-6 space-y-4 shadow-2xl border border-[var(--md-sys-color-outline-variant)]"
             >
               <div className="flex items-center justify-between gap-2">
-                <h3 className="text-lg font-extrabold text-slate-900 dark:text-white">
+                <h3 className="text-lg font-extrabold text-[var(--md-sys-color-on-surface)]">
                   Arkadaşını Davet Et
                 </h3>
                 <button
                   type="button"
                   onClick={() => setShowInviteModal(false)}
                   aria-label="Kapat"
-                  className="w-8 h-8 rounded-xl flex items-center justify-center text-slate-400 hover:text-slate-700 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-white/[0.06] cursor-pointer"
+                  className="w-8 h-8 rounded-full flex items-center justify-center text-[var(--md-sys-color-on-surface-variant)] hover:text-[var(--md-sys-color-on-surface)] hover:bg-[var(--md-sys-color-surface-container-highest)] cursor-pointer"
                 >
                   <X className="w-4 h-4" />
                 </button>
               </div>
 
-              <p className="text-xs sm:text-sm text-slate-500 dark:text-slate-400 leading-relaxed">
+              <p className="text-xs sm:text-sm text-[var(--md-sys-color-on-surface-variant)] leading-relaxed">
                 Kullanıcı adını girerek arkadaşına doğrudan Genç Sosyal bildirimiyle oda daveti gönder.
               </p>
 
@@ -1579,7 +1578,7 @@ export function QuizRoom() {
                   placeholder="Kullanıcı adı (örn: ahmet)"
                   value={inviteUsername}
                   onChange={(e) => setInviteUsername(e.target.value)}
-                  className="w-full px-4 py-3 rounded-2xl border border-slate-200 dark:border-white/[0.1] bg-[#F8FAFC] dark:bg-[#0B1120] text-sm font-medium text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-[#2563EB]/30 focus:border-[#2563EB]"
+                  className="w-full px-4 py-3 rounded-2xl border border-transparent focus:border-[var(--md-sys-color-primary)] bg-[var(--md-sys-color-surface-container)] focus:bg-[var(--md-sys-color-surface-container-highest)] text-sm font-medium text-[var(--md-sys-color-on-surface)] focus:outline-none"
                 />
 
                 <div className="flex items-center justify-end gap-2">
@@ -1588,7 +1587,7 @@ export function QuizRoom() {
                     variant="secondary"
                     size="sm"
                     onClick={() => setShowInviteModal(false)}
-                    className="rounded-xl text-xs font-bold"
+                    className="rounded-full text-xs font-bold"
                   >
                     İptal
                   </Button>
@@ -1597,7 +1596,7 @@ export function QuizRoom() {
                     variant="primary"
                     size="sm"
                     isLoading={sendingInvite}
-                    className="rounded-xl text-xs font-bold"
+                    className="rounded-full text-xs font-bold"
                   >
                     Davet Gönder
                   </Button>
@@ -1613,43 +1612,43 @@ export function QuizRoom() {
           ===================================================================== */}
       <AnimatePresence>
         {showQrModal && (
-          <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/60 backdrop-blur-xs">
+          <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/50 backdrop-blur-xs">
             <motion.div
               initial={prefersReducedMotion ? false : { scale: 0.96, opacity: 0 }}
               animate={{ scale: 1, opacity: 1 }}
               exit={prefersReducedMotion ? undefined : { scale: 0.96, opacity: 0 }}
               transition={{ duration: 0.18 }}
-              className="bg-white dark:bg-[#111B2E] rounded-[24px] max-w-sm w-full p-6 text-center space-y-5 shadow-2xl border border-slate-200/80 dark:border-white/[0.1]"
+              className="bg-[var(--md-sys-color-surface-container-high)] rounded-[28px] max-w-sm w-full p-6 text-center space-y-5 shadow-2xl border border-[var(--md-sys-color-outline-variant)]"
             >
               <div className="flex items-center justify-between">
-                <h3 className="text-base font-extrabold text-slate-900 dark:text-white">
+                <h3 className="text-base font-extrabold text-[var(--md-sys-color-on-surface)]">
                   Oda Davet Kodu & QR
                 </h3>
                 <button
                   type="button"
                   onClick={() => setShowQrModal(false)}
                   aria-label="Kapat"
-                  className="w-8 h-8 rounded-xl flex items-center justify-center text-slate-400 hover:text-slate-700 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-white/[0.06] cursor-pointer"
+                  className="w-8 h-8 rounded-full flex items-center justify-center text-[var(--md-sys-color-on-surface-variant)] hover:text-[var(--md-sys-color-on-surface)] hover:bg-[var(--md-sys-color-surface-container-highest)] cursor-pointer"
                 >
                   <X className="w-4 h-4" />
                 </button>
               </div>
 
-              <div className="rounded-2xl bg-[#F8FAFC] dark:bg-[#0B1120] border border-slate-200/80 dark:border-white/[0.08] p-6 flex flex-col items-center space-y-3">
-                <div className="w-36 h-36 rounded-2xl bg-[#0F2557] text-white flex items-center justify-center shadow-sm">
+              <div className="rounded-[24px] bg-[var(--md-sys-color-surface-container)] border border-[var(--md-sys-color-outline-variant)] p-6 flex flex-col items-center space-y-3">
+                <div className="w-36 h-36 rounded-2xl bg-[#0B57D0] text-white flex items-center justify-center shadow-sm">
                   <QrCode className="w-24 h-24 text-white" />
                 </div>
                 <div className="space-y-0.5">
-                  <span className="text-[11px] font-medium text-slate-400 block">
+                  <span className="text-[11px] font-medium text-[var(--md-sys-color-on-surface-variant)] block">
                     6 Karakterli Oda Kodu
                   </span>
-                  <span className="font-mono text-2xl font-black tracking-[0.22em] text-[#2563EB] dark:text-blue-400">
+                  <span className="font-mono text-2xl font-black tracking-[0.22em] text-[var(--md-sys-color-primary)]">
                     {code}
                   </span>
                 </div>
               </div>
 
-              <p className="text-xs text-slate-500 dark:text-slate-400 leading-relaxed">
+              <p className="text-xs text-[var(--md-sys-color-on-surface-variant)] leading-relaxed">
                 Arkadaşların bu oda kodunu Genç Quiz ekranına girerek veya bağlantıyı açarak doğrudan katılabilir.
               </p>
 
@@ -1659,7 +1658,7 @@ export function QuizRoom() {
                   size="sm"
                   onClick={handleCopyRoomLink}
                   leftIcon={copiedLink ? <Check className="w-3.5 h-3.5" /> : <Copy className="w-3.5 h-3.5" />}
-                  className="rounded-xl text-xs font-bold"
+                  className="rounded-full text-xs font-bold"
                 >
                   {copiedLink ? "Kopyalandı" : "Linki Kopyala"}
                 </Button>
@@ -1667,7 +1666,7 @@ export function QuizRoom() {
                   variant="secondary"
                   size="sm"
                   onClick={() => setShowQrModal(false)}
-                  className="rounded-xl text-xs font-bold"
+                  className="rounded-full text-xs font-bold"
                 >
                   Kapat
                 </Button>

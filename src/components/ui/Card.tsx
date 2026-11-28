@@ -1,6 +1,5 @@
 import React from 'react';
 import { cn } from '../../lib/utils';
-import { tokens } from '../../lib/design-tokens';
 
 export type CardVariant = 'default' | 'bordered' | 'flat' | 'elevated' | 'interactive' | 'glass';
 
@@ -10,25 +9,30 @@ export interface CardProps extends React.HTMLAttributes<HTMLDivElement> {
 }
 
 const variantStyles: Record<CardVariant, string> = {
+  // M3 Filled Container Card
   default:
-    'bg-white dark:bg-[#0B1329] border border-slate-200/80 dark:border-white/[0.07] shadow-xs',
+    'bg-[var(--md-sys-color-surface-container-lowest)] dark:bg-[var(--md-sys-color-surface-container)] shadow-[var(--md-elevation-1)] dark:shadow-none',
+  // M3 Outlined Card
   bordered:
-    'bg-white dark:bg-[#0B1329] border border-slate-200 dark:border-white/[0.10] shadow-none',
+    'bg-[var(--md-sys-color-surface-container-lowest)] dark:bg-[var(--md-sys-color-surface-container-low)] border border-[var(--md-sys-color-outline-variant)]/75 shadow-none',
+  // M3 Tonal Surface Card
   flat:
-    'bg-slate-50 dark:bg-[#101C38]/60 border border-slate-200/60 dark:border-white/[0.05] shadow-none',
+    'bg-[var(--md-sys-color-surface-container-low)] dark:bg-[var(--md-sys-color-surface-container)] shadow-none',
+  // M3 Elevated Card
   elevated:
-    'bg-white dark:bg-[#0E1730] border border-slate-200/80 dark:border-white/[0.08] shadow-md dark:shadow-black/40',
+    'bg-[var(--md-sys-color-surface-container-lowest)] dark:bg-[var(--md-sys-color-surface-container-high)] shadow-[var(--md-elevation-2)]',
+  // M3 Interactive Card with tonal state layer
   interactive:
-    'bg-white dark:bg-[#0B1329] border border-slate-200/80 dark:border-white/[0.07] shadow-xs hover:border-slate-300 dark:hover:border-white/[0.14] cursor-pointer transition-all duration-150 ease-out',
+    'bg-[var(--md-sys-color-surface-container-lowest)] dark:bg-[var(--md-sys-color-surface-container)] shadow-[var(--md-elevation-1)] dark:shadow-none hover:bg-[var(--md-sys-color-surface-container-low)] dark:hover:bg-[var(--md-sys-color-surface-container-high)] hover:shadow-[var(--md-elevation-2)] cursor-pointer transition-all duration-150 ease-out',
   glass:
-    'bg-white/90 dark:bg-[#0B1329]/90 backdrop-blur-md border border-slate-200/80 dark:border-white/[0.08] shadow-xs',
+    'bg-[var(--md-sys-color-surface-container-low)]/95 dark:bg-[var(--md-sys-color-surface-container)]/95 backdrop-blur-md shadow-[var(--md-elevation-1)]',
 };
 
 const paddingStyles = {
   none: 'p-0',
-  sm: 'p-3.5',
-  md: 'p-4 sm:p-5',
-  lg: 'p-5 sm:p-6',
+  sm: 'p-4',
+  md: 'p-5',
+  lg: 'p-6',
 };
 
 export const Card = React.forwardRef<HTMLDivElement, CardProps>(
@@ -37,7 +41,7 @@ export const Card = React.forwardRef<HTMLDivElement, CardProps>(
       <div
         ref={ref}
         className={cn(
-          'rounded-2xl overflow-hidden transition-all',
+          'rounded-[24px] overflow-hidden transition-colors',
           variantStyles[variant],
           paddingStyles[padding],
           className
@@ -58,14 +62,25 @@ export function CardHeader({ className, ...props }: React.HTMLAttributes<HTMLDiv
 
 export function CardTitle({ className, children, ...props }: React.HTMLAttributes<HTMLHeadingElement>) {
   return (
-    <h3 className={cn('text-base sm:text-lg font-semibold text-slate-900 dark:text-slate-100 tracking-tight leading-snug', className)} {...props}>
+    <h3
+      className={cn(
+        'text-base sm:text-lg font-semibold text-[var(--md-sys-color-on-surface)] tracking-tight leading-snug',
+        className
+      )}
+      {...props}
+    >
       {children}
     </h3>
   );
 }
 
 export function CardDescription({ className, ...props }: React.HTMLAttributes<HTMLParagraphElement>) {
-  return <p className={cn('text-sm text-slate-500 dark:text-slate-400 font-normal leading-relaxed', className)} {...props} />;
+  return (
+    <p
+      className={cn('text-sm text-[var(--md-sys-color-on-surface-variant)] font-normal leading-relaxed', className)}
+      {...props}
+    />
+  );
 }
 
 export function CardContent({ className, ...props }: React.HTMLAttributes<HTMLDivElement>) {
@@ -73,5 +88,13 @@ export function CardContent({ className, ...props }: React.HTMLAttributes<HTMLDi
 }
 
 export function CardFooter({ className, ...props }: React.HTMLAttributes<HTMLDivElement>) {
-  return <div className={cn('p-5 sm:p-6 pt-2 sm:pt-3 border-t border-slate-100 dark:border-white/[0.06] flex items-center', className)} {...props} />;
+  return (
+    <div
+      className={cn(
+        'p-5 sm:p-6 pt-3 border-t border-[var(--md-sys-color-outline-variant)]/40 flex items-center',
+        className
+      )}
+      {...props}
+    />
+  );
 }

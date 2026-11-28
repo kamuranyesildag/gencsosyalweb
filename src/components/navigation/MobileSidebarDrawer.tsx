@@ -4,8 +4,6 @@ import { X } from 'lucide-react';
 import { motion, AnimatePresence, useReducedMotion, type PanInfo } from 'motion/react';
 import { MobileSidebar } from './MobileSidebar';
 
-const G_PATH = 'M 78 28 A 36 36 0 1 0 85 52 L 52 52';
-
 export function MobileSidebarDrawer({
   isOpen,
   onClose,
@@ -46,18 +44,18 @@ export function MobileSidebarDrawer({
               aria-modal="true"
               aria-label="Mobil Gezinme Menüsü"
             >
-              {/* Frosted Backdrop */}
+              {/* M3 Scrim */}
               <motion.div
                 initial={{ opacity: 0 }}
                 animate={{ opacity: 1 }}
                 exit={{ opacity: 0 }}
                 transition={{ duration: 0.2, ease: 'easeOut' }}
                 onClick={onClose}
-                className="absolute inset-0 bg-slate-950/50 backdrop-blur-sm"
+                className="absolute inset-0 bg-black/45 dark:bg-black/65"
                 aria-hidden="true"
               />
 
-              {/* Modern Floating Rounded Sheet Drawer (swipe left to close) */}
+              {/* M3 Modal Navigation Drawer (28px right corners, surface-container-low) */}
               <motion.div
                 initial={shouldReduceMotion ? { opacity: 0 } : { x: '-100%' }}
                 animate={shouldReduceMotion ? { opacity: 1 } : { x: 0 }}
@@ -65,29 +63,19 @@ export function MobileSidebarDrawer({
                 transition={
                   shouldReduceMotion
                     ? { duration: 0.14 }
-                    : { type: 'spring', stiffness: 360, damping: 32, mass: 0.85 }
+                    : { type: 'spring', stiffness: 380, damping: 34, mass: 0.85 }
                 }
                 drag={shouldReduceMotion ? false : 'x'}
                 dragConstraints={{ left: -320, right: 0 }}
                 dragElastic={{ left: 0.08, right: 0 }}
                 onDragEnd={handleDragEnd}
-                className="relative w-[308px] max-w-[86vw] h-full bg-white/98 dark:bg-[#0B1329]/98 backdrop-blur-2xl rounded-r-[28px] shadow-[20px_0_60px_-15px_rgba(15,23,42,0.28)] dark:shadow-[20px_0_60px_-15px_rgba(0,0,0,0.75)] flex flex-col border-r border-slate-200/80 dark:border-white/[0.09] overflow-hidden pt-safe"
+                className="relative w-[312px] max-w-[86vw] h-full bg-[var(--md-sys-color-surface-container-low)] text-[var(--md-sys-color-on-surface)] rounded-r-[28px] shadow-[var(--md-elevation-3)] flex flex-col overflow-hidden pt-safe"
               >
-                {/* Top Brand Header */}
-                <div className="flex items-center justify-between px-4 h-[62px] border-b border-slate-100 dark:border-white/[0.07] shrink-0 bg-gradient-to-r from-blue-50/60 via-transparent to-transparent dark:from-blue-950/25">
-                  <div className="flex items-center gap-2.5 min-w-0">
-                    <div className="w-9 h-9 rounded-xl bg-white dark:bg-[#111B33] border border-slate-200/90 dark:border-white/10 shadow-xs flex items-center justify-center shrink-0">
-                      <svg width="22" height="22" viewBox="0 0 100 100" fill="none" aria-hidden="true">
-                        <path d={G_PATH} stroke="#2563EB" strokeWidth="15" strokeLinecap="butt" />
-                      </svg>
-                    </div>
-                    <div className="min-w-0">
-                      <div className="font-extrabold text-[15.5px] tracking-tight text-slate-900 dark:text-white leading-tight truncate">
-                        Genç <span className="text-blue-600 dark:text-blue-400">Sosyal</span>
-                      </div>
-                      <div className="text-[11px] font-medium text-slate-400 dark:text-slate-500 leading-tight truncate">
-                        Genç Üretici Platformu
-                      </div>
+                {/* M3 Drawer Header */}
+                <div className="flex items-center justify-between px-5 h-[64px] shrink-0">
+                  <div className="min-w-0">
+                    <div className="font-black text-[19px] tracking-[-0.03em] text-[var(--md-sys-color-on-surface)] leading-tight truncate">
+                      Genç <span className="text-[var(--md-sys-color-primary)]">Sosyal</span>
                     </div>
                   </div>
 
@@ -95,7 +83,7 @@ export function MobileSidebarDrawer({
                     type="button"
                     onClick={onClose}
                     aria-label="Menüyü kapat"
-                    className="flex items-center justify-center w-11 h-11 -mr-1.5 text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white rounded-full hover:bg-slate-100 dark:hover:bg-white/[0.08] active:scale-95 transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600 cursor-pointer shrink-0"
+                    className="flex items-center justify-center w-10 h-10 -mr-1 text-[var(--md-sys-color-on-surface-variant)] hover:text-[var(--md-sys-color-on-surface)] rounded-full hover:bg-[var(--md-sys-color-on-surface)]/8 active:scale-95 transition-all cursor-pointer shrink-0"
                   >
                     <X className="w-5 h-5" />
                   </button>

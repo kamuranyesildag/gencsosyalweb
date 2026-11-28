@@ -41,23 +41,23 @@ export function HashtagDetail() {
 
   return (
     <div className="flex flex-col h-full w-full max-w-2xl mx-auto min-h-screen bg-transparent">
-      {/* Header */}
-      <header className="sticky top-0 md:top-[60px] z-20 bg-white/90 dark:bg-[#070A10]/90 backdrop-blur-md border-b border-slate-200/80 dark:border-white/[0.08] px-4 sm:px-6 py-3.5 flex items-center gap-3 transition-colors">
+      {/* M3 Header */}
+      <header className="sticky top-0 md:top-[64px] z-20 bg-[var(--md-sys-color-surface)]/92 backdrop-blur-xl border-b border-[var(--md-sys-color-outline-variant)]/50 px-4 sm:px-6 py-3.5 flex items-center gap-3 transition-colors">
         <button
           type="button"
           onClick={() => navigate(-1)}
           aria-label="Geri"
-          className="w-9 h-9 flex items-center justify-center -ml-1 rounded-xl bg-slate-100 dark:bg-[#161E2E] hover:bg-slate-200/80 dark:hover:bg-[#1f293d] text-slate-700 dark:text-slate-200 transition-colors active:scale-95"
+          className="w-10 h-10 flex items-center justify-center -ml-1.5 rounded-full bg-[var(--md-sys-color-surface-container-high)] hover:bg-[var(--md-sys-color-secondary-container)] text-[var(--md-sys-color-on-surface)] transition-colors active:scale-95 cursor-pointer"
         >
           <ArrowLeft className="w-5 h-5 stroke-[2]" />
         </button>
         <div>
-          <h1 className="text-lg sm:text-xl font-bold text-slate-900 dark:text-slate-100 tracking-tight flex items-center gap-1.5">
-            <span className="text-blue-600 dark:text-blue-400">#</span>
+          <h1 className="text-lg sm:text-xl font-bold text-[var(--md-sys-color-on-surface)] tracking-tight flex items-center gap-1">
+            <span className="text-[var(--md-sys-color-primary)]">#</span>
             {name}
           </h1>
           {hashtagInfo && (
-            <p className="text-xs text-slate-500 dark:text-slate-400 font-medium">{hashtagInfo.usageCount} gönderi</p>
+            <p className="text-xs text-[var(--md-sys-color-on-surface-variant)] font-medium">{hashtagInfo.usageCount} gönderi</p>
           )}
         </div>
       </header>
@@ -70,7 +70,7 @@ export function HashtagDetail() {
             <SkeletonCard />
           </div>
         ) : posts.length > 0 ? (
-          <div className="p-2 sm:p-4 flex flex-col gap-3">
+          <div className="p-3 sm:p-4 flex flex-col gap-3.5">
             <InfiniteScroll items={posts} hasMore={hasMore} isLoading={loadingMore} onLoadMore={loadMore} renderItem={(post) => (<PostCard key={post.id} post={post} onPostDeleted={(id) => setPosts(prev => prev.filter((p: any) => p.id !== id))} />)} />
           </div>
         ) : (

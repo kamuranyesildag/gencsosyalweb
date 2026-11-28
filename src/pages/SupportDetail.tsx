@@ -94,9 +94,9 @@ export function SupportDetail() {
 
   if (loading) {
     return (
-      <div className="flex flex-col h-full w-full max-w-2xl mx-auto min-h-screen bg-transparent p-4">
-        <div className="animate-pulse bg-slate-100 dark:bg-slate-800 h-24 rounded-xl mb-4" />
-        <div className="animate-pulse bg-slate-100 dark:bg-slate-800 h-64 rounded-xl" />
+      <div className="flex flex-col h-full w-full max-w-2xl mx-auto min-h-screen bg-[var(--md-sys-color-surface)] p-4">
+        <div className="animate-pulse bg-[var(--md-sys-color-surface-container-high)] h-24 rounded-[24px] mb-4" />
+        <div className="animate-pulse bg-[var(--md-sys-color-surface-container-high)] h-64 rounded-[28px]" />
       </div>
     );
   }
@@ -104,30 +104,30 @@ export function SupportDetail() {
   if (!ticket) return null;
 
   return (
-    <div className="flex flex-col h-full w-full max-w-2xl mx-auto min-h-screen border-x border-slate-200/80 dark:border-white/[0.08] bg-white dark:bg-[#070A10]">
+    <div className="flex flex-col h-full w-full max-w-2xl mx-auto min-h-screen border-x border-[var(--md-sys-color-outline-variant)] bg-[var(--md-sys-color-surface)]">
       {/* Header */}
-      <header className="sticky top-16 z-20 bg-white/80 dark:bg-[#070A10]/80  border-b border-slate-200/80 dark:border-white/[0.08] px-4 py-3 flex items-center gap-3">
+      <header className="sticky top-16 z-20 bg-[var(--md-sys-color-surface)]/90 backdrop-blur-md border-b border-[var(--md-sys-color-outline-variant)] px-4 py-3 flex items-center gap-3">
         <button
           onClick={() => navigate("/settings")}
-          className="p-2 -ml-2 rounded-full hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors"
+          className="p-2 -ml-2 rounded-full text-[var(--md-sys-color-on-surface-variant)] hover:text-[var(--md-sys-color-on-surface)] hover:bg-[var(--md-sys-color-surface-container-high)] transition-colors"
         >
-          <ArrowLeft className="w-5 h-5 text-slate-700 dark:text-slate-300" />
+          <ArrowLeft className="w-5 h-5" />
         </button>
         <div>
-          <h1 className="text-lg font-bold text-slate-900 dark:text-white leading-tight">Talep #{ticket.id}</h1>
+          <h1 className="text-lg font-bold text-[var(--md-sys-color-on-surface)] leading-tight">Talep #{ticket.id}</h1>
           <div className="flex items-center gap-2 mt-0.5">
-            <span className={`text-[10px] px-2 py-0.5 rounded-full font-bold uppercase tracking-wider ${getStatusColor(ticket.status)}`}>
+            <span className={`text-[10px] px-2.5 py-0.5 rounded-full font-bold uppercase tracking-wider ${getStatusColor(ticket.status)}`}>
               {getStatusLabel(ticket.status)}
             </span>
-            <span className="text-xs text-slate-500">{formatTimeAgo(ticket.createdAt)}</span>
+            <span className="text-xs text-[var(--md-sys-color-on-surface-variant)]">{formatTimeAgo(ticket.createdAt)}</span>
           </div>
         </div>
       </header>
 
       {/* Ticket Original Request */}
-      <div className="p-4 sm:p-6 border-b border-slate-200/80 dark:border-white/[0.08] bg-slate-50/50 dark:bg-slate-900/30">
-        <h2 className="text-lg font-bold text-slate-900 dark:text-white mb-2">{ticket.subject}</h2>
-        <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-4 text-sm text-slate-700 dark:text-slate-300 whitespace-pre-wrap">
+      <div className="p-4 sm:p-6 border-b border-[var(--md-sys-color-outline-variant)] bg-[var(--md-sys-color-surface-container-low)]">
+        <h2 className="text-lg font-bold text-[var(--md-sys-color-on-surface)] mb-2.5">{ticket.subject}</h2>
+        <div className="m3-card rounded-[24px] p-4 sm:p-5 text-sm text-[var(--md-sys-color-on-surface-variant)] whitespace-pre-wrap leading-relaxed">
           {ticket.description}
         </div>
       </div>
@@ -141,16 +141,16 @@ export function SupportDetail() {
               <Avatar url={msg.user.avatarUrl} name={msg.user.displayName || msg.user.username} size="sm" />
               <div className={`flex flex-col max-w-[80%] ${isMe ? "items-end" : "items-start"}`}>
                 <div className="flex items-center gap-2 mb-1">
-                  <span className="text-xs font-bold text-slate-700 dark:text-slate-300">
+                  <span className="text-xs font-bold text-[var(--md-sys-color-on-surface)]">
                     {msg.isAdmin ? "Genç Sosyal Destek" : msg.user.displayName || msg.user.username}
                   </span>
-                  {msg.isAdmin && <CheckCircle className="w-3 h-3 text-blue-500" />}
-                  <span className="text-xs text-slate-400">{formatTimeAgo(msg.createdAt)}</span>
+                  {msg.isAdmin && <CheckCircle className="w-3.5 h-3.5 text-[var(--md-sys-color-primary)]" />}
+                  <span className="text-xs text-[var(--md-sys-color-on-surface-variant)]">{formatTimeAgo(msg.createdAt)}</span>
                 </div>
-                <div className={`px-4 py-2 rounded-2xl text-sm whitespace-pre-wrap ${
+                <div className={`px-4 py-2.5 rounded-[22px] text-sm whitespace-pre-wrap leading-relaxed ${
                   isMe 
-                    ? "bg-blue-600 text-white rounded-tr-sm" 
-                    : "bg-slate-100 dark:bg-slate-800 text-slate-800 dark:text-slate-200 rounded-tl-sm"
+                    ? "bg-[var(--md-sys-color-primary)] text-[var(--md-sys-color-on-primary)] rounded-tr-md" 
+                    : "bg-[var(--md-sys-color-surface-container-high)] text-[var(--md-sys-color-on-surface)] rounded-tl-md"
                 }`}>
                   {msg.message}
                 </div>
@@ -162,21 +162,21 @@ export function SupportDetail() {
 
       {/* Message Input */}
       {ticket.status !== 'CLOSED' && (
-        <div className="sticky bottom-0 bg-white/80 dark:bg-[#070A10]/80  border-t border-slate-200/80 dark:border-white/[0.08] p-4 pb-safe">
-          <form onSubmit={handleSendMessage} className="flex gap-2">
+        <div className="sticky bottom-0 bg-[var(--md-sys-color-surface)]/92 backdrop-blur-md border-t border-[var(--md-sys-color-outline-variant)] p-4 pb-safe">
+          <form onSubmit={handleSendMessage} className="flex gap-2.5 items-center">
             <input
               type="text"
               value={message}
               onChange={e => setMessage(e.target.value)}
               placeholder="Bir mesaj yazın..."
-              className="flex-1 bg-slate-100 dark:bg-slate-900 border border-transparent rounded-full px-4 py-2.5 text-sm outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 transition-all dark:text-white"
+              className="flex-1 bg-[var(--md-sys-color-surface-container-high)] focus:bg-[var(--md-sys-color-surface-container-highest)] border border-transparent focus:border-[var(--md-sys-color-primary)] rounded-full px-5 py-2.5 text-sm outline-none transition-all text-[var(--md-sys-color-on-surface)] placeholder:text-[var(--md-sys-color-on-surface-variant)]"
             />
             <Button
               type="submit"
               variant="primary"
               disabled={!message.trim() || sending}
               isLoading={sending}
-              className="w-10 h-10 rounded-full p-0 flex items-center justify-center flex-shrink-0"
+              className="w-11 h-11 rounded-full p-0 flex items-center justify-center flex-shrink-0"
             >
               <Send className="w-4 h-4 ml-0.5" />
             </Button>

@@ -47,9 +47,8 @@
     <meta name="application-name" content="Genç Sosyal" />
     <meta name="apple-mobile-web-app-title" content="Genç Sosyal" />
 
-    <!-- Google Search Rich Snippets & Valid Structured Data (JSON-LD) -->
+    <!-- Google Site Name & SearchAction Structured Data (WebSite JSON-LD) -->
     <script type="application/ld+json">
-    [
       {
         "@context": "https://schema.org",
         "@type": "WebSite",
@@ -67,7 +66,12 @@
           },
           "query-input": "required name=search_term_string"
         }
-      },
+      }
+    </script>
+
+    <!-- Google Search Rich Snippets & Platform Structured Data (JSON-LD) -->
+    <script type="application/ld+json">
+    [
       {
         "@context": "https://schema.org",
         "@type": "Organization",

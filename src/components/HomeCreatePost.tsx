@@ -17,7 +17,8 @@ import {
   Users,
   Lock,
   ChevronDown,
-  Sparkles,
+  Code2,
+  Hash,
   Send,
 } from "lucide-react";
 import { motion, AnimatePresence } from "motion/react";
@@ -88,6 +89,8 @@ export function HomeCreatePost({ onPostCreated, className }: HomeCreatePostProps
   const textareaRef = useRef<HTMLTextAreaElement>(null);
   const containerRef = useRef<HTMLDivElement>(null);
 
+  const firstName = (user?.displayName || user?.username || "").split(" ")[0];
+
   const handleOpenComposer = (initialPostType: PostType = "NORMAL") => {
     if (!isAuthenticated) {
       openModal();
@@ -97,7 +100,7 @@ export function HomeCreatePost({ onPostCreated, className }: HomeCreatePostProps
     setIsExpanded(true);
     setTimeout(() => {
       textareaRef.current?.focus();
-    }, 100);
+    }, 80);
   };
 
   const handleFileSelect = (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -184,7 +187,7 @@ export function HomeCreatePost({ onPostCreated, className }: HomeCreatePostProps
       const json = await res.json();
 
       if (json.success && json.data) {
-        toast.success("Gönderiniz başarıyla paylaşıldı!");
+        toast.success("Gönderiniz paylaşıldı.");
         resetForm();
         if (onPostCreated) {
           onPostCreated(json.data);
@@ -200,6 +203,13 @@ export function HomeCreatePost({ onPostCreated, className }: HomeCreatePostProps
     }
   };
 
+  const handleKeyDown = (e: React.KeyboardEvent<HTMLTextAreaElement>) => {
+    if ((e.metaKey || e.ctrlKey) && e.key === "Enter" && isFormValid()) {
+      e.preventDefault();
+      handleSubmit();
+    }
+  };
+
   const activeVisibility =
     VISIBILITY_OPTIONS.find((v) => v.id === visibility) || VISIBILITY_OPTIONS[0];
   const ActiveIcon = activeVisibility.icon;
@@ -210,7 +220,8 @@ export function HomeCreatePost({ onPostCreated, className }: HomeCreatePostProps
       id="home-create-post"
       ref={containerRef}
       className={cn(
-        "w-full bg-white dark:bg-[#0B1329] border border-slate-200/80 dark:border-white/[0.07] rounded-2xl shadow-xs transition-all overflow-hidden",
+        "w-full m3-card transition-all overflow-hidden",
+        isExpanded && "ring-2 ring-[var(--md-sys-color-primary)]/40 shadow-[var(--md-elevation-2)]",
         className
       )}
     >
@@ -224,45 +235,41 @@ export function HomeCreatePost({ onPostCreated, className }: HomeCreatePostProps
       />
 
       {!isExpanded ? (
-        /* Collapsed Modern Trigger State Matching Mockup 5 */
-        <div className="p-3.5 sm:p-4 flex flex-col gap-3">
+        <div className="p-4 sm:p-4.5">
           <div className="flex items-center gap-3">
-            <div className="shrink-0">
-              <Avatar
-                url={user?.avatarUrl}
-                name={user?.displayName || user?.username || "Kullanıcı"}
-                size="sm"
-                className="w-10 h-10 rounded-full ring-1 ring-slate-200 dark:ring-white/10"
-              />
-            </div>
+            <Avatar
+              url={user?.avatarUrl}
+              name={user?.displayName || user?.username || "Kullanıcı"}
+              size="sm"
+              className="w-10 h-10 rounded-full shrink-0"
+            />
 
             <button
               type="button"
               onClick={() => handleOpenComposer("NORMAL")}
               aria-label="Gönderi yazmaya başla"
-              className="flex-1 text-left px-4 py-2.5 rounded-2xl bg-slate-100/80 dark:bg-white/[0.05] hover:bg-slate-200/60 dark:hover:bg-white/[0.08] text-slate-500 dark:text-slate-400 text-xs sm:text-sm font-medium transition-colors cursor-pointer select-none truncate"
+              className="flex-1 text-left px-4 min-h-[46px] rounded-full bg-[var(--md-sys-color-surface-container-low)] dark:bg-[var(--md-sys-color-surface-container-high)] hover:bg-[var(--md-sys-color-surface-container)] dark:hover:bg-[var(--md-sys-color-surface-container-highest)] text-[var(--md-sys-color-on-surface-variant)] text-sm font-normal transition-colors cursor-pointer select-none truncate"
             >
-              Bugün ne üretiyorsun?
+              {firstName
+                ? `Bugün ne üretiyorsun, ${firstName}?`
+                : "Fikrini, projeni veya soruyu paylaş..."}
             </button>
           </div>
 
-          {/* Quick Action Buttons Row: Medya | Proje | Etiket | Anket */}
-          <div className="flex items-center justify-between pt-2 border-t border-slate-100 dark:border-white/[0.05]">
-            <div className="flex items-center gap-2 sm:gap-4 flex-wrap">
-              {/* Medya */}
+          <div className="flex items-center justify-between gap-2 pt-3 mt-3 border-t border-[var(--md-sys-color-outline-variant)]/35">
+            <div className="flex items-center gap-1 overflow-x-auto no-scrollbar">
               <button
                 type="button"
                 onClick={() => {
                   if (!isAuthenticated) openModal();
                   else fileInputRef.current?.click();
                 }}
-                className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl text-xs font-semibold text-slate-600 dark:text-slate-300 hover:text-emerald-600 dark:hover:text-emerald-400 hover:bg-emerald-50/70 dark:hover:bg-emerald-950/30 transition-colors cursor-pointer"
+                className="inline-flex items-center gap-1.5 px-3 min-h-[36px] rounded-full text-xs font-semibold text-[var(--md-sys-color-on-surface-variant)] hover:text-[var(--md-sys-color-on-surface)] hover:bg-[var(--md-sys-color-on-surface)]/8 transition-colors cursor-pointer shrink-0"
               >
-                <ImageIcon className="w-4 h-4 text-emerald-500" />
+                <ImageIcon className="w-4 h-4 text-emerald-600 dark:text-emerald-400" />
                 <span>Medya</span>
               </button>
 
-              {/* Proje */}
               <button
                 type="button"
                 onClick={() => {
@@ -270,17 +277,27 @@ export function HomeCreatePost({ onPostCreated, className }: HomeCreatePostProps
                   else {
                     handleOpenComposer("NORMAL");
                     if (!content.includes("#proje")) {
-                      setContent((prev) => (prev ? `${prev} #proje ` : "🚀 Yeni proje güncellemesi: "));
+                      setContent((prev) =>
+                        prev ? `${prev} #proje ` : "Yeni proje güncellemesi: "
+                      );
                     }
                   }
                 }}
-                className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl text-xs font-semibold text-slate-600 dark:text-slate-300 hover:text-blue-600 dark:hover:text-blue-400 hover:bg-blue-50/70 dark:hover:bg-blue-950/30 transition-colors cursor-pointer"
+                className="inline-flex items-center gap-1.5 px-3 min-h-[36px] rounded-full text-xs font-semibold text-[var(--md-sys-color-on-surface-variant)] hover:text-[var(--md-sys-color-on-surface)] hover:bg-[var(--md-sys-color-on-surface)]/8 transition-colors cursor-pointer shrink-0"
               >
-                <Sparkles className="w-4 h-4 text-blue-600 dark:text-blue-400" />
+                <Code2 className="w-4 h-4 text-[var(--md-sys-color-primary)]" />
                 <span>Proje</span>
               </button>
 
-              {/* Etiket */}
+              <button
+                type="button"
+                onClick={() => handleOpenComposer("POLL")}
+                className="inline-flex items-center gap-1.5 px-3 min-h-[36px] rounded-full text-xs font-semibold text-[var(--md-sys-color-on-surface-variant)] hover:text-[var(--md-sys-color-on-surface)] hover:bg-[var(--md-sys-color-on-surface)]/8 transition-colors cursor-pointer shrink-0"
+              >
+                <ListOrdered className="w-4 h-4 text-[var(--md-sys-color-tertiary)]" />
+                <span>Anket</span>
+              </button>
+
               <button
                 type="button"
                 onClick={() => {
@@ -290,69 +307,61 @@ export function HomeCreatePost({ onPostCreated, className }: HomeCreatePostProps
                     setContent((prev) => (prev.endsWith("#") ? prev : `${prev}${prev ? " " : ""}#`));
                   }
                 }}
-                className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl text-xs font-semibold text-slate-600 dark:text-slate-300 hover:text-amber-600 dark:hover:text-amber-400 hover:bg-amber-50/70 dark:hover:bg-amber-950/30 transition-colors cursor-pointer"
+                className="hidden sm:inline-flex items-center gap-1.5 px-3 min-h-[36px] rounded-full text-xs font-semibold text-[var(--md-sys-color-on-surface-variant)] hover:text-[var(--md-sys-color-on-surface)] hover:bg-[var(--md-sys-color-on-surface)]/8 transition-colors cursor-pointer shrink-0"
               >
-                <span className="text-amber-500 font-extrabold text-sm leading-none">#</span>
+                <Hash className="w-3.5 h-3.5 text-amber-600 dark:text-amber-400" />
                 <span>Etiket</span>
-              </button>
-
-              {/* Anket */}
-              <button
-                type="button"
-                onClick={() => handleOpenComposer("POLL")}
-                className="hidden sm:inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl text-xs font-semibold text-slate-600 dark:text-slate-300 hover:text-purple-600 dark:hover:text-purple-400 hover:bg-purple-50/70 dark:hover:bg-purple-950/30 transition-colors cursor-pointer"
-              >
-                <ListOrdered className="w-4 h-4 text-purple-500" />
-                <span>Anket</span>
               </button>
             </div>
 
             <button
               type="button"
               onClick={() => handleOpenComposer("NORMAL")}
-              className="inline-flex items-center justify-center px-3.5 py-1.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold shadow-xs active:scale-95 transition-all cursor-pointer shrink-0"
-              title="Gönderi Yaz"
+              className="inline-flex items-center justify-center px-4 min-h-[36px] rounded-full bg-[var(--md-sys-color-primary)] text-[var(--md-sys-color-on-primary)] hover:brightness-105 text-xs font-semibold transition-all active:scale-[0.98] cursor-pointer shrink-0"
             >
               Paylaş
             </button>
           </div>
         </div>
       ) : (
-        /* Expanded Rich Composer State with Round Buttons */
-        <div className="p-4 sm:p-5">
-          {/* Top Bar: User info, verified badge, visibility pill dropdown, round close button */}
-          <div className="flex items-center justify-between gap-2 mb-3 pb-2.5 border-b border-slate-100 dark:border-white/[0.04]">
+        <motion.div
+          initial={{ opacity: 0.7 }}
+          animate={{ opacity: 1 }}
+          transition={{ duration: 0.16 }}
+          className="p-4 sm:p-5"
+        >
+          {/* Top Bar */}
+          <div className="flex items-center justify-between gap-2 mb-3 pb-3 border-b border-[var(--md-sys-color-outline-variant)]/35">
             <div className="flex items-center gap-2.5 min-w-0">
               <Avatar
                 url={user?.avatarUrl}
                 name={user?.displayName || user?.username || "?"}
                 size="sm"
-                className="w-8 h-8 rounded-full ring-2 ring-blue-500/20"
+                className="w-8 h-8 rounded-full"
               />
               <div className="flex items-center gap-1.5 min-w-0">
-                <span className="font-semibold text-slate-900 dark:text-slate-100 text-xs sm:text-sm truncate">
+                <span className="font-semibold text-[var(--md-sys-color-on-surface)] text-xs sm:text-sm truncate">
                   {user?.displayName || user?.username}
                 </span>
                 {user?.isVerified && (
-                  <VerifiedBadge iconClassName="w-3.5 h-3.5 text-blue-500" withModal={false} />
+                  <VerifiedBadge iconClassName="w-3.5 h-3.5 text-[var(--md-sys-color-primary)]" withModal={false} />
                 )}
               </div>
             </div>
 
             <div className="flex items-center gap-2 shrink-0">
-              {/* Visibility Pill Selector */}
               <div className="relative">
                 <button
                   type="button"
                   onClick={() => setShowVisibilityMenu(!showVisibilityMenu)}
                   aria-label={`Görünürlük: ${activeVisibility.label}`}
-                  className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold text-slate-700 dark:text-slate-300 bg-slate-100 dark:bg-white/[0.06] hover:bg-slate-200/80 dark:hover:bg-white/[0.1] border border-slate-200/60 dark:border-white/[0.06] transition-all cursor-pointer select-none active:scale-95"
+                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-semibold text-[var(--md-sys-color-on-secondary-container)] bg-[var(--md-sys-color-secondary-container)] hover:brightness-95 dark:hover:brightness-110 transition-all cursor-pointer select-none"
                 >
-                  <ActiveIcon className="w-3.5 h-3.5 text-blue-600 dark:text-blue-400 shrink-0" />
+                  <ActiveIcon className="w-3.5 h-3.5 shrink-0" />
                   <span className="hidden sm:inline">{activeVisibility.label}</span>
                   <ChevronDown
                     className={cn(
-                      "w-3 h-3 text-slate-400 transition-transform duration-150",
+                      "w-3 h-3 transition-transform duration-150",
                       showVisibilityMenu && "rotate-180"
                     )}
                   />
@@ -361,11 +370,11 @@ export function HomeCreatePost({ onPostCreated, className }: HomeCreatePostProps
                 <AnimatePresence>
                   {showVisibilityMenu && (
                     <motion.div
-                      initial={{ opacity: 0, scale: 0.95, y: 4 }}
+                      initial={{ opacity: 0, scale: 0.96, y: 4 }}
                       animate={{ opacity: 1, scale: 1, y: 0 }}
-                      exit={{ opacity: 0, scale: 0.95, y: 4 }}
-                      transition={{ duration: 0.15 }}
-                      className="absolute right-0 top-full mt-1.5 w-52 bg-white/95 dark:bg-[#0B1329]/95 backdrop-blur-2xl rounded-2xl border border-slate-200/90 dark:border-white/[0.10] shadow-xl py-1 z-30 overflow-hidden"
+                      exit={{ opacity: 0, scale: 0.96, y: 4 }}
+                      transition={{ duration: 0.14 }}
+                      className="absolute right-0 top-full mt-1.5 w-56 bg-[var(--md-sys-color-surface-container-high)] rounded-2xl shadow-[var(--md-elevation-3)] py-1.5 z-30 overflow-hidden"
                     >
                       {VISIBILITY_OPTIONS.map((opt) => {
                         const Icon = opt.icon;
@@ -379,18 +388,16 @@ export function HomeCreatePost({ onPostCreated, className }: HomeCreatePostProps
                               setShowVisibilityMenu(false);
                             }}
                             className={cn(
-                              "w-full flex items-start gap-2.5 px-3 py-2 text-left transition-colors cursor-pointer",
+                              "w-full flex items-start gap-2.5 px-3.5 py-2.5 text-left transition-colors cursor-pointer",
                               isSelected
-                                ? "bg-blue-50 dark:bg-blue-950/40 text-blue-600 dark:text-blue-400 font-semibold"
-                                : "text-slate-700 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-white/[0.04]"
+                                ? "bg-[var(--md-sys-color-secondary-container)] text-[var(--md-sys-color-on-secondary-container)] font-semibold"
+                                : "text-[var(--md-sys-color-on-surface)] hover:bg-[var(--md-sys-color-on-surface)]/8"
                             )}
                           >
                             <Icon className="w-4 h-4 shrink-0 mt-0.5" />
                             <div className="min-w-0">
                               <p className="text-xs font-semibold leading-tight">{opt.label}</p>
-                              <p className="text-[11px] text-slate-500 dark:text-slate-400 line-clamp-1">
-                                {opt.desc}
-                              </p>
+                              <p className="text-[11px] opacity-75 line-clamp-1">{opt.desc}</p>
                             </div>
                           </button>
                         );
@@ -400,44 +407,43 @@ export function HomeCreatePost({ onPostCreated, className }: HomeCreatePostProps
                 </AnimatePresence>
               </div>
 
-              {/* Circular Close Button */}
               <button
                 type="button"
                 onClick={resetForm}
                 aria-label="Vazgeç"
-                className="w-7 h-7 flex items-center justify-center rounded-full text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 hover:bg-slate-100 dark:hover:bg-white/[0.08] transition-all active:scale-90 cursor-pointer"
+                className="w-8 h-8 flex items-center justify-center rounded-full text-[var(--md-sys-color-on-surface-variant)] hover:text-[var(--md-sys-color-on-surface)] hover:bg-[var(--md-sys-color-on-surface)]/8 transition-colors cursor-pointer"
               >
                 <X className="w-4 h-4" />
               </button>
             </div>
           </div>
 
-          {/* Sensitive warning input */}
           {postType === "SENSITIVE" && (
-            <div className="mb-3 p-3 rounded-2xl bg-amber-50 dark:bg-amber-950/20 border border-amber-200/80 dark:border-amber-800/40">
-              <div className="flex items-center gap-2 mb-1.5 text-xs font-semibold text-amber-700 dark:text-amber-400">
+            <div className="mb-3 p-3.5 rounded-2xl bg-amber-50 dark:bg-amber-950/25 border border-amber-300/60 dark:border-amber-700/40">
+              <div className="flex items-center gap-2 mb-1.5 text-xs font-semibold text-amber-900 dark:text-amber-300">
                 <ShieldAlert className="w-4 h-4" />
                 <span>Hassas İçerik Uyarısı</span>
               </div>
               <input
                 type="text"
-                placeholder="İçerik uyarısı başlığı (ör. Tetikleyici öğe, spoiler)..."
+                placeholder="İçerik uyarısı başlığı (ör. Spoiler, teknik uyarı)..."
                 value={contentWarning}
                 onChange={(e) => setContentWarning(e.target.value)}
-                className="w-full bg-white dark:bg-[#0D121D] border border-amber-200 dark:border-amber-900/60 rounded-xl px-3 py-1.5 text-xs text-slate-900 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-amber-500"
+                className="w-full bg-[var(--md-sys-color-surface-container-lowest)] dark:bg-[var(--md-sys-color-surface-container-high)] border border-amber-300/80 dark:border-amber-800/60 rounded-xl px-3.5 py-2 text-xs text-[var(--md-sys-color-on-surface)] focus:outline-none focus:ring-2 focus:ring-amber-500"
               />
             </div>
           )}
 
-          {/* Main Textarea with Mention Autocomplete */}
+          {/* Main Textarea */}
           <div className="relative mb-3">
             <textarea
               ref={textareaRef}
               rows={3}
               value={content}
               onChange={(e) => setContent(e.target.value)}
-              placeholder="Yeni bir proje, düşünce veya soru paylaş..."
-              className="w-full bg-transparent border-0 p-0 text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-500 text-sm sm:text-[15px] focus:ring-0 focus:outline-none resize-none leading-relaxed min-h-[72px]"
+              onKeyDown={handleKeyDown}
+              placeholder="Yeni bir proje güncellemesi, düşünce veya soru paylaş..."
+              className="w-full bg-transparent border-0 p-0 text-[var(--md-sys-color-on-surface)] placeholder:text-[var(--md-sys-color-outline)] text-sm sm:text-[15px] focus:ring-0 focus:outline-none resize-none leading-relaxed min-h-[84px]"
             />
             <MentionAutocomplete
               text={content}
@@ -446,10 +452,10 @@ export function HomeCreatePost({ onPostCreated, className }: HomeCreatePostProps
             />
           </div>
 
-          {/* Poll Options with Round Add Button */}
+          {/* Poll Options */}
           {postType === "POLL" && (
-            <div className="mb-3 p-3.5 rounded-2xl bg-slate-50 dark:bg-[#101C38] border border-slate-200/80 dark:border-white/[0.06] space-y-2">
-              <p className="text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1.5">
+            <div className="mb-3 p-4 rounded-2xl bg-[var(--md-sys-color-surface-container-low)] dark:bg-[var(--md-sys-color-surface-container-high)] space-y-2.5">
+              <p className="text-xs font-semibold text-[var(--md-sys-color-on-surface)] mb-1">
                 Anket Seçenekleri
               </p>
               {pollOptions.map((opt, idx) => (
@@ -460,14 +466,14 @@ export function HomeCreatePost({ onPostCreated, className }: HomeCreatePostProps
                     value={opt}
                     onChange={(e) => handlePollOptionChange(idx, e.target.value)}
                     maxLength={50}
-                    className="flex-1 bg-white dark:bg-[#0B1329] border border-slate-200/80 dark:border-white/[0.08] rounded-xl px-3 py-1.5 text-xs text-slate-900 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-blue-500"
+                    className="flex-1 bg-[var(--md-sys-color-surface-container-lowest)] dark:bg-[var(--md-sys-color-surface-container)] border border-[var(--md-sys-color-outline-variant)] rounded-xl px-3.5 py-2 text-xs text-[var(--md-sys-color-on-surface)] focus:outline-none focus:ring-2 focus:ring-[var(--md-sys-color-primary)]"
                   />
                   {pollOptions.length > 2 && (
                     <button
                       type="button"
                       onClick={() => handleRemovePollOption(idx)}
                       aria-label="Seçeneği kaldır"
-                      className="w-7 h-7 rounded-full flex items-center justify-center text-slate-400 hover:text-rose-500 hover:bg-rose-50 dark:hover:bg-rose-950/30 transition-colors cursor-pointer"
+                      className="w-8 h-8 rounded-full flex items-center justify-center text-[var(--md-sys-color-on-surface-variant)] hover:text-[var(--md-sys-color-error)] hover:bg-[var(--md-sys-color-error-container)] transition-colors cursor-pointer"
                     >
                       <Trash2 className="w-3.5 h-3.5" />
                     </button>
@@ -478,7 +484,7 @@ export function HomeCreatePost({ onPostCreated, className }: HomeCreatePostProps
                 <button
                   type="button"
                   onClick={handleAddPollOption}
-                  className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold text-blue-600 dark:text-blue-400 bg-blue-50 dark:bg-blue-950/40 hover:bg-blue-100 dark:hover:bg-blue-900/40 transition-all cursor-pointer"
+                  className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full text-xs font-semibold text-[var(--md-sys-color-on-secondary-container)] bg-[var(--md-sys-color-secondary-container)] hover:brightness-95 transition-all cursor-pointer"
                 >
                   <Plus className="w-3.5 h-3.5" />
                   <span>Seçenek Ekle</span>
@@ -489,7 +495,7 @@ export function HomeCreatePost({ onPostCreated, className }: HomeCreatePostProps
 
           {/* Selected Media Previews */}
           {mediaItems.length > 0 && (
-            <div className="space-y-3 mb-3.5">
+            <div className="space-y-2.5 mb-3.5">
               {mediaItems.map((item) => (
                 <MediaUploadItem
                   key={item.id}
@@ -502,19 +508,18 @@ export function HomeCreatePost({ onPostCreated, className }: HomeCreatePostProps
             </div>
           )}
 
-          {/* Bottom Bar: Action buttons & Rounded Pill Submit */}
-          <div className="flex items-center justify-between pt-2.5 border-t border-slate-100 dark:border-white/[0.06]">
-            {/* Attachment toggles with round buttons */}
-            <div className="flex items-center gap-1.5">
+          {/* Bottom Bar */}
+          <div className="flex items-center justify-between gap-2 pt-3 border-t border-[var(--md-sys-color-outline-variant)]/35">
+            <div className="flex items-center gap-1">
               <button
                 type="button"
                 onClick={() => fileInputRef.current?.click()}
                 disabled={mediaItems.length >= 4 || isMediaUploading}
                 title="Görsel veya Video Ekle"
                 aria-label="Medya ekle"
-                className="w-8 h-8 rounded-full flex items-center justify-center text-slate-500 dark:text-slate-400 hover:text-blue-600 dark:hover:text-blue-400 hover:bg-blue-50 dark:hover:bg-blue-950/40 disabled:opacity-40 transition-all active:scale-95 cursor-pointer"
+                className="w-9 h-9 rounded-full flex items-center justify-center text-[var(--md-sys-color-on-surface-variant)] hover:text-emerald-600 dark:hover:text-emerald-400 hover:bg-[var(--md-sys-color-on-surface)]/8 disabled:opacity-40 transition-colors cursor-pointer"
               >
-                <ImageIcon className="w-4 h-4 stroke-[1.75]" />
+                <ImageIcon className="w-4 h-4 stroke-[1.8]" />
               </button>
 
               <button
@@ -523,13 +528,13 @@ export function HomeCreatePost({ onPostCreated, className }: HomeCreatePostProps
                 title="Anket"
                 aria-label="Anket ekle"
                 className={cn(
-                  "w-8 h-8 rounded-full flex items-center justify-center transition-all active:scale-95 cursor-pointer",
+                  "w-9 h-9 rounded-full flex items-center justify-center transition-colors cursor-pointer",
                   postType === "POLL"
-                    ? "text-purple-600 dark:text-purple-400 bg-purple-100 dark:bg-purple-950/60"
-                    : "text-slate-500 dark:text-slate-400 hover:text-purple-600 dark:hover:text-purple-400 hover:bg-purple-50 dark:hover:bg-purple-950/40"
+                    ? "bg-[var(--md-sys-color-tertiary-container)] text-[var(--md-sys-color-on-tertiary-container)]"
+                    : "text-[var(--md-sys-color-on-surface-variant)] hover:bg-[var(--md-sys-color-on-surface)]/8"
                 )}
               >
-                <ListOrdered className="w-4 h-4 stroke-[1.75]" />
+                <ListOrdered className="w-4 h-4 stroke-[1.8]" />
               </button>
 
               <button
@@ -538,27 +543,30 @@ export function HomeCreatePost({ onPostCreated, className }: HomeCreatePostProps
                 title="Hassas İçerik"
                 aria-label="Hassas içerik uyarısı ekle"
                 className={cn(
-                  "w-8 h-8 rounded-full flex items-center justify-center transition-all active:scale-95 cursor-pointer",
+                  "w-9 h-9 rounded-full flex items-center justify-center transition-colors cursor-pointer",
                   postType === "SENSITIVE"
-                    ? "text-amber-600 dark:text-amber-400 bg-amber-100 dark:bg-amber-950/60"
-                    : "text-slate-500 dark:text-slate-400 hover:text-amber-600 dark:hover:text-amber-400 hover:bg-amber-50 dark:hover:bg-amber-950/40"
+                    ? "bg-amber-100 dark:bg-amber-950/60 text-amber-700 dark:text-amber-300"
+                    : "text-[var(--md-sys-color-on-surface-variant)] hover:bg-[var(--md-sys-color-on-surface)]/8"
                 )}
               >
-                <ShieldAlert className="w-4 h-4 stroke-[1.75]" />
+                <ShieldAlert className="w-4 h-4 stroke-[1.8]" />
               </button>
             </div>
 
-            {/* Character counter & Rounded-full submit button */}
             <div className="flex items-center gap-3">
+              <span className="hidden sm:inline text-[11px] text-[var(--md-sys-color-outline)] select-none">
+                Ctrl + Enter
+              </span>
+
               {content.length > 0 && (
                 <span
                   className={cn(
                     "text-xs font-mono tabular-nums select-none",
                     charactersRemaining < 0
-                      ? "text-rose-500 font-bold"
+                      ? "text-[var(--md-sys-color-error)] font-bold"
                       : charactersRemaining < 100
-                      ? "text-amber-500 font-semibold"
-                      : "text-slate-400 dark:text-slate-500"
+                      ? "text-amber-600 dark:text-amber-400 font-semibold"
+                      : "text-[var(--md-sys-color-outline)]"
                   )}
                   title={`${charactersRemaining} karakter kaldı`}
                 >
@@ -571,18 +579,18 @@ export function HomeCreatePost({ onPostCreated, className }: HomeCreatePostProps
                 disabled={!isFormValid()}
                 onClick={handleSubmit}
                 className={cn(
-                  "px-4 py-2 rounded-xl font-semibold text-xs shadow-xs transition-all active:scale-95 flex items-center gap-1.5 cursor-pointer",
+                  "px-5 min-h-[38px] rounded-full font-semibold text-xs transition-all active:scale-[0.98] flex items-center gap-1.5 cursor-pointer",
                   isFormValid()
-                    ? "bg-blue-600 hover:bg-blue-700 text-white shadow-blue-500/20"
-                    : "bg-slate-100 dark:bg-white/[0.06] text-slate-400 dark:text-slate-500 cursor-not-allowed shadow-none"
+                    ? "bg-[var(--md-sys-color-primary)] text-[var(--md-sys-color-on-primary)] hover:shadow-sm"
+                    : "bg-[var(--md-sys-color-surface-container-high)] text-[var(--md-sys-color-outline)] cursor-not-allowed"
                 )}
               >
                 <Send className="w-3.5 h-3.5" />
-                <span>{isMediaUploading ? "İşleniyor..." : "Paylaş"}</span>
+                <span>{isMediaUploading ? "İşleniyor..." : loading ? "Paylaşılıyor..." : "Paylaş"}</span>
               </button>
             </div>
           </div>
-        </div>
+        </motion.div>
       )}
     </div>
   );

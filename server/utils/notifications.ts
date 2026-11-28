@@ -134,7 +134,8 @@ export async function notify(
   postId?: number,
   commentId?: number,
   projectId?: number,
-  tx?: any
+  tx?: any,
+  content?: string
 ) {
   if (actorId === recipientId) return;
 
@@ -174,7 +175,9 @@ export async function notify(
       if (!pref.messages) return;
     }
 
-    await execDb.insert(notifications).values({ actorId, recipientId, type, postId, commentId, projectId });
+    await execDb
+      .insert(notifications)
+      .values({ actorId, recipientId, type, postId, commentId, projectId, content: content ?? null });
 
     // Fire-and-forget preference-aware notification email (runs outside active transaction)
     if (pref.emailEnabled) {

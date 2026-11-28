@@ -18,24 +18,30 @@ export interface ButtonProps extends React.ButtonHTMLAttributes<HTMLButtonElemen
 }
 
 const variantStyles: Record<ButtonVariant, string> = {
+  // M3 Filled Button
   primary:
-    'bg-blue-600 hover:bg-blue-700 active:bg-blue-800 text-white shadow-xs shadow-blue-500/20 border border-blue-500/30',
+    'bg-[var(--md-sys-color-primary)] text-[var(--md-sys-color-on-primary)] hover:shadow-sm hover:brightness-[1.06] active:brightness-[0.96] border border-transparent',
+  // M3 Filled Tonal Button
   secondary:
-    'bg-slate-100/90 hover:bg-slate-200/80 active:bg-slate-300 text-slate-800 dark:bg-[#142244] dark:hover:bg-[#1A2D5A] dark:active:bg-[#203870] dark:text-slate-100 border border-slate-200/80 dark:border-white/[0.08] shadow-xs',
+    'bg-[var(--md-sys-color-secondary-container)] text-[var(--md-sys-color-on-secondary-container)] hover:shadow-xs hover:brightness-[0.97] dark:hover:brightness-[1.08] border border-transparent',
+  // M3 Outlined Button
   outline:
-    'bg-white/40 dark:bg-transparent backdrop-blur-xs border border-slate-200 hover:border-blue-400 hover:bg-blue-50/40 active:bg-blue-100/50 dark:border-white/[0.12] dark:hover:border-blue-500/50 dark:hover:bg-blue-950/30 text-slate-700 dark:text-slate-200 shadow-xs',
+    'bg-transparent border border-[var(--md-sys-color-outline-variant)] text-[var(--md-sys-color-primary)] hover:bg-[var(--md-sys-color-primary)]/8 active:bg-[var(--md-sys-color-primary)]/14',
+  // M3 Text Button
   ghost:
-    'bg-transparent hover:bg-slate-100/80 active:bg-slate-200/80 text-slate-700 hover:text-slate-900 dark:text-slate-300 dark:hover:text-white dark:hover:bg-white/[0.06] border border-transparent',
+    'bg-transparent text-[var(--md-sys-color-on-surface-variant)] hover:text-[var(--md-sys-color-on-surface)] hover:bg-[var(--md-sys-color-on-surface)]/8 active:bg-[var(--md-sys-color-on-surface)]/12 border border-transparent',
+  // M3 Error Filled Button
   danger:
-    'bg-rose-600 hover:bg-rose-700 active:bg-rose-800 text-white shadow-xs dark:bg-rose-600 dark:hover:bg-rose-500 border border-transparent',
+    'bg-[var(--md-sys-color-error)] text-[var(--md-sys-color-on-error)] hover:shadow-sm hover:brightness-[1.05] border border-transparent',
+  // M3 Success Filled Button
   success:
-    'bg-emerald-600 hover:bg-emerald-700 active:bg-emerald-800 text-white shadow-xs dark:bg-emerald-600 dark:hover:bg-emerald-500 border border-transparent',
+    'bg-emerald-700 hover:bg-emerald-800 dark:bg-emerald-400 dark:text-emerald-950 dark:hover:bg-emerald-300 text-white hover:shadow-sm border border-transparent',
 };
 
 const sizeStyles: Record<ButtonSize, string> = {
-  sm: 'text-xs font-semibold px-3 py-1.5 min-h-[36px] gap-1.5',
-  md: 'text-sm font-semibold px-4 py-2 min-h-[44px] gap-2',
-  lg: 'text-base font-semibold px-5 py-2.5 min-h-[48px] gap-2.5',
+  sm: 'text-xs font-semibold px-4 py-1.5 min-h-[36px] gap-1.5',
+  md: 'text-sm font-semibold px-5 py-2.5 min-h-[42px] gap-2',
+  lg: 'text-[15px] font-semibold px-6 py-3 min-h-[48px] gap-2.5',
   icon: 'w-11 h-11 min-h-[44px] min-w-[44px] p-0 justify-center',
 };
 
@@ -49,7 +55,7 @@ export const Button = React.forwardRef<HTMLButtonElement, ButtonProps>(
       leftIcon,
       rightIcon,
       fullWidth = false,
-      isPill = false,
+      isPill = true,
       className,
       disabled,
       children,
@@ -68,12 +74,12 @@ export const Button = React.forwardRef<HTMLButtonElement, ButtonProps>(
         aria-busy={isLoading}
         className={cn(
           'inline-flex items-center justify-center font-medium select-none whitespace-nowrap active:scale-[0.98] transition-all duration-150 ease-out cursor-pointer',
-          isPill ? tokens.radius.pill : tokens.radius.md,
+          isPill ? 'rounded-full' : 'rounded-2xl',
           variant === 'danger' ? tokens.focus.ringDanger : tokens.focus.ring,
           variantStyles[variant],
           sizeStyles[size],
           fullWidth && 'w-full',
-          isDisabled && 'opacity-50 cursor-not-allowed pointer-events-none shadow-none active:scale-100',
+          isDisabled && 'opacity-45 cursor-not-allowed pointer-events-none shadow-none active:scale-100',
           className
         )}
         {...props}

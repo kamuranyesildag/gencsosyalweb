@@ -87,20 +87,20 @@ export function CreatePostPage() {
   };
 
   return (
-    <div className="flex flex-col min-h-[calc(100vh-60px)] bg-[#F8FAFC] dark:bg-[#080E1A] pb-20 transition-colors">
-      {/* 1. STICKY HEADER (Matching Mockup 2: X | Yeni Gönderi | Taslak) */}
-      <header className="sticky top-0 md:top-[60px] z-20 bg-white/95 dark:bg-[#0D121D]/95 backdrop-blur-xl border-b border-slate-200/80 dark:border-white/[0.08] transition-colors">
+    <div className="flex flex-col min-h-[calc(100vh-64px)] bg-transparent pb-24 transition-colors">
+      {/* 1. M3 STICKY HEADER */}
+      <header className="sticky top-0 md:top-[64px] z-20 bg-[var(--md-sys-color-surface)]/92 backdrop-blur-xl border-b border-[var(--md-sys-color-outline-variant)]/50 transition-colors">
         <div className="flex items-center justify-between h-14 w-full max-w-2xl mx-auto px-4">
           <div className="flex items-center gap-3">
             <button
               type="button"
               onClick={handleBack}
               aria-label="Kapat"
-              className="flex items-center justify-center w-9 h-9 -ml-1.5 rounded-xl text-slate-600 hover:text-slate-900 dark:text-slate-300 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-white/[0.06] transition-colors cursor-pointer"
+              className="flex items-center justify-center w-10 h-10 -ml-1.5 rounded-full text-[var(--md-sys-color-on-surface)] bg-[var(--md-sys-color-surface-container-high)] hover:bg-[var(--md-sys-color-secondary-container)] transition-colors cursor-pointer"
             >
               <X className="w-5 h-5" />
             </button>
-            <h1 className="text-base sm:text-lg font-extrabold text-slate-900 dark:text-white tracking-tight">
+            <h1 className="text-base sm:text-lg font-bold text-[var(--md-sys-color-on-surface)] tracking-tight">
               Yeni Gönderi
             </h1>
           </div>
@@ -109,7 +109,7 @@ export function CreatePostPage() {
             <button
               type="button"
               onClick={handleSaveDraft}
-              className="px-3 py-1.5 rounded-xl text-xs font-bold text-slate-500 hover:text-slate-800 dark:text-slate-400 dark:hover:text-slate-200 hover:bg-slate-100 dark:hover:bg-white/[0.06] transition-colors cursor-pointer flex items-center gap-1.5"
+              className="px-3.5 py-2 rounded-full text-xs font-semibold text-[var(--md-sys-color-on-secondary-container)] bg-[var(--md-sys-color-secondary-container)] hover:brightness-95 transition-all cursor-pointer flex items-center gap-1.5"
             >
               <BookmarkCheck className="w-3.5 h-3.5" />
               <span>Taslak</span>
@@ -118,9 +118,9 @@ export function CreatePostPage() {
         </div>
       </header>
 
-      {/* 2. MAIN COMPOSER SURFACE (Matching Mockup 2) */}
+      {/* 2. M3 MAIN COMPOSER SURFACE */}
       <main className="flex-1 w-full max-w-2xl mx-auto p-3 sm:p-5 space-y-4">
-        <div className="bg-white dark:bg-[#0D121D] rounded-2xl border border-slate-200/80 dark:border-white/[0.08] shadow-2xs p-4 sm:p-6 space-y-4 transition-colors">
+        <div className="m3-card rounded-[28px] p-4 sm:p-6 space-y-4 transition-colors">
           <CreatePost
             quoteId={quoteId ? parseInt(quoteId) : undefined}
             onQuoteRemoved={() => {
@@ -137,20 +137,20 @@ export function CreatePostPage() {
             }}
           />
 
-          {/* Interactive Hashtag Chips Row (Mockup 2) */}
-          <div className="pt-3 border-t border-slate-100 dark:border-white/[0.06] space-y-2">
+          {/* Interactive M3 Input Chips Row */}
+          <div className="pt-3.5 border-t border-[var(--md-sys-color-outline-variant)]/40 space-y-2">
             <div className="flex flex-wrap items-center gap-2">
               {tags.map((t) => (
                 <span
                   key={t}
-                  className="inline-flex items-center gap-1.5 px-3 py-1 rounded-xl bg-blue-50 dark:bg-blue-950/50 text-blue-600 dark:text-blue-400 text-xs font-bold border border-blue-200/60 dark:border-blue-800/40"
+                  className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-[var(--md-sys-color-secondary-container)] text-[var(--md-sys-color-on-secondary-container)] text-xs font-semibold"
                 >
                   <span>#{t}</span>
                   <button
                     type="button"
                     onClick={() => setTags(tags.filter((x) => x !== t))}
                     aria-label={`${t} etiketini kaldır`}
-                    className="hover:text-rose-500 cursor-pointer"
+                    className="hover:text-[var(--md-sys-color-error)] cursor-pointer"
                   >
                     <X className="w-3 h-3" />
                   </button>
@@ -166,14 +166,14 @@ export function CreatePostPage() {
                     value={newTagInput}
                     onChange={(e) => setNewTagInput(e.target.value)}
                     onBlur={() => setShowTagInput(false)}
-                    className="px-2.5 py-1 rounded-xl border border-blue-400 bg-white dark:bg-slate-900 text-xs font-semibold text-slate-900 dark:text-white outline-none w-28"
+                    className="px-3 py-1 rounded-full border border-[var(--md-sys-color-primary)] bg-[var(--md-sys-color-surface-container-high)] text-xs font-semibold text-[var(--md-sys-color-on-surface)] outline-none w-28"
                   />
                 </form>
               ) : (
                 <button
                   type="button"
                   onClick={() => setShowTagInput(true)}
-                  className="inline-flex items-center gap-1 px-3 py-1 rounded-xl border border-dashed border-slate-300 dark:border-white/15 text-xs font-semibold text-slate-500 dark:text-slate-400 hover:border-blue-500 hover:text-blue-600 transition-colors cursor-pointer"
+                  className="inline-flex items-center gap-1 px-3 py-1 rounded-full border border-dashed border-[var(--md-sys-color-outline)] text-xs font-semibold text-[var(--md-sys-color-on-surface-variant)] hover:border-[var(--md-sys-color-primary)] hover:text-[var(--md-sys-color-primary)] transition-colors cursor-pointer"
                 >
                   <Hash className="w-3 h-3" />
                   <span>Etiket ekle</span>
@@ -183,38 +183,38 @@ export function CreatePostPage() {
           </div>
         </div>
 
-        {/* 3. İLİŞKİLENDİR (COMMUNITY / PROJECT ASSOCIATION - Mockup 2) */}
-        <div className="bg-white dark:bg-[#0D121D] rounded-2xl border border-slate-200/80 dark:border-white/[0.08] p-4 shadow-2xs space-y-3">
-          <div className="text-[11px] font-extrabold uppercase tracking-wider text-slate-400 dark:text-slate-500">
+        {/* 3. İLİŞKİLENDİR (COMMUNITY ASSOCIATION) */}
+        <div className="m3-card p-4 sm:p-5 space-y-3">
+          <div className="text-[11px] font-bold uppercase tracking-wider text-[var(--md-sys-color-on-surface-variant)]">
             İLİŞKİLENDİR
           </div>
 
           <button
             type="button"
             onClick={() => setShowCommunitySelector(!showCommunitySelector)}
-            className="w-full flex items-center justify-between p-2.5 rounded-xl hover:bg-slate-50 dark:hover:bg-white/[0.04] transition-colors cursor-pointer"
+            className="w-full flex items-center justify-between p-2.5 rounded-2xl hover:bg-[var(--md-sys-color-surface-container-high)]/70 transition-colors cursor-pointer"
           >
             <div className="flex items-center gap-3 min-w-0">
-              <div className="w-10 h-10 rounded-xl bg-amber-50 dark:bg-amber-950/50 text-amber-600 dark:text-amber-400 flex items-center justify-center shrink-0">
+              <div className="w-10 h-10 rounded-2xl bg-[var(--md-sys-color-primary-container)] text-[var(--md-sys-color-on-primary-container)] flex items-center justify-center shrink-0">
                 <Users className="w-5 h-5" />
               </div>
               <div className="text-left min-w-0">
-                <div className="text-[11px] font-medium text-slate-400">Topluluk</div>
-                <div className="text-sm font-extrabold text-slate-900 dark:text-white truncate">
+                <div className="text-[11px] font-medium text-[var(--md-sys-color-on-surface-variant)]">Topluluk</div>
+                <div className="text-sm font-bold text-[var(--md-sys-color-on-surface)] truncate">
                   {selectedCommunity ? selectedCommunity.name : "Genel Akış (Topluluk Seç)"}
                 </div>
               </div>
             </div>
             <ChevronRight
               className={cn(
-                "w-4 h-4 text-slate-400 transition-transform",
+                "w-4 h-4 text-[var(--md-sys-color-on-surface-variant)] transition-transform",
                 showCommunitySelector && "rotate-90"
               )}
             />
           </button>
 
           {showCommunitySelector && (
-            <div className="pt-2 border-t border-slate-100 dark:border-white/[0.06] grid grid-cols-1 sm:grid-cols-2 gap-2 max-h-48 overflow-y-auto">
+            <div className="pt-2.5 border-t border-[var(--md-sys-color-outline-variant)]/40 grid grid-cols-1 sm:grid-cols-2 gap-2 max-h-48 overflow-y-auto">
               <button
                 type="button"
                 onClick={() => {
@@ -222,13 +222,13 @@ export function CreatePostPage() {
                   setShowCommunitySelector(false);
                 }}
                 className={cn(
-                  "p-2.5 rounded-xl text-left text-xs font-bold border transition-all cursor-pointer",
+                  "p-3 rounded-2xl text-left text-xs font-semibold transition-all cursor-pointer",
                   !selectedCommunityId
-                    ? "border-blue-600 bg-blue-50/60 dark:bg-blue-950/40 text-blue-600"
-                    : "border-slate-200/70 dark:border-white/10 text-slate-700 dark:text-slate-300"
+                    ? "bg-[var(--md-sys-color-secondary-container)] text-[var(--md-sys-color-on-secondary-container)]"
+                    : "bg-[var(--md-sys-color-surface-container-high)]/60 text-[var(--md-sys-color-on-surface)] hover:bg-[var(--md-sys-color-surface-container-high)]"
                 )}
               >
-                🌐 Genel Akış (Herkese Açık)
+                Genel Akış (Herkese Açık)
               </button>
               {communities.map((c) => (
                 <button
@@ -239,13 +239,13 @@ export function CreatePostPage() {
                     setShowCommunitySelector(false);
                   }}
                   className={cn(
-                    "p-2.5 rounded-xl text-left text-xs font-bold border transition-all truncate cursor-pointer",
+                    "p-3 rounded-2xl text-left text-xs font-semibold transition-all truncate cursor-pointer",
                     selectedCommunityId === c.id
-                      ? "border-blue-600 bg-blue-50/60 dark:bg-blue-950/40 text-blue-600"
-                      : "border-slate-200/70 dark:border-white/10 text-slate-700 dark:text-slate-300"
+                      ? "bg-[var(--md-sys-color-secondary-container)] text-[var(--md-sys-color-on-secondary-container)]"
+                      : "bg-[var(--md-sys-color-surface-container-high)]/60 text-[var(--md-sys-color-on-surface)] hover:bg-[var(--md-sys-color-surface-container-high)]"
                   )}
                 >
-                  👥 {c.name}
+                  {c.name}
                 </button>
               ))}
             </div>

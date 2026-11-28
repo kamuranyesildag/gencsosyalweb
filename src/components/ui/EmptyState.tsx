@@ -30,20 +30,20 @@ export function EmptyState({
   return (
     <div
       className={cn(
-        'flex flex-col items-center justify-center text-center p-6 sm:p-10 rounded-2xl bg-slate-50/60 dark:bg-slate-900/40 border border-slate-200/70 dark:border-white/[0.06] my-4',
+        'flex flex-col items-center justify-center text-center p-6 sm:p-10 rounded-[28px] bg-[var(--md-sys-color-surface-container-low)] my-4',
         className
       )}
     >
-      <div className="w-12 h-12 sm:w-14 sm:h-14 rounded-2xl bg-white dark:bg-slate-800/80 border border-slate-200/80 dark:border-white/[0.08] flex items-center justify-center text-slate-500 dark:text-slate-400 mb-3.5 shadow-xs">
+      <div className="w-14 h-14 rounded-3xl bg-[var(--md-sys-color-secondary-container)] text-[var(--md-sys-color-on-secondary-container)] flex items-center justify-center mb-4">
         {icon || <Inbox className="w-6 h-6 stroke-[1.75]" />}
       </div>
 
-      <h4 className="text-sm sm:text-base font-semibold text-slate-900 dark:text-slate-100 mb-1 max-w-md tracking-tight">
+      <h4 className="text-base font-bold text-[var(--md-sys-color-on-surface)] mb-1.5 max-w-md tracking-tight">
         {title}
       </h4>
 
       {description && (
-        <p className="text-sm text-slate-500 dark:text-slate-400 max-w-sm leading-relaxed mb-4 sm:mb-6">
+        <p className="text-sm text-[var(--md-sys-color-on-surface-variant)] max-w-sm leading-relaxed mb-5 sm:mb-6">
           {description}
         </p>
       )}

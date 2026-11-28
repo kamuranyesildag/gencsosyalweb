@@ -162,55 +162,55 @@ export function AccountSuspended() {
     : null;
 
   return (
-    <div className="min-h-screen bg-slate-50 dark:bg-[#070A10] flex items-center justify-center p-4 sm:p-6 text-slate-900 dark:text-slate-100 font-sans transition-colors">
+    <div className="min-h-screen bg-[var(--md-sys-color-surface)] flex items-center justify-center p-4 sm:p-6 text-[var(--md-sys-color-on-surface)] font-sans transition-colors">
       <motion.div
         initial={{ opacity: 0, y: 12 }}
         animate={{ opacity: 1, y: 0 }}
         transition={{ duration: 0.25, ease: "easeOut" }}
-        className="w-full max-w-lg bg-white dark:bg-[#0E131F] rounded-3xl border border-slate-200/80 dark:border-white/[0.08] shadow-xl p-6 sm:p-8 space-y-6"
+        className="m3-card w-full max-w-lg rounded-[28px] p-6 sm:p-8 space-y-6"
       >
         {/* Top Icon & Header */}
-        <div className="text-center space-y-3">
-          <div className="w-14 h-14 mx-auto rounded-2xl bg-amber-50 dark:bg-amber-950/40 text-amber-600 dark:text-amber-400 flex items-center justify-center shadow-xs">
-            <ShieldAlert className="w-7 h-7 stroke-[2]" />
+        <div className="text-center space-y-3.5">
+          <div className="w-16 h-16 mx-auto rounded-2xl bg-amber-500/15 dark:bg-amber-400/15 text-amber-700 dark:text-amber-300 flex items-center justify-center">
+            <ShieldAlert className="w-8 h-8 stroke-[2]" />
           </div>
 
-          <div>
-            <h1 className="text-xl sm:text-2xl font-black tracking-tight text-slate-900 dark:text-white">
+          <div className="space-y-1.5">
+            <h1 className="text-xl sm:text-2xl font-black tracking-tight text-[var(--md-sys-color-on-surface)]">
               {isTemporary ? "Hesabın Geçici Olarak Kısıtlandı" : "Hesabın Kısıtlandı"}
             </h1>
-            <p className="text-xs sm:text-sm text-slate-500 dark:text-slate-400 mt-1 leading-relaxed">
+            <p className="text-xs sm:text-sm text-[var(--md-sys-color-on-surface-variant)] leading-relaxed">
               Genç Sosyal hesabına erişim {isTemporary ? "belirtilen süre boyunca geçici olarak" : "kalıcı olarak"} sınırlandırılmıştır.
             </p>
           </div>
         </div>
 
         {/* Suspension Details Card */}
-        <div className="bg-slate-50 dark:bg-slate-900/60 rounded-2xl p-4 sm:p-5 border border-slate-200/70 dark:border-white/[0.06] space-y-3.5 text-xs sm:text-sm">
+        <div className="bg-[var(--md-sys-color-surface-container)] rounded-[24px] p-4 sm:p-5 border border-[var(--md-sys-color-outline-variant)] space-y-3.5 text-xs sm:text-sm">
           {/* Reason */}
           <div className="space-y-1">
-            <span className="text-slate-400 dark:text-slate-500 font-semibold block text-[11px] uppercase tracking-wider">
+            <span className="text-[var(--md-sys-color-on-surface-variant)] font-semibold block text-[11px] uppercase tracking-wider">
               Kısıtlama Gerekçesi
             </span>
-            <p className="font-semibold text-slate-800 dark:text-slate-200 leading-snug">
+            <p className="font-semibold text-[var(--md-sys-color-on-surface)] leading-snug">
               {data.banReason}
             </p>
           </div>
 
-          <div className="h-px bg-slate-200/60 dark:bg-white/[0.06]" />
+          <div className="h-px bg-[var(--md-sys-color-outline-variant)]" />
 
           {/* Expiry / Duration */}
-          <div className="flex items-center justify-between">
-            <span className="text-slate-400 dark:text-slate-500 font-semibold text-[11px] uppercase tracking-wider">
+          <div className="flex items-center justify-between gap-2">
+            <span className="text-[var(--md-sys-color-on-surface-variant)] font-semibold text-[11px] uppercase tracking-wider">
               Kısıtlama Türü
             </span>
             <div className="flex items-center gap-1.5 font-bold">
               {isTemporary ? (
-                <span className="text-amber-600 dark:text-amber-400 flex items-center gap-1">
+                <span className="px-3 py-1 rounded-full bg-amber-500/15 text-amber-700 dark:text-amber-300 text-xs flex items-center gap-1.5">
                   <Clock className="w-3.5 h-3.5" /> Geçici Kısıtlama
                 </span>
               ) : (
-                <span className="text-rose-600 dark:text-rose-400 flex items-center gap-1">
+                <span className="px-3 py-1 rounded-full bg-rose-500/15 text-rose-700 dark:text-rose-300 text-xs flex items-center gap-1.5">
                   <AlertCircle className="w-3.5 h-3.5" /> Kalıcı Kısıtlama
                 </span>
               )}
@@ -218,33 +218,41 @@ export function AccountSuspended() {
           </div>
 
           {formattedExpiry && (
-            <div className="flex items-center justify-between pt-1">
-              <span className="text-slate-400 dark:text-slate-500 font-semibold text-[11px] uppercase tracking-wider">
+            <div className="flex items-center justify-between gap-2 pt-1">
+              <span className="text-[var(--md-sys-color-on-surface-variant)] font-semibold text-[11px] uppercase tracking-wider">
                 Bitiş Tarihi
               </span>
-              <span className="font-bold text-slate-700 dark:text-slate-300 flex items-center gap-1.5">
-                <Calendar className="w-3.5 h-3.5 text-slate-400" />
+              <span className="font-semibold text-[var(--md-sys-color-on-surface)] flex items-center gap-1.5">
+                <Calendar className="w-3.5 h-3.5 text-[var(--md-sys-color-on-surface-variant)]" />
                 {formattedExpiry}
               </span>
             </div>
           )}
         </div>
 
+        {/* Appeal Success Feedback */}
+        {appealSuccess && (
+          <div className="p-4 rounded-[20px] bg-emerald-500/12 border border-emerald-500/30 text-emerald-800 dark:text-emerald-200 text-xs sm:text-sm flex items-center gap-2.5">
+            <CheckCircle2 className="w-4 h-4 shrink-0 text-emerald-600 dark:text-emerald-400" />
+            <span className="font-medium">{appealSuccess}</span>
+          </div>
+        )}
+
         {/* Existing Appeal Status Banner */}
         {data.appeal && (
           <div
-            className={`p-4 rounded-2xl border text-xs sm:text-sm space-y-2 ${
+            className={`p-4 sm:p-5 rounded-[24px] border text-xs sm:text-sm space-y-2.5 ${
               data.appeal.status === "PENDING"
-                ? "bg-blue-50/70 dark:bg-blue-950/30 border-blue-200 dark:border-blue-900/50 text-blue-900 dark:text-blue-200"
+                ? "bg-[var(--md-sys-color-secondary-container)]/60 border-[var(--md-sys-color-outline-variant)] text-[var(--md-sys-color-on-secondary-container)]"
                 : data.appeal.status === "APPROVED"
-                ? "bg-emerald-50/70 dark:bg-emerald-950/30 border-emerald-200 dark:border-emerald-900/50 text-emerald-900 dark:text-emerald-200"
-                : "bg-rose-50/70 dark:bg-rose-950/30 border-rose-200 dark:border-rose-900/50 text-rose-900 dark:text-rose-200"
+                ? "bg-emerald-500/12 border-emerald-500/30 text-emerald-900 dark:text-emerald-200"
+                : "bg-rose-500/12 border-rose-500/30 text-rose-900 dark:text-rose-200"
             }`}
           >
             <div className="flex items-center gap-2 font-bold">
               {data.appeal.status === "PENDING" && (
                 <>
-                  <Clock className="w-4 h-4 text-blue-600 dark:text-blue-400 animate-spin" />
+                  <Clock className="w-4 h-4 text-[var(--md-sys-color-primary)] animate-spin" />
                   <span>İtirazınız Değerlendiriliyor</span>
                 </>
               )}
@@ -278,7 +286,7 @@ export function AccountSuspended() {
                   variant="primary"
                   size="sm"
                   onClick={() => navigate("/login")}
-                  className="w-full"
+                  className="w-full rounded-full"
                 >
                   Giriş Yap
                 </Button>
@@ -288,12 +296,12 @@ export function AccountSuspended() {
         )}
 
         {/* Global Action Buttons */}
-        <div className="space-y-2.5 pt-2">
+        <div className="space-y-2.5 pt-1">
           {(!data.appeal || data.appeal.status === "REJECTED") && (
             <Button
               variant="primary"
               size="lg"
-              className="w-full flex items-center justify-center gap-2"
+              className="w-full rounded-full flex items-center justify-center gap-2"
               onClick={() => {
                 setAppealError(null);
                 setAppealModalOpen(true);
@@ -308,7 +316,7 @@ export function AccountSuspended() {
             <Button
               variant="outline"
               size="md"
-              className="flex-1 flex items-center justify-center gap-1.5"
+              className="flex-1 rounded-full flex items-center justify-center gap-1.5"
               onClick={fetchStatus}
               isLoading={loading}
             >
@@ -319,7 +327,7 @@ export function AccountSuspended() {
             <Button
               variant="secondary"
               size="md"
-              className="flex-1 flex items-center justify-center gap-1.5 text-slate-600 dark:text-slate-300"
+              className="flex-1 rounded-full flex items-center justify-center gap-1.5"
               onClick={handleLogout}
             >
               <LogOut className="w-3.5 h-3.5" />
@@ -329,7 +337,7 @@ export function AccountSuspended() {
         </div>
 
         {/* Help Note */}
-        <p className="text-[11px] text-center text-slate-400 dark:text-slate-500 leading-relaxed">
+        <p className="text-[11px] text-center text-[var(--md-sys-color-on-surface-variant)] leading-relaxed">
           Kısıtlama kararlarının haksız olduğunu düşünüyorsanız itiraz talebi oluşturabilir veya topluluk rehberimizi inceleyebilirsiniz.
         </p>
       </motion.div>
@@ -337,24 +345,24 @@ export function AccountSuspended() {
       {/* APPEAL MODAL */}
       <AnimatePresence>
         {appealModalOpen && (
-          <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/60 dark:bg-black/70 backdrop-blur-xs">
+          <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/50 backdrop-blur-xs">
             <motion.div
               initial={{ opacity: 0, scale: 0.95 }}
               animate={{ opacity: 1, scale: 1 }}
               exit={{ opacity: 0, scale: 0.95 }}
               transition={{ duration: 0.2 }}
-              className="bg-white dark:bg-[#0E131F] w-full max-w-lg rounded-3xl border border-slate-200 dark:border-white/10 shadow-2xl p-6 sm:p-7 space-y-5"
+              className="w-full max-w-lg rounded-[28px] bg-[var(--md-sys-color-surface-container-high)] border border-[var(--md-sys-color-outline-variant)] shadow-2xl p-6 sm:p-7 space-y-5"
             >
-              <div className="flex items-center justify-between pb-3 border-b border-slate-100 dark:border-white/10">
-                <div className="flex items-center gap-2.5">
-                  <div className="w-9 h-9 rounded-xl bg-blue-50 dark:bg-blue-950/50 text-blue-600 dark:text-blue-400 flex items-center justify-center">
+              <div className="flex items-center justify-between pb-3.5 border-b border-[var(--md-sys-color-outline-variant)]">
+                <div className="flex items-center gap-3">
+                  <div className="w-10 h-10 rounded-2xl bg-[var(--md-sys-color-primary-container)] text-[var(--md-sys-color-on-primary-container)] flex items-center justify-center">
                     <FileText className="w-5 h-5" />
                   </div>
                   <div>
-                    <h3 className="font-bold text-slate-900 dark:text-white text-base">
+                    <h3 className="font-bold text-[var(--md-sys-color-on-surface)] text-base">
                       Kısıtlamaya İtiraz Et
                     </h3>
-                    <p className="text-xs text-slate-500 dark:text-slate-400">
+                    <p className="text-xs text-[var(--md-sys-color-on-surface-variant)]">
                       Yönetim ekibine itiraz gerekçenizi iletin
                     </p>
                   </div>
@@ -362,21 +370,21 @@ export function AccountSuspended() {
                 <button
                   type="button"
                   onClick={() => setAppealModalOpen(false)}
-                  className="w-8 h-8 rounded-full flex items-center justify-center text-slate-400 hover:text-slate-600 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-white/5 transition-colors"
+                  className="w-9 h-9 rounded-full flex items-center justify-center text-[var(--md-sys-color-on-surface-variant)] hover:text-[var(--md-sys-color-on-surface)] hover:bg-[var(--md-sys-color-surface-container-highest)] transition-colors"
                 >
                   <X className="w-4 h-4" />
                 </button>
               </div>
 
               {appealError && (
-                <div className="p-3 bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-900/50 rounded-xl text-rose-700 dark:text-rose-300 text-xs">
+                <div className="p-3.5 bg-rose-500/12 border border-rose-500/30 rounded-2xl text-rose-700 dark:text-rose-300 text-xs">
                   {appealError}
                 </div>
               )}
 
               <form onSubmit={handleAppealSubmit} className="space-y-4">
                 <div className="space-y-1.5">
-                  <label className="text-xs font-bold text-slate-700 dark:text-slate-300">
+                  <label className="text-xs font-bold text-[var(--md-sys-color-on-surface)]">
                     İtiraz Gerekçeniz <span className="text-rose-500">*</span>
                   </label>
                   <Textarea
@@ -384,11 +392,11 @@ export function AccountSuspended() {
                     value={appealReason}
                     onChange={(e) => setAppealReason(e.target.value)}
                     placeholder="Hesabınızın neden yanlışlıkla kısıtlandığını veya durumun düzeltilmesini gerektiren açıklamayı buraya yazınız..."
-                    className="w-full text-xs sm:text-sm"
+                    className="w-full text-xs sm:text-sm rounded-2xl bg-[var(--md-sys-color-surface-container-low)] focus:bg-[var(--md-sys-color-surface-container-highest)] border border-[var(--md-sys-color-outline-variant)] focus:border-[var(--md-sys-color-primary)]"
                     disabled={submittingAppeal}
                     required
                   />
-                  <p className="text-[11px] text-slate-400 dark:text-slate-500">
+                  <p className="text-[11px] text-[var(--md-sys-color-on-surface-variant)]">
                     En az 10 karakter, en fazla 2000 karakter.
                   </p>
                 </div>
@@ -398,6 +406,7 @@ export function AccountSuspended() {
                     type="button"
                     variant="outline"
                     size="md"
+                    className="rounded-full"
                     onClick={() => setAppealModalOpen(false)}
                     disabled={submittingAppeal}
                   >
@@ -407,6 +416,7 @@ export function AccountSuspended() {
                     type="submit"
                     variant="primary"
                     size="md"
+                    className="rounded-full"
                     isLoading={submittingAppeal}
                     leftIcon={<Send className="w-4 h-4" />}
                   >

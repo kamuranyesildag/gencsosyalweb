@@ -215,7 +215,7 @@ export default function YouthLeagueMatch() {
     return (
       <div className="flex flex-col items-center justify-center min-h-[60vh] space-y-4">
         <RefreshCw className="w-8 h-8 text-red-600 animate-spin" />
-        <p className="text-sm font-semibold text-slate-500">1v1 Arena Yükleniyor...</p>
+        <p className="text-sm font-semibold text-[var(--md-sys-color-on-surface-variant)]">1v1 Arena Yükleniyor...</p>
       </div>
     );
   }
@@ -223,9 +223,9 @@ export default function YouthLeagueMatch() {
   if (!match) {
     return (
       <div className="p-8 text-center space-y-4">
-        <p className="text-sm text-slate-500">Maç bulunamadı.</p>
+        <p className="text-sm text-[var(--md-sys-color-on-surface-variant)]">Maç bulunamadı.</p>
         <Link to="/youth-league">
-          <Button variant="primary">Lige Dön</Button>
+          <Button variant="primary" className="rounded-full">Lige Dön</Button>
         </Link>
       </div>
     );
@@ -238,7 +238,7 @@ export default function YouthLeagueMatch() {
   return (
     <div className="w-full max-w-4xl mx-auto px-3 sm:px-6 py-4 sm:py-6 space-y-5 sm:space-y-6 overflow-x-hidden">
       {/* 1. TOP ARENA STATUS BAR */}
-      <div className="bg-slate-900 text-white rounded-3xl p-3.5 sm:p-6 shadow-xl border border-slate-800 flex items-center justify-between gap-2">
+      <div className="bg-slate-900 text-white rounded-[28px] p-4 sm:p-6 shadow-sm border border-white/10 flex items-center justify-between gap-2">
         {/* Player 1 (User) */}
         <div className="flex items-center gap-2 sm:gap-3 min-w-0 max-w-[42%]">
           <Avatar
@@ -260,7 +260,7 @@ export default function YouthLeagueMatch() {
 
         {/* VS Badge & Stage */}
         <div className="flex flex-col items-center justify-center px-1 sm:px-4 shrink-0">
-          <div className="w-7 h-7 sm:w-10 sm:h-10 rounded-full bg-red-600/20 border border-red-500/40 text-red-500 flex items-center justify-center font-black text-[10px] sm:text-xs shadow-inner">
+          <div className="w-8 h-8 sm:w-10 sm:h-10 rounded-full bg-red-600/20 border border-red-500/40 text-red-400 flex items-center justify-center font-black text-[10px] sm:text-xs">
             VS
           </div>
           <span className="text-[9px] sm:text-[10px] uppercase font-bold tracking-wider text-slate-400 mt-1 whitespace-nowrap">
@@ -292,7 +292,7 @@ export default function YouthLeagueMatch() {
           <div className="space-y-3">
             <div className="flex items-center justify-between">
               <div className="flex items-center gap-2">
-                <Badge variant="outline" className="text-xs font-bold bg-white dark:bg-slate-900">
+                <Badge variant="outline" className="text-xs font-bold">
                   {currentQ.category}
                 </Badge>
                 <Badge
@@ -317,12 +317,12 @@ export default function YouthLeagueMatch() {
 
               {/* Live Timer Pill */}
               <div
-                className={`flex items-center gap-1.5 px-3 py-1 rounded-full font-mono font-black text-xs transition-colors ${
+                className={`flex items-center gap-1.5 px-3.5 py-1 rounded-full font-mono font-black text-xs transition-colors ${
                   timeLeft <= 5
                     ? "bg-red-500 text-white animate-bounce"
                     : timeLeft <= 10
                     ? "bg-amber-400 text-slate-950"
-                    : "bg-slate-200 dark:bg-slate-800 text-slate-900 dark:text-slate-100"
+                    : "bg-[var(--md-sys-color-surface-container-high)] text-[var(--md-sys-color-on-surface)]"
                 }`}
               >
                 <Clock className="w-3.5 h-3.5" />
@@ -331,27 +331,27 @@ export default function YouthLeagueMatch() {
             </div>
 
             {/* Timer visual progress bar */}
-            <div className="w-full bg-slate-200 dark:bg-slate-800 h-2 rounded-full overflow-hidden">
+            <div className="w-full bg-[var(--md-sys-color-surface-container-high)] h-2 rounded-full overflow-hidden">
               <div
                 className={`h-full transition-all duration-1000 ease-linear rounded-full ${
                   timeLeft <= 5
                     ? "bg-red-600"
                     : timeLeft <= 10
                     ? "bg-amber-500"
-                    : "bg-blue-600"
+                    : "bg-[var(--md-sys-color-primary)]"
                 }`}
                 style={{ width: `${(timeLeft / 20) * 100}%` }}
               />
             </div>
 
-            <div className="text-right text-[11px] text-slate-400 font-medium">
+            <div className="text-right text-[11px] text-[var(--md-sys-color-on-surface-variant)] font-medium">
               Soru {match.currentQuestionIndex + 1} / {questions.length}
             </div>
           </div>
 
           {/* Question Text Card */}
-          <Card className="p-6 sm:p-8 rounded-3xl border-2 border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 shadow-md">
-            <h2 className="text-lg sm:text-xl font-black text-slate-900 dark:text-white leading-relaxed">
+          <Card className="m3-card p-6 sm:p-8 rounded-[28px]">
+            <h2 className="text-lg sm:text-xl font-black text-[var(--md-sys-color-on-surface)] leading-relaxed">
               {currentQ.question}
             </h2>
           </Card>
@@ -365,16 +365,16 @@ export default function YouthLeagueMatch() {
               const isWrongSelected = isRevealed && isSelected && !feedback.isCorrect;
 
               let cardStyles =
-                "border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 hover:border-blue-500 hover:bg-blue-50/50 dark:hover:bg-blue-950/20";
+                "border-[var(--md-sys-color-outline-variant)] bg-[var(--md-sys-color-surface-container)] hover:border-[var(--md-sys-color-primary)] hover:bg-[var(--md-sys-color-secondary-container)]/40 text-[var(--md-sys-color-on-surface)]";
 
               if (isCorrectAnswer) {
                 cardStyles =
-                  "border-emerald-500 bg-emerald-50 dark:bg-emerald-950/40 text-emerald-900 dark:text-emerald-100 ring-2 ring-emerald-500 shadow-md";
+                  "border-emerald-500 bg-emerald-50 dark:bg-emerald-950/40 text-emerald-900 dark:text-emerald-100 ring-2 ring-emerald-500";
               } else if (isWrongSelected) {
                 cardStyles =
-                  "border-red-500 bg-red-50 dark:bg-red-950/40 text-red-900 dark:text-red-100 ring-2 ring-red-500 shadow-md";
+                  "border-red-500 bg-red-50 dark:bg-red-950/40 text-red-900 dark:text-red-100 ring-2 ring-red-500";
               } else if (isSelected) {
-                cardStyles = "border-blue-600 bg-blue-50 dark:bg-blue-950/40 ring-2 ring-blue-600";
+                cardStyles = "border-[var(--md-sys-color-primary)] bg-[var(--md-sys-color-secondary-container)] text-[var(--md-sys-color-on-secondary-container)] ring-2 ring-[var(--md-sys-color-primary)]";
               }
 
               return (
@@ -383,18 +383,18 @@ export default function YouthLeagueMatch() {
                   type="button"
                   disabled={isSubmitting || feedback !== null}
                   onClick={() => handleSelectOption(opt.optionKey)}
-                  className={`p-4 rounded-2xl border-2 text-left transition-all flex items-center justify-between gap-3 cursor-pointer disabled:cursor-not-allowed ${cardStyles}`}
+                  className={`p-4 rounded-[20px] border-2 text-left transition-all flex items-center justify-between gap-3 cursor-pointer disabled:cursor-not-allowed ${cardStyles}`}
                 >
                   <div className="flex items-center gap-3">
                     <span
-                      className={`w-8 h-8 rounded-xl font-mono font-black text-xs flex items-center justify-center shrink-0 ${
+                      className={`w-8 h-8 rounded-full font-mono font-black text-xs flex items-center justify-center shrink-0 ${
                         isCorrectAnswer
                           ? "bg-emerald-600 text-white"
                           : isWrongSelected
                           ? "bg-red-600 text-white"
                           : isSelected
-                          ? "bg-blue-600 text-white"
-                          : "bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300"
+                          ? "bg-[var(--md-sys-color-primary)] text-[var(--md-sys-color-on-primary)]"
+                          : "bg-[var(--md-sys-color-surface-container-highest)] text-[var(--md-sys-color-on-surface)]"
                       }`}
                     >
                       {opt.optionKey}
@@ -414,10 +414,10 @@ export default function YouthLeagueMatch() {
             <motion.div
               initial={{ opacity: 0, y: 10 }}
               animate={{ opacity: 1, y: 0 }}
-              className={`p-6 rounded-3xl border-2 space-y-4 shadow-lg ${
+              className={`p-6 rounded-[24px] border-2 space-y-4 ${
                 feedback.isCorrect
-                  ? "border-emerald-300 bg-emerald-50/70 dark:bg-emerald-950/30"
-                  : "border-red-300 bg-red-50/70 dark:bg-red-950/30"
+                  ? "border-emerald-300 bg-emerald-50/80 dark:bg-emerald-950/30"
+                  : "border-red-300 bg-red-50/80 dark:bg-red-950/30"
               }`}
             >
               <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
@@ -439,7 +439,7 @@ export default function YouthLeagueMatch() {
                     >
                       {feedback.isCorrect ? "Tebrikler! Doğru Cevap" : "Yanlış Cevap"}
                     </h3>
-                    <p className="text-xs text-slate-500 dark:text-slate-400">
+                    <p className="text-xs text-[var(--md-sys-color-on-surface-variant)]">
                       {feedback.isCorrect
                         ? `+${feedback.pointsEarned} puan kazandın!`
                         : `Doğru seçenek: ${feedback.correctOptionKey}`}
@@ -448,8 +448,9 @@ export default function YouthLeagueMatch() {
                 </div>
 
                 <Button
+                  variant="primary"
                   onClick={handleNextQuestion}
-                  className="bg-slate-900 hover:bg-slate-800 text-white dark:bg-white dark:text-slate-900 font-extrabold rounded-2xl px-6 flex items-center gap-2"
+                  className="font-extrabold rounded-full px-6 flex items-center gap-2"
                 >
                   {match.currentQuestionIndex + 1 < questions.length ? "Sonraki Soru" : "Maçı Tamamla"}
                   <ArrowRight className="w-4 h-4" />
@@ -458,9 +459,9 @@ export default function YouthLeagueMatch() {
 
               {/* Explanatory pedagogical text */}
               {feedback.explanation && (
-                <div className="pt-3 border-t border-slate-200/60 dark:border-slate-800 text-xs text-slate-700 dark:text-slate-300 leading-relaxed">
-                  <div className="font-bold flex items-center gap-1.5 mb-1 text-slate-900 dark:text-white">
-                    <HelpCircle className="w-3.5 h-3.5 text-blue-500" />
+                <div className="pt-3 border-t border-[var(--md-sys-color-outline-variant)] text-xs text-[var(--md-sys-color-on-surface-variant)] leading-relaxed">
+                  <div className="font-bold flex items-center gap-1.5 mb-1 text-[var(--md-sys-color-on-surface)]">
+                    <HelpCircle className="w-3.5 h-3.5 text-[var(--md-sys-color-primary)]" />
                     Biliyor muydun?
                   </div>
                   {feedback.explanation}
@@ -473,20 +474,20 @@ export default function YouthLeagueMatch() {
 
       {/* 3. MATCH COMPLETED SCREEN */}
       {isCompleted && (
-        <Card className="p-8 sm:p-12 text-center rounded-3xl border-2 border-slate-200 dark:border-slate-800 space-y-6 shadow-xl">
-          <div className="w-20 h-20 rounded-3xl bg-amber-100 dark:bg-amber-950/40 text-amber-500 flex items-center justify-center mx-auto shadow-md">
+        <Card className="m3-card p-8 sm:p-12 text-center rounded-[28px] space-y-6">
+          <div className="w-20 h-20 rounded-3xl bg-amber-500/12 text-amber-500 flex items-center justify-center mx-auto">
             <Trophy className="w-10 h-10" />
           </div>
 
           <div className="space-y-2">
-            <h2 className="text-2xl sm:text-3xl font-black text-slate-900 dark:text-white">
+            <h2 className="text-2xl sm:text-3xl font-black text-[var(--md-sys-color-on-surface)]">
               {match.player1Score > match.player2Score
                 ? "🎉 Zafer! Maçı Kazandın!"
                 : match.player1Score < match.player2Score
                 ? "Dostluk Kazandı!"
                 : "🤝 Berabere!"}
             </h2>
-            <p className="text-sm text-slate-500 dark:text-slate-400 max-w-md mx-auto">
+            <p className="text-sm text-[var(--md-sys-color-on-surface-variant)] max-w-md mx-auto">
               19 Mayıs Gençlik Ligi'nde gösterdiğin gayret puan tablosuna işlendi. Sıralamanı yükseltmek için yeni maçlara devam edebilirsin.
             </p>
           </div>
@@ -494,18 +495,18 @@ export default function YouthLeagueMatch() {
           {/* Scores Review */}
           <div className="flex items-center justify-center gap-8 py-4">
             <div className="text-center">
-              <Avatar name={user?.username || "Sen"} size="lg" className="mx-auto mb-2 ring-4 ring-blue-500" />
-              <div className="font-bold text-xs text-slate-600 dark:text-slate-400">@{user?.username}</div>
-              <div className="text-2xl font-black text-blue-600 dark:text-blue-400 font-mono">
+              <Avatar name={user?.username || "Sen"} size="lg" className="mx-auto mb-2 ring-4 ring-[var(--md-sys-color-primary)]" />
+              <div className="font-bold text-xs text-[var(--md-sys-color-on-surface-variant)]">@{user?.username}</div>
+              <div className="text-2xl font-black text-[var(--md-sys-color-primary)] font-mono">
                 {match.player1Score} Puan
               </div>
             </div>
 
-            <div className="text-slate-300 font-black text-xl select-none">VS</div>
+            <div className="text-[var(--md-sys-color-outline)] font-black text-xl select-none">VS</div>
 
             <div className="text-center">
               <Avatar name={opponentName} size="lg" className="mx-auto mb-2 ring-4 ring-rose-500" />
-              <div className="font-bold text-xs text-slate-600 dark:text-slate-400">@{opponentName}</div>
+              <div className="font-bold text-xs text-[var(--md-sys-color-on-surface-variant)]">@{opponentName}</div>
               <div className="text-2xl font-black text-rose-600 dark:text-rose-400 font-mono">
                 {match.player2Score} Puan
               </div>
@@ -516,7 +517,7 @@ export default function YouthLeagueMatch() {
             <Link to="/youth-league">
               <Button
                 variant="outline"
-                className="rounded-2xl flex items-center gap-2 font-bold px-6 py-3"
+                className="rounded-full flex items-center gap-2 font-bold px-6 py-3"
               >
                 <Home className="w-4 h-4" />
                 Lig Ana Sayfası
@@ -525,7 +526,8 @@ export default function YouthLeagueMatch() {
 
             <Link to="/youth-league/leaderboard">
               <Button
-                className="bg-blue-600 hover:bg-blue-700 text-white font-extrabold rounded-2xl flex items-center gap-2 px-6 py-3 shadow-lg shadow-blue-500/25"
+                variant="primary"
+                className="font-extrabold rounded-full flex items-center gap-2 px-6 py-3"
               >
                 <Trophy className="w-4 h-4 text-amber-300" />
                 Liderlik Tablosunu Gör

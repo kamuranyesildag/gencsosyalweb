@@ -809,10 +809,16 @@ adminRouter.post("/broadcast", async (req: Request, res: Response): Promise<void
     const allActiveUsers = await db.select({ id: users.id }).from(users).where(eq(users.isActive, true));
 
     if (allActiveUsers.length > 0) {
+      const announcementContent =
+        typeof title === "string" && title.trim().length > 0
+          ? `${title.trim()} — ${message.trim()}`
+          : message.trim();
+
       const notificationRows = allActiveUsers.map((u: { id: number }) => ({
         recipientId: u.id,
         actorId: adminId,
         type: 'system_announcement',
+        content: announcementContent,
         isRead: false,
         createdAt: new Date()
       }));
@@ -1083,7 +1089,8 @@ adminRouter.patch("/appeals/:id", requireAuth, requireRole("ADMIN"), async (req:
         await tx.insert(notifications).values({
           recipientId: targetUserId,
           actorId: adminId,
-          type: "system",
+          type: "appeal_approved",
+          content: sanitizedResponse || "İtirazınız onaylandı ve hesabınız yeniden aktifleştirildi.",
           isRead: false,
           createdAt: new Date()
         });
@@ -1147,7 +1154,8 @@ adminRouter.patch("/appeals/:id", requireAuth, requireRole("ADMIN"), async (req:
         await tx.insert(notifications).values({
           recipientId: targetUserId,
           actorId: adminId,
-          type: "system",
+          type: "appeal_rejected",
+          content: sanitizedResponse || "İtirazınız değerlendirildi ancak kural ihlali nedeniyle reddedildi.",
           isRead: false,
           createdAt: new Date()
         });
