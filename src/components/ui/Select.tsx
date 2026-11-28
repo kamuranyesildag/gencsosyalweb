@@ -46,10 +46,10 @@ export const Select = React.forwardRef<HTMLSelectElement, SelectProps>(
         {label && (
           <label
             htmlFor={selectId}
-            className="text-xs sm:text-sm font-semibold text-slate-700 select-none flex items-center gap-1"
+            className="text-xs sm:text-[13px] font-semibold text-[var(--md-sys-color-on-surface-variant)] select-none flex items-center gap-1 px-0.5"
           >
             {label}
-            {required && <span className="text-rose-500 font-bold">*</span>}
+            {required && <span className="text-[var(--md-sys-color-error)] font-bold">*</span>}
           </label>
         )}
 
@@ -64,13 +64,13 @@ export const Select = React.forwardRef<HTMLSelectElement, SelectProps>(
               error ? errorId : isSuccess && successMessage ? successId : helperText ? helperId : undefined
             }
             className={cn(
-              'w-full min-h-[44px] appearance-none pl-3.5 pr-10 py-2.5 bg-slate-50/80 dark:bg-[#0B1329]/80 backdrop-blur-xs border rounded-xl text-sm text-slate-900 dark:text-slate-100 font-medium cursor-pointer transition-all duration-150 ease-out',
+              'w-full min-h-[46px] appearance-none pl-4 pr-10 py-2.5 bg-[var(--md-sys-color-surface-container-low)] dark:bg-[var(--md-sys-color-surface-container-high)] border rounded-2xl text-sm text-[var(--md-sys-color-on-surface)] font-medium cursor-pointer transition-all duration-150 ease-out focus:outline-none',
               error
-                ? 'border-rose-400 bg-rose-50/40 text-rose-900 focus:border-rose-600 focus:ring-2 focus:ring-rose-500/20'
+                ? 'border-[var(--md-sys-color-error)] bg-[var(--md-sys-color-error-container)]/35 focus:ring-2 focus:ring-[var(--md-sys-color-error)]/25'
                 : isSuccess
-                ? 'border-emerald-400 bg-emerald-50/30 text-slate-900 dark:text-slate-100 focus:border-emerald-600 focus:ring-2 focus:ring-emerald-500/20'
-                : 'border-slate-200/90 dark:border-white/[0.10] focus:bg-white dark:focus:bg-[#101C38] focus:border-blue-600 dark:focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20 dark:focus:ring-blue-500/30',
-              disabled && 'bg-slate-100/60 dark:bg-[#142244]/40 border-slate-200 dark:border-white/[0.06] text-slate-400 cursor-not-allowed select-none',
+                ? 'border-emerald-500 bg-emerald-50/30 dark:bg-emerald-950/20 focus:ring-2 focus:ring-emerald-500/25'
+                : 'border-[var(--md-sys-color-outline-variant)] hover:border-[var(--md-sys-color-outline)] focus:bg-[var(--md-sys-color-surface-container-lowest)] dark:focus:bg-[var(--md-sys-color-surface-container-highest)] focus:border-[var(--md-sys-color-primary)] focus:ring-2 focus:ring-[var(--md-sys-color-primary)]/20',
+              disabled && 'opacity-50 cursor-not-allowed select-none',
               className
             )}
             {...props}
@@ -84,21 +84,21 @@ export const Select = React.forwardRef<HTMLSelectElement, SelectProps>(
               : children}
           </select>
 
-          <div className="absolute right-3.5 flex items-center pointer-events-none text-slate-400">
-            {isSuccess ? <Check className="w-4 h-4 text-emerald-600" /> : <ChevronDown className="w-4 h-4" />}
+          <div className="absolute right-3.5 flex items-center pointer-events-none text-[var(--md-sys-color-on-surface-variant)]">
+            {isSuccess ? <Check className="w-4 h-4 text-emerald-600 dark:text-emerald-400" /> : <ChevronDown className="w-4 h-4" />}
           </div>
         </div>
 
         {error ? (
-          <p id={errorId} className="text-xs text-rose-600 font-medium leading-tight">
+          <p id={errorId} className="text-xs text-[var(--md-sys-color-error)] font-medium leading-tight px-1">
             {error}
           </p>
         ) : isSuccess && successMessage ? (
-          <p id={successId} className="text-xs text-emerald-600 font-medium leading-tight">
+          <p id={successId} className="text-xs text-emerald-700 dark:text-emerald-400 font-medium leading-tight px-1">
             {successMessage}
           </p>
         ) : helperText ? (
-          <p id={helperId} className="text-xs text-slate-500 dark:text-slate-400 font-normal leading-tight">
+          <p id={helperId} className="text-xs text-[var(--md-sys-color-on-surface-variant)] font-normal leading-tight px-1">
             {helperText}
           </p>
         ) : null}

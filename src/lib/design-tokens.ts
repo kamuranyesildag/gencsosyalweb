@@ -1,120 +1,112 @@
 /**
- * Genç Sosyal Design Tokens — Production-Grade Design System Foundation
- * Centralized design tokens for colors, typography, radius, spacing, shadows, glassmorphism, and accessibility.
- * 
- * Complies with:
- * - Liquid Glass + Modern Soft UI specifications
- * - Strict light/dark contrast standards
- * - WCAG AA accessible interactive touch targets and focus rings
+ * Genç Sosyal — Material Design 3 (Material You) Design Tokens
+ * Centralized tonal surface ladder, shape scale, typography, elevation, and WCAG AA accessibility tokens.
  */
 
 export const tokens = {
-  // 1. COLORS: Comprehensive Light & Dark System
   colors: {
     light: {
-      canvas: '#F8FAFC',
+      canvas: '#F8FAFD',
       surfaceBase: '#FFFFFF',
-      surfaceElevated: '#FFFFFF',
-      surfaceSubtle: '#F1F5F9',
-      surfaceGlass: 'rgba(255, 255, 255, 0.75)',
-      borderSubtle: 'rgba(15, 23, 42, 0.06)',
-      borderStrong: 'rgba(15, 23, 42, 0.12)',
-      textPrimary: '#0F172A',
-      textSecondary: '#334155',
-      textMuted: '#64748B',
-      textSubtle: '#94A3B8',
-      brandPrimary: '#2563EB',
-      brandSoft: '#EFF6FF',
-      brandHover: '#1D4ED8',
-      success: '#10B981',
-      successSoft: '#ECFDF5',
-      warning: '#F59E0B',
-      warningSoft: '#FFFBEB',
-      danger: '#EF4444',
-      dangerSoft: '#FEF2F2',
-      info: '#0284C7',
-      infoSoft: '#F0F9FF',
+      surfaceElevated: '#F3F6FC',
+      surfaceSubtle: '#EDF2FA',
+      surfaceGlass: 'rgba(248, 250, 253, 0.9)',
+      borderSubtle: 'rgba(116, 119, 127, 0.18)',
+      borderStrong: 'rgba(116, 119, 127, 0.36)',
+      textPrimary: '#1B1B1F',
+      textSecondary: '#44474E',
+      textMuted: '#60636C',
+      textSubtle: '#74777F',
+      brandPrimary: '#0B57D0',
+      brandSoft: '#D3E3FD',
+      brandHover: '#0842A0',
+      success: '#146C2E',
+      successSoft: '#C4EED0',
+      warning: '#9A5B00',
+      warningSoft: '#FFDF9E',
+      danger: '#B3261E',
+      dangerSoft: '#F9DEDC',
+      info: '#00639B',
+      infoSoft: '#C2E7FF',
     },
     dark: {
-      canvas: '#080E1A',
-      surfaceBase: '#0B1329',
-      surfaceElevated: '#101C38',
-      surfaceSubtle: '#142244',
-      surfaceGlass: 'rgba(11, 19, 41, 0.82)',
-      borderSubtle: 'rgba(255, 255, 255, 0.08)',
-      borderStrong: 'rgba(255, 255, 255, 0.14)',
-      textPrimary: '#F8FAFC',
-      textSecondary: '#CBD5E1',
-      textMuted: '#94A3B8',
-      textSubtle: '#64748B',
-      brandPrimary: '#3B82F6',
-      brandSoft: 'rgba(59, 130, 246, 0.14)',
-      brandHover: '#60A5FA',
-      success: '#34D399',
-      successSoft: 'rgba(16, 185, 129, 0.15)',
-      warning: '#FBBF24',
-      warningSoft: 'rgba(245, 158, 11, 0.15)',
-      danger: '#F87171',
-      dangerSoft: 'rgba(239, 68, 68, 0.15)',
-      info: '#38BDF8',
-      infoSoft: 'rgba(2, 132, 199, 0.15)',
+      canvas: '#111318',
+      surfaceBase: '#1D2026',
+      surfaceElevated: '#272A31',
+      surfaceSubtle: '#32353C',
+      surfaceGlass: 'rgba(17, 19, 24, 0.9)',
+      borderSubtle: 'rgba(196, 198, 208, 0.14)',
+      borderStrong: 'rgba(196, 198, 208, 0.28)',
+      textPrimary: '#E2E2E9',
+      textSecondary: '#C4C6D0',
+      textMuted: '#8E9099',
+      textSubtle: '#6E717A',
+      brandPrimary: '#A8C7FA',
+      brandSoft: '#0842A0',
+      brandHover: '#D3E3FD',
+      success: '#6DD58C',
+      successSoft: '#0F5223',
+      warning: '#FFBA49',
+      warningSoft: '#633B00',
+      danger: '#F2B8B5',
+      dangerSoft: '#8C1D18',
+      info: '#7FCFFF',
+      infoSoft: '#004A77',
     },
 
-    // Semantic helper classes for Tailwind
     brand: {
       primary: 'blue-600',
       primaryHover: 'blue-700',
       primaryActive: 'blue-800',
       primaryLight: 'blue-50',
       primaryBorder: 'blue-200',
-      secondary: 'indigo-600',
-      secondaryHover: 'indigo-700',
+      secondary: 'sky-700',
+      secondaryHover: 'sky-800',
       accent: 'blue-500',
-      gradient: 'from-blue-600 to-indigo-600',
+      gradient: 'from-[#0B57D0] to-[#00639B]',
     },
     neutral: {
-      canvas: 'bg-[#F8FAFC] dark:bg-[#080E1A]',
-      bg: 'bg-[#F8FAFC] dark:bg-[#080E1A]',
-      surface: 'bg-white dark:bg-[#0B1329]',
-      surfaceElevated: 'bg-white dark:bg-[#101C38]',
-      surfaceMuted: 'bg-[#F1F5F9] dark:bg-[#142244]',
-      border: 'border-slate-200/80 dark:border-white/[0.08]',
-      borderSubtle: 'border-slate-200/60 dark:border-white/[0.06]',
-      borderStrong: 'border-slate-300 dark:border-white/[0.14]',
-      textMain: 'text-[#0F172A] dark:text-[#F8FAFC]',
-      textMuted: 'text-[#64748B] dark:text-[#94A3B8]',
-      textSubtle: 'text-[#94A3B8] dark:text-[#64748B]',
-      divider: 'bg-slate-200/60 dark:bg-white/[0.08]',
+      canvas: 'bg-[var(--md-sys-color-surface)]',
+      bg: 'bg-[var(--md-sys-color-surface)]',
+      surface: 'bg-[var(--md-sys-color-surface-container-lowest)] dark:bg-[var(--md-sys-color-surface-container)]',
+      surfaceElevated: 'bg-[var(--md-sys-color-surface-container-low)] dark:bg-[var(--md-sys-color-surface-container-high)]',
+      surfaceMuted: 'bg-[var(--md-sys-color-surface-container)] dark:bg-[var(--md-sys-color-surface-container-highest)]',
+      border: 'border-[var(--md-sys-color-outline-variant)]/60',
+      borderSubtle: 'border-[var(--md-sys-color-outline-variant)]/40',
+      borderStrong: 'border-[var(--md-sys-color-outline)]/60',
+      textMain: 'text-[var(--md-sys-color-on-surface)]',
+      textMuted: 'text-[var(--md-sys-color-on-surface-variant)]',
+      textSubtle: 'text-[var(--md-sys-color-outline)]',
+      divider: 'bg-[var(--md-sys-color-outline-variant)]/50',
     },
     feedback: {
       success: {
-        bg: 'bg-emerald-50 dark:bg-emerald-950/30',
-        border: 'border-emerald-200/80 dark:border-emerald-800/40',
-        text: 'text-emerald-700 dark:text-emerald-300',
-        solid: 'bg-emerald-600 hover:bg-emerald-700 active:bg-emerald-800 text-white',
+        bg: 'bg-emerald-50 dark:bg-emerald-950/40',
+        border: 'border-emerald-200/80 dark:border-emerald-800/50',
+        text: 'text-emerald-800 dark:text-emerald-300',
+        solid: 'bg-emerald-700 hover:bg-emerald-800 active:bg-emerald-900 text-white',
       },
       warning: {
-        bg: 'bg-amber-50 dark:bg-amber-950/30',
-        border: 'border-amber-200/80 dark:border-amber-800/40',
-        text: 'text-amber-700 dark:text-amber-300',
+        bg: 'bg-amber-50 dark:bg-amber-950/40',
+        border: 'border-amber-200/80 dark:border-amber-800/50',
+        text: 'text-amber-800 dark:text-amber-300',
         solid: 'bg-amber-600 hover:bg-amber-700 active:bg-amber-800 text-white',
       },
       danger: {
-        bg: 'bg-rose-50 dark:bg-rose-950/30',
-        border: 'border-rose-200/80 dark:border-rose-800/40',
-        text: 'text-rose-700 dark:text-rose-300',
-        solid: 'bg-rose-600 hover:bg-rose-700 active:bg-rose-800 text-white',
+        bg: 'bg-[var(--md-sys-color-error-container)]',
+        border: 'border-[var(--md-sys-color-error)]/30',
+        text: 'text-[var(--md-sys-color-on-error-container)]',
+        solid: 'bg-[var(--md-sys-color-error)] text-[var(--md-sys-color-on-error)] hover:opacity-95',
       },
       info: {
-        bg: 'bg-sky-50 dark:bg-sky-950/30',
-        border: 'border-sky-200/80 dark:border-sky-800/40',
-        text: 'text-sky-700 dark:text-sky-300',
-        solid: 'bg-sky-600 hover:bg-sky-700 active:bg-sky-800 text-white',
+        bg: 'bg-[var(--md-sys-color-secondary-container)]',
+        border: 'border-[var(--md-sys-color-secondary)]/25',
+        text: 'text-[var(--md-sys-color-on-secondary-container)]',
+        solid: 'bg-[var(--md-sys-color-secondary)] text-[var(--md-sys-color-on-secondary)] hover:opacity-95',
       },
     },
   },
 
-  // 2. TYPOGRAPHY: Standardized Scale (400, 500, 600, 700 hierarchy — no aggressive black/extrabold)
   typography: {
     display: 'text-[32px] leading-[1.2] font-bold tracking-tight',
     h1: 'text-[24px] leading-[1.25] font-bold tracking-tight',
@@ -122,24 +114,22 @@ export const tokens = {
     h3: 'text-[16px] leading-[1.4] font-semibold',
     bodyLarge: 'text-[16px] leading-[1.6] font-normal',
     body: 'text-[14px] leading-[1.5] font-normal',
-    muted: 'text-[13px] leading-[1.5] font-normal text-slate-500 dark:text-slate-400',
+    muted: 'text-[13px] leading-[1.5] font-normal text-[var(--md-sys-color-on-surface-variant)]',
     label: 'text-[14px] leading-[1.4] font-semibold',
     caption: 'text-[12px] leading-[1.4] font-medium',
   },
 
-  // 3. RADIUS: xs(4px), sm(8px), md(12px), lg(16px), xl(20px), pill(9999px)
   radius: {
     none: 'rounded-none',
-    xs: 'rounded',           // 4px
-    sm: 'rounded-lg',        // 8px
-    md: 'rounded-xl',        // 12px (Standard for Buttons, Inputs, Controls)
-    lg: 'rounded-2xl',       // 16px (Standard for Cards, Surfaces)
-    xl: 'rounded-[20px]',    // 20px (Modals, Large Cards, Drawers)
-    pill: 'rounded-full',    // 9999px (Badges, Pills, Avatars)
-    full: 'rounded-full',    // Backward compatibility
+    xs: 'rounded',
+    sm: 'rounded-lg',
+    md: 'rounded-2xl',
+    lg: 'rounded-3xl',
+    xl: 'rounded-[28px]',
+    pill: 'rounded-full',
+    full: 'rounded-full',
   },
 
-  // 4. SPACING SCALE: 4, 8, 12, 16, 20, 24, 32, 48
   spacing: {
     1: '4px',
     2: '8px',
@@ -151,51 +141,45 @@ export const tokens = {
     12: '48px',
   },
 
-  // 5. ELEVATION / SHADOW: Natural light & subtle dark shadows without aggressive glow
   shadow: {
     none: 'shadow-none',
     xs: 'shadow-xs',
-    sm: 'shadow-xs shadow-slate-900/[0.04] dark:shadow-none',
-    md: 'shadow-sm shadow-slate-900/[0.06] dark:shadow-slate-950/40',
-    lg: 'shadow-md shadow-slate-900/[0.08] dark:shadow-slate-950/60',
-    xl: 'shadow-xl shadow-slate-900/[0.12] dark:shadow-slate-950/80',
-    dropdown: 'shadow-lg shadow-slate-900/[0.08] dark:shadow-slate-950/60',
-    modal: 'shadow-2xl shadow-slate-900/[0.18] dark:shadow-slate-950/90',
+    sm: 'shadow-sm',
+    md: 'shadow-md',
+    lg: 'shadow-lg',
+    xl: 'shadow-xl',
+    dropdown: 'shadow-lg',
+    modal: 'shadow-xl',
   },
 
-  // 6. LIQUID GLASS: Controlled, high-performance glassmorphism for overlays and chrome
   glass: {
-    chrome: 'backdrop-blur-md bg-white/85 dark:bg-[#080E1A]/85 border border-slate-200/80 dark:border-white/[0.08] shadow-xs',
-    elevated: 'backdrop-blur-lg bg-white/90 dark:bg-[#0B1329]/90 border border-slate-200/80 dark:border-white/[0.10] shadow-md',
-    dropdown: 'backdrop-blur-xl bg-white/95 dark:bg-[#0B1329]/95 border border-slate-200/90 dark:border-white/[0.10] shadow-xl',
-    modal: 'backdrop-blur-2xl bg-white/95 dark:bg-[#0B1329]/95 border border-slate-200/90 dark:border-white/[0.12] shadow-2xl',
-    card: 'backdrop-blur-md bg-white/90 dark:bg-[#0B1329]/90 border border-slate-200/80 dark:border-white/[0.08] shadow-xs',
+    chrome: 'bg-[var(--md-sys-color-surface)]/95 backdrop-blur-md border-b border-[var(--md-sys-color-outline-variant)]/40',
+    elevated: 'bg-[var(--md-sys-color-surface-container-low)] dark:bg-[var(--md-sys-color-surface-container-high)] shadow-sm',
+    dropdown: 'bg-[var(--md-sys-color-surface-container-high)] shadow-lg',
+    modal: 'bg-[var(--md-sys-color-surface-container-high)] shadow-xl',
+    card: 'bg-[var(--md-sys-color-surface-container-lowest)] dark:bg-[var(--md-sys-color-surface-container)] shadow-xs',
   },
 
-  // 7. FOCUS RINGS: Accessible, clear brand rings for keyboard navigation
   focus: {
-    ring: 'focus:outline-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600 dark:focus-visible:ring-blue-500 focus-visible:ring-offset-2 focus-visible:ring-offset-white dark:focus-visible:ring-offset-[#070A10]',
-    ringDanger: 'focus:outline-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-rose-500 dark:focus-visible:ring-rose-400 focus-visible:ring-offset-2 focus-visible:ring-offset-white dark:focus-visible:ring-offset-[#070A10]',
-    input: 'focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-600 focus:bg-white dark:focus:bg-[#131927] dark:focus:border-blue-500 dark:focus:ring-blue-500/30',
-    inputError: 'focus:outline-none focus:ring-2 focus:ring-rose-500/20 focus:border-rose-600 focus:bg-rose-50/20 dark:focus:border-rose-500 dark:focus:ring-rose-500/30',
-    inputSuccess: 'focus:outline-none focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-600 focus:bg-white dark:focus:bg-[#131927] dark:focus:border-emerald-500 dark:focus:ring-emerald-500/30',
+    ring: 'focus:outline-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--md-sys-color-primary)] focus-visible:ring-offset-2 focus-visible:ring-offset-[var(--md-sys-color-surface)]',
+    ringDanger: 'focus:outline-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--md-sys-color-error)] focus-visible:ring-offset-2 focus-visible:ring-offset-[var(--md-sys-color-surface)]',
+    input: 'focus:outline-none focus:ring-2 focus:ring-[var(--md-sys-color-primary)]/25 focus:border-[var(--md-sys-color-primary)]',
+    inputError: 'focus:outline-none focus:ring-2 focus:ring-[var(--md-sys-color-error)]/25 focus:border-[var(--md-sys-color-error)]',
+    inputSuccess: 'focus:outline-none focus:ring-2 focus:ring-emerald-600/25 focus:border-emerald-600',
   },
 
-  // 8. TRANSITIONS: Smooth, refined micro-interactions
   transitions: {
     fast: 'transition-all duration-150 ease-out',
     normal: 'transition-all duration-200 ease-out',
-    smooth: 'transition-all duration-300 cubic-bezier(0.16, 1, 0.3, 1)',
-    spring: 'transition-all duration-300 cubic-bezier(0.34, 1.56, 0.64, 1)',
+    smooth: 'transition-all duration-300 cubic-bezier(0.2, 0, 0, 1)',
+    spring: 'transition-all duration-300 cubic-bezier(0.2, 0, 0, 1)',
   },
 
-  // 9. ACCESSIBLE TOUCH TARGETS: Minimum 44x44px for mobile interactions
   touch: {
     target: 'min-h-[44px] min-w-[44px]',
-    iconTarget: 'min-h-[44px] min-w-[44px] sm:min-h-[36px] sm:min-w-[36px]',
+    iconTarget: 'min-h-[44px] min-w-[44px] sm:min-h-[40px] sm:min-w-[40px]',
   },
 
-  // 10. Z-INDEX HIERARCHY
   zIndex: {
     dropdown: 'z-50',
     sticky: 'z-40',

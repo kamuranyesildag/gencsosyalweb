@@ -354,31 +354,31 @@ export function Register() {
     <div className="w-full">
       {mode === "otp" ? (
         /* OTP Verification Mode */
-        <div className="space-y-6">
+        <div className="m3-card rounded-[28px] p-6 sm:p-7 space-y-6">
           <div className="text-left">
             <button
               type="button"
               onClick={() => { setMode("form"); setError(''); }}
-              className="inline-flex items-center gap-1.5 text-xs font-semibold text-slate-500 hover:text-slate-900 dark:text-slate-400 dark:hover:text-white mb-4 transition-colors cursor-pointer"
+              className="inline-flex items-center gap-1.5 text-xs font-semibold text-[var(--md-sys-color-on-surface-variant)] hover:text-[var(--md-sys-color-on-surface)] mb-4 transition-colors cursor-pointer"
             >
               <ArrowLeft className="w-3.5 h-3.5" />
               <span>Bilgileri Düzenle</span>
             </button>
-            <div className="w-10 h-10 rounded-xl bg-blue-500/10 text-blue-600 flex items-center justify-center mb-3">
+            <div className="w-11 h-11 rounded-2xl bg-[var(--md-sys-color-primary-container)] text-[var(--md-sys-color-on-primary-container)] flex items-center justify-center mb-3">
               <KeyRound className="w-5 h-5" />
             </div>
-            <h1 className="text-2xl font-black text-slate-900 dark:text-white tracking-tight">
+            <h1 className="text-2xl font-black text-[var(--md-sys-color-on-surface)] tracking-tight">
               E-postanı Doğrula
             </h1>
-            <p className="text-sm text-slate-500 dark:text-slate-400 mt-1">
-              <strong className="text-slate-900 dark:text-white font-semibold">{email}</strong> adresine 6 haneli bir güvenlik kodu gönderdik.
+            <p className="text-sm text-[var(--md-sys-color-on-surface-variant)] mt-1">
+              <strong className="text-[var(--md-sys-color-on-surface)] font-semibold">{email}</strong> adresine 6 haneli bir güvenlik kodu gönderdik.
             </p>
           </div>
 
           {error && (
             <div 
               role="alert"
-              className="p-3.5 rounded-xl bg-rose-50 dark:bg-rose-950/30 border border-rose-200 dark:border-rose-900/50 text-rose-700 dark:text-rose-400 text-xs sm:text-sm flex items-start gap-2.5 animate-in fade-in duration-200"
+              className="p-3.5 rounded-2xl bg-rose-50 dark:bg-rose-950/30 border border-rose-200 dark:border-rose-900/50 text-rose-700 dark:text-rose-400 text-xs sm:text-sm flex items-start gap-2.5 animate-in fade-in duration-200"
             >
               <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" />
               <span className="leading-snug">{error}</span>
@@ -397,7 +397,7 @@ export function Register() {
                   value={digit}
                   onChange={(e) => handleDigitChange(idx, e.target.value)}
                   onKeyDown={(e) => handleDigitKeyDown(idx, e)}
-                  className="w-12 h-14 text-center text-xl font-bold rounded-xl border border-slate-200 dark:border-white/[0.12] bg-white dark:bg-[#0D121D] text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-blue-600 focus:border-transparent transition-all"
+                  className="w-12 h-14 text-center text-xl font-bold rounded-2xl border border-transparent focus:border-[var(--md-sys-color-primary)] bg-[var(--md-sys-color-surface-container-high)] focus:bg-[var(--md-sys-color-surface-container-highest)] text-[var(--md-sys-color-on-surface)] focus:outline-none transition-all"
                 />
               ))}
             </div>
@@ -406,7 +406,7 @@ export function Register() {
               type="button"
               onClick={() => handleVerifyOtp()}
               disabled={loading || otpDigits.some(d => !d)}
-              className="w-full py-3 px-6 rounded-xl bg-blue-600 hover:bg-blue-700 disabled:opacity-50 text-white font-semibold text-sm shadow-xs transition-all flex items-center justify-center gap-2 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600 active:scale-[0.98]"
+              className="w-full py-3.5 px-6 rounded-full bg-[var(--md-sys-color-primary)] hover:opacity-95 disabled:opacity-50 text-[var(--md-sys-color-on-primary)] font-bold text-sm transition-all flex items-center justify-center gap-2 cursor-pointer active:scale-[0.98]"
             >
               {loading ? (
                 <>
@@ -421,10 +421,10 @@ export function Register() {
               )}
             </button>
 
-            <div className="flex items-center justify-between pt-3 text-xs text-slate-500 dark:text-slate-400">
+            <div className="flex items-center justify-between pt-2 text-xs text-[var(--md-sys-color-on-surface-variant)]">
               <span>Kod ulaşmadı mı?</span>
               {cooldown > 0 ? (
-                <span className="font-semibold text-slate-400">
+                <span className="font-semibold">
                   {cooldown} saniye sonra tekrar iste
                 </span>
               ) : (
@@ -432,7 +432,7 @@ export function Register() {
                   type="button"
                   onClick={handleResendOtp}
                   disabled={resending}
-                  className="font-bold text-blue-600 dark:text-blue-400 hover:underline inline-flex items-center gap-1 cursor-pointer"
+                  className="font-bold text-[var(--md-sys-color-primary)] hover:underline inline-flex items-center gap-1 cursor-pointer"
                 >
                   {resending ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <RotateCw className="w-3.5 h-3.5" />}
                   <span>Kodu Yeniden Gönder</span>
@@ -443,12 +443,12 @@ export function Register() {
         </div>
       ) : (
         /* Primary Registration Form */
-        <div className="space-y-6">
+        <div className="space-y-5">
           <div className="text-left">
-            <h1 className="text-2xl sm:text-3xl font-black text-slate-900 dark:text-white tracking-tight">
+            <h1 className="text-2xl sm:text-3xl font-black text-[var(--md-sys-color-on-surface)] tracking-tight">
               Genç Sosyal'e katıl
             </h1>
-            <p className="text-sm text-slate-500 dark:text-slate-400 mt-1.5">
+            <p className="text-sm text-[var(--md-sys-color-on-surface-variant)] mt-1.5">
               Projelerini paylaş, topluluklara katıl ve üretmeye devam et.
             </p>
           </div>
@@ -456,302 +456,303 @@ export function Register() {
           {error && (
             <div 
               role="alert"
-              className="p-3.5 rounded-xl bg-rose-50 dark:bg-rose-950/30 border border-rose-200 dark:border-rose-900/50 text-rose-700 dark:text-rose-400 text-xs sm:text-sm flex items-start gap-2.5 animate-in fade-in duration-200"
+              className="p-3.5 rounded-2xl bg-rose-50 dark:bg-rose-950/30 border border-rose-200 dark:border-rose-900/50 text-rose-700 dark:text-rose-400 text-xs sm:text-sm flex items-start gap-2.5 animate-in fade-in duration-200"
             >
               <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" />
               <span className="leading-snug">{error}</span>
             </div>
           )}
 
-          <form onSubmit={handleInitiateRegister} className="space-y-4" noValidate>
-            {/* Görünen Ad (Ad Soyad) */}
-            <div>
-              <label 
-                htmlFor="register-displayname" 
-                className="block text-xs font-bold text-slate-700 dark:text-slate-300 uppercase tracking-wider mb-1.5"
-              >
-                Ad Soyad
-              </label>
-              <div className="relative">
-                <div className="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-slate-400">
-                  <Sparkles className="w-4 h-4" />
-                </div>
-                <input
-                  id="register-displayname"
-                  type="text"
-                  value={displayName}
-                  onChange={(e) => { setDisplayName(e.target.value); if (error) setError(''); }}
-                  placeholder="Örn: Deniz Yılmaz"
-                  className="w-full pl-10 pr-4 py-2.5 rounded-xl border border-slate-200 dark:border-white/[0.12] bg-white dark:bg-[#0D121D] text-slate-900 dark:text-white placeholder:text-slate-400 dark:placeholder:text-slate-500 text-sm focus:outline-none focus:ring-2 focus:ring-blue-600 focus:border-transparent transition-all"
-                  required
-                />
-              </div>
-            </div>
-
-            {/* Kullanıcı Adı */}
-            <div>
-              <div className="flex items-center justify-between mb-1.5">
+          <div className="m3-card rounded-[28px] p-5 sm:p-6">
+            <form onSubmit={handleInitiateRegister} className="space-y-4" noValidate>
+              {/* Görünen Ad */}
+              <div>
                 <label 
-                  htmlFor="register-username" 
-                  className="block text-xs font-bold text-slate-700 dark:text-slate-300 uppercase tracking-wider"
+                  htmlFor="register-displayname" 
+                  className="block text-xs font-bold text-[var(--md-sys-color-on-surface-variant)] uppercase tracking-wider mb-1.5"
                 >
-                  Kullanıcı Adı
+                  Ad Soyad
                 </label>
-                {usernameStatus === "checking" && (
-                  <span className="text-[11px] font-medium text-slate-400 flex items-center gap-1">
-                    <Loader2 className="w-3 h-3 animate-spin" /> Kontrol ediliyor...
-                  </span>
-                )}
-                {usernameStatus === "available" && (
-                  <span className="text-[11px] font-semibold text-emerald-600 dark:text-emerald-400 flex items-center gap-1">
-                    <CheckCircle2 className="w-3 h-3" /> Kullanılabilir
-                  </span>
-                )}
-                {usernameStatus === "taken" && (
-                  <span className="text-[11px] font-semibold text-rose-600 dark:text-rose-400 flex items-center gap-1">
-                    <X className="w-3 h-3" /> Zaten alınmış
-                  </span>
-                )}
-              </div>
-              <div className="relative">
-                <div className="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-slate-400 font-bold text-sm">
-                  @
-                </div>
-                <input
-                  id="register-username"
-                  type="text"
-                  autoCapitalize="none"
-                  spellCheck="false"
-                  value={username}
-                  onChange={(e) => { setUsername(e.target.value); if (error) setError(''); }}
-                  placeholder="kullaniciadi"
-                  className={`w-full pl-9 pr-4 py-2.5 rounded-xl border bg-white dark:bg-[#0D121D] text-slate-900 dark:text-white placeholder:text-slate-400 text-sm focus:outline-none focus:ring-2 transition-all ${
-                    usernameStatus === 'available'
-                      ? 'border-emerald-400/80 focus:ring-emerald-500'
-                      : usernameStatus === 'taken'
-                      ? 'border-rose-400/80 focus:ring-rose-500'
-                      : 'border-slate-200 dark:border-white/[0.12] focus:ring-blue-600'
-                  }`}
-                  required
-                />
-              </div>
-              {usernameMessage && usernameStatus !== 'available' && usernameStatus !== 'checking' && (
-                <p className="text-[11px] text-rose-500 mt-1 font-medium">{usernameMessage}</p>
-              )}
-            </div>
-
-            {/* E-posta */}
-            <div>
-              <label 
-                htmlFor="register-email" 
-                className="block text-xs font-bold text-slate-700 dark:text-slate-300 uppercase tracking-wider mb-1.5"
-              >
-                E-posta Adresi
-              </label>
-              <div className="relative">
-                <div className="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-slate-400">
-                  <Mail className="w-4 h-4" />
-                </div>
-                <input
-                  id="register-email"
-                  type="email"
-                  autoComplete="email"
-                  value={email}
-                  onChange={(e) => { setEmail(e.target.value); if (error) setError(''); }}
-                  placeholder="ornek@gencsosyal.com"
-                  className="w-full pl-10 pr-4 py-2.5 rounded-xl border border-slate-200 dark:border-white/[0.12] bg-white dark:bg-[#0D121D] text-slate-900 dark:text-white placeholder:text-slate-400 text-sm focus:outline-none focus:ring-2 focus:ring-blue-600 focus:border-transparent transition-all"
-                  required
-                />
-              </div>
-            </div>
-
-            {/* Doğum Tarihi & Yaş Doğrulama (İsteğe Bağlı) */}
-            <div>
-              <div className="flex items-center justify-between mb-1.5">
-                <label 
-                  htmlFor="register-birthdate" 
-                  className="block text-xs font-bold text-slate-700 dark:text-slate-300 uppercase tracking-wider"
-                >
-                  Doğum Tarihi <span className="text-[11px] font-normal lowercase text-slate-400">(isteğe bağlı)</span>
-                </label>
-                {ageInfo && (
-                  <span className={`text-[11px] font-bold px-2 py-0.5 rounded-md ${
-                    ageInfo.isUnder15 
-                      ? 'bg-amber-100 dark:bg-amber-950/60 text-amber-700 dark:text-amber-300' 
-                      : ageInfo.isMinor 
-                      ? 'bg-blue-100 dark:bg-blue-950/60 text-blue-700 dark:text-blue-300' 
-                      : 'bg-emerald-100 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300'
-                  }`}>
-                    {ageInfo.age} Yaşında {ageInfo.isUnder15 ? '• Korumalı Mod' : ageInfo.isMinor ? '• 15-18 Genç Hesabı' : '• Yetişkin'}
-                  </span>
-                )}
-              </div>
-              <div className="relative">
-                <div className="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-slate-400">
-                  <Calendar className="w-4 h-4" />
-                </div>
-                <input
-                  id="register-birthdate"
-                  type="date"
-                  max={new Date().toISOString().split("T")[0]}
-                  value={birthDate}
-                  onChange={(e) => { setBirthDate(e.target.value); if (error) setError(''); }}
-                  className={`w-full pl-10 pr-4 py-2.5 rounded-xl border bg-white dark:bg-[#0D121D] text-slate-900 dark:text-white text-sm focus:outline-none focus:ring-2 transition-all ${
-                    ageInfo?.isUnder15
-                      ? 'border-amber-400 focus:ring-amber-500'
-                      : ageInfo?.isMinor
-                      ? 'border-blue-400 focus:ring-blue-500'
-                      : 'border-slate-200 dark:border-white/[0.12] focus:ring-blue-600'
-                  }`}
-                />
-              </div>
-
-              {/* Informational Callout */}
-              {ageInfo?.isUnder15 && (
-                <div className="mt-2 p-3 rounded-xl bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-800/50 flex items-start gap-2.5 text-xs text-amber-800 dark:text-amber-300">
-                  <Shield className="w-4 h-4 shrink-0 mt-0.5 text-amber-600" />
-                  <div>
-                    <span className="font-bold">Korumalı Genç Modu:</span> Hesabınız gizlilik korumaları, mesaj güvenliği ve içerik kalkanı devrede olarak güvenle açılacaktır.
+                <div className="relative">
+                  <div className="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-[var(--md-sys-color-on-surface-variant)]">
+                    <Sparkles className="w-4 h-4" />
                   </div>
+                  <input
+                    id="register-displayname"
+                    type="text"
+                    value={displayName}
+                    onChange={(e) => { setDisplayName(e.target.value); if (error) setError(''); }}
+                    placeholder="Örn: Deniz Yılmaz"
+                    className="w-full pl-10 pr-4 py-3 rounded-2xl border border-transparent focus:border-[var(--md-sys-color-primary)] bg-[var(--md-sys-color-surface-container-high)] focus:bg-[var(--md-sys-color-surface-container-highest)] text-[var(--md-sys-color-on-surface)] placeholder:text-[var(--md-sys-color-on-surface-variant)] text-sm focus:outline-none transition-all"
+                    required
+                  />
                 </div>
-              )}
+              </div>
 
-              {ageInfo?.isMinor && (
-                <div className="mt-2 p-2.5 rounded-xl bg-blue-50 dark:bg-blue-950/40 border border-blue-200 dark:border-blue-800/50 flex items-start gap-2 text-xs text-blue-700 dark:text-blue-300">
-                  <Shield className="w-4 h-4 shrink-0 mt-0.5 text-blue-600" />
-                  <div>
-                    <span className="font-bold">Ayrıştırılmış Hizmet Koruması:</span> Hesabınız yönetmelik gereği varsayılan olarak gizli profil, yabancılardan doğrudan mesaj kısıtlaması ve içerik korumasıyla oluşturulacaktır.
+              {/* Kullanıcı Adı */}
+              <div>
+                <div className="flex items-center justify-between mb-1.5">
+                  <label 
+                    htmlFor="register-username" 
+                    className="block text-xs font-bold text-[var(--md-sys-color-on-surface-variant)] uppercase tracking-wider"
+                  >
+                    Kullanıcı Adı
+                  </label>
+                  {usernameStatus === "checking" && (
+                    <span className="text-[11px] font-medium text-[var(--md-sys-color-on-surface-variant)] flex items-center gap-1">
+                      <Loader2 className="w-3 h-3 animate-spin" /> Kontrol ediliyor...
+                    </span>
+                  )}
+                  {usernameStatus === "available" && (
+                    <span className="text-[11px] font-semibold text-emerald-600 dark:text-emerald-400 flex items-center gap-1">
+                      <CheckCircle2 className="w-3 h-3" /> Kullanılabilir
+                    </span>
+                  )}
+                  {usernameStatus === "taken" && (
+                    <span className="text-[11px] font-semibold text-rose-600 dark:text-rose-400 flex items-center gap-1">
+                      <X className="w-3 h-3" /> Zaten alınmış
+                    </span>
+                  )}
+                </div>
+                <div className="relative">
+                  <div className="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-[var(--md-sys-color-on-surface-variant)] font-bold text-sm">
+                    @
                   </div>
+                  <input
+                    id="register-username"
+                    type="text"
+                    autoCapitalize="none"
+                    spellCheck="false"
+                    value={username}
+                    onChange={(e) => { setUsername(e.target.value); if (error) setError(''); }}
+                    placeholder="kullaniciadi"
+                    className={`w-full pl-9 pr-4 py-3 rounded-2xl border bg-[var(--md-sys-color-surface-container-high)] focus:bg-[var(--md-sys-color-surface-container-highest)] text-[var(--md-sys-color-on-surface)] placeholder:text-[var(--md-sys-color-on-surface-variant)] text-sm focus:outline-none transition-all ${
+                      usernameStatus === 'available'
+                        ? 'border-emerald-500/70'
+                        : usernameStatus === 'taken'
+                        ? 'border-rose-500/70'
+                        : 'border-transparent focus:border-[var(--md-sys-color-primary)]'
+                    }`}
+                    required
+                  />
                 </div>
-              )}
-            </div>
-
-            {/* Şifre */}
-            <div>
-              <div className="flex items-center justify-between mb-1.5">
-                <label 
-                  htmlFor="register-password" 
-                  className="block text-xs font-bold text-slate-700 dark:text-slate-300 uppercase tracking-wider"
-                >
-                  Şifre
-                </label>
-                {password && (
-                  <span className={`text-[11px] font-bold ${strength.color}`}>
-                    {strength.text}
-                  </span>
+                {usernameMessage && usernameStatus !== 'available' && usernameStatus !== 'checking' && (
+                  <p className="text-[11px] text-rose-500 mt-1 font-medium">{usernameMessage}</p>
                 )}
               </div>
-              <div className="relative">
-                <div className="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-slate-400">
-                  <Lock className="w-4 h-4" />
+
+              {/* E-posta */}
+              <div>
+                <label 
+                  htmlFor="register-email" 
+                  className="block text-xs font-bold text-[var(--md-sys-color-on-surface-variant)] uppercase tracking-wider mb-1.5"
+                >
+                  E-posta Adresi
+                </label>
+                <div className="relative">
+                  <div className="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-[var(--md-sys-color-on-surface-variant)]">
+                    <Mail className="w-4 h-4" />
+                  </div>
+                  <input
+                    id="register-email"
+                    type="email"
+                    autoComplete="email"
+                    value={email}
+                    onChange={(e) => { setEmail(e.target.value); if (error) setError(''); }}
+                    placeholder="ornek@gencsosyal.com"
+                    className="w-full pl-10 pr-4 py-3 rounded-2xl border border-transparent focus:border-[var(--md-sys-color-primary)] bg-[var(--md-sys-color-surface-container-high)] focus:bg-[var(--md-sys-color-surface-container-highest)] text-[var(--md-sys-color-on-surface)] placeholder:text-[var(--md-sys-color-on-surface-variant)] text-sm focus:outline-none transition-all"
+                    required
+                  />
                 </div>
-                <input
-                  id="register-password"
-                  type={showPassword ? "text" : "password"}
-                  autoComplete="new-password"
-                  value={password}
-                  onChange={(e) => { setPassword(e.target.value); if (error) setError(''); }}
-                  placeholder="En az 8 karakter"
-                  className="w-full pl-10 pr-11 py-2.5 rounded-xl border border-slate-200 dark:border-white/[0.12] bg-white dark:bg-[#0D121D] text-slate-900 dark:text-white placeholder:text-slate-400 text-sm focus:outline-none focus:ring-2 focus:ring-blue-600 focus:border-transparent transition-all"
-                  required
-                />
+              </div>
+
+              {/* Doğum Tarihi */}
+              <div>
+                <div className="flex items-center justify-between mb-1.5">
+                  <label 
+                    htmlFor="register-birthdate" 
+                    className="block text-xs font-bold text-[var(--md-sys-color-on-surface-variant)] uppercase tracking-wider"
+                  >
+                    Doğum Tarihi <span className="text-[11px] font-normal lowercase opacity-75">(isteğe bağlı)</span>
+                  </label>
+                  {ageInfo && (
+                    <span className={`text-[11px] font-bold px-2.5 py-0.5 rounded-full ${
+                      ageInfo.isUnder15 
+                        ? 'bg-amber-100 dark:bg-amber-950/60 text-amber-700 dark:text-amber-300' 
+                        : ageInfo.isMinor 
+                        ? 'bg-[var(--md-sys-color-primary-container)] text-[var(--md-sys-color-on-primary-container)]' 
+                        : 'bg-emerald-100 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300'
+                    }`}>
+                      {ageInfo.age} Yaşında {ageInfo.isUnder15 ? '• Korumalı Mod' : ageInfo.isMinor ? '• 15-18 Genç Hesabı' : '• Yetişkin'}
+                    </span>
+                  )}
+                </div>
+                <div className="relative">
+                  <div className="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-[var(--md-sys-color-on-surface-variant)]">
+                    <Calendar className="w-4 h-4" />
+                  </div>
+                  <input
+                    id="register-birthdate"
+                    type="date"
+                    max={new Date().toISOString().split("T")[0]}
+                    value={birthDate}
+                    onChange={(e) => { setBirthDate(e.target.value); if (error) setError(''); }}
+                    className={`w-full pl-10 pr-4 py-3 rounded-2xl border bg-[var(--md-sys-color-surface-container-high)] focus:bg-[var(--md-sys-color-surface-container-highest)] text-[var(--md-sys-color-on-surface)] text-sm focus:outline-none transition-all ${
+                      ageInfo?.isUnder15
+                        ? 'border-amber-400'
+                        : ageInfo?.isMinor
+                        ? 'border-[var(--md-sys-color-primary)]'
+                        : 'border-transparent focus:border-[var(--md-sys-color-primary)]'
+                    }`}
+                  />
+                </div>
+
+                {ageInfo?.isUnder15 && (
+                  <div className="mt-2 p-3 rounded-2xl bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-800/50 flex items-start gap-2.5 text-xs text-amber-800 dark:text-amber-300">
+                    <Shield className="w-4 h-4 shrink-0 mt-0.5 text-amber-600" />
+                    <div>
+                      <span className="font-bold">Korumalı Genç Modu:</span> Hesabınız gizlilik korumaları, mesaj güvenliği ve içerik kalkanı devrede olarak güvenle açılacaktır.
+                    </div>
+                  </div>
+                )}
+
+                {ageInfo?.isMinor && (
+                  <div className="mt-2 p-3 rounded-2xl bg-[var(--md-sys-color-primary-container)]/50 border border-[var(--md-sys-color-outline-variant)] flex items-start gap-2 text-xs text-[var(--md-sys-color-on-surface)]">
+                    <Shield className="w-4 h-4 shrink-0 mt-0.5 text-[var(--md-sys-color-primary)]" />
+                    <div>
+                      <span className="font-bold">Ayrıştırılmış Hizmet Koruması:</span> Hesabınız yönetmelik gereği varsayılan olarak gizli profil, yabancılardan doğrudan mesaj kısıtlaması ve içerik korumasıyla oluşturulacaktır.
+                    </div>
+                  </div>
+                )}
+              </div>
+
+              {/* Şifre */}
+              <div>
+                <div className="flex items-center justify-between mb-1.5">
+                  <label 
+                    htmlFor="register-password" 
+                    className="block text-xs font-bold text-[var(--md-sys-color-on-surface-variant)] uppercase tracking-wider"
+                  >
+                    Şifre
+                  </label>
+                  {password && (
+                    <span className={`text-[11px] font-bold px-2 py-0.5 rounded-full bg-transparent ${strength.color}`}>
+                      {strength.text}
+                    </span>
+                  )}
+                </div>
+                <div className="relative">
+                  <div className="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-[var(--md-sys-color-on-surface-variant)]">
+                    <Lock className="w-4 h-4" />
+                  </div>
+                  <input
+                    id="register-password"
+                    type={showPassword ? "text" : "password"}
+                    autoComplete="new-password"
+                    value={password}
+                    onChange={(e) => { setPassword(e.target.value); if (error) setError(''); }}
+                    placeholder="En az 8 karakter"
+                    className="w-full pl-10 pr-11 py-3 rounded-2xl border border-transparent focus:border-[var(--md-sys-color-primary)] bg-[var(--md-sys-color-surface-container-high)] focus:bg-[var(--md-sys-color-surface-container-highest)] text-[var(--md-sys-color-on-surface)] placeholder:text-[var(--md-sys-color-on-surface-variant)] text-sm focus:outline-none transition-all"
+                    required
+                  />
+                  <button
+                    type="button"
+                    onClick={() => setShowPassword(!showPassword)}
+                    aria-label={showPassword ? "Şifreyi gizle" : "Şifreyi göster"}
+                    className="absolute inset-y-0 right-0 pr-3.5 flex items-center text-[var(--md-sys-color-on-surface-variant)] hover:text-[var(--md-sys-color-on-surface)] cursor-pointer focus-visible:outline-none"
+                  >
+                    {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+                  </button>
+                </div>
+              </div>
+
+              {/* Şifre Tekrar */}
+              <div>
+                <label 
+                  htmlFor="register-password-confirm" 
+                  className="block text-xs font-bold text-[var(--md-sys-color-on-surface-variant)] uppercase tracking-wider mb-1.5"
+                >
+                  Şifre Tekrar
+                </label>
+                <div className="relative">
+                  <div className="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-[var(--md-sys-color-on-surface-variant)]">
+                    <Lock className="w-4 h-4" />
+                  </div>
+                  <input
+                    id="register-password-confirm"
+                    type={showPassword ? "text" : "password"}
+                    autoComplete="new-password"
+                    value={passwordConfirm}
+                    onChange={(e) => { setPasswordConfirm(e.target.value); if (error) setError(''); }}
+                    placeholder="Şifrenizi tekrar yazın"
+                    className={`w-full pl-10 pr-4 py-3 rounded-2xl border bg-[var(--md-sys-color-surface-container-high)] focus:bg-[var(--md-sys-color-surface-container-highest)] text-[var(--md-sys-color-on-surface)] placeholder:text-[var(--md-sys-color-on-surface-variant)] text-sm focus:outline-none transition-all ${
+                      passwordConfirm && password === passwordConfirm
+                        ? 'border-emerald-500/70'
+                        : passwordConfirm && password !== passwordConfirm
+                        ? 'border-rose-500/70'
+                        : 'border-transparent focus:border-[var(--md-sys-color-primary)]'
+                    }`}
+                    required
+                  />
+                </div>
+              </div>
+
+              {/* Kullanım Şartları ve KVKK Onayı */}
+              <div className="pt-1">
+                <label className="flex items-start gap-3 cursor-pointer select-none">
+                  <input
+                    type="checkbox"
+                    checked={termsAccepted}
+                    onChange={(e) => { setTermsAccepted(e.target.checked); if (error) setError(''); }}
+                    className="mt-1 w-4 h-4 rounded text-[var(--md-sys-color-primary)] border-[var(--md-sys-color-outline)] focus:ring-[var(--md-sys-color-primary)] focus:ring-offset-0 cursor-pointer"
+                  />
+                  <span className="text-xs text-[var(--md-sys-color-on-surface-variant)] leading-relaxed">
+                    <Link to="/terms" target="_blank" className="text-[var(--md-sys-color-primary)] font-semibold hover:underline">
+                      Kullanım Şartları
+                    </Link>
+                    &apos;nı,{' '}
+                    <Link to="/privacy" target="_blank" className="text-[var(--md-sys-color-primary)] font-semibold hover:underline">
+                      Gizlilik Politikası
+                    </Link>
+                    &apos;nı ve{' '}
+                    <Link to="/kvkk" target="_blank" className="text-[var(--md-sys-color-primary)] font-semibold hover:underline">
+                      KVKK Aydınlatma Metni
+                    </Link>
+                    &apos;ni okudum, kabul ediyorum.
+                  </span>
+                </label>
+              </div>
+
+              {/* Submit Button */}
+              <div className="pt-2">
                 <button
-                  type="button"
-                  onClick={() => setShowPassword(!showPassword)}
-                  aria-label={showPassword ? "Şifreyi gizle" : "Şifreyi göster"}
-                  className="absolute inset-y-0 right-0 pr-3.5 flex items-center text-slate-400 hover:text-slate-600 dark:hover:text-slate-300 cursor-pointer focus-visible:outline-none"
+                  type="submit"
+                  disabled={loading || !termsAccepted || usernameStatus === "taken" || usernameStatus === "invalid"}
+                  className="w-full py-3.5 px-6 rounded-full bg-[var(--md-sys-color-primary)] hover:opacity-95 disabled:opacity-50 text-[var(--md-sys-color-on-primary)] font-bold text-sm transition-all flex items-center justify-center gap-2 cursor-pointer active:scale-[0.98]"
                 >
-                  {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+                  {loading ? (
+                    <>
+                      <Loader2 className="w-4 h-4 animate-spin" />
+                      <span>Kod Gönderiliyor...</span>
+                    </>
+                  ) : (
+                    <>
+                      <span>Devam Et</span>
+                      <ArrowRight className="w-4 h-4" />
+                    </>
+                  )}
                 </button>
               </div>
-            </div>
-
-            {/* Şifre Tekrar */}
-            <div>
-              <label 
-                htmlFor="register-password-confirm" 
-                className="block text-xs font-bold text-slate-700 dark:text-slate-300 uppercase tracking-wider mb-1.5"
-              >
-                Şifre Tekrar
-              </label>
-              <div className="relative">
-                <div className="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-slate-400">
-                  <Lock className="w-4 h-4" />
-                </div>
-                <input
-                  id="register-password-confirm"
-                  type={showPassword ? "text" : "password"}
-                  autoComplete="new-password"
-                  value={passwordConfirm}
-                  onChange={(e) => { setPasswordConfirm(e.target.value); if (error) setError(''); }}
-                  placeholder="Şifrenizi tekrar yazın"
-                  className={`w-full pl-10 pr-4 py-2.5 rounded-xl border bg-white dark:bg-[#0D121D] text-slate-900 dark:text-white placeholder:text-slate-400 text-sm focus:outline-none focus:ring-2 transition-all ${
-                    passwordConfirm && password === passwordConfirm
-                      ? 'border-emerald-400/80 focus:ring-emerald-500'
-                      : passwordConfirm && password !== passwordConfirm
-                      ? 'border-rose-400/80 focus:ring-rose-500'
-                      : 'border-slate-200 dark:border-white/[0.12] focus:ring-blue-600'
-                  }`}
-                  required
-                />
-              </div>
-            </div>
-
-            {/* Kullanım Şartları ve KVKK Onayı */}
-            <div className="pt-1">
-              <label className="flex items-start gap-3 cursor-pointer select-none">
-                <input
-                  type="checkbox"
-                  checked={termsAccepted}
-                  onChange={(e) => { setTermsAccepted(e.target.checked); if (error) setError(''); }}
-                  className="mt-1 w-4 h-4 rounded text-blue-600 border-slate-300 dark:border-white/[0.2] focus:ring-blue-500 focus:ring-offset-0 cursor-pointer"
-                />
-                <span className="text-xs text-slate-600 dark:text-slate-400 leading-relaxed">
-                  <Link to="/terms" target="_blank" className="text-blue-600 dark:text-blue-400 font-semibold hover:underline">
-                    Kullanım Şartları
-                  </Link>
-                  &apos;nı,{' '}
-                  <Link to="/privacy" target="_blank" className="text-blue-600 dark:text-blue-400 font-semibold hover:underline">
-                    Gizlilik Politikası
-                  </Link>
-                  &apos;nı ve{' '}
-                  <Link to="/kvkk" target="_blank" className="text-blue-600 dark:text-blue-400 font-semibold hover:underline">
-                    KVKK Aydınlatma Metni
-                  </Link>
-                  &apos;ni okudum, kabul ediyorum.
-                </span>
-              </label>
-            </div>
-
-            {/* Submit Button */}
-            <div className="pt-2">
-              <button
-                type="submit"
-                disabled={loading || !termsAccepted || usernameStatus === "taken" || usernameStatus === "invalid"}
-                className="w-full py-3 px-6 rounded-xl bg-blue-600 hover:bg-blue-700 disabled:opacity-50 text-white font-semibold text-sm shadow-xs transition-all flex items-center justify-center gap-2 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600 active:scale-[0.98]"
-              >
-                {loading ? (
-                  <>
-                    <Loader2 className="w-4 h-4 animate-spin" />
-                    <span>Kod Gönderiliyor...</span>
-                  </>
-                ) : (
-                  <>
-                    <span>Devam Et</span>
-                    <ArrowRight className="w-4 h-4" />
-                  </>
-                )}
-              </button>
-            </div>
-          </form>
+            </form>
+          </div>
 
           {/* Switch to Login */}
-          <div className="pt-4 border-t border-slate-100 dark:border-white/[0.08] text-center">
-            <p className="text-sm text-slate-600 dark:text-slate-400">
+          <div className="pt-2 text-center">
+            <p className="text-sm text-[var(--md-sys-color-on-surface-variant)]">
               Zaten bir hesabın var mı?{' '}
               <Link 
                 to="/login" 
-                className="font-bold text-blue-600 dark:text-blue-400 hover:underline inline-flex items-center gap-1"
+                className="font-bold text-[var(--md-sys-color-primary)] hover:underline inline-flex items-center gap-1"
               >
                 Giriş Yap
               </Link>

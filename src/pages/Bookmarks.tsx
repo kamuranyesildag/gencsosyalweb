@@ -19,14 +19,19 @@ export function Bookmarks() {
 
   return (
     <div className="flex flex-col h-full w-full max-w-2xl mx-auto min-h-screen bg-transparent">
-      {/* Sticky Header */}
-      <header className="sticky top-0 md:top-[60px] z-20 glass-nav bg-white/85 dark:bg-[#080E1A]/85 backdrop-blur-xl border-b border-slate-200/70 dark:border-white/[0.08] px-4 sm:px-6 py-3.5 flex items-center gap-2.5 transition-colors shadow-xs">
-        <div className="w-8 h-8 rounded-xl bg-blue-50 dark:bg-blue-500/10 text-blue-600 dark:text-blue-400 border border-blue-500/20 flex items-center justify-center">
-          <Bookmark className="w-4 h-4" />
+      {/* Sticky M3 Header */}
+      <header className="sticky top-0 md:top-[64px] z-20 bg-[var(--md-sys-color-surface)]/92 backdrop-blur-xl border-b border-[var(--md-sys-color-outline-variant)]/50 px-4 sm:px-6 py-3.5 flex items-center gap-3 transition-colors">
+        <div className="w-10 h-10 rounded-2xl bg-[var(--md-sys-color-primary-container)] text-[var(--md-sys-color-on-primary-container)] flex items-center justify-center shrink-0">
+          <Bookmark className="w-4.5 h-4.5" />
         </div>
-        <h1 className="text-lg sm:text-xl font-bold text-slate-900 dark:text-slate-100 tracking-tight">
-          Kaydedilenler
-        </h1>
+        <div>
+          <h1 className="text-lg sm:text-xl font-bold text-[var(--md-sys-color-on-surface)] tracking-tight leading-tight">
+            Kaydedilenler
+          </h1>
+          <p className="text-xs font-medium text-[var(--md-sys-color-on-surface-variant)]">
+            Daha sonra incelemek için sakladığın gönderiler
+          </p>
+        </div>
       </header>
 
       {/* Content */}
@@ -34,7 +39,7 @@ export function Bookmarks() {
         {loading ? (
           <SkeletonList count={3} className="p-4 sm:p-6" />
         ) : posts.length > 0 ? (
-          <div className="p-2 sm:p-4 flex flex-col gap-3">
+          <div className="p-3 sm:p-4 flex flex-col gap-3.5">
             <InfiniteScroll items={posts} hasMore={hasMore} isLoading={loadingMore} onLoadMore={loadMore} renderItem={(post) => (<PostCard key={post.id} post={{ ...post, isSaved: true }} onPostDeleted={(id) => setPosts(prev => prev.filter((p: any) => p.id !== id))} onBookmarkToggled={(id, isSaved) => { if (!isSaved) setPosts(prev => prev.filter((p: any) => p.id !== id)); }} />)} />
           </div>
         ) : (

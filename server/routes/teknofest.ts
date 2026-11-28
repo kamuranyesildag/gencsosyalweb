@@ -817,10 +817,10 @@ teknofestRouter.post("/admin/submissions/:id/review", requireAuth, requireAdmin,
     if (action === "APPROVE" && targetUserId) {
       try {
         await db.insert(notifications).values({
-          userId: targetUserId,
+          recipientId: targetUserId,
           actorId: reviewerId || targetUserId,
           type: "SYSTEM",
-          content: `🎉 Tebrikler! "${itemTitle}" başlıklı içeriğin incelendi ve TEKNOFEST Köşesi'nde yayınlandı.`
+          content: `"${itemTitle}" başlıklı içeriğin incelendi ve TEKNOFEST Köşesi'nde yayınlandı.`,
         });
       } catch (nErr) {
         console.warn("Notification insert note:", nErr);

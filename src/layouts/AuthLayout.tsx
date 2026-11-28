@@ -13,6 +13,7 @@ import {
 } from "lucide-react";
 import { useThemeStore } from "../context/useTheme";
 import { PageTransition } from "../components/ui/PageTransition";
+import { BilhostSponsor } from "../components/BilhostSponsor";
 
 export function AuthLayout() {
   const { actualTheme, toggleTheme } = useThemeStore();
@@ -127,8 +128,12 @@ export function AuthLayout() {
         </div>
 
         {/* Left Bottom Footer */}
-        <div className="relative z-10 pt-4 border-t border-white/[0.08] flex items-center justify-between text-xs text-slate-500">
-          <span>© 2026 Genç Sosyal</span>
+        <div className="relative z-10 pt-4 border-t border-white/[0.08] flex flex-wrap items-center justify-between gap-3 text-xs text-slate-500">
+          <div className="flex items-center gap-3">
+            <span>© {new Date().getFullYear()} Genç Sosyal</span>
+            <span aria-hidden="true">·</span>
+            <BilhostSponsor variant="dark-inline" />
+          </div>
           <div className="flex items-center gap-4">
             <Link to="/privacy" className="hover:text-slate-300 transition-colors">Gizlilik</Link>
             <Link to="/terms" className="hover:text-slate-300 transition-colors">Kullanım Şartları</Link>
@@ -178,7 +183,7 @@ export function AuthLayout() {
         </div>
 
         {/* Bottom Helper Links */}
-        <footer className="w-full max-w-md mx-auto pt-6 text-center text-xs text-slate-400 dark:text-slate-500">
+        <footer className="w-full max-w-md mx-auto pt-6 text-center text-xs text-slate-400 dark:text-slate-500 space-y-2.5">
           <div className="flex flex-wrap items-center justify-center gap-3">
             <Link to="/privacy" className="hover:text-slate-600 dark:hover:text-slate-300 transition-colors">
               Gizlilik Politikası
@@ -195,6 +200,9 @@ export function AuthLayout() {
             <Link to="/sitemap" className="hover:text-slate-600 dark:hover:text-slate-300 transition-colors">
               Site Haritası
             </Link>
+          </div>
+          <div>
+            <BilhostSponsor variant="inline" />
           </div>
         </footer>
       </main>

@@ -49,48 +49,48 @@ export function DailyQuestCard() {
   return (
     <section
       aria-label="Günün Görevi"
-      className="bg-white dark:bg-[#0D121D] rounded-2xl p-4 border border-slate-200/80 dark:border-white/[0.08] shadow-2xs relative overflow-hidden"
+      className="m3-card p-4 relative overflow-hidden"
     >
-      <div className="flex items-center gap-2.5 mb-2.5">
-        <div className="w-8 h-8 rounded-xl bg-blue-50 dark:bg-blue-950/50 text-blue-600 dark:text-blue-400 flex items-center justify-center shrink-0">
+      <div className="flex items-center gap-3 mb-2.5">
+        <div className="w-9 h-9 rounded-2xl bg-[var(--md-sys-color-primary-container)] text-[var(--md-sys-color-on-primary-container)] flex items-center justify-center shrink-0">
           <Target className="w-4 h-4 stroke-[2]" />
         </div>
         <div>
-          <h3 className="text-sm font-semibold text-slate-900 dark:text-slate-100 tracking-tight">
+          <h3 className="text-sm font-bold text-[var(--md-sys-color-on-surface)] tracking-tight">
             {quest.title}
           </h3>
-          <p className="text-[11px] font-medium text-slate-400 dark:text-slate-500">
+          <p className="text-[11px] font-semibold text-[var(--md-sys-color-primary)]">
             +{quest.rewardXP} XP
           </p>
         </div>
       </div>
 
-      <p className="text-xs text-slate-600 dark:text-slate-400 mb-3 leading-relaxed">
+      <p className="text-xs text-[var(--md-sys-color-on-surface-variant)] mb-3.5 leading-relaxed">
         {quest.description}
       </p>
 
       {/* Progress Bar */}
-      <div className="mb-3">
-        <div className="flex justify-between text-[11px] font-medium text-slate-500 dark:text-slate-400 mb-1">
+      <div className="mb-3.5">
+        <div className="flex justify-between text-[11px] font-medium text-[var(--md-sys-color-on-surface-variant)] mb-1.5">
           <span>İlerleme</span>
           <span
             className={cn(
               isComplete
                 ? "text-emerald-600 dark:text-emerald-400 font-semibold"
-                : "text-blue-600 dark:text-blue-400"
+                : "text-[var(--md-sys-color-primary)] font-semibold"
             )}
           >
             {progress} / {total}
           </span>
         </div>
-        <div className="h-1.5 w-full bg-slate-100 dark:bg-white/[0.06] rounded-full overflow-hidden">
+        <div className="h-2 w-full bg-[var(--md-sys-color-surface-container-highest)] rounded-full overflow-hidden">
           <motion.div
             initial={{ width: 0 }}
             animate={{ width: `${(Math.min(progress, total) / total) * 100}%` }}
             transition={{ duration: 0.6, ease: "easeOut" }}
             className={cn(
               "h-full rounded-full transition-colors",
-              isComplete ? "bg-emerald-500" : "bg-blue-600"
+              isComplete ? "bg-emerald-500" : "bg-[var(--md-sys-color-primary)]"
             )}
           />
         </div>
@@ -102,12 +102,12 @@ export function DailyQuestCard() {
         disabled={!isComplete || claimed || claiming}
         onClick={handleClaim}
         className={cn(
-          "w-full py-2 rounded-xl font-semibold text-xs transition-all flex items-center justify-center gap-1.5 cursor-pointer",
+          "w-full py-2.5 rounded-full font-semibold text-xs transition-all flex items-center justify-center gap-1.5 cursor-pointer",
           !isComplete
-            ? "bg-slate-100 dark:bg-white/[0.04] text-slate-400 dark:text-slate-500 cursor-not-allowed"
+            ? "bg-[var(--md-sys-color-surface-container-high)] text-[var(--md-sys-color-on-surface-variant)] opacity-70 cursor-not-allowed"
             : claimed
-            ? "bg-emerald-50 dark:bg-emerald-950/20 text-emerald-600 dark:text-emerald-400 border border-emerald-200 dark:border-emerald-800/40 cursor-default"
-            : "bg-blue-600 hover:bg-blue-700 text-white shadow-xs active:scale-[0.98]"
+            ? "bg-emerald-50 dark:bg-emerald-950/30 text-emerald-700 dark:text-emerald-300 cursor-default"
+            : "bg-[var(--md-sys-color-primary)] text-[var(--md-sys-color-on-primary)] hover:opacity-95 shadow-xs active:scale-[0.98]"
         )}
       >
         {claiming ? (

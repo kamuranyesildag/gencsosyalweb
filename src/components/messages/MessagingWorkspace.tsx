@@ -390,28 +390,28 @@ export function MessagingWorkspace({ activeConversationId }: MessagingWorkspaceP
   return (
     <div
       className={cn(
-        "flex w-full bg-white dark:bg-[#080E1A] transition-colors",
+        "flex w-full bg-[var(--md-sys-color-surface)] transition-colors",
         activeConversationId
-          ? "h-[calc(100dvh-60px)] md:h-[calc(100vh-60px)]"
-          : "min-h-[calc(100vh-60px)] md:h-[calc(100vh-60px)]"
+          ? "h-[calc(100dvh-64px)] md:h-[calc(100vh-64px)]"
+          : "min-h-[calc(100vh-64px)] md:h-[calc(100vh-64px)]"
       )}
     >
       {/* LEFT INBOX RAIL — Always visible on desktop, hidden on mobile when inside an active thread */}
       <section
         aria-label="Sohbet Listesi"
         className={cn(
-          "flex flex-col w-full md:w-[340px] lg:w-[380px] md:shrink-0 md:border-r border-slate-200/80 dark:border-white/[0.08] bg-white dark:bg-[#0B1120] md:h-full",
+          "flex flex-col w-full md:w-[348px] lg:w-[388px] md:shrink-0 md:border-r border-[var(--md-sys-color-outline-variant)] bg-[var(--md-sys-color-surface-container-low)] md:h-full",
           activeConversationId ? "hidden md:flex" : "flex"
         )}
       >
         {/* Inbox Header */}
-        <div className="px-4 pt-4 pb-3 border-b border-slate-200/80 dark:border-white/[0.08] space-y-3 shrink-0 bg-white/95 dark:bg-[#0B1120]/95 sticky top-[60px] md:static z-10">
+        <div className="px-4 pt-4 pb-3 border-b border-[var(--md-sys-color-outline-variant)] space-y-3 shrink-0 bg-[var(--md-sys-color-surface-container-low)]/95 backdrop-blur-xl sticky top-[64px] md:static z-10">
           <div className="flex items-center justify-between gap-2">
             <div>
-              <h1 className="text-xl font-black text-slate-900 dark:text-white tracking-tight">
+              <h1 className="text-xl font-extrabold text-[var(--md-sys-color-on-surface)] tracking-tight">
                 Mesajlar
               </h1>
-              <p className="text-xs text-slate-500 dark:text-slate-400 tabular-nums">
+              <p className="text-xs text-[var(--md-sys-color-on-surface-variant)] tabular-nums">
                 {conversations.length > 0
                   ? `${conversations.length} sohbet`
                   : "Doğrudan ve grup sohbetleri"}
@@ -424,7 +424,7 @@ export function MessagingWorkspace({ activeConversationId }: MessagingWorkspaceP
                 onClick={() => setShowCreateGroup(true)}
                 aria-label="Yeni Grup Oluştur"
                 title="Yeni Grup Oluştur"
-                className="inline-flex items-center gap-1.5 min-h-[42px] px-3 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold shadow-xs shadow-blue-600/20 active:scale-95 transition-all cursor-pointer"
+                className="inline-flex items-center gap-1.5 min-h-[40px] px-4 rounded-full bg-[var(--md-sys-color-primary)] hover:brightness-110 text-[var(--md-sys-color-on-primary)] text-xs font-semibold active:scale-95 transition-all cursor-pointer"
               >
                 <Users className="w-4 h-4" />
                 <span>Grup</span>
@@ -434,38 +434,38 @@ export function MessagingWorkspace({ activeConversationId }: MessagingWorkspaceP
                 onClick={() => setShowNewMsg(true)}
                 aria-label="Yeni Sohbet Başlat"
                 title="Yeni Sohbet Başlat"
-                className="w-[42px] h-[42px] rounded-xl bg-slate-100 hover:bg-slate-200/80 dark:bg-white/[0.06] dark:hover:bg-white/[0.1] text-slate-700 dark:text-slate-200 flex items-center justify-center active:scale-95 transition-all cursor-pointer"
+                className="w-[40px] h-[40px] rounded-full bg-[var(--md-sys-color-primary-container)] text-[var(--md-sys-color-on-primary-container)] hover:brightness-95 dark:hover:brightness-110 flex items-center justify-center active:scale-95 transition-all cursor-pointer"
               >
                 <SquarePen className="w-4.5 h-4.5" />
               </button>
             </div>
           </div>
 
-          {/* Search Input */}
+          {/* M3 Full-Pill Search Bar */}
           <div className="relative group">
-            <Search className="w-4 h-4 absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400 group-focus-within:text-blue-600 dark:group-focus-within:text-blue-400 transition-colors pointer-events-none" />
+            <Search className="w-4 h-4 absolute left-4 top-1/2 -translate-y-1/2 text-[var(--md-sys-color-on-surface-variant)] group-focus-within:text-[var(--md-sys-color-primary)] transition-colors pointer-events-none" />
             <input
               type="text"
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
               placeholder="Sohbet veya grup ara..."
               aria-label="Sohbet veya grup ara"
-              className="w-full bg-slate-100/80 dark:bg-white/[0.04] focus:bg-white dark:focus:bg-[#080E1A] rounded-xl pl-10 pr-9 py-2.5 text-sm font-medium text-slate-900 dark:text-white placeholder:text-slate-400 border border-transparent focus:border-blue-500/60 focus:ring-2 focus:ring-blue-500/15 outline-none transition-all"
+              className="w-full bg-[var(--md-sys-color-surface-container-high)] focus:bg-[var(--md-sys-color-surface-container-highest)] rounded-full pl-10 pr-9 py-2.5 text-sm font-medium text-[var(--md-sys-color-on-surface)] placeholder:text-[var(--md-sys-color-on-surface-variant)] border border-transparent focus:border-[var(--md-sys-color-primary)] outline-none transition-all"
             />
             {searchQuery && (
               <button
                 type="button"
                 onClick={() => setSearchQuery("")}
                 aria-label="Aramayı temizle"
-                className="absolute right-2.5 top-1/2 -translate-y-1/2 w-6 h-6 rounded-full flex items-center justify-center text-slate-400 hover:text-slate-700 dark:hover:text-white cursor-pointer"
+                className="absolute right-2.5 top-1/2 -translate-y-1/2 w-7 h-7 rounded-full flex items-center justify-center text-[var(--md-sys-color-on-surface-variant)] hover:bg-[var(--md-sys-color-surface-container-highest)] hover:text-[var(--md-sys-color-on-surface)] cursor-pointer"
               >
                 <X className="w-3.5 h-3.5" />
               </button>
             )}
           </div>
 
-          {/* Filter Tabs: Tümü | Gruplar | Kişiler */}
-          <div className="grid grid-cols-3 p-1 bg-slate-100/90 dark:bg-white/[0.04] rounded-xl">
+          {/* M3 Segmented Pill Filter: Tümü | Gruplar | Kişiler */}
+          <div className="grid grid-cols-3 p-1 bg-[var(--md-sys-color-surface-container-high)] rounded-full">
             {(
               [
                 { id: "all", label: "Tümü", badge: unreadTotals.all },
@@ -480,15 +480,15 @@ export function MessagingWorkspace({ activeConversationId }: MessagingWorkspaceP
                   type="button"
                   onClick={() => setFilter(tab.id)}
                   className={cn(
-                    "min-h-[36px] px-2 rounded-lg text-xs font-bold transition-all flex items-center justify-center gap-1.5 cursor-pointer",
+                    "min-h-[36px] px-2 rounded-full text-xs font-semibold transition-all flex items-center justify-center gap-1.5 cursor-pointer",
                     active
-                      ? "bg-white dark:bg-[#141F36] text-blue-600 dark:text-blue-400 shadow-2xs"
-                      : "text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white"
+                      ? "bg-[var(--md-sys-color-secondary-container)] text-[var(--md-sys-color-on-secondary-container)]"
+                      : "text-[var(--md-sys-color-on-surface-variant)] hover:text-[var(--md-sys-color-on-surface)]"
                   )}
                 >
                   <span>{tab.label}</span>
                   {tab.badge > 0 && (
-                    <span className="px-1.5 py-0.5 rounded-md bg-blue-600 text-white text-[10px] font-extrabold leading-none tabular-nums">
+                    <span className="px-1.5 py-0.5 rounded-full bg-[var(--md-sys-color-primary)] text-[var(--md-sys-color-on-primary)] text-[10px] font-extrabold leading-none tabular-nums">
                       {tab.badge}
                     </span>
                   )}
@@ -500,11 +500,11 @@ export function MessagingWorkspace({ activeConversationId }: MessagingWorkspaceP
 
         {/* Scrollable Inbox Body */}
         <div className="flex-1 overflow-y-auto">
-          {/* Quick Start Contacts Strip (shown when not searching and in all/direct tabs) */}
+          {/* Quick Start Contacts Strip */}
           {!searchQuery && filter !== "groups" && quickContacts.length > 0 && (
-            <div className="px-4 pt-3.5 pb-3 border-b border-slate-100 dark:border-white/[0.05]">
+            <div className="px-4 pt-3.5 pb-3 border-b border-[var(--md-sys-color-outline-variant)]">
               <div className="flex items-center justify-between mb-2">
-                <span className="text-[11px] font-bold uppercase tracking-wider text-slate-400 dark:text-slate-500">
+                <span className="text-[11px] font-bold uppercase tracking-wider text-[var(--md-sys-color-on-surface-variant)]">
                   Hızlı Başlat
                 </span>
               </div>
@@ -514,10 +514,10 @@ export function MessagingWorkspace({ activeConversationId }: MessagingWorkspaceP
                   onClick={() => setShowCreateGroup(true)}
                   className="flex flex-col items-center gap-1.5 shrink-0 group cursor-pointer"
                 >
-                  <div className="w-12 h-12 rounded-2xl bg-blue-50 dark:bg-blue-950/50 border border-dashed border-blue-400/70 dark:border-blue-500/50 text-blue-600 dark:text-blue-400 flex items-center justify-center group-hover:bg-blue-600 group-hover:text-white group-hover:border-solid transition-all">
+                  <div className="w-12 h-12 rounded-2xl bg-[var(--md-sys-color-primary-container)] text-[var(--md-sys-color-on-primary-container)] flex items-center justify-center group-hover:bg-[var(--md-sys-color-primary)] group-hover:text-[var(--md-sys-color-on-primary)] transition-all">
                     <Users className="w-5 h-5" />
                   </div>
-                  <span className="text-[11px] font-bold text-blue-600 dark:text-blue-400 max-w-[60px] truncate">
+                  <span className="text-[11px] font-semibold text-[var(--md-sys-color-primary)] max-w-[60px] truncate">
                     Yeni Grup
                   </span>
                 </button>
@@ -536,16 +536,16 @@ export function MessagingWorkspace({ activeConversationId }: MessagingWorkspaceP
                           url={contact.avatarUrl}
                           name={contact.displayName || contact.username}
                           size="md"
-                          className="w-12 h-12 ring-1 ring-slate-200 dark:ring-white/10 group-hover:ring-blue-500 transition-all"
+                          className="w-12 h-12 ring-1 ring-[var(--md-sys-color-outline-variant)] group-hover:ring-[var(--md-sys-color-primary)] transition-all"
                         />
                         {isOnline && (
                           <span
                             title="Çevrimiçi"
-                            className="absolute bottom-0 right-0 w-3 h-3 rounded-full bg-emerald-500 ring-2 ring-white dark:ring-[#0B1120]"
+                            className="absolute bottom-0 right-0 w-3 h-3 rounded-full bg-emerald-500 ring-2 ring-[var(--md-sys-color-surface-container-low)]"
                           />
                         )}
                       </div>
-                      <span className="text-[11px] font-semibold text-slate-700 dark:text-slate-300 max-w-[60px] truncate">
+                      <span className="text-[11px] font-medium text-[var(--md-sys-color-on-surface)] max-w-[60px] truncate">
                         {(contact.displayName || contact.username).split(" ")[0]}
                       </span>
                     </button>
@@ -557,22 +557,22 @@ export function MessagingWorkspace({ activeConversationId }: MessagingWorkspaceP
 
           {/* Conversations List */}
           {loading ? (
-            <div className="divide-y divide-slate-100 dark:divide-white/[0.05]">
+            <div className="p-2 space-y-1">
               {[1, 2, 3, 4, 5].map((i) => (
-                <div key={i} className="flex items-center gap-3.5 p-4">
+                <div key={i} className="flex items-center gap-3.5 p-3">
                   <SkeletonCircle size="lg" />
                   <div className="flex-1 space-y-2">
                     <div className="flex justify-between">
-                      <Skeleton className="h-4 w-28 rounded-md" />
-                      <Skeleton className="h-3 w-10 rounded-md" />
+                      <Skeleton className="h-4 w-28 rounded-full" />
+                      <Skeleton className="h-3 w-10 rounded-full" />
                     </div>
-                    <Skeleton className="h-3.5 w-44 rounded-md" />
+                    <Skeleton className="h-3.5 w-44 rounded-full" />
                   </div>
                 </div>
               ))}
             </div>
           ) : filteredConversations.length > 0 ? (
-            <div className="divide-y divide-slate-100/90 dark:divide-white/[0.05]">
+            <div className="p-2 space-y-1">
               {filteredConversations.map((conv) => {
                 const isSelected = activeConversationId === conv.id;
                 const hasUnread = conv.unreadCount > 0 && !isSelected;
@@ -589,12 +589,12 @@ export function MessagingWorkspace({ activeConversationId }: MessagingWorkspaceP
                     type="button"
                     onClick={() => openConversation(conv.id)}
                     className={cn(
-                      "w-full flex items-center gap-3.5 px-4 py-3.5 min-h-[72px] text-left transition-colors cursor-pointer relative",
+                      "w-full flex items-center gap-3.5 px-3 py-3 min-h-[72px] rounded-2xl text-left transition-all cursor-pointer relative",
                       isSelected
-                        ? "bg-blue-50/90 dark:bg-blue-950/40"
+                        ? "bg-[var(--md-sys-color-secondary-container)] text-[var(--md-sys-color-on-secondary-container)]"
                         : hasUnread
-                        ? "bg-blue-50/30 dark:bg-blue-950/15 hover:bg-slate-50 dark:hover:bg-white/[0.03]"
-                        : "hover:bg-slate-50 dark:hover:bg-white/[0.03]"
+                        ? "bg-[var(--md-sys-color-primary-container)]/30 hover:bg-[var(--md-sys-color-surface-container-high)]"
+                        : "hover:bg-[var(--md-sys-color-surface-container-high)]"
                     )}
                   >
                     {/* Avatar */}
@@ -611,12 +611,12 @@ export function MessagingWorkspace({ activeConversationId }: MessagingWorkspaceP
                           url={otherUser?.avatarUrl}
                           name={otherUser?.displayName || otherUser?.username}
                           size="lg"
-                          className="w-12 h-12 ring-1 ring-slate-200 dark:ring-white/10"
+                          className="w-12 h-12 ring-1 ring-[var(--md-sys-color-outline-variant)]"
                         />
                         {isOtherOnline && (
                           <span
                             title="Çevrimiçi"
-                            className="absolute bottom-0 right-0 w-3 h-3 rounded-full bg-emerald-500 ring-2 ring-white dark:ring-[#0B1120]"
+                            className="absolute bottom-0 right-0 w-3 h-3 rounded-full bg-emerald-500 ring-2 ring-[var(--md-sys-color-surface-container-low)]"
                           />
                         )}
                       </div>
@@ -629,9 +629,11 @@ export function MessagingWorkspace({ activeConversationId }: MessagingWorkspaceP
                           <span
                             className={cn(
                               "truncate text-sm sm:text-[15px] tracking-tight",
-                              hasUnread || isSelected
-                                ? "font-extrabold text-slate-900 dark:text-white"
-                                : "font-bold text-slate-900 dark:text-slate-100"
+                              isSelected
+                                ? "font-extrabold text-[var(--md-sys-color-on-secondary-container)]"
+                                : hasUnread
+                                ? "font-extrabold text-[var(--md-sys-color-on-surface)]"
+                                : "font-bold text-[var(--md-sys-color-on-surface)]"
                             )}
                           >
                             {conv.isGroup
@@ -644,7 +646,7 @@ export function MessagingWorkspace({ activeConversationId }: MessagingWorkspaceP
                           )}
 
                           {conv.isGroup && (
-                            <span className="text-[11px] font-medium text-slate-400 dark:text-slate-500 shrink-0 tabular-nums">
+                            <span className="text-[11px] font-medium text-[var(--md-sys-color-on-surface-variant)] shrink-0 tabular-nums">
                               · {conv.memberCount} üye
                             </span>
                           )}
@@ -654,8 +656,8 @@ export function MessagingWorkspace({ activeConversationId }: MessagingWorkspaceP
                           className={cn(
                             "text-[11px] shrink-0 tabular-nums",
                             hasUnread
-                              ? "text-blue-600 dark:text-blue-400 font-bold"
-                              : "text-slate-400 dark:text-slate-500 font-medium"
+                              ? "text-[var(--md-sys-color-primary)] font-bold"
+                              : "text-[var(--md-sys-color-on-surface-variant)] font-medium"
                           )}
                         >
                           {formatTimeAgo(conv.updatedAt)}
@@ -667,15 +669,15 @@ export function MessagingWorkspace({ activeConversationId }: MessagingWorkspaceP
                           className={cn(
                             "text-xs sm:text-[13px] truncate flex-1",
                             hasUnread
-                              ? "font-semibold text-slate-900 dark:text-slate-100"
-                              : "text-slate-500 dark:text-slate-400"
+                              ? "font-semibold text-[var(--md-sys-color-on-surface)]"
+                              : "text-[var(--md-sys-color-on-surface-variant)]"
                           )}
                         >
                           {renderLastMessagePreview(conv)}
                         </p>
 
                         {hasUnread && (
-                          <span className="min-w-[20px] h-5 px-1.5 rounded-md bg-blue-600 text-white text-[11px] font-extrabold flex items-center justify-center shrink-0 tabular-nums">
+                          <span className="min-w-[20px] h-5 px-1.5 rounded-full bg-[var(--md-sys-color-primary)] text-[var(--md-sys-color-on-primary)] text-[11px] font-bold flex items-center justify-center shrink-0 tabular-nums">
                             {conv.unreadCount}
                           </span>
                         )}
@@ -687,21 +689,21 @@ export function MessagingWorkspace({ activeConversationId }: MessagingWorkspaceP
             </div>
           ) : (
             <div className="px-6 py-14 text-center flex flex-col items-center">
-              <div className="w-14 h-14 rounded-2xl bg-slate-100 dark:bg-white/[0.05] text-slate-400 flex items-center justify-center mb-3.5">
+              <div className="w-14 h-14 rounded-3xl bg-[var(--md-sys-color-secondary-container)] text-[var(--md-sys-color-on-secondary-container)] flex items-center justify-center mb-3.5">
                 {filter === "groups" ? (
                   <Users className="w-6 h-6" />
                 ) : (
                   <MessageSquare className="w-6 h-6" />
                 )}
               </div>
-              <h3 className="text-sm font-extrabold text-slate-900 dark:text-white">
+              <h3 className="text-sm font-bold text-[var(--md-sys-color-on-surface)]">
                 {searchQuery.trim()
                   ? "Sonuç Bulunamadı"
                   : filter === "groups"
                   ? "Henüz Grup Sohbetiniz Yok"
                   : "Mesaj Kutunuz Boş"}
               </h3>
-              <p className="text-xs text-slate-500 dark:text-slate-400 mt-1 max-w-[240px] leading-relaxed">
+              <p className="text-xs text-[var(--md-sys-color-on-surface-variant)] mt-1 max-w-[240px] leading-relaxed">
                 {searchQuery.trim()
                   ? `"${searchQuery}" ile eşleşen sohbet bulunamadı.`
                   : filter === "groups"
@@ -714,7 +716,7 @@ export function MessagingWorkspace({ activeConversationId }: MessagingWorkspaceP
                   onClick={() =>
                     filter === "groups" ? setShowCreateGroup(true) : setShowNewMsg(true)
                   }
-                  className="mt-4 inline-flex items-center gap-2 min-h-[42px] px-4 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold shadow-xs transition-colors cursor-pointer"
+                  className="mt-4 inline-flex items-center gap-2 min-h-[42px] px-5 rounded-full bg-[var(--md-sys-color-primary)] hover:brightness-110 text-[var(--md-sys-color-on-primary)] text-xs font-semibold transition-all cursor-pointer"
                 >
                   {filter === "groups" ? (
                     <>
@@ -759,21 +761,21 @@ export function MessagingWorkspace({ activeConversationId }: MessagingWorkspaceP
             onLeftGroup={handleLeftGroup}
           />
         ) : (
-          <div className="flex-1 flex flex-col items-center justify-center p-8 text-center bg-[#F8FAFC] dark:bg-[#080E1A]">
-            <div className="w-16 h-16 rounded-3xl bg-blue-600/10 dark:bg-blue-500/15 text-blue-600 dark:text-blue-400 flex items-center justify-center mb-4">
+          <div className="flex-1 flex flex-col items-center justify-center p-8 text-center bg-[var(--md-sys-color-surface)]">
+            <div className="w-16 h-16 rounded-[24px] bg-[var(--md-sys-color-primary-container)] text-[var(--md-sys-color-on-primary-container)] flex items-center justify-center mb-4">
               <MessageSquare className="w-8 h-8" />
             </div>
-            <h2 className="text-xl font-black text-slate-900 dark:text-white tracking-tight">
+            <h2 className="text-xl font-extrabold text-[var(--md-sys-color-on-surface)] tracking-tight">
               Mesajlarınız Burada
             </h2>
-            <p className="text-sm text-slate-500 dark:text-slate-400 mt-1.5 max-w-sm leading-relaxed">
+            <p className="text-sm text-[var(--md-sys-color-on-surface-variant)] mt-1.5 max-w-sm leading-relaxed">
               Soldaki listeden bir sohbet seçin, birebir mesaj başlatın veya ekibiniz için yeni bir grup sohbeti oluşturun.
             </p>
             <div className="flex items-center justify-center gap-3 mt-6">
               <button
                 type="button"
                 onClick={() => setShowCreateGroup(true)}
-                className="inline-flex items-center gap-2 min-h-[44px] px-5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-sm font-bold shadow-sm shadow-blue-600/20 active:scale-[0.98] transition-all cursor-pointer"
+                className="inline-flex items-center gap-2 min-h-[44px] px-6 rounded-full bg-[var(--md-sys-color-primary)] hover:brightness-110 text-[var(--md-sys-color-on-primary)] text-sm font-semibold active:scale-[0.98] transition-all cursor-pointer"
               >
                 <Users className="w-4.5 h-4.5" />
                 <span>Yeni Grup Oluştur</span>
@@ -781,7 +783,7 @@ export function MessagingWorkspace({ activeConversationId }: MessagingWorkspaceP
               <button
                 type="button"
                 onClick={() => setShowNewMsg(true)}
-                className="inline-flex items-center gap-2 min-h-[44px] px-5 rounded-xl bg-white dark:bg-[#0D1424] hover:bg-slate-50 dark:hover:bg-white/[0.06] text-slate-800 dark:text-slate-100 border border-slate-200 dark:border-white/[0.1] text-sm font-bold active:scale-[0.98] transition-all cursor-pointer"
+                className="inline-flex items-center gap-2 min-h-[44px] px-6 rounded-full bg-[var(--md-sys-color-secondary-container)] hover:brightness-95 dark:hover:brightness-110 text-[var(--md-sys-color-on-secondary-container)] text-sm font-semibold active:scale-[0.98] transition-all cursor-pointer"
               >
                 <SquarePen className="w-4.5 h-4.5" />
                 <span>Yeni Sohbet</span>

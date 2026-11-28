@@ -230,7 +230,7 @@ export default function YouthLeague() {
     return (
       <div className="flex flex-col items-center justify-center min-h-[50vh] p-8 space-y-4">
         <RefreshCw className="w-8 h-8 text-red-600 animate-spin" />
-        <p className="text-sm font-medium text-slate-500">19 Mayıs Gençlik Ligi yükleniyor...</p>
+        <p className="text-sm font-medium text-[var(--md-sys-color-on-surface-variant)]">19 Mayıs Gençlik Ligi yükleniyor...</p>
       </div>
     );
   }
@@ -242,7 +242,7 @@ export default function YouthLeague() {
   return (
     <div className="w-full max-w-5xl mx-auto px-3 sm:px-6 py-6 space-y-6 sm:space-y-8 overflow-x-hidden">
       {/* 1. HERO BANNER: 19 Mayıs Milli Mücadele Ruhu */}
-      <div className="relative overflow-hidden rounded-3xl bg-gradient-to-br from-red-600 via-rose-700 to-slate-900 text-white p-5 sm:p-10 shadow-xl border border-red-500/30">
+      <div className="relative overflow-hidden rounded-[28px] bg-gradient-to-br from-red-600 via-rose-700 to-slate-900 text-white p-5 sm:p-10 shadow-sm border border-red-500/30">
         {/* Decorative background badges */}
         <div className="absolute -top-12 -right-12 w-64 h-64 bg-white/10 rounded-full blur-2xl pointer-events-none" />
         <div className="absolute bottom-0 right-4 sm:right-10 opacity-10 pointer-events-none select-none text-7xl sm:text-9xl font-black">
@@ -251,7 +251,7 @@ export default function YouthLeague() {
 
         <div className="relative z-10 flex flex-col md:flex-row md:items-center justify-between gap-6 sm:gap-8">
           <div className="space-y-3 sm:space-y-4 max-w-xl">
-            <div className="inline-flex items-center gap-2 px-3 py-1.5 rounded-full bg-white/20 backdrop-blur-md text-[11px] sm:text-xs font-bold uppercase tracking-wider text-red-100 max-w-full truncate">
+            <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-white/20 backdrop-blur-md text-[11px] sm:text-xs font-bold uppercase tracking-wider text-red-100 max-w-full truncate">
               <Flame className="w-3.5 h-3.5 text-amber-300 animate-pulse shrink-0" />
               <span className="truncate">19 Mayıs Gençlik ve Spor Bayramı</span>
             </div>
@@ -271,12 +271,12 @@ export default function YouthLeague() {
                   <Button
                     onClick={handleStartMatch}
                     isLoading={startingMatch}
-                    className="w-full sm:w-auto bg-amber-400 hover:bg-amber-300 text-slate-950 font-black shadow-lg hover:shadow-amber-500/25 px-5 sm:px-6 py-3 rounded-2xl flex items-center justify-center gap-2 transition-all transform hover:-translate-y-0.5 text-sm"
+                    className="w-full sm:w-auto bg-amber-400 hover:bg-amber-300 text-slate-950 font-black shadow-sm px-5 sm:px-6 py-3 rounded-full flex items-center justify-center gap-2 transition-all text-sm"
                   >
                     <Swords className="w-4 h-4 sm:w-5 sm:h-5 text-slate-950 shrink-0" />
                     <span>Hemen Maça Başla (1v1)</span>
                   </Button>
-                  <div className="w-full sm:w-auto flex items-center justify-center gap-1.5 bg-white/15 backdrop-blur-md px-3.5 py-2.5 rounded-2xl text-[11px] sm:text-xs font-semibold text-white text-center">
+                  <div className="w-full sm:w-auto flex items-center justify-center gap-1.5 bg-white/15 backdrop-blur-md px-4 py-2.5 rounded-full text-[11px] sm:text-xs font-semibold text-white text-center">
                     <CheckCircle2 className="w-4 h-4 text-emerald-300 shrink-0" />
                     <span>Kayıtlı ({userParticipation?.ageGroup})</span>
                   </div>
@@ -287,7 +287,7 @@ export default function YouthLeague() {
                     if (!isAuthenticated) openModal();
                     else setShowRegisterModal(true);
                   }}
-                  className="w-full sm:w-auto bg-white hover:bg-slate-100 text-red-700 font-extrabold shadow-lg px-6 sm:px-8 py-3.5 rounded-2xl flex items-center justify-center gap-2 transition-all transform hover:-translate-y-0.5 text-sm"
+                  className="w-full sm:w-auto bg-white hover:bg-slate-100 text-red-700 font-extrabold shadow-sm px-6 sm:px-8 py-3.5 rounded-full flex items-center justify-center gap-2 transition-all text-sm"
                 >
                   <Trophy className="w-4 h-4 sm:w-5 sm:h-5 text-amber-500 shrink-0" />
                   <span>Gençlik Ligi'ne Katıl</span>
@@ -297,7 +297,7 @@ export default function YouthLeague() {
               <Link to="/youth-league/archive" className="w-full sm:w-auto">
                 <Button
                   variant="outline"
-                  className="w-full sm:w-auto border-white/30 text-white hover:bg-white/10 rounded-2xl flex items-center justify-center gap-1.5 text-xs font-semibold py-2.5"
+                  className="w-full sm:w-auto border-white/30 text-white hover:bg-white/10 rounded-full flex items-center justify-center gap-1.5 text-xs font-semibold py-2.5 px-4"
                 >
                   <Archive className="w-4 h-4 shrink-0" />
                   <span>Geçmiş Sezonlar</span>
@@ -307,7 +307,7 @@ export default function YouthLeague() {
           </div>
 
           {/* Countdown & Status Block */}
-          <div className="bg-black/30 backdrop-blur-md p-4 sm:p-5 rounded-3xl border border-white/15 space-y-3 sm:space-y-4 w-full md:w-auto shrink-0 md:min-w-[260px]">
+          <div className="bg-black/30 backdrop-blur-md p-4 sm:p-5 rounded-[24px] border border-white/15 space-y-3 sm:space-y-4 w-full md:w-auto shrink-0 md:min-w-[260px]">
             <div className="flex items-center justify-between text-xs text-red-200">
               <span className="flex items-center gap-1.5 font-bold uppercase tracking-wider text-[11px] sm:text-xs">
                 <Clock className="w-3.5 h-3.5 text-amber-300 shrink-0" />
@@ -317,7 +317,7 @@ export default function YouthLeague() {
                   ? "Lig Başlangıcına Kalan"
                   : "Geri Sayım"}
               </span>
-              <span className="text-[10px] sm:text-[11px] px-2 py-0.5 rounded-full bg-white/20 font-mono font-bold text-white">
+              <span className="text-[10px] sm:text-[11px] px-2.5 py-0.5 rounded-full bg-white/20 font-mono font-bold text-white">
                 {season?.status === "IN_PROGRESS"
                   ? "CANLI LİG"
                   : season?.status === "REGISTRATION_OPEN"
@@ -360,40 +360,40 @@ export default function YouthLeague() {
 
       {/* 2. USER STATS CARD (If Registered) */}
       {isRegistered && userParticipation && (
-        <Card className="p-4 sm:p-6 bg-gradient-to-r from-blue-50/70 to-indigo-50/70 dark:from-blue-950/20 dark:to-indigo-950/20 border-blue-200/80 dark:border-blue-800/40 rounded-3xl overflow-hidden">
+        <Card className="m3-card p-5 sm:p-6 bg-[var(--md-sys-color-secondary-container)]/35 rounded-[28px] overflow-hidden">
           <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 sm:gap-6">
             <div className="flex items-center gap-3 sm:gap-4">
-              <div className="w-12 h-12 sm:w-14 sm:h-14 rounded-2xl bg-blue-600 text-white flex items-center justify-center font-black text-lg sm:text-xl shadow-md shrink-0">
+              <div className="w-12 h-12 sm:w-14 sm:h-14 rounded-2xl bg-[var(--md-sys-color-primary)] text-[var(--md-sys-color-on-primary)] flex items-center justify-center font-black text-lg sm:text-xl shrink-0">
                 #{userParticipation.rank}
               </div>
               <div>
                 <div className="flex flex-wrap items-center gap-1.5 sm:gap-2">
-                  <h3 className="font-bold text-sm sm:text-base text-slate-900 dark:text-white">Lig Performansın</h3>
+                  <h3 className="font-bold text-sm sm:text-base text-[var(--md-sys-color-on-surface)]">Lig Performansın</h3>
                   <Badge variant="primary" className="text-[10px] sm:text-xs">
                     {userParticipation.ageGroup} Yaş Kategorisi
                   </Badge>
                 </div>
-                <p className="text-[11px] sm:text-xs text-slate-500 dark:text-slate-400 mt-0.5">
+                <p className="text-[11px] sm:text-xs text-[var(--md-sys-color-on-surface-variant)] mt-0.5">
                   Her kazandığın maç ve hızlı cevap seni zirveye taşır!
                 </p>
               </div>
             </div>
 
             <div className="grid grid-cols-3 gap-2 sm:gap-3 text-center w-full sm:w-auto">
-              <div className="bg-white/80 dark:bg-slate-900/60 p-2.5 sm:p-3 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-sm">
-                <div className="text-[10px] sm:text-xs text-slate-500 font-medium">Toplam Puan</div>
-                <div className="text-base sm:text-lg font-black text-blue-600 dark:text-blue-400">
+              <div className="bg-[var(--md-sys-color-surface)] p-2.5 sm:p-3 rounded-[20px] border border-[var(--md-sys-color-outline-variant)]">
+                <div className="text-[10px] sm:text-xs text-[var(--md-sys-color-on-surface-variant)] font-medium">Toplam Puan</div>
+                <div className="text-base sm:text-lg font-black text-[var(--md-sys-color-primary)]">
                   {userParticipation.totalPoints}
                 </div>
               </div>
-              <div className="bg-white/80 dark:bg-slate-900/60 p-2.5 sm:p-3 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-sm">
-                <div className="text-[10px] sm:text-xs text-slate-500 font-medium">Galibiyet</div>
+              <div className="bg-[var(--md-sys-color-surface)] p-2.5 sm:p-3 rounded-[20px] border border-[var(--md-sys-color-outline-variant)]">
+                <div className="text-[10px] sm:text-xs text-[var(--md-sys-color-on-surface-variant)] font-medium">Galibiyet</div>
                 <div className="text-base sm:text-lg font-black text-emerald-600 dark:text-emerald-400">
                   {userParticipation.matchesWon}/{userParticipation.matchesPlayed}
                 </div>
               </div>
-              <div className="bg-white/80 dark:bg-slate-900/60 p-2.5 sm:p-3 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-sm">
-                <div className="text-[10px] sm:text-xs text-slate-500 font-medium">Doğru Cevap</div>
+              <div className="bg-[var(--md-sys-color-surface)] p-2.5 sm:p-3 rounded-[20px] border border-[var(--md-sys-color-outline-variant)]">
+                <div className="text-[10px] sm:text-xs text-[var(--md-sys-color-on-surface-variant)] font-medium">Doğru Cevap</div>
                 <div className="text-base sm:text-lg font-black text-amber-600 dark:text-amber-400">
                   {userParticipation.correctAnswersCount}
                 </div>
@@ -404,13 +404,13 @@ export default function YouthLeague() {
       )}
 
       {/* 3. NAVIGATION TABS */}
-      <div className="flex items-center gap-2 border-b border-slate-200 dark:border-slate-800 pb-2 overflow-x-auto no-scrollbar">
+      <div className="m3-card rounded-full p-1.5 flex items-center gap-1 overflow-x-auto no-scrollbar">
         <button
           onClick={() => setActiveTab("overview")}
-          className={`flex items-center gap-2 px-4 py-2.5 rounded-xl font-bold text-sm transition-all whitespace-nowrap ${
+          className={`flex items-center gap-2 px-4 py-2.5 rounded-full font-bold text-sm transition-all whitespace-nowrap cursor-pointer ${
             activeTab === "overview"
-              ? "bg-slate-900 text-white dark:bg-white dark:text-slate-900 shadow-sm"
-              : "text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800"
+              ? "bg-[var(--md-sys-color-primary)] text-[var(--md-sys-color-on-primary)]"
+              : "text-[var(--md-sys-color-on-surface-variant)] hover:bg-[var(--md-sys-color-surface-container-high)]"
           }`}
         >
           <Sparkles className="w-4 h-4" />
@@ -419,10 +419,10 @@ export default function YouthLeague() {
 
         <button
           onClick={() => setActiveTab("leaderboard")}
-          className={`flex items-center gap-2 px-4 py-2.5 rounded-xl font-bold text-sm transition-all whitespace-nowrap ${
+          className={`flex items-center gap-2 px-4 py-2.5 rounded-full font-bold text-sm transition-all whitespace-nowrap cursor-pointer ${
             activeTab === "leaderboard"
-              ? "bg-slate-900 text-white dark:bg-white dark:text-slate-900 shadow-sm"
-              : "text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800"
+              ? "bg-[var(--md-sys-color-primary)] text-[var(--md-sys-color-on-primary)]"
+              : "text-[var(--md-sys-color-on-surface-variant)] hover:bg-[var(--md-sys-color-surface-container-high)]"
           }`}
         >
           <Trophy className="w-4 h-4 text-amber-500" />
@@ -431,10 +431,10 @@ export default function YouthLeague() {
 
         <button
           onClick={() => setActiveTab("rules")}
-          className={`flex items-center gap-2 px-4 py-2.5 rounded-xl font-bold text-sm transition-all whitespace-nowrap ${
+          className={`flex items-center gap-2 px-4 py-2.5 rounded-full font-bold text-sm transition-all whitespace-nowrap cursor-pointer ${
             activeTab === "rules"
-              ? "bg-slate-900 text-white dark:bg-white dark:text-slate-900 shadow-sm"
-              : "text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800"
+              ? "bg-[var(--md-sys-color-primary)] text-[var(--md-sys-color-on-primary)]"
+              : "text-[var(--md-sys-color-on-surface-variant)] hover:bg-[var(--md-sys-color-surface-container-high)]"
           }`}
         >
           <BookOpen className="w-4 h-4" />
@@ -443,10 +443,10 @@ export default function YouthLeague() {
 
         <button
           onClick={() => setActiveTab("badges")}
-          className={`flex items-center gap-2 px-4 py-2.5 rounded-xl font-bold text-sm transition-all whitespace-nowrap ${
+          className={`flex items-center gap-2 px-4 py-2.5 rounded-full font-bold text-sm transition-all whitespace-nowrap cursor-pointer ${
             activeTab === "badges"
-              ? "bg-slate-900 text-white dark:bg-white dark:text-slate-900 shadow-sm"
-              : "text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800"
+              ? "bg-[var(--md-sys-color-primary)] text-[var(--md-sys-color-on-primary)]"
+              : "text-[var(--md-sys-color-on-surface-variant)] hover:bg-[var(--md-sys-color-surface-container-high)]"
           }`}
         >
           <Award className="w-4 h-4 text-rose-500" />
@@ -463,8 +463,8 @@ export default function YouthLeague() {
           <div className="space-y-4">
             <div className="flex items-center justify-between">
               <div>
-                <h2 className="text-lg font-black text-slate-900 dark:text-white">Yarışma Soru Kategorileri</h2>
-                <p className="text-xs text-slate-500 dark:text-slate-400">
+                <h2 className="text-lg font-black text-[var(--md-sys-color-on-surface)]">Yarışma Soru Kategorileri</h2>
+                <p className="text-xs text-[var(--md-sys-color-on-surface-variant)]">
                   Her maçta bu 6 temel milli ve evrensel bilgi dalından dengeli sorular yöneltilir.
                 </p>
               </div>
@@ -475,17 +475,17 @@ export default function YouthLeague() {
 
             <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3">
               {[
-                { name: "Tarih ve Kültür", icon: "🇹🇷", desc: "Milli mücadele, cumhuriyet ve sanat", color: "border-red-200 dark:border-red-900/50 bg-red-50/50 dark:bg-red-950/10" },
-                { name: "Bilim", icon: "🔬", desc: "Fizik, kimya, biyoloji ve astronomi", color: "border-cyan-200 dark:border-cyan-900/50 bg-cyan-50/50 dark:bg-cyan-950/10" },
-                { name: "Teknoloji", icon: "💻", desc: "Yazılım, yapay zeka, milli uydu", color: "border-blue-200 dark:border-blue-900/50 bg-blue-50/50 dark:bg-blue-950/10" },
-                { name: "Genel Kültür", icon: "🌍", desc: "Dünya mirası, coğrafya ve keşif", color: "border-amber-200 dark:border-amber-900/50 bg-amber-50/50 dark:bg-amber-950/10" },
-                { name: "Mantık", icon: "🧠", desc: "Problem çözme ve örüntüler", color: "border-purple-200 dark:border-purple-900/50 bg-purple-50/50 dark:bg-purple-950/10" },
-                { name: "Spor", icon: "🏆", desc: "Olimpiyatlar, milli sporcular", color: "border-emerald-200 dark:border-emerald-900/50 bg-emerald-50/50 dark:bg-emerald-950/10" },
+                { name: "Tarih ve Kültür", icon: "🇹🇷", desc: "Milli mücadele, cumhuriyet ve sanat", color: "border-red-500/25 bg-red-500/5" },
+                { name: "Bilim", icon: "🔬", desc: "Fizik, kimya, biyoloji ve astronomi", color: "border-cyan-500/25 bg-cyan-500/5" },
+                { name: "Teknoloji", icon: "💻", desc: "Yazılım, yapay zeka, milli uydu", color: "border-blue-500/25 bg-blue-500/5" },
+                { name: "Genel Kültür", icon: "🌍", desc: "Dünya mirası, coğrafya ve keşif", color: "border-amber-500/25 bg-amber-500/5" },
+                { name: "Mantık", icon: "🧠", desc: "Problem çözme ve örüntüler", color: "border-purple-500/25 bg-purple-500/5" },
+                { name: "Spor", icon: "🏆", desc: "Olimpiyatlar, milli sporcular", color: "border-emerald-500/25 bg-emerald-500/5" },
               ].map((c) => (
-                <Card key={c.name} className={`p-4 rounded-2xl border ${c.color} text-center space-y-2`}>
+                <Card key={c.name} className={`m3-card p-4 rounded-[24px] border ${c.color} text-center space-y-2`}>
                   <div className="text-3xl select-none">{c.icon}</div>
-                  <div className="font-bold text-xs text-slate-900 dark:text-slate-100">{c.name}</div>
-                  <div className="text-[10px] text-slate-500 leading-tight">{c.desc}</div>
+                  <div className="font-bold text-xs text-[var(--md-sys-color-on-surface)]">{c.name}</div>
+                  <div className="text-[10px] text-[var(--md-sys-color-on-surface-variant)] leading-tight">{c.desc}</div>
                 </Card>
               ))}
             </div>
@@ -495,14 +495,14 @@ export default function YouthLeague() {
           <div className="space-y-4">
             <div className="flex items-center justify-between">
               <div>
-                <h2 className="text-lg font-black text-slate-900 dark:text-white">Liderlik Kürsüsü</h2>
-                <p className="text-xs text-slate-500 dark:text-slate-400">
+                <h2 className="text-lg font-black text-[var(--md-sys-color-on-surface)]">Liderlik Kürsüsü</h2>
+                <p className="text-xs text-[var(--md-sys-color-on-surface-variant)]">
                   Şu an ligin zirvesinde yer alan genç şampiyon adayları.
                 </p>
               </div>
               <button
                 onClick={() => setActiveTab("leaderboard")}
-                className="text-xs font-bold text-blue-600 dark:text-blue-400 hover:underline flex items-center gap-1"
+                className="text-xs font-bold text-[var(--md-sys-color-primary)] hover:underline flex items-center gap-1 cursor-pointer"
               >
                 Tümünü Gör <ChevronRight className="w-3.5 h-3.5" />
               </button>
@@ -513,12 +513,12 @@ export default function YouthLeague() {
                 data.stats.topLeaders.map((leader, idx) => (
                   <Card
                     key={leader.id}
-                    className={`p-5 rounded-3xl border transition-all text-center relative overflow-hidden ${
+                    className={`m3-card p-5 rounded-[28px] border transition-all text-center relative overflow-hidden ${
                       idx === 0
-                        ? "border-amber-300/80 bg-gradient-to-b from-amber-500/10 to-amber-500/5"
+                        ? "border-amber-400/60 bg-amber-500/8"
                         : idx === 1
-                        ? "border-slate-300/80 bg-gradient-to-b from-slate-400/10 to-slate-400/5"
-                        : "border-amber-700/40 bg-gradient-to-b from-amber-700/10 to-amber-700/5"
+                        ? "border-[var(--md-sys-color-outline)] bg-[var(--md-sys-color-surface-container)]"
+                        : "border-amber-700/40 bg-amber-700/8"
                     }`}
                   >
                     <div className="absolute top-3 right-3 text-lg font-black">
@@ -528,28 +528,28 @@ export default function YouthLeague() {
                       url={leader.avatarUrl || undefined}
                       name={leader.username}
                       size="lg"
-                      className="mx-auto ring-4 ring-white dark:ring-slate-900 shadow-md mb-3"
+                      className="mx-auto ring-4 ring-[var(--md-sys-color-surface)] shadow-sm mb-3"
                     />
-                    <div className="font-extrabold text-sm text-slate-900 dark:text-white truncate">
+                    <div className="font-extrabold text-sm text-[var(--md-sys-color-on-surface)] truncate">
                       @{leader.username}
                     </div>
                     <Badge variant="outline" className="text-[11px] mt-1">
                       {leader.ageGroup} Yaş
                     </Badge>
-                    <div className="mt-3 pt-3 border-t border-slate-200 dark:border-slate-800 flex justify-around text-xs">
+                    <div className="mt-3 pt-3 border-t border-[var(--md-sys-color-outline-variant)] flex justify-around text-xs">
                       <div>
-                        <div className="text-slate-400 text-[10px]">Puan</div>
-                        <div className="font-black text-blue-600 dark:text-blue-400">{leader.totalPoints}</div>
+                        <div className="text-[var(--md-sys-color-on-surface-variant)] text-[10px]">Puan</div>
+                        <div className="font-black text-[var(--md-sys-color-primary)]">{leader.totalPoints}</div>
                       </div>
                       <div>
-                        <div className="text-slate-400 text-[10px]">Galibiyet</div>
-                        <div className="font-bold text-slate-700 dark:text-slate-300">{leader.matchesWon}</div>
+                        <div className="text-[var(--md-sys-color-on-surface-variant)] text-[10px]">Galibiyet</div>
+                        <div className="font-bold text-[var(--md-sys-color-on-surface)]">{leader.matchesWon}</div>
                       </div>
                     </div>
                   </Card>
                 ))
               ) : (
-                <div className="col-span-3 p-8 text-center text-slate-500 bg-slate-50 dark:bg-slate-900/50 rounded-2xl">
+                <div className="col-span-3 m3-card p-8 text-center text-[var(--md-sys-color-on-surface-variant)] rounded-[24px]">
                   Henüz maç tamamlanmadı. İlk maçı kazanarak zirveye adını yazdır!
                 </div>
               )}
@@ -563,55 +563,55 @@ export default function YouthLeague() {
         <div className="space-y-4">
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
             <div>
-              <h2 className="text-lg font-black text-slate-900 dark:text-white">Gençlik Ligi Sıralaması</h2>
-              <p className="text-xs text-slate-500 dark:text-slate-400">
+              <h2 className="text-lg font-black text-[var(--md-sys-color-on-surface)]">Gençlik Ligi Sıralaması</h2>
+              <p className="text-xs text-[var(--md-sys-color-on-surface-variant)]">
                 Gizlilik politikamız gereği sadece platform içi kullanıcı adı ve puan bilgileri listelenir.
               </p>
             </div>
             <Link to="/youth-league/leaderboard">
-              <Button size="sm" variant="outline" className="rounded-xl flex items-center gap-1.5 text-xs">
+              <Button size="sm" variant="outline" className="rounded-full flex items-center gap-1.5 text-xs">
                 <BarChart3 className="w-3.5 h-3.5" />
                 Detaylı Tabloyu Aç
               </Button>
             </Link>
           </div>
 
-          <div className="bg-white dark:bg-slate-900 rounded-3xl border border-slate-200 dark:border-slate-800 overflow-hidden shadow-sm">
-            <div className="divide-y divide-slate-100 dark:divide-slate-800">
+          <div className="m3-card rounded-[28px] overflow-hidden">
+            <div className="divide-y divide-[var(--md-sys-color-outline-variant)]">
               {data?.stats?.topLeaders && data.stats.topLeaders.length > 0 ? (
                 data.stats.topLeaders.map((p, idx) => (
                   <div
                     key={p.id}
-                    className={`flex items-center justify-between p-4 px-6 hover:bg-slate-50 dark:hover:bg-slate-800/50 transition-colors ${
-                      user?.username === p.username ? "bg-blue-50/50 dark:bg-blue-950/20" : ""
+                    className={`flex items-center justify-between p-4 px-6 hover:bg-[var(--md-sys-color-surface-container-high)]/60 transition-colors ${
+                      user?.username === p.username ? "bg-[var(--md-sys-color-secondary-container)]/50" : ""
                     }`}
                   >
                     <div className="flex items-center gap-4">
-                      <span className="font-mono font-black text-base w-6 text-center text-slate-500">
+                      <span className="font-mono font-black text-base w-6 text-center text-[var(--md-sys-color-on-surface-variant)]">
                         {idx === 0 ? "🥇" : idx === 1 ? "🥈" : idx === 2 ? "🥉" : `#${idx + 1}`}
                       </span>
                       <Avatar url={p.avatarUrl || undefined} name={p.username} size="sm" />
                       <div>
-                        <div className="font-bold text-sm text-slate-900 dark:text-white flex items-center gap-2">
+                        <div className="font-bold text-sm text-[var(--md-sys-color-on-surface)] flex items-center gap-2">
                           @{p.username}
                           {user?.username === p.username && (
                             <Badge variant="primary" className="text-[10px]">Sen</Badge>
                           )}
                         </div>
-                        <div className="text-xs text-slate-400">{p.ageGroup} Kategorisi</div>
+                        <div className="text-xs text-[var(--md-sys-color-on-surface-variant)]">{p.ageGroup} Kategorisi</div>
                       </div>
                     </div>
 
                     <div className="flex items-center gap-6 text-right">
                       <div className="hidden sm:block">
-                        <div className="text-[10px] text-slate-400">Galibiyet</div>
-                        <div className="text-xs font-bold text-slate-700 dark:text-slate-300">
+                        <div className="text-[10px] text-[var(--md-sys-color-on-surface-variant)]">Galibiyet</div>
+                        <div className="text-xs font-bold text-[var(--md-sys-color-on-surface)]">
                           {p.matchesWon} / {p.matchesPlayed}
                         </div>
                       </div>
                       <div>
-                        <div className="text-[10px] text-slate-400">Puan</div>
-                        <div className="text-base font-black text-blue-600 dark:text-blue-400">
+                        <div className="text-[10px] text-[var(--md-sys-color-on-surface-variant)]">Puan</div>
+                        <div className="text-base font-black text-[var(--md-sys-color-primary)]">
                           {p.totalPoints}
                         </div>
                       </div>
@@ -619,7 +619,7 @@ export default function YouthLeague() {
                   </div>
                 ))
               ) : (
-                <div className="p-8 text-center text-sm text-slate-500">
+                <div className="p-8 text-center text-sm text-[var(--md-sys-color-on-surface-variant)]">
                   Liderlik tablosunda henüz yarışmacı bulunmuyor.
                 </div>
               )}
@@ -631,26 +631,26 @@ export default function YouthLeague() {
       {/* TAB 3: RULES & FORMAT */}
       {activeTab === "rules" && (
         <div className="space-y-6">
-          <Card className="p-6 rounded-3xl space-y-4">
-            <h3 className="font-black text-base text-slate-900 dark:text-white flex items-center gap-2">
+          <Card className="m3-card p-6 rounded-[28px] space-y-4">
+            <h3 className="font-black text-base text-[var(--md-sys-color-on-surface)] flex items-center gap-2">
               <ShieldCheck className="w-5 h-5 text-emerald-500" />
               19 Mayıs Gençlik Ligi Formatı ve Eşleşme İlkeleri
             </h3>
-            <div className="space-y-3 text-sm text-slate-600 dark:text-slate-300 leading-relaxed">
+            <div className="space-y-3 text-sm text-[var(--md-sys-color-on-surface-variant)] leading-relaxed">
               <p>
-                <strong>1. Otomatik Sezon:</strong> Her yıl 1 Mayıs'ta kayıtlar otomatik olarak açılır, 19 Mayıs'ta lig heyecanı başlar ve gün sonunda şampiyonlar belirlenir.
+                <strong className="text-[var(--md-sys-color-on-surface)]">1. Otomatik Sezon:</strong> Her yıl 1 Mayıs'ta kayıtlar otomatik olarak açılır, 19 Mayıs'ta lig heyecanı başlar ve gün sonunda şampiyonlar belirlenir.
               </p>
               <p>
-                <strong>2. Yaş Grupları:</strong> Kullanıcıların profilindeki doğum yılına göre sistem otomatik olarak <em>13–15</em>, <em>16–17</em> ve <em>18+</em> kategorilerine yerleştirir.
+                <strong className="text-[var(--md-sys-color-on-surface)]">2. Yaş Grupları:</strong> Kullanıcıların profilindeki doğum yılına göre sistem otomatik olarak <em>13–15</em>, <em>16–17</em> ve <em>18+</em> kategorilerine yerleştirir.
               </p>
               <p>
-                <strong>3. 1v1 Maç Sistemi:</strong> Her maçta 8 soru yöneltilir. Sorular için katılımcılara 20 saniye süre verilir.
+                <strong className="text-[var(--md-sys-color-on-surface)]">3. 1v1 Maç Sistemi:</strong> Her maçta 8 soru yöneltilir. Sorular için katılımcılara 20 saniye süre verilir.
               </p>
               <p>
-                <strong>4. Puanlama & Hız Bonusu:</strong> Her doğru cevap +100 puan kazandırır. Zor sorular ek +50 bonus getirir. Soruyu 10 saniyenin altında doğru cevaplayanlar +25'e kadar hız bonusu kazanır.
+                <strong className="text-[var(--md-sys-color-on-surface)]">4. Puanlama & Hız Bonusu:</strong> Her doğru cevap +100 puan kazandırır. Zor sorular ek +50 bonus getirir. Soruyu 10 saniyenin altında doğru cevaplayanlar +25'e kadar hız bonusu kazanır.
               </p>
               <p>
-                <strong>5. Adil Yarışma & Anti-Cheat:</strong> Sekme değiştirme (blur), bot hızında tıklama (450ms altı) ve çoklu hesap kullanımı otomatik olarak tespit edilir ve şüpheli hesaplar ligden diskalifiye edilir.
+                <strong className="text-[var(--md-sys-color-on-surface)]">5. Adil Yarışma & Anti-Cheat:</strong> Sekme değiştirme (blur), bot hızında tıklama (450ms altı) ve çoklu hesap kullanımı otomatik olarak tespit edilir ve şüpheli hesaplar ligden diskalifiye edilir.
               </p>
             </div>
           </Card>
@@ -665,35 +665,35 @@ export default function YouthLeague() {
               key: "LEAGUE_CHAMPION",
               name: "🏆 19 Mayıs Gençlik Ligi Şampiyonu",
               desc: "Sezon finalinde en yüksek puanı toplayarak şampiyonluk tacını takan genç deha.",
-              color: "border-amber-400 bg-amber-500/10 text-amber-500",
+              color: "border-amber-400/50 bg-amber-500/10 text-amber-500",
             },
             {
               key: "LEAGUE_FINALIST",
               name: "🥇 Gençlik Ligi Finalisti",
               desc: "19 Mayıs Gençlik Ligi final aşamasına kadar yükselme başarısı gösteren yarışmacı.",
-              color: "border-slate-400 bg-slate-500/10 text-slate-400",
+              color: "border-[var(--md-sys-color-outline)] bg-[var(--md-sys-color-surface-container-high)] text-[var(--md-sys-color-on-surface)]",
             },
             {
               key: "LEAGUE_SPEED_DEMON",
               name: "⚡ Hızlı Cevapçı",
               desc: "Soruları 5 saniyenin altında doğru yanıtlayarak hız bonusunu silip süpüren yarışmacı.",
-              color: "border-blue-400 bg-blue-500/10 text-blue-500",
+              color: "border-blue-400/50 bg-blue-500/10 text-blue-500",
             },
             {
               key: "LEAGUE_KNOWLEDGE_MASTER",
               name: "🧠 Bilgi Ustası",
               desc: "Gençlik Ligi'nde tek bir maçta tüm soruları firesiz doğru yanıtlayan yarışmacı.",
-              color: "border-purple-400 bg-purple-500/10 text-purple-500",
+              color: "border-purple-400/50 bg-purple-500/10 text-purple-500",
             },
           ].map((b) => (
-            <Card key={b.key} className="p-5 rounded-3xl border space-y-3">
+            <Card key={b.key} className="m3-card p-5 rounded-[24px] space-y-3">
               <div className="flex items-center gap-3">
                 <div className={`w-12 h-12 rounded-2xl flex items-center justify-center text-xl font-bold border ${b.color}`}>
                   {b.key === "LEAGUE_CHAMPION" ? "🏆" : b.key === "LEAGUE_SPEED_DEMON" ? "⚡" : b.key === "LEAGUE_KNOWLEDGE_MASTER" ? "🧠" : "🥇"}
                 </div>
                 <div>
-                  <h4 className="font-extrabold text-sm text-slate-900 dark:text-white">{b.name}</h4>
-                  <p className="text-xs text-slate-500 leading-tight mt-0.5">{b.desc}</p>
+                  <h4 className="font-extrabold text-sm text-[var(--md-sys-color-on-surface)]">{b.name}</h4>
+                  <p className="text-xs text-[var(--md-sys-color-on-surface-variant)] leading-tight mt-0.5">{b.desc}</p>
                 </div>
               </div>
             </Card>
@@ -703,21 +703,21 @@ export default function YouthLeague() {
 
       {/* REGISTRATION MODAL */}
       {showRegisterModal && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/70 backdrop-blur-sm animate-in fade-in duration-200">
-          <div className="bg-white dark:bg-slate-900 w-full max-w-md p-6 rounded-3xl shadow-2xl border border-slate-200 dark:border-slate-800 space-y-5">
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/55 backdrop-blur-sm animate-in fade-in duration-200">
+          <div className="bg-[var(--md-sys-color-surface-container-high)] w-full max-w-md p-6 rounded-[28px] shadow-2xl border border-[var(--md-sys-color-outline-variant)] space-y-5">
             <div className="flex items-center justify-between">
-              <div className="flex items-center gap-2">
-                <div className="w-10 h-10 rounded-2xl bg-red-100 dark:bg-red-950/50 text-red-600 flex items-center justify-center font-bold">
+              <div className="flex items-center gap-2.5">
+                <div className="w-10 h-10 rounded-2xl bg-red-500/12 text-red-600 flex items-center justify-center font-bold">
                   🇹🇷
                 </div>
                 <div>
-                  <h3 className="text-lg font-black text-slate-900 dark:text-white">Gençlik Ligi'ne Katıl</h3>
-                  <p className="text-xs text-slate-500">19 Mayıs Sezonu Kayıt Formu</p>
+                  <h3 className="text-lg font-black text-[var(--md-sys-color-on-surface)]">Gençlik Ligi'ne Katıl</h3>
+                  <p className="text-xs text-[var(--md-sys-color-on-surface-variant)]">19 Mayıs Sezonu Kayıt Formu</p>
                 </div>
               </div>
               <button
                 onClick={() => setShowRegisterModal(false)}
-                className="text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 text-lg font-bold"
+                className="w-8 h-8 rounded-full flex items-center justify-center text-[var(--md-sys-color-on-surface-variant)] hover:bg-[var(--md-sys-color-surface-container-highest)] text-base font-bold cursor-pointer"
               >
                 ✕
               </button>
@@ -725,7 +725,7 @@ export default function YouthLeague() {
 
             <div className="space-y-4 text-sm">
               <div>
-                <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1.5">
+                <label className="block text-xs font-bold text-[var(--md-sys-color-on-surface-variant)] mb-1.5">
                   Yaş Kategorisi
                 </label>
                 <div className="grid grid-cols-3 gap-2">
@@ -734,23 +734,23 @@ export default function YouthLeague() {
                       key={grp}
                       type="button"
                       onClick={() => setSelectedAgeGroup(grp)}
-                      className={`p-3 rounded-2xl border text-center font-bold text-xs transition-all ${
+                      className={`p-3 rounded-full border text-center font-bold text-xs transition-all cursor-pointer ${
                         selectedAgeGroup === grp
-                          ? "border-red-600 bg-red-50 dark:bg-red-950/30 text-red-600 dark:text-red-400"
-                          : "border-slate-200 dark:border-slate-800 text-slate-600 dark:text-slate-400 hover:bg-slate-50"
+                          ? "border-red-600 bg-red-500/12 text-red-600 dark:text-red-400"
+                          : "border-[var(--md-sys-color-outline-variant)] bg-[var(--md-sys-color-surface-container)] text-[var(--md-sys-color-on-surface-variant)] hover:text-[var(--md-sys-color-on-surface)]"
                       }`}
                     >
                       {grp} Yaş
                     </button>
                   ))}
                 </div>
-                <p className="text-[11px] text-slate-400 mt-1">
+                <p className="text-[11px] text-[var(--md-sys-color-on-surface-variant)] mt-1.5">
                   Doğum yılınıza göre sistem otomatik olarak kategorinizi doğrular.
                 </p>
               </div>
 
-              <div className="p-4 rounded-2xl bg-slate-50 dark:bg-slate-800/40 border border-slate-200 dark:border-slate-700 text-xs text-slate-600 dark:text-slate-300 space-y-2">
-                <div className="font-bold text-slate-900 dark:text-white flex items-center gap-1.5">
+              <div className="p-4 rounded-[20px] bg-[var(--md-sys-color-surface-container)] border border-[var(--md-sys-color-outline-variant)] text-xs text-[var(--md-sys-color-on-surface-variant)] space-y-2">
+                <div className="font-bold text-[var(--md-sys-color-on-surface)] flex items-center gap-1.5">
                   <ShieldCheck className="w-4 h-4 text-emerald-500" />
                   Yarışma Şartları & Gizlilik
                 </div>
@@ -766,9 +766,9 @@ export default function YouthLeague() {
                   type="checkbox"
                   checked={acceptedTerms}
                   onChange={(e) => setAcceptedTerms(e.target.checked)}
-                  className="mt-0.5 w-4 h-4 rounded text-red-600 focus:ring-red-500 border-slate-300"
+                  className="mt-0.5 w-4 h-4 rounded text-red-600 focus:ring-red-500 border-[var(--md-sys-color-outline)]"
                 />
-                <span className="text-xs text-slate-600 dark:text-slate-400 font-medium">
+                <span className="text-xs text-[var(--md-sys-color-on-surface-variant)] font-medium">
                   19 Mayıs Gençlik Ligi katılım ve adil yarışma koşullarını kabul ediyorum.
                 </span>
               </label>
@@ -777,13 +777,13 @@ export default function YouthLeague() {
             <div className="flex items-center gap-3 pt-2">
               <Button
                 variant="outline"
-                className="w-1/2 rounded-2xl"
+                className="w-1/2 rounded-full"
                 onClick={() => setShowRegisterModal(false)}
               >
                 Vazgeç
               </Button>
               <Button
-                className="w-1/2 bg-red-600 hover:bg-red-700 text-white font-bold rounded-2xl"
+                className="w-1/2 bg-red-600 hover:bg-red-700 text-white font-bold rounded-full"
                 isLoading={isRegistering}
                 onClick={handleRegister}
               >

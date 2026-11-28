@@ -1,7 +1,6 @@
 import React, { createContext, useContext, useState } from 'react';
 import { motion } from 'motion/react';
 import { cn } from '../../lib/utils';
-import { tokens } from '../../lib/design-tokens';
 
 interface TabsContextType {
   activeTab: string;
@@ -70,8 +69,10 @@ export function TabList({ children, className, fullWidth = false }: TabListProps
       role="tablist"
       className={cn(
         'flex items-center gap-1 overflow-x-auto no-scrollbar',
-        variant === 'pills' && 'bg-slate-100/80 dark:bg-[#161E2E] p-1 rounded-xl border border-slate-200/60 dark:border-white/[0.06]',
-        variant === 'underline' && 'border-b border-slate-200/80 dark:border-white/[0.08] gap-4',
+        variant === 'pills' &&
+          'bg-[var(--md-sys-color-surface-container)] p-1 rounded-full',
+        variant === 'underline' &&
+          'border-b border-[var(--md-sys-color-outline-variant)]/50 gap-2',
         fullWidth && 'w-full',
         className
       )}
@@ -109,19 +110,19 @@ export function TabTrigger({
       disabled={disabled}
       onClick={() => setActiveTab(value)}
       className={cn(
-        'relative flex items-center justify-center gap-2 font-medium text-sm transition-colors duration-150 select-none whitespace-nowrap min-h-[40px] px-3.5 py-1.5 cursor-pointer',
-        'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600 dark:focus-visible:ring-blue-500 focus-visible:ring-offset-1 focus-visible:ring-offset-white dark:focus-visible:ring-offset-[#0D121D]',
+        'relative flex items-center justify-center gap-2 font-medium text-sm transition-colors duration-150 select-none whitespace-nowrap min-h-[42px] px-4 py-1.5 cursor-pointer',
+        'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--md-sys-color-primary)]',
         variant === 'pills' && [
-          'rounded-lg z-10 flex-1',
+          'rounded-full z-10 flex-1',
           isActive
-            ? 'text-slate-900 dark:text-slate-100 font-semibold'
-            : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-100',
+            ? 'text-[var(--md-sys-color-on-secondary-container)] font-semibold'
+            : 'text-[var(--md-sys-color-on-surface-variant)] hover:text-[var(--md-sys-color-on-surface)]',
         ],
         variant === 'underline' && [
-          'pb-3 font-medium',
+          'pb-2.5',
           isActive
-            ? 'text-blue-600 dark:text-blue-400 font-semibold'
-            : 'text-slate-500 dark:text-slate-400 hover:text-slate-800 dark:hover:text-slate-200',
+            ? 'text-[var(--md-sys-color-primary)] font-semibold'
+            : 'text-[var(--md-sys-color-on-surface-variant)] hover:text-[var(--md-sys-color-on-surface)]',
         ],
         disabled && 'opacity-40 cursor-not-allowed pointer-events-none',
         className
@@ -131,20 +132,19 @@ export function TabTrigger({
       <span>{children}</span>
       {badge && <span className="inline-flex shrink-0 items-center">{badge}</span>}
 
-      {/* Animated Active Indicator */}
       {isActive && variant === 'pills' && (
         <motion.div
           layoutId={`${layoutIdPrefix}-pill-indicator`}
-          transition={{ type: 'spring', stiffness: 500, damping: 35 }}
-          className="absolute inset-0 bg-white dark:bg-[#0D121D] rounded-lg shadow-xs border border-slate-200/80 dark:border-white/[0.08] -z-10"
+          transition={{ type: 'spring', stiffness: 460, damping: 34 }}
+          className="absolute inset-0 bg-[var(--md-sys-color-secondary-container)] rounded-full -z-10"
         />
       )}
 
       {isActive && variant === 'underline' && (
         <motion.div
           layoutId={`${layoutIdPrefix}-line-indicator`}
-          transition={{ type: 'spring', stiffness: 500, damping: 35 }}
-          className="absolute bottom-0 left-0 right-0 h-0.5 bg-blue-600 dark:bg-blue-400 rounded-full"
+          transition={{ type: 'spring', stiffness: 460, damping: 34 }}
+          className="absolute bottom-0 left-3 right-3 h-[3px] bg-[var(--md-sys-color-primary)] rounded-t-full"
         />
       )}
     </button>

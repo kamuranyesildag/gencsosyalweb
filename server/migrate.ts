@@ -800,6 +800,7 @@ export async function runMigration(isStandalone = false) {
     await execSafe(`CREATE INDEX IF NOT EXISTS "emergency_alert_acks_user_id_idx" ON "emergency_alert_acknowledgments" ("user_id");`);
 
     await execSafe(`ALTER TABLE "notifications" ADD COLUMN IF NOT EXISTS "emergency_alert_id" integer REFERENCES "emergency_alerts"("id") ON DELETE SET NULL;`);
+    await execSafe(`ALTER TABLE "notifications" ADD COLUMN IF NOT EXISTS "content" text;`);
     await execSafe(`CREATE INDEX IF NOT EXISTS "notifications_emergency_alert_idx" ON "notifications" ("emergency_alert_id");`);
 
     // Group Chat & Modern Messaging Columns

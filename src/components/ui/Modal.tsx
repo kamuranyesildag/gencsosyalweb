@@ -42,7 +42,6 @@ export function Modal({
 }: ModalProps) {
   const contentRef = useRef<HTMLDivElement>(null);
 
-  // Scroll lock & Escape key
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
       if (e.key === 'Escape' && isOpen) {
@@ -69,17 +68,17 @@ export function Modal({
     <AnimatePresence>
       {isOpen && (
         <div className="fixed inset-0 z-[9999] flex items-end justify-center sm:items-center p-0 sm:p-4 overflow-hidden">
-          {/* Backdrop with dark blur */}
+          {/* M3 Scrim */}
           <motion.div
             variants={backdropVariants}
             initial="hidden"
             animate="visible"
             exit="exit"
             onClick={closeOnBackdropClick ? onClose : undefined}
-            className="fixed inset-0 bg-black/65 backdrop-blur-md z-[9999]"
+            className="fixed inset-0 bg-black/45 dark:bg-black/65 backdrop-blur-[2px] z-[9999]"
           />
 
-          {/* Modal Container */}
+          {/* M3 Dialog / Bottom Sheet Container (28px corners, Surface Container High) */}
           <motion.div
             ref={contentRef}
             variants={modalVariants}
@@ -90,27 +89,30 @@ export function Modal({
             aria-modal="true"
             aria-labelledby={title ? 'modal-title' : undefined}
             className={cn(
-              'relative w-full bg-gradient-to-b from-[#0F172A] via-[#090D16] to-[#020408] text-slate-100 backdrop-blur-2xl rounded-t-[32px] sm:rounded-3xl border border-white/15 shadow-2xl shadow-black/80 overflow-hidden flex flex-col z-[10000] max-h-[88vh] sm:max-h-[85vh]',
+              'relative w-full bg-[var(--md-sys-color-surface-container-high)] text-[var(--md-sys-color-on-surface)] rounded-t-[28px] sm:rounded-[28px] shadow-[var(--md-elevation-3)] overflow-hidden flex flex-col z-[10000] max-h-[88vh] sm:max-h-[85vh]',
               sizeStyles[size],
               className
             )}
           >
-            {/* Grab Handle for Mobile */}
+            {/* M3 Sheet Drag Handle (Mobile) */}
             <div className="pt-3 pb-1 flex justify-center items-center sm:hidden shrink-0">
-              <div className="w-12 h-1.5 bg-white/20 hover:bg-white/35 transition-colors rounded-full" />
+              <div className="w-9 h-1 bg-[var(--md-sys-color-on-surface-variant)]/40 rounded-full" />
             </div>
 
             {/* Header */}
             {(title || showCloseButton) && (
-              <div className="flex items-start justify-between px-6 pt-3 sm:pt-6 pb-4 border-b border-white/10 shrink-0">
+              <div className="flex items-start justify-between px-6 pt-4 sm:pt-6 pb-4 shrink-0">
                 <div className="flex flex-col space-y-1 pr-6">
                   {title && (
-                    <h3 id="modal-title" className="text-lg sm:text-xl font-bold text-white tracking-tight">
+                    <h3
+                      id="modal-title"
+                      className="text-lg sm:text-[22px] font-semibold text-[var(--md-sys-color-on-surface)] tracking-tight leading-snug"
+                    >
                       {title}
                     </h3>
                   )}
                   {description && (
-                    <p className="text-xs sm:text-sm text-slate-400 font-normal leading-relaxed">
+                    <p className="text-xs sm:text-sm text-[var(--md-sys-color-on-surface-variant)] font-normal leading-relaxed">
                       {description}
                     </p>
                   )}
@@ -121,7 +123,7 @@ export function Modal({
                     type="button"
                     onClick={onClose}
                     aria-label="Kapat"
-                    className="p-2 -mr-2 -mt-1 rounded-full text-slate-400 hover:text-white hover:bg-white/10 active:scale-90 transition-all shrink-0 cursor-pointer"
+                    className="w-10 h-10 -mr-2 -mt-1 rounded-full flex items-center justify-center text-[var(--md-sys-color-on-surface-variant)] hover:text-[var(--md-sys-color-on-surface)] hover:bg-[var(--md-sys-color-on-surface)]/8 active:scale-95 transition-all shrink-0 cursor-pointer"
                   >
                     <X className="w-5 h-5" />
                   </button>
@@ -130,13 +132,13 @@ export function Modal({
             )}
 
             {/* Body */}
-            <div className="px-6 py-4 overflow-y-auto flex-1 text-slate-200 min-h-0">
+            <div className="px-6 py-2 pb-5 overflow-y-auto flex-1 text-[var(--md-sys-color-on-surface)] min-h-0">
               {children}
             </div>
 
             {/* Footer */}
             {footer && (
-              <div className="px-6 py-4 bg-black/40 border-t border-white/10 flex items-center justify-end gap-3 shrink-0">
+              <div className="px-6 py-4 border-t border-[var(--md-sys-color-outline-variant)]/40 flex items-center justify-end gap-2.5 shrink-0">
                 {footer}
               </div>
             )}
@@ -153,5 +155,5 @@ export function ModalBody({ children, className }: { children: React.ReactNode; 
 }
 
 export function ModalFooter({ children, className }: { children: React.ReactNode; className?: string }) {
-  return <div className={cn('flex items-center justify-end gap-3', className)}>{children}</div>;
+  return <div className={cn('flex items-center justify-end gap-2.5', className)}>{children}</div>;
 }

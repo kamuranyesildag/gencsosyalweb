@@ -65,6 +65,17 @@ export function SplashScreen({ onComplete }: { onComplete?: () => void }) {
           <div className="relative z-10 flex flex-col items-center">
             <BrandGLogoAnimation size={152} mode="splash" showWordmark />
           </div>
+
+          <motion.div
+            initial={shouldReduceMotion ? { opacity: 1 } : { opacity: 0, y: 6 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ duration: 0.4, delay: shouldReduceMotion ? 0 : 0.72, ease: [0.16, 1, 0.3, 1] }}
+            className="absolute bottom-8 inset-x-0 flex items-center justify-center gap-1.5 text-xs text-slate-400 dark:text-slate-500 select-none"
+          >
+            <span>Altyapı Sponsorumuz</span>
+            <span aria-hidden="true" className="opacity-50">·</span>
+            <span className="font-bold text-slate-700 dark:text-slate-300">Bilhost</span>
+          </motion.div>
         </motion.div>
       )}
     </AnimatePresence>

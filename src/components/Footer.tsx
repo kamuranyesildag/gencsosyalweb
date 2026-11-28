@@ -1,6 +1,7 @@
 import React from "react";
 import { Link } from "react-router";
-import { Sparkles, Hexagon } from "lucide-react";
+import { Hexagon } from "lucide-react";
+import { BilhostSponsor } from "./BilhostSponsor";
 
 export function Footer() {
   return (
@@ -61,8 +62,9 @@ export function Footer() {
             </ul>
           </div>
         </div>
-        <div className="pt-6 border-t border-slate-100 dark:border-slate-800 text-center text-xs font-medium text-slate-400">
+        <div className="pt-6 border-t border-slate-100 dark:border-slate-800 flex flex-col sm:flex-row items-center justify-between gap-3 text-xs font-medium text-slate-400">
           <p>&copy; {new Date().getFullYear()} Genç Sosyal. Tüm hakları saklıdır.</p>
+          <BilhostSponsor variant="inline" />
         </div>
       </div>
     </footer>

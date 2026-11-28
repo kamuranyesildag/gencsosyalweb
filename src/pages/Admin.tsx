@@ -72,26 +72,26 @@ export function Admin() {
   // RBAC Guard
   if (!user || user.role !== 'ADMIN') {
     return (
-      <div className="min-h-[70vh] flex flex-col items-center justify-center p-6 text-center">
+      <div className="min-h-[70vh] flex flex-col items-center justify-center p-6 text-center bg-[var(--md-sys-color-surface)]">
         <motion.div
           variants={fadeInVariants}
           initial="hidden"
           animate="visible"
-          className="max-w-md w-full space-y-6"
+          className="max-w-md w-full m3-card rounded-[28px] p-8 space-y-6"
         >
-          <div className="w-16 h-16 rounded-3xl bg-rose-100 text-rose-600 flex items-center justify-center mx-auto shadow-sm">
+          <div className="w-16 h-16 rounded-[24px] bg-rose-100 dark:bg-rose-500/15 text-rose-600 dark:text-rose-400 flex items-center justify-center mx-auto">
             <ShieldAlert className="w-8 h-8" />
           </div>
           <div className="space-y-2">
-            <h1 className="text-2xl font-black text-slate-900 dark:text-slate-100 tracking-tight">
+            <h1 className="text-2xl font-black text-[var(--md-sys-color-on-surface)] tracking-tight">
               Erişim Yetkisi Gerekli
             </h1>
-            <p className="text-sm text-slate-500 dark:text-slate-400 font-medium leading-relaxed">
+            <p className="text-sm text-[var(--md-sys-color-on-surface-variant)] font-medium leading-relaxed">
               Bu sayfaya yalnızca Genç Sosyal sistem yöneticileri (ADMIN) erişebilir. Lütfen yetkili bir hesap ile giriş yapın.
             </p>
           </div>
-          <Link to="/">
-            <Button variant="primary" size="lg" leftIcon={<ArrowLeft className="w-4 h-4" />}>
+          <Link to="/" className="inline-block">
+            <Button variant="primary" size="lg" className="rounded-full" leftIcon={<ArrowLeft className="w-4 h-4" />}>
               Ana Sayfaya Dön
             </Button>
           </Link>
@@ -118,25 +118,25 @@ export function Admin() {
   ];
 
   return (
-    <div className="min-h-screen bg-slate-50 dark:bg-[#070A10] pb-16 transition-colors">
+    <div className="min-h-screen bg-[var(--md-sys-color-surface)] pb-16 transition-colors">
       {/* Top Header / Bar */}
-      <div className="bg-white/90 dark:bg-[#070A10]/90 backdrop-blur-md border-b border-slate-200/80 dark:border-white/[0.08] sticky top-[60px] z-20 transition-colors">
+      <div className="bg-[var(--md-sys-color-surface)]/92 backdrop-blur-md border-b border-[var(--md-sys-color-outline-variant)] sticky top-[60px] z-20 transition-colors">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
           <div className="flex items-center justify-between h-14">
             <div className="flex items-center gap-3">
               <Link
                 to="/"
-                className="p-2 -ml-2 text-slate-500 hover:text-slate-900 dark:text-slate-100 rounded-xl hover:bg-slate-100 dark:hover:bg-[#161E2E] transition-colors"
+                className="p-2 -ml-2 text-[var(--md-sys-color-on-surface-variant)] hover:text-[var(--md-sys-color-on-surface)] rounded-full hover:bg-[var(--md-sys-color-surface-container-high)] transition-colors"
                 title="Ana Sayfaya Dön"
               >
                 <ArrowLeft className="w-5 h-5" />
               </Link>
               <div className="flex items-center gap-2.5">
-                <div className="w-7 h-7 rounded-lg bg-blue-600 text-white flex items-center justify-center shadow-xs">
+                <div className="w-8 h-8 rounded-2xl bg-[var(--md-sys-color-primary-container)] text-[var(--md-sys-color-on-primary-container)] flex items-center justify-center">
                   <ShieldCheck className="w-4 h-4" />
                 </div>
                 <div className="flex items-center gap-2">
-                  <span className="font-bold text-slate-900 dark:text-slate-100 text-sm sm:text-base tracking-tight">
+                  <span className="font-bold text-[var(--md-sys-color-on-surface)] text-sm sm:text-base tracking-tight">
                     Admin Yönetim Merkezi
                   </span>
                   <Badge variant="danger" size="sm">YÖNETİCİ</Badge>
@@ -146,7 +146,7 @@ export function Admin() {
 
             <div className="flex items-center gap-2">
               <Link to="/">
-                <Button variant="ghost" size="sm" leftIcon={<ArrowLeft className="w-3.5 h-3.5" />}>
+                <Button variant="ghost" size="sm" className="rounded-full" leftIcon={<ArrowLeft className="w-3.5 h-3.5" />}>
                   Uygulamaya Dön
                 </Button>
               </Link>
@@ -154,20 +154,20 @@ export function Admin() {
           </div>
 
           {/* Navigation Tabs */}
-          <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar border-t border-slate-200/60 dark:border-white/[0.06] py-2 -mx-4 px-4 sm:-mx-6 sm:px-6 lg:-mx-8 lg:px-8">
+          <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar border-t border-[var(--md-sys-color-outline-variant)]/70 py-2.5 -mx-4 px-4 sm:-mx-6 sm:px-6 lg:-mx-8 lg:px-8">
             {tabs.map((tab) => {
               const isActive = activeTab === tab.id;
               return (
                 <button
                   key={tab.id}
                   onClick={() => setActiveTab(tab.id)}
-                  className={`relative flex items-center gap-2 px-3 py-1.5 rounded-xl text-xs sm:text-sm font-semibold transition-all whitespace-nowrap ${
+                  className={`relative flex items-center gap-2 px-3.5 py-2 rounded-full text-xs sm:text-sm font-semibold transition-all whitespace-nowrap ${
                     isActive
-                      ? 'text-white bg-blue-600 shadow-xs'
-                      : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-100 hover:bg-slate-100 dark:hover:bg-[#161E2E]'
+                      ? 'bg-[var(--md-sys-color-secondary-container)] text-[var(--md-sys-color-on-secondary-container)]'
+                      : 'text-[var(--md-sys-color-on-surface-variant)] hover:text-[var(--md-sys-color-on-surface)] hover:bg-[var(--md-sys-color-surface-container-high)]'
                   }`}
                 >
-                  <span className={isActive ? 'text-white' : 'text-slate-400'}>
+                  <span className={isActive ? 'text-[var(--md-sys-color-on-secondary-container)]' : 'text-[var(--md-sys-color-on-surface-variant)]'}>
                     {tab.icon}
                   </span>
                   <span>{tab.label}</span>

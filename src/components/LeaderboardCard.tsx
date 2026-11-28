@@ -25,8 +25,8 @@ export function LeaderboardCard() {
 
   if (loading) {
     return (
-      <div className="bg-white dark:bg-[#0D121D] rounded-2xl p-4 border border-slate-200/80 dark:border-white/[0.08] flex justify-center py-6">
-        <Loader2 className="w-4 h-4 text-slate-400 animate-spin" />
+      <div className="m3-card p-4 flex justify-center py-6">
+        <Loader2 className="w-4 h-4 text-[var(--md-sys-color-on-surface-variant)] animate-spin" />
       </div>
     );
   }
@@ -35,13 +35,13 @@ export function LeaderboardCard() {
     return (
       <section
         aria-label="Haftanın Üretenleri"
-        className="bg-white dark:bg-[#0D121D] rounded-2xl p-4 border border-slate-200/80 dark:border-white/[0.08] shadow-2xs text-center"
+        className="m3-card p-4 text-center"
       >
-        <div className="flex items-center justify-center gap-2 text-sm font-semibold text-slate-900 dark:text-slate-100 mb-1">
+        <div className="flex items-center justify-center gap-2 text-sm font-bold text-[var(--md-sys-color-on-surface)] mb-1">
           <Trophy className="w-4 h-4 text-amber-500" />
           <span>Haftanın Üretenleri</span>
         </div>
-        <p className="text-xs text-slate-500 dark:text-slate-400 font-normal leading-relaxed">
+        <p className="text-xs text-[var(--md-sys-color-on-surface-variant)] font-normal leading-relaxed">
           Bu haftanın sıralaması yeni başladı. Paylaşım yaparak zirvedeki yerini al!
         </p>
       </section>
@@ -51,10 +51,10 @@ export function LeaderboardCard() {
   return (
     <section
       aria-label="Haftanın Üretenleri"
-      className="bg-white dark:bg-[#0D121D] rounded-2xl p-4 border border-slate-200/80 dark:border-white/[0.08] shadow-2xs"
+      className="m3-card p-4"
     >
       <div className="flex items-center justify-between mb-3">
-        <h3 className="text-sm font-semibold text-slate-900 dark:text-slate-100 tracking-tight flex items-center gap-2">
+        <h3 className="text-sm font-bold text-[var(--md-sys-color-on-surface)] tracking-tight flex items-center gap-2">
           <Trophy className="w-4 h-4 text-amber-500" />
           Haftanın Üretenleri
         </h3>
@@ -66,14 +66,14 @@ export function LeaderboardCard() {
             <div
               key={entry.user.id}
               className={cn(
-                "flex items-center justify-between p-2 rounded-xl transition-all",
+                "flex items-center justify-between p-2 rounded-2xl transition-all",
                 index === 0
-                  ? "bg-amber-50/60 border border-amber-200/60 dark:bg-amber-950/20 dark:border-amber-900/30"
+                  ? "bg-amber-500/10 dark:bg-amber-400/10"
                   : index === 1
-                  ? "bg-slate-50/80 border border-slate-200/60 dark:bg-white/[0.03] dark:border-white/[0.06]"
+                  ? "bg-[var(--md-sys-color-surface-container-high)]/80"
                   : index === 2
-                  ? "bg-orange-50/50 border border-orange-200/50 dark:bg-orange-950/15 dark:border-orange-900/20"
-                  : "bg-transparent border border-transparent hover:bg-slate-50 dark:hover:bg-white/[0.03]"
+                  ? "bg-orange-500/10 dark:bg-orange-400/10"
+                  : "bg-transparent hover:bg-[var(--md-sys-color-surface-container-high)]/60"
               )}
             >
               <div className="flex items-center gap-2.5 min-w-0">
@@ -83,10 +83,10 @@ export function LeaderboardCard() {
                     index === 0
                       ? "text-amber-600 dark:text-amber-400"
                       : index === 1
-                      ? "text-slate-600 dark:text-slate-400"
+                      ? "text-[var(--md-sys-color-on-surface-variant)]"
                       : index === 2
                       ? "text-orange-600 dark:text-orange-400"
-                      : "text-slate-400 dark:text-slate-500"
+                      : "text-[var(--md-sys-color-on-surface-variant)] opacity-75"
                   )}
                 >
                   {index === 0 ? "1" : index === 1 ? "2" : index === 2 ? "3" : `${index + 1}`}
@@ -104,14 +104,14 @@ export function LeaderboardCard() {
                   />
                   <div className="min-w-0">
                     <div className="flex items-center gap-1">
-                      <span className="text-xs font-semibold text-slate-900 dark:text-slate-100 truncate group-hover/user:text-blue-600 dark:group-hover/user:text-blue-400 transition-colors">
+                      <span className="text-xs font-semibold text-[var(--md-sys-color-on-surface)] truncate group-hover/user:text-[var(--md-sys-color-primary)] transition-colors">
                         {entry.user.displayName || entry.user.username}
                       </span>
                       {entry.user.isVerified && (
-                        <VerifiedBadge iconClassName="w-3 h-3 text-blue-500" withModal={false} />
+                        <VerifiedBadge iconClassName="w-3 h-3 text-[var(--md-sys-color-primary)]" withModal={false} />
                       )}
                     </div>
-                    <span className="text-[10px] font-medium text-slate-400 dark:text-slate-500">
+                    <span className="text-[10px] font-medium text-[var(--md-sys-color-on-surface-variant)]">
                       {entry.score} XP
                     </span>
                   </div>
@@ -123,9 +123,9 @@ export function LeaderboardCard() {
       </div>
 
       {myRank && myRank.rank > 5 && (
-        <div className="mt-3 pt-2.5 border-t border-slate-100 dark:border-white/[0.06] text-center">
-          <span className="text-xs font-medium text-slate-500 dark:text-slate-400">
-            Sen <strong className="text-slate-900 dark:text-slate-200">#{myRank.rank}.</strong> sıradasın ({myRank.score} XP)
+        <div className="mt-3 pt-2.5 border-t border-[var(--md-sys-color-outline-variant)]/60 text-center">
+          <span className="text-xs font-medium text-[var(--md-sys-color-on-surface-variant)]">
+            Sen <strong className="text-[var(--md-sys-color-on-surface)]">#{myRank.rank}.</strong> sıradasın ({myRank.score} XP)
           </span>
         </div>
       )}

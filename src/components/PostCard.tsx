@@ -467,13 +467,11 @@ export function PostCard({
           }
         }}
         className={cn(
-          "group relative flex flex-col sm:flex-row gap-3 sm:gap-3.5 p-3.5 sm:p-4.5 w-full",
-          "bg-white dark:bg-[#0B1329]",
-          "border border-slate-200/90 dark:border-white/[0.08]",
-          "rounded-2xl transition-all duration-200",
-          "shadow-xs hover:shadow-md hover:border-slate-300 dark:hover:border-white/[0.18]",
+          "group relative flex flex-col sm:flex-row gap-3 sm:gap-4 p-4 sm:p-5 w-full",
+          "m3-card transition-all duration-200",
+          "hover:shadow-[var(--md-elevation-2)] dark:hover:bg-[var(--md-sys-color-surface-container-high)]/75",
           "cursor-pointer",
-          isKeyboardFocused && "ring-2 ring-blue-500 border-blue-500 dark:border-blue-500 shadow-blue-500/15 bg-blue-50/20 dark:bg-blue-950/20",
+          isKeyboardFocused && "ring-2 ring-[var(--md-sys-color-primary)] bg-[var(--md-sys-color-primary-container)]/20",
           post.postType === "SENSITIVE" && !isRevealed && "opacity-95",
           className
         )}

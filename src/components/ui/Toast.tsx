@@ -31,7 +31,6 @@ interface ToastStore {
   removeToast: (id: string) => void;
 }
 
-// Deduping cache: tracks message -> timestamp to avoid spamming
 const recentToasts = new Map<string, number>();
 const DEDUPE_INTERVAL_MS = 2000;
 
@@ -43,12 +42,10 @@ export const useToastStore = create<ToastStore>((set) => ({
     const lastFired = recentToasts.get(key);
 
     if (lastFired && now - lastFired < DEDUPE_INTERVAL_MS) {
-      // Ignore duplicate toast within cooldown
       return;
     }
     recentToasts.set(key, now);
 
-    // Clean up old dedupe keys periodically
     if (recentToasts.size > 50) {
       for (const [k, time] of recentToasts.entries()) {
         if (now - time > 10000) recentToasts.delete(k);
@@ -60,7 +57,6 @@ export const useToastStore = create<ToastStore>((set) => ({
         ? { duration: options }
         : options || {};
 
-    // Ensure message is safely converted to string to prevent object rendering crashes
     let safeMessage = '';
     if (typeof message === 'string') {
       safeMessage = message;
@@ -91,7 +87,6 @@ export const useToastStore = create<ToastStore>((set) => ({
     const id = Math.random().toString(36).substring(2, 9);
 
     set((state) => {
-      // Limit visible toasts on screen to 4 maximum
       const existing = state.toasts.slice(-3);
       return {
         toasts: [
@@ -149,39 +144,24 @@ const toastConfig: Record<
   ToastType,
   {
     icon: React.ComponentType<{ className?: string }>;
-    border: string;
     iconColor: string;
-    iconBg: string;
-    defaultTitle: string;
   }
 > = {
   success: {
     icon: CheckCircle2,
-    border: 'border-emerald-200/90',
-    iconColor: 'text-emerald-600',
-    iconBg: 'bg-emerald-50',
-    defaultTitle: 'Başarılı',
+    iconColor: 'text-emerald-400 dark:text-emerald-700',
   },
   error: {
     icon: AlertCircle,
-    border: 'border-rose-200/90',
-    iconColor: 'text-rose-600',
-    iconBg: 'bg-rose-50',
-    defaultTitle: 'Bir sorun oluştu',
+    iconColor: 'text-rose-400 dark:text-rose-700',
   },
   warning: {
     icon: AlertTriangle,
-    border: 'border-amber-200/90',
-    iconColor: 'text-amber-600',
-    iconBg: 'bg-amber-50',
-    defaultTitle: 'Dikkat',
+    iconColor: 'text-amber-400 dark:text-amber-700',
   },
   info: {
     icon: Info,
-    border: 'border-sky-200/90',
-    iconColor: 'text-sky-600',
-    iconBg: 'bg-sky-50',
-    defaultTitle: 'Bilgi',
+    iconColor: 'text-[var(--md-sys-color-inverse-primary)]',
   },
 };
 
@@ -192,7 +172,7 @@ export function ToastContainer() {
     <div
       aria-live="polite"
       aria-label="Bildirimler"
-      className="fixed bottom-5 right-5 z-[9999] flex flex-col gap-2.5 pointer-events-none max-w-sm sm:max-w-md w-full px-4 sm:px-0"
+      className="fixed bottom-20 md:bottom-6 right-4 md:right-6 z-[9999] flex flex-col gap-2.5 pointer-events-none max-w-sm sm:max-w-md w-[calc(100%-2rem)] sm:w-full"
     >
       <AnimatePresence mode="sync">
         {toasts.map((t) => {
@@ -208,18 +188,13 @@ export function ToastContainer() {
               animate="visible"
               exit="exit"
               role="status"
-              className={cn(
-                'pointer-events-auto flex items-start gap-3 p-3.5 sm:p-4 rounded-2xl shadow-2xl shadow-black/80 border border-white/20 text-white bg-gradient-to-r from-[#0F172A] via-[#090D16] to-[#020408] backdrop-blur-2xl select-none',
-                config.border
-              )}
+              className="pointer-events-auto flex items-center gap-3 px-4 py-3.5 rounded-2xl shadow-[var(--md-elevation-3)] bg-[var(--md-sys-color-inverse-surface)] text-[var(--md-sys-color-inverse-on-surface)] select-none"
             >
-              <div className={cn('shrink-0 w-8 h-8 rounded-xl flex items-center justify-center border border-white/10', config.iconBg)}>
-                <Icon className={cn('w-4.5 h-4.5', config.iconColor)} aria-hidden="true" />
-              </div>
+              <Icon className={cn('w-5 h-5 shrink-0', config.iconColor)} aria-hidden="true" />
 
-              <div className="flex-1 text-sm leading-snug break-words pt-0.5">
-                {title && <p className="font-bold text-white mb-0.5 text-sm">{title}</p>}
-                <p className={cn('text-slate-300', !title && 'font-semibold text-white')}>{t.message}</p>
+              <div className="flex-1 text-sm leading-snug break-words min-w-0">
+                {title && <p className="font-semibold mb-0.5 text-sm">{title}</p>}
+                <p className={cn('text-[13.5px]', !title && 'font-medium')}>{t.message}</p>
               </div>
 
               {t.action && (
@@ -229,7 +204,7 @@ export function ToastContainer() {
                     t.action?.onClick();
                     removeToast(t.id);
                   }}
-                  className="shrink-0 text-xs font-bold text-white hover:text-slate-200 bg-white/15 hover:bg-white/25 px-2.5 py-1.5 rounded-lg transition-colors cursor-pointer"
+                  className="shrink-0 text-xs font-bold text-[var(--md-sys-color-inverse-primary)] hover:opacity-80 px-2.5 py-1.5 rounded-full transition-opacity cursor-pointer"
                 >
                   {t.action.label}
                 </button>
@@ -239,7 +214,7 @@ export function ToastContainer() {
                 type="button"
                 onClick={() => removeToast(t.id)}
                 aria-label="Bildirimi kapat"
-                className="shrink-0 p-1 text-slate-400 hover:text-white rounded-lg hover:bg-white/10 transition-colors cursor-pointer"
+                className="shrink-0 w-8 h-8 rounded-full flex items-center justify-center opacity-70 hover:opacity-100 hover:bg-white/10 dark:hover:bg-black/10 transition-all cursor-pointer"
               >
                 <X className="w-4 h-4" />
               </button>

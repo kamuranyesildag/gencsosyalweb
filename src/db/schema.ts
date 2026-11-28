@@ -308,6 +308,7 @@ export const notifications = pgTable('notifications', {
   projectCommentId: integer('project_comment_id').references(() => projectComments.id, { onDelete: 'cascade' }),
   communityId: integer('community_id').references(() => communities.id, { onDelete: 'cascade' }),
   emergencyAlertId: integer('emergency_alert_id'),
+  content: text('content'),
   isRead: boolean('is_read').default(false).notNull(),
   createdAt: timestamp('created_at').defaultNow().notNull(),
 }, (t) => ({

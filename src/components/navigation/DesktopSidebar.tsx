@@ -5,7 +5,6 @@ import { useAuthModalStore } from '../../context/useAuthModal';
 import { useUnreadStore } from '../../context/useUnreadStore';
 import {
   Home,
-  Plus,
   Search,
   Bell,
   Mail,
@@ -19,9 +18,12 @@ import {
   Gamepad2,
   Sparkles,
   Shield,
+  PenSquare,
 } from 'lucide-react';
 import { Avatar } from '../ui/Avatar';
 import { Tooltip } from '../ui/Tooltip';
+import { BilhostSponsor } from '../BilhostSponsor';
+import { cn } from '../../lib/utils';
 
 interface NavItem {
   name: string;
@@ -39,7 +41,7 @@ export function DesktopSidebar() {
   const navigate = useNavigate();
 
   const primaryGroup: NavItem[] = [
-    { name: 'Ana Sayfa', path: '/home', icon: Home, protected: false },
+    { name: 'Ana Sayfa', path: '/', icon: Home, protected: false },
     { name: 'Keşfet', path: '/explore', icon: Search, protected: false },
     { name: 'Bildirimler', path: '/notifications', icon: Bell, protected: true, badge: unreadNotifications },
     { name: 'Mesajlar', path: '/messages', icon: Mail, protected: true, badge: unreadMessages },
@@ -48,7 +50,7 @@ export function DesktopSidebar() {
   const produceGroup: NavItem[] = [
     { name: 'TEKNOFEST Köşesi', path: '/teknofest', icon: Sparkles, protected: false },
     { name: 'Genç Quiz', path: '/quiz', icon: Gamepad2, protected: false },
-    { name: '19 Mayıs Gençlik Ligi', path: '/youth-league', icon: Trophy, protected: false },
+    { name: 'Gençlik Ligi', path: '/youth-league', icon: Trophy, protected: false },
     { name: 'Projeler', path: '/projects', icon: Rocket, protected: false },
     { name: 'Takımlar', path: '/teams', icon: Shield, protected: false },
     { name: 'Topluluklar', path: '/communities', icon: Users, protected: false },
@@ -59,7 +61,7 @@ export function DesktopSidebar() {
     { name: 'Ayarlar', path: '/settings', icon: Settings, protected: true },
   ];
 
-  if (user?.role === 'ADMIN') {
+  if (user?.role === 'ADMIN' || user?.role === 'SUPERADMIN') {
     personalGroup.push({ name: 'Admin Paneli', path: '/admin', icon: ShieldAlert, protected: true });
   }
 
@@ -74,7 +76,8 @@ export function DesktopSidebar() {
     const Icon = item.icon;
     const isActive =
       location.pathname === item.path ||
-      (item.path !== '/home' && location.pathname.startsWith(item.path + '/'));
+      (item.path === '/' && location.pathname === '/home') ||
+      (item.path !== '/' && location.pathname.startsWith(item.path + '/'));
 
     const content = (
       <NavLink
@@ -86,29 +89,33 @@ export function DesktopSidebar() {
           }
         }}
         aria-current={isActive ? 'page' : undefined}
-        className={`relative flex items-center gap-3 px-3 py-2 rounded-xl transition-all duration-150 group w-full min-h-[40px] cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600 ${
+        className={cn(
+          'relative flex items-center justify-center xl:justify-start gap-3.5 xl:px-4 h-12 xl:h-11 rounded-full transition-colors duration-150 group w-14 xl:w-full mx-auto xl:mx-0 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--md-sys-color-primary)]',
           isActive
-            ? 'text-blue-600 dark:text-blue-400 font-semibold bg-blue-50/80 dark:bg-blue-950/40 border border-blue-200/50 dark:border-blue-900/30 shadow-2xs'
-            : 'text-slate-600 dark:text-slate-400 hover:bg-slate-100/70 dark:hover:bg-white/[0.04] hover:text-slate-900 dark:hover:text-slate-100 font-medium border border-transparent'
-        }`}
+            ? 'bg-[var(--md-sys-color-secondary-container)] text-[var(--md-sys-color-on-secondary-container)] font-semibold'
+            : 'text-[var(--md-sys-color-on-surface-variant)] hover:bg-[var(--md-sys-color-on-surface)]/8 hover:text-[var(--md-sys-color-on-surface)] font-medium'
+        )}
       >
         <div className="relative flex items-center justify-center shrink-0 w-5 h-5">
           <Icon
-            className={`w-4.5 h-4.5 transition-transform duration-150 group-hover:scale-105 ${
-              isActive ? 'stroke-[2.2]' : 'stroke-[1.75]'
-            }`}
+            className={cn(
+              'w-[20px] h-[20px] transition-transform duration-150 group-hover:scale-105',
+              isActive ? 'stroke-[2.25]' : 'stroke-[1.75]'
+            )}
           />
           {item.badge && item.badge > 0 ? (
-            <span className="xl:hidden absolute -top-1 -right-1 w-2 h-2 rounded-full bg-blue-600 ring-2 ring-white dark:ring-[#080E1A]" />
+            <span className="xl:hidden absolute -top-1 -right-1.5 min-w-[14px] h-3.5 px-1 rounded-full bg-[var(--md-sys-color-error)] text-[9px] font-bold text-[var(--md-sys-color-on-error)] flex items-center justify-center">
+              {item.badge > 9 ? '9+' : item.badge}
+            </span>
           ) : null}
         </div>
-        <span className="hidden xl:inline text-[13.5px] tracking-tight truncate">{item.name}</span>
+        <span className="hidden xl:inline text-[14px] tracking-tight truncate flex-1">
+          {item.name}
+        </span>
         {item.badge && item.badge > 0 ? (
-          <span className="hidden xl:inline-flex items-center justify-center px-1.5 py-0.5 rounded-full text-[10.5px] font-bold bg-blue-600 text-white ml-auto">
+          <span className="hidden xl:inline-flex items-center justify-center min-w-[22px] h-5 px-1.5 rounded-full text-[11px] font-bold bg-[var(--md-sys-color-error)] text-[var(--md-sys-color-on-error)] ml-auto">
             {item.badge > 99 ? '99+' : item.badge}
           </span>
-        ) : isActive ? (
-          <div className="hidden xl:block absolute right-2 w-1.5 h-1.5 rounded-full bg-blue-600 dark:bg-blue-400" />
         ) : null}
       </NavLink>
     );
@@ -130,144 +137,136 @@ export function DesktopSidebar() {
 
   return (
     <nav
-      className="flex flex-col h-full py-4 px-2 xl:px-3 justify-between select-none bg-transparent transition-colors overflow-y-auto no-scrollbar"
+      className="flex flex-col h-full py-3.5 px-2.5 xl:px-3 justify-between select-none bg-transparent transition-colors overflow-y-auto no-scrollbar"
       aria-label="Masaüstü Gezinme Menüsü"
     >
       <div className="flex flex-col gap-4 w-full">
-        {/* GROUP 1: ANA SAYFA */}
-        <div className="w-full">
-          <div className="hidden xl:block px-3 pb-1 text-[11px] font-semibold text-slate-400 dark:text-slate-500 uppercase tracking-wider">
-            Akış & İletişim
-          </div>
-          <div className="flex flex-col gap-0.5 w-full">
-            {primaryGroup.map(renderNavLink)}
-          </div>
-        </div>
-
-        {/* GROUP 2: ÜRET (Projeler & Topluluklar) */}
-        <div className="w-full pt-1 border-t border-slate-200/60 dark:border-white/[0.06]">
-          <div className="hidden xl:block px-3 py-1 text-[11px] font-semibold text-slate-400 dark:text-slate-500 uppercase tracking-wider">
-            Üretim & Topluluk
-          </div>
-          <div className="flex flex-col gap-0.5 w-full">
-            {produceGroup.map(renderNavLink)}
-          </div>
-        </div>
-
-        {/* CREATE POST PRIMARY CTA */}
-        <div className="w-full my-1">
+        {/* M3 PRIMARY EXTENDED FAB (Rail: 56x56 square-rounded FAB | Drawer: Extended FAB) */}
+        <div className="w-full pt-0.5 pb-1">
           <div className="xl:hidden w-full flex justify-center">
             <Tooltip content="Gönderi Oluştur" placement="right">
               <button
                 type="button"
                 onClick={handleCreateClick}
-                className="flex items-center justify-center w-10 h-10 rounded-full bg-blue-600 hover:bg-blue-700 active:bg-blue-800 text-white shadow-xs shadow-blue-500/25 transition-all cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600 active:scale-95"
+                className="m3-fab flex items-center justify-center w-14 h-14 cursor-pointer active:scale-95"
                 aria-label="Gönderi Oluştur"
               >
-                <Plus className="w-5 h-5 stroke-[2.4]" />
+                <PenSquare className="w-5 h-5 stroke-[2.1]" />
               </button>
             </Tooltip>
           </div>
-          <div className="hidden xl:block w-full">
+          <div className="hidden xl:block w-full px-0.5">
             <button
               type="button"
               onClick={handleCreateClick}
-              className="flex items-center justify-center gap-2 w-full py-2.5 px-4 rounded-xl bg-blue-600 hover:bg-blue-700 active:bg-blue-800 text-white shadow-xs transition-all cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600 text-sm font-semibold tracking-tight min-h-[42px] active:scale-[0.98]"
+              className="m3-fab flex items-center justify-center gap-2.5 h-14 px-6 w-fit cursor-pointer active:scale-[0.98] text-[14.5px] font-semibold tracking-tight"
             >
-              <Plus className="w-4 h-4 stroke-[2.4]" />
-              <span>Gönderi Oluştur</span>
+              <PenSquare className="w-5 h-5 stroke-[2.1]" />
+              <span>Oluştur</span>
             </button>
           </div>
         </div>
 
+        {/* GROUP 1: PRIMARY */}
+        <div className="flex flex-col gap-1 w-full">
+          {primaryGroup.map(renderNavLink)}
+        </div>
+
+        {/* GROUP 2: ÜRETİM & TOPLULUK */}
+        <div className="w-full pt-3 border-t border-[var(--md-sys-color-outline-variant)]/40">
+          <div className="hidden xl:block px-4 pb-1.5 text-[11px] font-semibold text-[var(--md-sys-color-on-surface-variant)] tracking-wide">
+            Keşfet & Üret
+          </div>
+          <div className="flex flex-col gap-1 w-full">{produceGroup.map(renderNavLink)}</div>
+        </div>
+
         {/* GROUP 3: KİŞİSEL */}
-        <div className="w-full pt-1 border-t border-slate-200/60 dark:border-white/[0.06]">
-          <div className="hidden xl:block px-3 py-1 text-[11px] font-semibold text-slate-400 dark:text-slate-500 uppercase tracking-wider">
+        <div className="w-full pt-3 border-t border-[var(--md-sys-color-outline-variant)]/40">
+          <div className="hidden xl:block px-4 pb-1.5 text-[11px] font-semibold text-[var(--md-sys-color-on-surface-variant)] tracking-wide">
             Kişisel
           </div>
-          <div className="flex flex-col gap-0.5 w-full">
-            {/* Profile Nav Item */}
-            <div className="w-full">
-              {(() => {
-                const profileLink = (
-                  <NavLink
-                    to={profilePath}
-                    onClick={(e) => {
-                      if (!isAuthenticated) {
-                        e.preventDefault();
-                        openModal();
-                      }
-                    }}
-                    aria-current={isProfileActive ? 'page' : undefined}
-                    className={`relative flex items-center gap-3 px-3 py-2 rounded-xl transition-all duration-150 group w-full min-h-[40px] cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600 ${
-                      isProfileActive
-                        ? 'text-blue-600 dark:text-blue-400 font-semibold bg-blue-50/80 dark:bg-blue-950/40 border border-blue-200/50 dark:border-blue-900/30 shadow-2xs'
-                        : 'text-slate-600 dark:text-slate-400 hover:bg-slate-100/70 dark:hover:bg-white/[0.04] hover:text-slate-900 dark:hover:text-slate-100 font-medium border border-transparent'
-                    }`}
-                  >
-                    <div className="flex items-center justify-center shrink-0 w-5 h-5">
-                      {isAuthenticated && user ? (
-                        <Avatar
-                          url={user.avatarUrl}
-                          name={user.displayName || user.username}
-                          size="xs"
-                          className={`w-5 h-5 ring-1 ${
-                            isProfileActive ? 'ring-blue-600 dark:ring-blue-400' : 'ring-slate-300 dark:ring-slate-700'
-                          }`}
-                        />
-                      ) : (
-                        <User className="w-4.5 h-4.5 stroke-[1.8]" />
-                      )}
-                    </div>
-                    <span className="hidden xl:inline text-[13.5px] tracking-tight truncate">Profilim</span>
-                    {isProfileActive && (
-                      <div className="hidden xl:block absolute right-2 w-1.5 h-1.5 rounded-full bg-blue-600 dark:bg-blue-400" />
+          <div className="flex flex-col gap-1 w-full">
+            {(() => {
+              const profileLink = (
+                <NavLink
+                  to={profilePath}
+                  onClick={(e) => {
+                    if (!isAuthenticated) {
+                      e.preventDefault();
+                      openModal();
+                    }
+                  }}
+                  aria-current={isProfileActive ? 'page' : undefined}
+                  className={cn(
+                    'relative flex items-center justify-center xl:justify-start gap-3.5 xl:px-4 h-12 xl:h-11 rounded-full transition-colors duration-150 group w-14 xl:w-full mx-auto xl:mx-0 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--md-sys-color-primary)]',
+                    isProfileActive
+                      ? 'bg-[var(--md-sys-color-secondary-container)] text-[var(--md-sys-color-on-secondary-container)] font-semibold'
+                      : 'text-[var(--md-sys-color-on-surface-variant)] hover:bg-[var(--md-sys-color-on-surface)]/8 hover:text-[var(--md-sys-color-on-surface)] font-medium'
+                  )}
+                >
+                  <div className="flex items-center justify-center shrink-0 w-5 h-5">
+                    {isAuthenticated && user ? (
+                      <Avatar
+                        url={user.avatarUrl}
+                        name={user.displayName || user.username}
+                        size="xs"
+                        className="w-5 h-5"
+                      />
+                    ) : (
+                      <User className="w-[20px] h-[20px] stroke-[1.8]" />
                     )}
-                  </NavLink>
-                );
-
-                return (
-                  <div key="profile-sidebar-item">
-                    <div className="xl:hidden w-full flex justify-center">
-                      <Tooltip content="Profilim" placement="right">
-                        {profileLink}
-                      </Tooltip>
-                    </div>
-                    <div className="hidden xl:block w-full">{profileLink}</div>
                   </div>
-                );
-              })()}
-            </div>
+                  <span className="hidden xl:inline text-[14px] tracking-tight truncate">
+                    Profilim
+                  </span>
+                </NavLink>
+              );
+
+              return (
+                <div key="profile-sidebar-item" className="w-full">
+                  <div className="xl:hidden w-full flex justify-center">
+                    <Tooltip content="Profilim" placement="right">
+                      {profileLink}
+                    </Tooltip>
+                  </div>
+                  <div className="hidden xl:block w-full">{profileLink}</div>
+                </div>
+              );
+            })()}
 
             {personalGroup.map(renderNavLink)}
           </div>
         </div>
       </div>
 
-      {/* USER PROFILE FOOTER CARD (AUTHENTIC PLATFORM IDENTITY) */}
-      {isAuthenticated && user && (
-        <div className="w-full pt-3 mt-4 border-t border-slate-200/70 dark:border-white/[0.08]">
+      {/* BOTTOM USER CARD + BILHOST SPONSOR */}
+      <div className="w-full pt-3 mt-4 border-t border-[var(--md-sys-color-outline-variant)]/40 space-y-2.5">
+        {isAuthenticated && user && (
           <Link
             to={profilePath}
-            className="flex items-center gap-2.5 p-2 rounded-xl hover:bg-slate-100/80 dark:hover:bg-white/[0.04] transition-colors group w-full text-left"
+            className="flex items-center justify-center xl:justify-start gap-3 p-2 xl:px-3 rounded-full hover:bg-[var(--md-sys-color-on-surface)]/8 transition-colors group w-full text-left"
           >
             <Avatar
               url={user.avatarUrl}
               name={user.displayName || user.username}
               size="sm"
-              className="w-8.5 h-8.5 ring-1 ring-slate-200 dark:ring-white/[0.1] shrink-0"
+              className="w-9 h-9 shrink-0"
             />
             <div className="hidden xl:flex flex-col min-w-0 flex-1">
-              <span className="text-[13px] font-bold text-slate-900 dark:text-slate-100 truncate group-hover:text-blue-600 dark:group-hover:text-blue-400 transition-colors">
+              <span className="text-[13px] font-semibold text-[var(--md-sys-color-on-surface)] truncate">
                 {user.displayName || user.username}
               </span>
-              <span className="text-[11px] text-slate-400 dark:text-slate-500 truncate">
+              <span className="text-[11px] text-[var(--md-sys-color-on-surface-variant)] truncate">
                 @{user.username}
               </span>
             </div>
           </Link>
+        )}
+
+        <div className="hidden xl:block px-2 pb-1">
+          <BilhostSponsor variant="inline" />
         </div>
-      )}
+      </div>
     </nav>
   );
 }

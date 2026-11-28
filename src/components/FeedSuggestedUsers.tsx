@@ -9,10 +9,11 @@ import {
   UserPlus,
   Check,
   X,
-  Sparkles,
   Users,
   FolderGit2,
   Hash,
+  ArrowRight,
+  Compass,
 } from "lucide-react";
 import { VerifiedBadge } from "./VerifiedBadge";
 import { Skeleton } from "./ui/Skeleton";
@@ -108,13 +109,15 @@ export function FeedSuggestedUsers() {
       setFollowingMap((prev) => ({ ...prev, [targetUserId]: isFollowing }));
     };
     window.addEventListener("user_follow_toggled", handleUserFollowToggled as EventListener);
-    return () => window.removeEventListener("user_follow_toggled", handleUserFollowToggled as EventListener);
+    return () =>
+      window.removeEventListener("user_follow_toggled", handleUserFollowToggled as EventListener);
   }, []);
 
   const handleFollow = async (userId: number) => {
-    const isCurrentlyFollowing = followingMap[userId] !== undefined
-      ? followingMap[userId]
-      : useFollowStore.getState().isFollowing(userId);
+    const isCurrentlyFollowing =
+      followingMap[userId] !== undefined
+        ? followingMap[userId]
+        : useFollowStore.getState().isFollowing(userId);
     const nextState = !isCurrentlyFollowing;
 
     setFollowingMap((prev) => ({ ...prev, [userId]: nextState }));
@@ -169,17 +172,17 @@ export function FeedSuggestedUsers() {
   };
 
   const getReasonIcon = (reason?: string) => {
-    if (!reason) return <Sparkles className="w-3 h-3 text-slate-400 shrink-0" />;
+    if (!reason) return <Compass className="w-3 h-3 text-[var(--md-sys-color-outline)] shrink-0" />;
     if (reason.includes("ortak takip")) {
-      return <Users className="w-3 h-3 text-blue-500 shrink-0" />;
+      return <Users className="w-3 h-3 text-[var(--md-sys-color-primary)] shrink-0" />;
     }
     if (reason.includes("topluluğundan")) {
-      return <FolderGit2 className="w-3 h-3 text-emerald-500 shrink-0" />;
+      return <FolderGit2 className="w-3 h-3 text-emerald-600 dark:text-emerald-400 shrink-0" />;
     }
     if (reason.includes("ilgileniyor")) {
-      return <Hash className="w-3 h-3 text-amber-500 shrink-0" />;
+      return <Hash className="w-3 h-3 text-amber-600 dark:text-amber-400 shrink-0" />;
     }
-    return <Sparkles className="w-3 h-3 text-blue-500 shrink-0" />;
+    return <Compass className="w-3 h-3 text-[var(--md-sys-color-primary)] shrink-0" />;
   };
 
   if (dismissedSection) return null;
@@ -188,41 +191,50 @@ export function FeedSuggestedUsers() {
   return (
     <section
       aria-label="Takip Önerileri"
-      className="w-full bg-white dark:bg-[#0D121D] border border-slate-200/80 dark:border-white/[0.08] rounded-2xl p-4 sm:p-5 shadow-xs relative overflow-hidden transition-colors"
+      className="w-full m3-card p-5 relative overflow-hidden transition-colors"
     >
       {/* Section Header */}
-      <div className="flex items-center justify-between mb-3 px-0.5">
+      <div className="flex items-start justify-between gap-3 mb-3.5">
         <div>
-          <h2 className="text-sm sm:text-[15px] font-semibold text-slate-900 dark:text-slate-100 flex items-center gap-2 tracking-tight">
-            <Sparkles className="w-4 h-4 text-blue-600 dark:text-blue-400" />
-            Takip Edebileceğin Kişiler
+          <h2 className="text-sm font-semibold text-[var(--md-sys-color-on-surface)] tracking-tight">
+            Tanışabileceğin Üreticiler
           </h2>
-          <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
-            İlgi alanlarına ve bağlantılarına göre önerilen üreticiler
+          <p className="text-xs text-[var(--md-sys-color-on-surface-variant)] mt-0.5">
+            İlgi alanlarına ve ortak topluluklarına göre öneriler
           </p>
         </div>
-        <button
-          type="button"
-          onClick={handleDismissSection}
-          className="w-7 h-7 flex items-center justify-center rounded-lg text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 hover:bg-slate-100 dark:hover:bg-white/[0.06] transition-colors cursor-pointer"
-          aria-label="Önerileri gizle"
-        >
-          <X className="w-4 h-4" />
-        </button>
+
+        <div className="flex items-center gap-2 shrink-0">
+          <Link
+            to="/explore"
+            className="inline-flex items-center gap-1 text-xs font-semibold text-[var(--md-sys-color-primary)] hover:underline"
+          >
+            <span>Keşfet</span>
+            <ArrowRight className="w-3.5 h-3.5" />
+          </Link>
+          <button
+            type="button"
+            onClick={handleDismissSection}
+            className="w-8 h-8 flex items-center justify-center rounded-full text-[var(--md-sys-color-on-surface-variant)] hover:text-[var(--md-sys-color-on-surface)] hover:bg-[var(--md-sys-color-on-surface)]/8 transition-colors cursor-pointer"
+            aria-label="Önerileri gizle"
+          >
+            <X className="w-4 h-4" />
+          </button>
+        </div>
       </div>
 
       {/* Loading Skeleton */}
       {loading && (
-        <div className="flex gap-2.5 overflow-x-auto pb-1 scrollbar-none">
+        <div className="flex gap-2.5 overflow-x-auto pb-1 no-scrollbar">
           {[1, 2, 3, 4].map((i) => (
             <div
               key={i}
-              className="w-[165px] shrink-0 bg-slate-50 dark:bg-white/[0.03] border border-slate-200/70 dark:border-white/[0.06] rounded-xl p-3.5 flex flex-col items-center"
+              className="w-[170px] shrink-0 bg-[var(--md-sys-color-surface-container-low)] dark:bg-[var(--md-sys-color-surface-container-high)] rounded-[20px] p-3.5 flex flex-col items-center"
             >
-              <Skeleton className="w-14 h-14 rounded-full mb-2.5" />
-              <Skeleton className="h-4 w-20 rounded-md mb-1" />
-              <Skeleton className="h-3 w-14 rounded-md mb-2" />
-              <Skeleton className="h-7 w-full rounded-lg" />
+              <Skeleton className="w-12 h-12 rounded-full mb-2.5" />
+              <Skeleton className="h-3.5 w-20 rounded-md mb-1" />
+              <Skeleton className="h-3 w-14 rounded-md mb-3" />
+              <Skeleton className="h-9 w-full rounded-full" />
             </div>
           ))}
         </div>
@@ -230,83 +242,78 @@ export function FeedSuggestedUsers() {
 
       {/* User Cards Carousel */}
       {!loading && users.length > 0 && (
-        <div className="w-full overflow-x-auto pb-1 scrollbar-none">
+        <div className="w-full overflow-x-auto pb-1 no-scrollbar">
           <div className="flex gap-2.5 min-w-max">
             <AnimatePresence mode="popLayout">
               {users.map((user) => {
-                const isFollowing = followingMap[user.id] !== undefined
-                  ? followingMap[user.id]
-                  : useFollowStore.getState().isFollowing(user.id);
+                const isFollowing =
+                  followingMap[user.id] !== undefined
+                    ? followingMap[user.id]
+                    : useFollowStore.getState().isFollowing(user.id);
                 const isPending = pendingMap[user.id] || false;
 
                 return (
                   <motion.div
                     key={user.id}
                     layout
-                    initial={{ opacity: 0, scale: 0.95 }}
+                    initial={{ opacity: 0, scale: 0.96 }}
                     animate={{ opacity: 1, scale: 1 }}
-                    exit={{ opacity: 0, scale: 0.9 }}
+                    exit={{ opacity: 0, scale: 0.92 }}
                     transition={{ duration: 0.15 }}
-                    className="group relative w-[170px] shrink-0 bg-slate-50/80 dark:bg-white/[0.03] border border-slate-200/70 dark:border-white/[0.06] hover:border-slate-300 dark:hover:border-white/[0.12] rounded-xl p-3.5 flex flex-col items-center text-center transition-all"
+                    className="group relative w-[174px] shrink-0 bg-[var(--md-sys-color-surface-container-low)] dark:bg-[var(--md-sys-color-surface-container-high)]/75 hover:bg-[var(--md-sys-color-surface-container)] dark:hover:bg-[var(--md-sys-color-surface-container-high)] rounded-[20px] p-4 flex flex-col items-center text-center transition-colors"
                   >
-                    {/* Dismiss user button */}
                     <button
                       type="button"
                       onClick={(e) => handleDismissUser(user.id, e)}
                       aria-label={`${user.username} önerisini gizle`}
-                      className="absolute top-2 right-2 opacity-0 group-hover:opacity-100 focus:opacity-100 w-5 h-5 rounded-full flex items-center justify-center text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 hover:bg-slate-200/60 dark:hover:bg-slate-700/60 transition-all z-10 cursor-pointer"
+                      className="absolute top-2 right-2 opacity-70 sm:opacity-0 sm:group-hover:opacity-100 focus:opacity-100 w-6 h-6 rounded-full flex items-center justify-center text-[var(--md-sys-color-on-surface-variant)] hover:bg-[var(--md-sys-color-on-surface)]/10 transition-all z-10 cursor-pointer"
                     >
                       <X className="w-3 h-3" />
                     </button>
 
-                    {/* Profile Link */}
                     <Link
                       to={`/profile/${user.username}`}
-                      className="flex flex-col items-center w-full focus-visible:outline-hidden focus-visible:ring-1 focus-visible:ring-blue-500 rounded-lg"
+                      className="flex flex-col items-center w-full rounded-xl"
                     >
-                      <div className="relative mb-2">
-                        <Avatar
-                          url={user.avatarUrl || user.avatar}
-                          name={user.displayName || user.username}
-                          size="md"
-                          className="w-12 h-12"
-                        />
-                      </div>
+                      <Avatar
+                        url={user.avatarUrl || user.avatar}
+                        name={user.displayName || user.username}
+                        size="md"
+                        className="w-12 h-12 mb-2.5"
+                      />
 
                       <div className="flex items-center gap-1 justify-center w-full px-1">
-                        <p className="font-semibold text-xs text-slate-900 dark:text-slate-100 truncate">
+                        <p className="font-semibold text-xs text-[var(--md-sys-color-on-surface)] truncate">
                           {user.displayName || user.username}
                         </p>
                         {user.isVerified && (
                           <VerifiedBadge
-                            iconClassName="w-3 h-3 text-blue-500"
+                            iconClassName="w-3 h-3 text-[var(--md-sys-color-primary)]"
                             withModal={false}
                           />
                         )}
                       </div>
-                      <p className="text-[11px] text-slate-400 dark:text-slate-500 w-full truncate mt-0.5">
+                      <p className="text-[11px] text-[var(--md-sys-color-on-surface-variant)] w-full truncate mt-0.5">
                         @{user.username}
                       </p>
 
-                      {/* Reason Tag */}
-                      <div className="flex items-center justify-center gap-1 mt-1.5 mb-2.5 px-2 py-0.5 max-w-full rounded-md bg-white dark:bg-white/[0.05] border border-slate-200/60 dark:border-white/[0.06] text-[10px] text-slate-600 dark:text-slate-400 truncate">
+                      <div className="flex items-center justify-center gap-1 mt-1.5 mb-3 max-w-full text-[11px] text-[var(--md-sys-color-on-surface-variant)] truncate">
                         {getReasonIcon(user.reason)}
-                        <span className="truncate">{user.reason || "Önerilen"}</span>
+                        <span className="truncate">{user.reason || "Aktif üretici"}</span>
                       </div>
                     </Link>
 
-                    {/* Follow Button */}
                     <Button
-                      variant={isFollowing ? "outline" : "primary"}
+                      variant={isFollowing ? "secondary" : "primary"}
                       size="sm"
                       disabled={isPending}
                       onClick={() => handleFollow(user.id)}
-                      className="w-full rounded-lg text-xs font-semibold py-1.5 min-h-[32px]"
+                      className="w-full min-h-[36px]"
                       leftIcon={
                         isFollowing ? (
-                          <Check className="w-3 h-3 text-emerald-600 dark:text-emerald-400" />
+                          <Check className="w-3.5 h-3.5" />
                         ) : (
-                          <UserPlus className="w-3 h-3" />
+                          <UserPlus className="w-3.5 h-3.5" />
                         )
                       }
                     >

@@ -144,24 +144,25 @@ export function createSeoMiddleware(vite?: ViteDevServer) {
     let routeMatched = false;
     let semanticBody = "";
 
-    const jsonLd: any[] = [
-      {
-        "@context": "https://schema.org",
-        "@type": "WebSite",
-        "@id": `${domain}/#website`,
-        name: "Genç Sosyal",
-        alternateName: ["Genc Sosyal", "GencSosyal", "gencsosyal.com"],
-        url: `${domain}/`,
-        inLanguage: "tr-TR",
-        potentialAction: {
-          "@type": "SearchAction",
-          target: {
-            "@type": "EntryPoint",
-            urlTemplate: `${domain}/explore?q={search_term_string}`,
-          },
-          "query-input": "required name=search_term_string",
+    const websiteJsonLd = {
+      "@context": "https://schema.org",
+      "@type": "WebSite",
+      "@id": `${domain}/#website`,
+      name: "Genç Sosyal",
+      alternateName: ["Genc Sosyal", "GencSosyal", "gencsosyal.com"],
+      url: `${domain}/`,
+      inLanguage: "tr-TR",
+      potentialAction: {
+        "@type": "SearchAction",
+        target: {
+          "@type": "EntryPoint",
+          urlTemplate: `${domain}/explore?q={search_term_string}`,
         },
+        "query-input": "required name=search_term_string",
       },
+    };
+
+    const jsonLd: any[] = [
       {
         "@context": "https://schema.org",
         "@type": "Organization",
@@ -1315,6 +1316,7 @@ export function createSeoMiddleware(vite?: ViteDevServer) {
       <meta name="twitter:title" content="${safeTitle}" />
       <meta name="twitter:description" content="${safeDescription}" />
       <meta name="twitter:image" content="${safeImageUrl}" />
+      <script type="application/ld+json">${safeJsonLd(websiteJsonLd)}</script>
       <script type="application/ld+json">${safeJsonLd(jsonLd)}</script>
       `;
 

@@ -144,7 +144,14 @@ export function Explore() {
     fetchApi("/projects?limit=4")
       .then((r) => r.json())
       .then((j) => {
-        if (j.success && Array.isArray(j.data)) setProjects(j.data);
+        if (j.success) {
+          const list = Array.isArray(j.data)
+            ? j.data
+            : Array.isArray(j.data?.projects)
+            ? j.data.projects
+            : [];
+          setProjects(list);
+        }
       })
       .catch(() => {});
 
@@ -275,12 +282,12 @@ export function Explore() {
   const isSearching = query.trim().length >= 2;
 
   return (
-    <div className="flex flex-col w-full max-w-2xl mx-auto min-h-screen bg-[#F8FAFC] dark:bg-[#080E1A] transition-colors pb-24">
-      {/* 1. STICKY HEADER & SEARCH BAR (Matching Mockup 3) */}
-      <div className="sticky top-0 md:top-[60px] z-20 bg-[#F8FAFC]/95 dark:bg-[#080E1A]/95 backdrop-blur-xl border-b border-slate-200/80 dark:border-white/[0.08] px-4 pt-3.5 pb-3 space-y-3 transition-colors">
+    <div className="flex flex-col w-full max-w-2xl mx-auto min-h-screen bg-transparent transition-colors pb-24">
+      {/* 1. M3 STICKY HEADER & PILL SEARCH BAR */}
+      <div className="sticky top-0 md:top-[64px] z-20 bg-[var(--md-sys-color-surface)]/92 backdrop-blur-xl border-b border-[var(--md-sys-color-outline-variant)]/50 px-4 pt-3.5 pb-3.5 space-y-3 transition-colors">
         {/* Title Row */}
         <div className="flex items-center justify-between">
-          <h1 className="text-xl sm:text-2xl font-black text-slate-900 dark:text-white tracking-tight">
+          <h1 className="text-xl sm:text-2xl font-extrabold text-[var(--md-sys-color-on-surface)] tracking-tight">
             Keşfet
           </h1>
           <button
@@ -291,20 +298,20 @@ export function Explore() {
             }}
             aria-label="Kaydedilenler"
             title="Kaydedilenler"
-            className="w-10 h-10 rounded-xl bg-white dark:bg-[#0D1424] border border-slate-200/90 dark:border-white/[0.08] flex items-center justify-center text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-white/[0.08] shadow-2xs transition-all active:scale-95 cursor-pointer"
+            className="w-10 h-10 rounded-full bg-[var(--md-sys-color-surface-container-high)] hover:bg-[var(--md-sys-color-secondary-container)] flex items-center justify-center text-[var(--md-sys-color-on-surface)] transition-all active:scale-95 cursor-pointer"
           >
             <Bookmark className="w-4.5 h-4.5" />
           </button>
         </div>
 
-        {/* Search Input + Dark Filter Button */}
-        <div className="flex items-center gap-2">
+        {/* M3 Full-Pill Search Input + Tonal Filter Button */}
+        <div className="flex items-center gap-2.5">
           <div className="relative flex-1 group">
-            <Search className="w-4.5 h-4.5 absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400 group-focus-within:text-blue-600 transition-colors pointer-events-none" />
+            <Search className="w-4.5 h-4.5 absolute left-4 top-1/2 -translate-y-1/2 text-[var(--md-sys-color-on-surface-variant)] group-focus-within:text-[var(--md-sys-color-primary)] transition-colors pointer-events-none" />
             <input
               type="text"
               placeholder="Kişi, proje, topluluk veya #etiket ara"
-              className="w-full bg-white dark:bg-[#0D1424] rounded-2xl pl-10 pr-9 py-2.5 outline-none border border-slate-200/90 dark:border-white/[0.1] focus:border-blue-600 dark:focus:border-blue-500 focus:ring-2 focus:ring-blue-500/15 transition-all font-medium text-slate-900 dark:text-slate-100 placeholder:text-slate-400 text-xs sm:text-sm shadow-2xs"
+              className="w-full bg-[var(--md-sys-color-surface-container-high)] focus:bg-[var(--md-sys-color-surface-container-highest)] rounded-full pl-11 pr-10 py-2.5 outline-none ring-1 ring-transparent focus:ring-2 focus:ring-[var(--md-sys-color-primary)]/40 transition-all font-medium text-[var(--md-sys-color-on-surface)] placeholder:text-[var(--md-sys-color-on-surface-variant)] text-xs sm:text-sm"
               value={query}
               onChange={(e) => setQuery(e.target.value)}
               aria-label="Keşfet Arama"
@@ -314,7 +321,7 @@ export function Explore() {
                 type="button"
                 onClick={handleClear}
                 aria-label="Aramayı temizle"
-                className="absolute right-2.5 top-1/2 -translate-y-1/2 w-6 h-6 rounded-full flex items-center justify-center text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 hover:bg-slate-100 dark:hover:bg-white/[0.1] active:scale-95 transition-all cursor-pointer"
+                className="absolute right-2.5 top-1/2 -translate-y-1/2 w-7 h-7 rounded-full flex items-center justify-center text-[var(--md-sys-color-on-surface-variant)] hover:text-[var(--md-sys-color-on-surface)] hover:bg-[var(--md-sys-color-surface-container-highest)] active:scale-95 transition-all cursor-pointer"
               >
                 <X className="w-3.5 h-3.5" />
               </button>
@@ -334,13 +341,13 @@ export function Explore() {
             }}
             aria-label="Filtrele"
             title="Sekme Değiştir"
-            className="w-10 h-10 rounded-2xl bg-slate-900 dark:bg-blue-600 text-white flex items-center justify-center shrink-0 shadow-xs active:scale-95 transition-transform cursor-pointer"
+            className="w-10 h-10 rounded-full bg-[var(--md-sys-color-primary-container)] text-[var(--md-sys-color-on-primary-container)] hover:brightness-95 flex items-center justify-center shrink-0 active:scale-95 transition-all cursor-pointer"
           >
             <SlidersHorizontal className="w-4.5 h-4.5" />
           </button>
         </div>
 
-        {/* Filter Pills: Tümü | Kullanıcı | Gönderi | Hashtag */}
+        {/* M3 Filter Chips */}
         <div
           className="flex items-center gap-2 overflow-x-auto no-scrollbar"
           role="tablist"
@@ -362,10 +369,10 @@ export function Explore() {
                 aria-selected={isSelected}
                 onClick={() => setActiveTab(t.id)}
                 className={cn(
-                  "inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl text-xs font-bold whitespace-nowrap transition-all cursor-pointer border",
+                  "inline-flex items-center gap-1.5 px-4 py-1.5 rounded-full text-xs font-semibold whitespace-nowrap transition-all cursor-pointer",
                   isSelected
-                    ? "bg-blue-600 text-white border-blue-600 shadow-xs shadow-blue-500/20"
-                    : "bg-white dark:bg-[#0D1424] text-slate-600 dark:text-slate-300 border-slate-200/80 dark:border-white/[0.08] hover:bg-slate-100"
+                    ? "bg-[var(--md-sys-color-secondary-container)] text-[var(--md-sys-color-on-secondary-container)]"
+                    : "bg-[var(--md-sys-color-surface-container-low)] text-[var(--md-sys-color-on-surface-variant)] hover:bg-[var(--md-sys-color-surface-container-high)] border border-[var(--md-sys-color-outline-variant)]/60"
                 )}
               >
                 {Icon && <Icon className="w-3.5 h-3.5" />}
@@ -376,7 +383,7 @@ export function Explore() {
         </div>
       </div>
 
-      {/* 2. SEARCH RESULTS OR RICH DISCOVERY HUB */}
+      {/* 2. SEARCH RESULTS OR RICH M3 DISCOVERY HUB */}
       <div className="flex-1 px-4 pt-4 space-y-6">
         {isSearching ? (
           /* ACTIVE SEARCH RESULTS */
@@ -386,19 +393,19 @@ export function Explore() {
                 {[1, 2, 3, 4].map((i) => (
                   <div
                     key={i}
-                    className="flex items-center gap-3.5 p-3.5 bg-white dark:bg-[#0D1424] rounded-2xl border border-slate-200/80 dark:border-white/[0.08]"
+                    className="m3-card flex items-center gap-3.5 p-4"
                   >
                     <SkeletonCircle size="md" />
                     <div className="space-y-1.5 flex-1">
-                      <Skeleton className="h-4 w-36 rounded-md" />
-                      <Skeleton className="h-3 w-20 rounded-md" />
+                      <Skeleton className="h-4 w-36 rounded-full" />
+                      <Skeleton className="h-3 w-20 rounded-full" />
                     </div>
                   </div>
                 ))}
               </div>
             ) : error ? (
               <EmptyState
-                icon={<AlertCircle className="w-8 h-8 text-rose-500" />}
+                icon={<AlertCircle className="w-8 h-8 text-[var(--md-sys-color-error)]" />}
                 title="Arama Başarısız"
                 description={error}
                 action={{
@@ -412,7 +419,7 @@ export function Explore() {
               />
             ) : results.length === 0 ? (
               <EmptyState
-                icon={<Search className="w-8 h-8 text-slate-400" />}
+                icon={<Search className="w-8 h-8" />}
                 title="Sonuç Bulunamadı"
                 description={`"${query}" aramasıyla eşleşen sonuç bulunamadı.`}
               />
@@ -422,7 +429,7 @@ export function Explore() {
                   <Link
                     key={u.id}
                     to={`/profile/${u.username}`}
-                    className="flex items-center gap-3.5 p-3.5 rounded-2xl bg-white dark:bg-[#0D1424] border border-slate-200/80 dark:border-white/[0.08] hover:border-blue-500/40 transition-all group"
+                    className="m3-card flex items-center gap-3.5 p-4 hover:bg-[var(--md-sys-color-surface-container)] transition-colors group"
                   >
                     <Avatar
                       url={u.avatarUrl}
@@ -431,14 +438,14 @@ export function Explore() {
                     />
                     <div className="flex-1 min-w-0">
                       <div className="flex items-center gap-1.5">
-                        <span className="font-bold text-slate-900 dark:text-white text-sm truncate">
+                        <span className="font-bold text-[var(--md-sys-color-on-surface)] group-hover:text-[var(--md-sys-color-primary)] transition-colors text-sm truncate">
                           {u.displayName || u.username}
                         </span>
                         {u.isVerified && <VerifiedBadge iconClassName="w-4 h-4" />}
                       </div>
-                      <p className="text-xs text-slate-500 truncate">@{u.username}</p>
+                      <p className="text-xs text-[var(--md-sys-color-on-surface-variant)] truncate">@{u.username}</p>
                     </div>
-                    <Button variant="secondary" size="sm" className="rounded-xl text-xs font-bold">
+                    <Button variant="secondary" size="sm">
                       Profili Gör
                     </Button>
                   </Link>
@@ -450,23 +457,23 @@ export function Explore() {
                   <Link
                     key={tag.id || tag.name}
                     to={`/hashtags/${encodeURIComponent(tag.name)}`}
-                    className="flex items-center gap-3.5 p-3.5 rounded-2xl bg-white dark:bg-[#0D1424] border border-slate-200/80 dark:border-white/[0.08] hover:border-blue-500/40 transition-all"
+                    className="m3-card flex items-center gap-3.5 p-4 hover:bg-[var(--md-sys-color-surface-container)] transition-colors"
                   >
-                    <div className="w-10 h-10 rounded-xl bg-blue-50 dark:bg-blue-950/60 text-blue-600 flex items-center justify-center shrink-0">
+                    <div className="w-10 h-10 rounded-2xl bg-[var(--md-sys-color-primary-container)] text-[var(--md-sys-color-on-primary-container)] flex items-center justify-center shrink-0">
                       <Hash className="w-5 h-5" />
                     </div>
                     <div className="flex-1 min-w-0">
-                      <div className="font-bold text-slate-900 dark:text-white text-sm">
+                      <div className="font-bold text-[var(--md-sys-color-on-surface)] text-sm">
                         #{tag.name}
                       </div>
-                      <div className="text-xs text-slate-500">{tag.postCount || 0} gönderi</div>
+                      <div className="text-xs text-[var(--md-sys-color-on-surface-variant)]">{tag.postCount || 0} gönderi</div>
                     </div>
-                    <ArrowRight className="w-4 h-4 text-slate-400" />
+                    <ArrowRight className="w-4 h-4 text-[var(--md-sys-color-on-surface-variant)]" />
                   </Link>
                 ))}
               </div>
             ) : (
-              <div className="space-y-3">
+              <div className="space-y-3.5">
                 {results.map((post) => (
                   <PostCard
                     key={post.id}
@@ -480,11 +487,11 @@ export function Explore() {
             )}
           </div>
         ) : (
-          /* RICH DISCOVERY HUB (Matching Mockup 3) */
+          /* RICH M3 DISCOVERY HUB */
           <>
-            {/* SECTION A: KATEGORİLER (8-Item Grid) */}
+            {/* SECTION A: KATEGORİLER */}
             <section className="space-y-3">
-              <h2 className="text-sm sm:text-base font-extrabold text-slate-900 dark:text-white tracking-tight">
+              <h2 className="text-sm sm:text-base font-bold text-[var(--md-sys-color-on-surface)] tracking-tight">
                 Kategoriler
               </h2>
               <div className="grid grid-cols-4 gap-2.5">
@@ -501,17 +508,17 @@ export function Explore() {
                           setQuery(cat.query);
                         }
                       }}
-                      className="bg-white dark:bg-[#0D1424] border border-slate-200/80 dark:border-white/[0.08] hover:border-blue-500/40 rounded-2xl p-3 flex flex-col items-center justify-center gap-2 shadow-2xs transition-all active:scale-95 cursor-pointer group"
+                      className="rounded-[22px] bg-[var(--md-sys-color-surface-container-low)] hover:bg-[var(--md-sys-color-surface-container)] p-3 flex flex-col items-center justify-center gap-2 transition-all active:scale-95 cursor-pointer group"
                     >
                       <div
                         className={cn(
-                          "w-10 h-10 rounded-xl flex items-center justify-center transition-transform group-hover:scale-105",
+                          "w-10 h-10 rounded-2xl flex items-center justify-center transition-transform group-hover:scale-105",
                           cat.bg
                         )}
                       >
                         <Icon className="w-5 h-5" />
                       </div>
-                      <span className="text-[11px] sm:text-xs font-bold text-slate-800 dark:text-slate-200 text-center truncate w-full">
+                      <span className="text-[11px] sm:text-xs font-semibold text-[var(--md-sys-color-on-surface)] text-center truncate w-full">
                         {cat.label}
                       </span>
                     </button>
@@ -520,20 +527,22 @@ export function Explore() {
               </div>
             </section>
 
-            {/* SECTION B: TREND ETİKETLER (Real Trending Hashtags from DB) */}
+            {/* SECTION B: TREND ETİKETLER */}
             {(activeTab === "all" || activeTab === "tags") && trendingTags.length > 0 && (
-              <section className="bg-white dark:bg-[#0D1424] rounded-2xl border border-slate-200/80 dark:border-white/[0.08] p-4 shadow-2xs space-y-3">
+              <section className="m3-card p-5 space-y-3">
                 <div className="flex items-center justify-between">
                   <div className="flex items-center gap-2">
-                    <TrendingUp className="w-4.5 h-4.5 text-blue-600 dark:text-blue-400" />
-                    <h2 className="text-sm sm:text-base font-extrabold text-slate-900 dark:text-white tracking-tight">
+                    <TrendingUp className="w-4.5 h-4.5 text-[var(--md-sys-color-primary)]" />
+                    <h2 className="text-sm sm:text-base font-bold text-[var(--md-sys-color-on-surface)] tracking-tight">
                       Trend Etiketler
                     </h2>
                   </div>
-                  <span className="text-xs font-semibold text-slate-400">Canlı</span>
+                  <span className="text-[11px] font-semibold px-2.5 py-0.5 rounded-full bg-[var(--md-sys-color-secondary-container)] text-[var(--md-sys-color-on-secondary-container)]">
+                    Canlı
+                  </span>
                 </div>
 
-                <div className="divide-y divide-slate-100 dark:divide-white/[0.06]">
+                <div className="divide-y divide-[var(--md-sys-color-outline-variant)]/40">
                   {trendingTags.map((item, index) => {
                     const tagName = item.name || item.tag;
                     const count = item.postCount ?? item.count ?? 0;
@@ -546,29 +555,29 @@ export function Explore() {
                           setQuery(tagName);
                           setActiveTab("posts");
                         }}
-                        className="w-full py-2.5 flex items-center justify-between gap-3 text-left hover:bg-slate-50/70 dark:hover:bg-white/[0.03] rounded-xl px-1 transition-colors cursor-pointer group"
+                        className="w-full py-2.5 flex items-center justify-between gap-3 text-left hover:bg-[var(--md-sys-color-surface-container-high)]/60 rounded-2xl px-2 transition-colors cursor-pointer group"
                       >
                         <div className="flex items-center gap-3.5 min-w-0">
                           <span
                             className={cn(
-                              "text-sm font-black w-4 text-center tabular-nums",
+                              "text-sm font-extrabold w-5 text-center tabular-nums",
                               rank <= 2
-                                ? "text-blue-600 dark:text-blue-400"
-                                : "text-slate-400 dark:text-slate-500"
+                                ? "text-[var(--md-sys-color-primary)]"
+                                : "text-[var(--md-sys-color-on-surface-variant)]"
                             )}
                           >
                             {rank}
                           </span>
                           <div className="min-w-0">
-                            <div className="text-sm font-extrabold text-slate-900 dark:text-white group-hover:text-blue-600 transition-colors truncate">
+                            <div className="text-sm font-bold text-[var(--md-sys-color-on-surface)] group-hover:text-[var(--md-sys-color-primary)] transition-colors truncate">
                               #{tagName}
                             </div>
-                            <div className="text-[11px] font-medium text-slate-400 dark:text-slate-500">
+                            <div className="text-[11px] font-medium text-[var(--md-sys-color-on-surface-variant)]">
                               {count} gönderi
                             </div>
                           </div>
                         </div>
-                        <ChevronRight className="w-4 h-4 text-slate-400 group-hover:translate-x-0.5 transition-transform shrink-0" />
+                        <ChevronRight className="w-4 h-4 text-[var(--md-sys-color-on-surface-variant)] group-hover:translate-x-0.5 transition-transform shrink-0" />
                       </button>
                     );
                   })}
@@ -576,29 +585,29 @@ export function Explore() {
               </section>
             )}
 
-            {/* SECTION C: ÖNE ÇIKAN PROJELER CAROUSEL (Real DB Projects) */}
+            {/* SECTION C: ÖNE ÇIKAN PROJELER CAROUSEL */}
             {activeTab === "all" && projects.length > 0 && (
               <section className="space-y-3">
                 <div className="flex items-center justify-between">
-                  <h2 className="text-sm sm:text-base font-extrabold text-slate-900 dark:text-white tracking-tight">
+                  <h2 className="text-sm sm:text-base font-bold text-[var(--md-sys-color-on-surface)] tracking-tight">
                     Öne Çıkan Projeler
                   </h2>
                   <Link
                     to="/projects"
-                    className="text-xs font-bold text-blue-600 dark:text-blue-400 hover:underline"
+                    className="text-xs font-semibold text-[var(--md-sys-color-primary)] hover:underline"
                   >
                     Tümü
                   </Link>
                 </div>
 
-                <div className="flex items-stretch gap-3 overflow-x-auto no-scrollbar pb-1">
+                <div className="flex items-stretch gap-3.5 overflow-x-auto no-scrollbar pb-1">
                   {projects.map((proj: any, idx: number) => (
                     <Link
                       key={proj.id || idx}
                       to={`/projects/${proj.id}`}
-                      className="min-w-[245px] max-w-[260px] bg-white dark:bg-[#0D1424] rounded-2xl border border-slate-200/80 dark:border-white/[0.08] overflow-hidden shadow-2xs hover:shadow-md transition-all flex flex-col justify-between shrink-0 group"
+                      className="min-w-[245px] max-w-[260px] m3-card overflow-hidden hover:shadow-[var(--md-elevation-2)] transition-all flex flex-col justify-between shrink-0 group"
                     >
-                      <div className="h-28 w-full bg-gradient-to-br from-slate-800 via-blue-950 to-slate-900 relative overflow-hidden">
+                      <div className="h-28 w-full bg-gradient-to-br from-[#0B57D0] via-[#1B6EF3] to-[#0842A0] relative overflow-hidden">
                         {proj.imageUrl ? (
                           <img
                             src={proj.imageUrl}
@@ -606,34 +615,27 @@ export function Explore() {
                             className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
                           />
                         ) : (
-                          <div className="w-full h-full flex items-center justify-center text-sky-400/80">
+                          <div className="w-full h-full flex items-center justify-center text-white/85">
                             <Rocket className="w-8 h-8" />
                           </div>
                         )}
                       </div>
                       <div className="p-3.5 space-y-2 flex-1 flex flex-col justify-between">
                         <div className="space-y-1.5">
-                          <span
-                            className={cn(
-                              "inline-block px-2 py-0.5 rounded-md text-[10px] font-bold",
-                              idx % 2 === 0
-                                ? "bg-blue-50 dark:bg-blue-950/60 text-blue-600 dark:text-blue-400"
-                                : "bg-emerald-50 dark:bg-emerald-950/60 text-emerald-600 dark:text-emerald-400"
-                            )}
-                          >
+                          <span className="inline-block px-2.5 py-0.5 rounded-full text-[10px] font-semibold bg-[var(--md-sys-color-secondary-container)] text-[var(--md-sys-color-on-secondary-container)]">
                             {proj.category || "Teknoloji"}
                           </span>
-                          <h3 className="text-xs sm:text-sm font-extrabold text-slate-900 dark:text-white line-clamp-2 leading-snug group-hover:text-blue-600 transition-colors">
+                          <h3 className="text-xs sm:text-sm font-bold text-[var(--md-sys-color-on-surface)] line-clamp-2 leading-snug group-hover:text-[var(--md-sys-color-primary)] transition-colors">
                             {proj.title}
                           </h3>
                         </div>
 
-                        <div className="pt-2 flex items-center justify-between text-[11px] text-slate-500 dark:text-slate-400">
+                        <div className="pt-2 flex items-center justify-between text-[11px] text-[var(--md-sys-color-on-surface-variant)]">
                           <span className="truncate font-medium">
                             {proj.authorDisplayName || proj.authorUsername || "Genç Üretici"}
                           </span>
                           {(proj.likesCount !== undefined || proj.likeCount !== undefined) && (
-                            <span className="inline-flex items-center gap-1 font-bold text-slate-700 dark:text-slate-300 shrink-0">
+                            <span className="inline-flex items-center gap-1 font-semibold text-[var(--md-sys-color-on-surface)] shrink-0">
                               <Heart className="w-3 h-3 text-rose-500 fill-rose-500" />
                               <span>{proj.likesCount ?? proj.likeCount ?? 0}</span>
                             </span>
@@ -650,13 +652,13 @@ export function Explore() {
             {(activeTab === "all" || activeTab === "users") && suggestedUsers.length > 0 && (
               <section className="space-y-3">
                 <div className="flex items-center justify-between">
-                  <h2 className="text-sm sm:text-base font-extrabold text-slate-900 dark:text-white tracking-tight">
+                  <h2 className="text-sm sm:text-base font-bold text-[var(--md-sys-color-on-surface)] tracking-tight">
                     Önerilen Kullanıcılar
                   </h2>
                   <button
                     type="button"
                     onClick={() => setActiveTab("users")}
-                    className="text-xs font-bold text-blue-600 dark:text-blue-400 hover:underline cursor-pointer"
+                    className="text-xs font-semibold text-[var(--md-sys-color-primary)] hover:underline cursor-pointer"
                   >
                     Tümü
                   </button>
@@ -668,7 +670,7 @@ export function Explore() {
                     return (
                       <div
                         key={u.id}
-                        className="min-w-[155px] max-w-[170px] bg-white dark:bg-[#0D1424] rounded-2xl border border-slate-200/80 dark:border-white/[0.08] p-3.5 flex flex-col items-center text-center justify-between shadow-2xs shrink-0"
+                        className="min-w-[160px] max-w-[175px] m3-card p-4 flex flex-col items-center text-center justify-between shrink-0"
                       >
                         <Link
                           to={`/profile/${u.username}`}
@@ -678,17 +680,17 @@ export function Explore() {
                             url={u.avatarUrl}
                             name={u.displayName || u.username}
                             size="lg"
-                            className="w-14 h-14 mb-2 ring-2 ring-slate-100 dark:ring-white/10 group-hover:scale-105 transition-transform"
+                            className="w-14 h-14 mb-2.5 ring-2 ring-[var(--md-sys-color-outline-variant)]/60 group-hover:scale-105 transition-transform"
                           />
                           <div className="flex items-center justify-center gap-1 max-w-full">
-                            <span className="text-xs sm:text-sm font-extrabold text-slate-900 dark:text-white truncate">
+                            <span className="text-xs sm:text-sm font-bold text-[var(--md-sys-color-on-surface)] truncate">
                               {u.displayName || u.username}
                             </span>
                             {u.isVerified && (
                               <VerifiedBadge iconClassName="w-3.5 h-3.5 shrink-0" withModal={false} />
                             )}
                           </div>
-                          <p className="text-[11px] text-slate-500 dark:text-slate-400 line-clamp-1 mt-0.5">
+                          <p className="text-[11px] text-[var(--md-sys-color-on-surface-variant)] line-clamp-1 mt-0.5">
                             {u.bio || `@${u.username}`}
                           </p>
                         </Link>
@@ -697,10 +699,10 @@ export function Explore() {
                           type="button"
                           onClick={() => handleFollowToggle(u)}
                           className={cn(
-                            "w-full mt-3 py-1.5 px-3 rounded-xl text-xs font-bold transition-all active:scale-95 cursor-pointer",
+                            "w-full mt-3 py-2 px-3 rounded-full text-xs font-semibold transition-all active:scale-95 cursor-pointer",
                             isFollowing
-                              ? "bg-slate-100 dark:bg-white/[0.08] text-slate-700 dark:text-slate-200"
-                              : "bg-blue-600 hover:bg-blue-700 text-white shadow-2xs"
+                              ? "bg-[var(--md-sys-color-secondary-container)] text-[var(--md-sys-color-on-secondary-container)]"
+                              : "bg-[var(--md-sys-color-primary)] text-[var(--md-sys-color-on-primary)] hover:opacity-95"
                           )}
                         >
                           {isFollowing ? "Takip Ediliyor" : "Takip Et"}
@@ -712,22 +714,22 @@ export function Explore() {
               </section>
             )}
 
-            {/* SECTION E: AKTİF TOPLULUKLAR (Real DB Communities) */}
+            {/* SECTION E: AKTİF TOPLULUKLAR */}
             {activeTab === "all" && communities.length > 0 && (
-              <section className="bg-white dark:bg-[#0D1424] rounded-2xl border border-slate-200/80 dark:border-white/[0.08] p-4 shadow-2xs space-y-3">
+              <section className="m3-card p-5 space-y-3">
                 <div className="flex items-center justify-between">
-                  <h2 className="text-sm sm:text-base font-extrabold text-slate-900 dark:text-white tracking-tight">
+                  <h2 className="text-sm sm:text-base font-bold text-[var(--md-sys-color-on-surface)] tracking-tight">
                     Aktif Topluluklar
                   </h2>
                   <Link
                     to="/communities"
-                    className="text-xs font-bold text-blue-600 dark:text-blue-400 hover:underline"
+                    className="text-xs font-semibold text-[var(--md-sys-color-primary)] hover:underline"
                   >
                     Tümü
                   </Link>
                 </div>
 
-                <div className="divide-y divide-slate-100 dark:divide-white/[0.06]">
+                <div className="divide-y divide-[var(--md-sys-color-outline-variant)]/40">
                   {communities.slice(0, 4).map((comm: any, idx: number) => {
                     const isMember = joinedCommIds.has(Number(comm.id)) || comm.isMember;
                     return (
@@ -739,31 +741,22 @@ export function Explore() {
                           to={comm.slug ? `/communities/${comm.slug}` : "/communities"}
                           className="flex items-center gap-3 min-w-0 flex-1 group"
                         >
-                          <div
-                            className={cn(
-                              "w-11 h-11 rounded-2xl flex items-center justify-center font-extrabold text-sm shrink-0",
-                              idx === 0
-                                ? "bg-slate-900 text-blue-400"
-                                : idx === 1
-                                ? "bg-amber-50 dark:bg-amber-950/60 text-amber-600"
-                                : "bg-emerald-50 dark:bg-emerald-950/60 text-emerald-600"
-                            )}
-                          >
+                          <div className="w-11 h-11 rounded-2xl bg-[var(--md-sys-color-primary-container)] text-[var(--md-sys-color-on-primary-container)] flex items-center justify-center font-bold text-sm shrink-0 overflow-hidden">
                             {comm.avatarUrl ? (
                               <img
                                 src={comm.avatarUrl}
                                 alt={comm.name}
-                                className="w-full h-full object-cover rounded-2xl"
+                                className="w-full h-full object-cover"
                               />
                             ) : (
                               <span>{(comm.name || "T").charAt(0)}</span>
                             )}
                           </div>
                           <div className="min-w-0">
-                            <h3 className="text-xs sm:text-sm font-extrabold text-slate-900 dark:text-white group-hover:text-blue-600 transition-colors truncate">
+                            <h3 className="text-xs sm:text-sm font-bold text-[var(--md-sys-color-on-surface)] group-hover:text-[var(--md-sys-color-primary)] transition-colors truncate">
                               {comm.name}
                             </h3>
-                            <p className="text-[11px] font-medium text-slate-500 dark:text-slate-400 flex items-center gap-1.5 mt-0.5">
+                            <p className="text-[11px] font-medium text-[var(--md-sys-color-on-surface-variant)] flex items-center gap-1.5 mt-0.5">
                               <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 shrink-0" />
                               <span>{comm.memberCount ?? 1} üye</span>
                             </p>
@@ -774,10 +767,10 @@ export function Explore() {
                           type="button"
                           onClick={() => handleJoinCommunity(comm)}
                           className={cn(
-                            "px-3.5 py-1.5 rounded-xl text-xs font-bold transition-all active:scale-95 cursor-pointer shrink-0",
+                            "px-4 py-1.5 rounded-full text-xs font-semibold transition-all active:scale-95 cursor-pointer shrink-0",
                             isMember
-                              ? "bg-white dark:bg-white/[0.06] text-slate-600 dark:text-slate-300 border border-slate-200 dark:border-white/10"
-                              : "bg-blue-50 dark:bg-blue-950/60 text-blue-600 dark:text-blue-400 hover:bg-blue-100"
+                              ? "bg-[var(--md-sys-color-surface-container-high)] text-[var(--md-sys-color-on-surface-variant)]"
+                              : "bg-[var(--md-sys-color-secondary-container)] text-[var(--md-sys-color-on-secondary-container)] hover:brightness-95"
                           )}
                         >
                           {isMember ? "Üyesin" : "Katıl"}
@@ -792,10 +785,10 @@ export function Explore() {
             {/* SECTION F: POPÜLER GÖNDERİLER */}
             {(activeTab === "all" || activeTab === "posts") && popularPosts.length > 0 && (
               <section className="space-y-3">
-                <h2 className="text-sm sm:text-base font-extrabold text-slate-900 dark:text-white tracking-tight">
+                <h2 className="text-sm sm:text-base font-bold text-[var(--md-sys-color-on-surface)] tracking-tight">
                   Popüler Gönderiler
                 </h2>
-                <div className="space-y-3">
+                <div className="space-y-3.5">
                   {popularPosts.map((post) => (
                     <PostCard
                       key={post.id}

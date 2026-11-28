@@ -5,34 +5,28 @@ import { PostCard } from "../components/PostCard";
 import { StoriesBar } from "../components/StoriesBar";
 import { HomeCreatePost } from "../components/HomeCreatePost";
 import { FeedSuggestedUsers } from "../components/FeedSuggestedUsers";
-import { Avatar } from "../components/ui/Avatar";
-import { VerifiedBadge } from "../components/VerifiedBadge";
 import { fetchApi } from "../lib/api";
 import { useAuthStore } from "../context/useAuth";
 import { useAuthModalStore } from "../context/useAuthModal";
 import { useFollowStore } from "../context/useFollowStore";
 import { useKeyboardShortcuts } from "../hooks/useKeyboardShortcuts";
 import { triggerHaptic } from "../utils/haptics";
-import { toast } from "../components/ui/Toast";
 import {
-  Sparkles,
   Users,
   ArrowUp,
   RefreshCw,
   AlertCircle,
-  Flame,
   Keyboard,
   X,
   Command,
-  Rocket,
   Brain,
   ArrowRight,
-  Pin,
-  Heart,
-  MessageCircle,
-  Repeat2,
-  Bookmark,
-  Check,
+  Trophy,
+  Camera,
+  FolderGit2,
+  Compass,
+  Plus,
+  Layers,
 } from "lucide-react";
 import { Skeleton } from "../components/ui/Skeleton";
 import { motion, AnimatePresence } from "motion/react";
@@ -77,7 +71,80 @@ interface Post {
   };
 }
 
+interface FeaturedProject {
+  id: number;
+  title: string;
+  description?: string | null;
+  category?: string | null;
+  status?: string | null;
+  imageUrl?: string | null;
+  username?: string | null;
+}
+
+interface FeaturedCommunity {
+  id: number;
+  name: string;
+  slug: string;
+  description?: string | null;
+  avatarUrl?: string | null;
+  category?: string | null;
+  memberCount?: number;
+  postCount?: number;
+  isMember?: boolean;
+}
+
+interface FeaturedTeam {
+  id: number;
+  name: string;
+  slug: string;
+  category?: string | null;
+  description?: string | null;
+  memberCount?: number;
+  maxMembers?: number;
+}
+
 type PrimaryFeedTab = "for_you" | "following" | "projects" | "communities";
+
+const FEED_TABS: { id: PrimaryFeedTab; label: string }[] = [
+  { id: "for_you", label: "Senin İçin" },
+  { id: "following", label: "Takip Edilenler" },
+  { id: "projects", label: "Projeler" },
+  { id: "communities", label: "Topluluklar" },
+];
+
+const QUICK_HUBS = [
+  {
+    to: "/teams",
+    label: "Takımlar",
+    subtitle: "Ekip kur & katıl",
+    icon: Users,
+    containerClass:
+      "bg-[var(--md-sys-color-primary-container)] text-[var(--md-sys-color-on-primary-container)]",
+  },
+  {
+    to: "/quiz",
+    label: "Genç Quiz",
+    subtitle: "Canlı bilgi odaları",
+    icon: Brain,
+    containerClass:
+      "bg-[var(--md-sys-color-tertiary-container)] text-[var(--md-sys-color-on-tertiary-container)]",
+  },
+  {
+    to: "/teknofest",
+    label: "TEKNOFEST",
+    subtitle: "Anı & fotoğraf köşesi",
+    icon: Camera,
+    containerClass:
+      "bg-[var(--md-sys-color-secondary-container)] text-[var(--md-sys-color-on-secondary-container)]",
+  },
+  {
+    to: "/youth-league",
+    label: "Gençlik Ligi",
+    subtitle: "Haftalık mücadele",
+    icon: Trophy,
+    containerClass: "bg-amber-100 dark:bg-amber-950/70 text-amber-900 dark:text-amber-200",
+  },
+];
 
 export function Feed() {
   useSEO({
@@ -95,17 +162,17 @@ export function Feed() {
   const [loading, setLoading] = useState(true);
   const [loadingMore, setLoadingMore] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [page, setPage] = useState(1);
+  const [, setPage] = useState(1);
   const [hasMore, setHasMore] = useState(true);
   const [newPostsAvailable, setNewPostsAvailable] = useState(false);
+  const [showScrollTop, setShowScrollTop] = useState(false);
 
-  // Featured Projects & Communities for the dedicated tabs & embedded cards
-  const [featuredProjects, setFeaturedProjects] = useState<any[]>([]);
-  const [featuredCommunities, setFeaturedCommunities] = useState<any[]>([]);
-  const [workshopJoined, setWorkshopJoined] = useState(false);
-  const [workshopAttendees, setWorkshopAttendees] = useState(324);
+  const [featuredProjects, setFeaturedProjects] = useState<FeaturedProject[]>([]);
+  const [featuredCommunities, setFeaturedCommunities] = useState<FeaturedCommunity[]>([]);
+  const [featuredTeams, setFeaturedTeams] = useState<FeaturedTeam[]>([]);
+  const [projectsLoading, setProjectsLoading] = useState(true);
+  const [communitiesLoading, setCommunitiesLoading] = useState(true);
 
-  // Keyboard Navigation State
   const [focusedIndex, setFocusedIndex] = useState<number>(-1);
   const [showKeyboardHelp, setShowKeyboardHelp] = useState<boolean>(false);
 
@@ -115,33 +182,76 @@ export function Feed() {
   const loadMoreRef = useRef<HTMLDivElement | null>(null);
   const isFetchingRef = useRef<boolean>(false);
 
-  // Time-based personalized greeting
   const greetingText = useMemo(() => {
     const hour = new Date().getHours();
-    if (hour >= 5 && hour < 12) return "Günaydın,";
-    if (hour >= 12 && hour < 18) return "İyi günler,";
-    if (hour >= 18 && hour < 23) return "İyi akşamlar,";
-    return "İyi geceler,";
+    if (hour >= 5 && hour < 12) return "Günaydın";
+    if (hour >= 12 && hour < 18) return "İyi günler";
+    if (hour >= 18 && hour < 23) return "İyi akşamlar";
+    return "İyi geceler";
   }, []);
 
-  // Load projects & communities for rich feed tabs
   useEffect(() => {
+    const onScroll = () => {
+      setShowScrollTop(window.scrollY > 650);
+    };
+    window.addEventListener("scroll", onScroll, { passive: true });
+    return () => window.removeEventListener("scroll", onScroll);
+  }, []);
+
+  useEffect(() => {
+    if (!showKeyboardHelp) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape") setShowKeyboardHelp(false);
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [showKeyboardHelp]);
+
+  useEffect(() => {
+    let active = true;
+
     fetchApi("/projects?limit=6")
       .then((r) => r.json())
       .then((j) => {
-        if (j.success && Array.isArray(j.data)) setFeaturedProjects(j.data);
+        if (!active) return;
+        const list = Array.isArray(j.data)
+          ? j.data
+          : Array.isArray(j.data?.projects)
+          ? j.data.projects
+          : [];
+        setFeaturedProjects(list);
       })
-      .catch(() => {});
+      .catch(() => {})
+      .finally(() => {
+        if (active) setProjectsLoading(false);
+      });
 
     fetchApi("/communities?limit=6")
       .then((r) => r.json())
       .then((j) => {
-        if (j.success && Array.isArray(j.data)) setFeaturedCommunities(j.data);
+        if (!active) return;
+        const list = Array.isArray(j.data) ? j.data : [];
+        setFeaturedCommunities(list);
+      })
+      .catch(() => {})
+      .finally(() => {
+        if (active) setCommunitiesLoading(false);
+      });
+
+    fetchApi("/teams?limit=4")
+      .then((r) => r.json())
+      .then((j) => {
+        if (!active) return;
+        const list = Array.isArray(j.data) ? j.data : [];
+        setFeaturedTeams(list);
       })
       .catch(() => {});
+
+    return () => {
+      active = false;
+    };
   }, []);
 
-  // Load feed posts
   const loadPosts = useCallback(
     async (currentPage: number, type: "for_you" | "following", reset = false) => {
       if (isFetchingRef.current) return;
@@ -166,9 +276,7 @@ export function Feed() {
         }
 
         if (!res.ok) {
-          if (reset) {
-            setError("Gönderiler alınırken bir sorun oluştu.");
-          }
+          if (reset) setError("Gönderiler alınırken bir sorun oluştu.");
           setHasMore(false);
           return;
         }
@@ -217,16 +325,12 @@ export function Feed() {
               : fetchedPosts.length >= 10;
           setHasMore(backendHasMore);
         } else {
-          if (reset) {
-            setError(json.error?.message || "Gönderiler yüklenemedi.");
-          }
+          if (reset) setError(json.error?.message || "Gönderiler yüklenemedi.");
           setHasMore(false);
         }
       } catch (err) {
         console.error("Feed fetch error:", err);
-        if (reset) {
-          setError("Sunucuya bağlanırken bir hata oluştu.");
-        }
+        if (reset) setError("Sunucuya bağlanırken bir hata oluştu.");
         setHasMore(false);
       } finally {
         isFetchingRef.current = false;
@@ -237,14 +341,12 @@ export function Feed() {
     []
   );
 
-  // Initial & Tab Change Load
   useEffect(() => {
     setPage(1);
     setNewPostsAvailable(false);
     loadPosts(1, feedType, true);
   }, [feedType, loadPosts]);
 
-  // Synchronize global follow changes across current feed posts
   useEffect(() => {
     const handleUserFollowToggled = (e: CustomEvent) => {
       const targetUserId = Number(e.detail?.userId);
@@ -266,7 +368,6 @@ export function Feed() {
     };
   }, []);
 
-  // Infinite Scroll Observer
   useEffect(() => {
     if (loading || loadingMore || !hasMore || posts.length === 0) return;
 
@@ -308,55 +409,53 @@ export function Feed() {
     loadPosts(1, feedType, true);
   };
 
-  // Filtered posts based on activePrimaryTab
   const filteredPosts = useMemo(() => {
     if (activePrimaryTab === "projects") {
-      const projFiltered = posts.filter(
+      return posts.filter(
         (p) =>
-          p.project ||
-          /proje|teknofest|github|prototip|sistem|uygulama|kod|yazılım|robot/i.test(p.content)
+          Boolean(p.project) ||
+          /#proje\b|proje|github|prototip|açık kaynak|uygulama|yazılım|robot/i.test(p.content)
       );
-      return projFiltered.length > 0 ? projFiltered : posts;
     }
     if (activePrimaryTab === "communities") {
-      const commFiltered = posts.filter(
+      return posts.filter(
         (p) =>
-          p.community ||
+          Boolean(p.community) ||
           /topluluk|kulüp|atölye|etkinlik|takım|buluşma/i.test(p.content)
       );
-      return commFiltered.length > 0 ? commFiltered : posts;
     }
     return posts;
   }, [posts, activePrimaryTab]);
 
-  // Keyboard Shortcuts Handlers
   const handleLikeCurrent = useCallback(() => {
     if (focusedIndex < 0 || focusedIndex >= filteredPosts.length) return;
-    const post = filteredPosts[focusedIndex];
-    if (!post) return;
     const postElem = document.getElementById(`post-index-${focusedIndex}`);
     const likeBtn = postElem?.querySelector<HTMLButtonElement>('[aria-label*="tepki"]');
     if (likeBtn) likeBtn.click();
-  }, [focusedIndex, filteredPosts]);
+  }, [focusedIndex, filteredPosts.length]);
 
   const handleRepostCurrent = useCallback(() => {
     if (focusedIndex < 0 || focusedIndex >= filteredPosts.length) return;
-    const post = filteredPosts[focusedIndex];
-    if (!post) return;
     const postElem = document.getElementById(`post-index-${focusedIndex}`);
     const repostBtn = postElem?.querySelector<HTMLButtonElement>('[aria-label*="paylaşım"]');
     if (repostBtn) repostBtn.click();
-  }, [focusedIndex, filteredPosts]);
+  }, [focusedIndex, filteredPosts.length]);
 
   const handleFocusCompose = useCallback(() => {
     triggerHaptic("light");
-    const composeElem = document.getElementById("home-create-post");
-    if (composeElem) {
-      composeElem.scrollIntoView({ behavior: "smooth", block: "center" });
-      const textarea = composeElem.querySelector<HTMLTextAreaElement>("textarea, button");
-      if (textarea) textarea.click();
+    if (activePrimaryTab === "projects" || activePrimaryTab === "communities") {
+      setActivePrimaryTab("for_you");
+      setFeedType("for_you");
     }
-  }, []);
+    setTimeout(() => {
+      const composeElem = document.getElementById("home-create-post");
+      if (composeElem) {
+        composeElem.scrollIntoView({ behavior: "smooth", block: "center" });
+        const trigger = composeElem.querySelector<HTMLElement>("textarea, button");
+        if (trigger) trigger.click();
+      }
+    }, 60);
+  }, [activePrimaryTab]);
 
   const handleToggleHelpModal = useCallback(() => {
     triggerHaptic("light");
@@ -388,235 +487,439 @@ export function Feed() {
         return;
       }
       setFeedType("following");
-    } else if (tab === "for_you") {
-      setFeedType("for_you");
+    } else if (tab === "for_you" || tab === "projects" || tab === "communities") {
+      if (feedType !== "for_you") {
+        setFeedType("for_you");
+      }
     }
     setActivePrimaryTab(tab);
+    setFocusedIndex(-1);
   };
 
+  const showInlineSuggested = activePrimaryTab === "for_you" && filteredPosts.length >= 6;
+
   return (
-    <section aria-label="Sosyal Akış" className="w-full min-h-screen bg-[#F8FAFC] dark:bg-[#080E1A] transition-colors">
-      {/* Floating New Posts Pill Notification */}
+    <section
+      aria-label="Sosyal Akış"
+      className="w-full min-h-screen bg-[var(--md-sys-color-surface)] transition-colors"
+    >
+      {/* 1. MATERIAL DESIGN 3 STICKY PRIMARY TABS */}
+      <div className="sticky top-[64px] z-20 w-full bg-[var(--md-sys-color-surface)]/95 backdrop-blur-xl border-b border-[var(--md-sys-color-outline-variant)]/40">
+        <div className="w-full max-w-2xl mx-auto px-3 sm:px-4 flex items-center justify-between gap-2">
+          <div
+            role="tablist"
+            aria-label="Akış Kategorileri"
+            className="flex items-center gap-1 overflow-x-auto no-scrollbar -mb-px"
+          >
+            {FEED_TABS.map((tab) => {
+              const isActive = activePrimaryTab === tab.id;
+              return (
+                <button
+                  key={tab.id}
+                  type="button"
+                  role="tab"
+                  aria-selected={isActive}
+                  onClick={() => handleSelectPrimaryTab(tab.id)}
+                  className={cn(
+                    "relative px-4 min-h-[48px] flex items-center text-[13.5px] font-semibold whitespace-nowrap transition-colors cursor-pointer select-none",
+                    isActive
+                      ? "text-[var(--md-sys-color-primary)]"
+                      : "text-[var(--md-sys-color-on-surface-variant)] hover:text-[var(--md-sys-color-on-surface)]"
+                  )}
+                >
+                  <span>{tab.label}</span>
+                  {isActive && (
+                    <motion.span
+                      layoutId="feed-m3-tab-indicator"
+                      transition={{ type: "spring", stiffness: 460, damping: 34 }}
+                      className="absolute bottom-0 left-3.5 right-3.5 h-[3px] rounded-t-full bg-[var(--md-sys-color-primary)]"
+                    />
+                  )}
+                </button>
+              );
+            })}
+          </div>
+
+          <div className="flex items-center gap-0.5 shrink-0 py-1.5">
+            <button
+              type="button"
+              onClick={handleRefreshFeed}
+              title="Akışı Yenile (.)"
+              aria-label="Akışı yenile"
+              className="w-9 h-9 rounded-full flex items-center justify-center text-[var(--md-sys-color-on-surface-variant)] hover:text-[var(--md-sys-color-on-surface)] hover:bg-[var(--md-sys-color-on-surface)]/8 transition-colors cursor-pointer"
+            >
+              <RefreshCw
+                className={cn("w-4 h-4", loading && "animate-spin text-[var(--md-sys-color-primary)]")}
+              />
+            </button>
+            <button
+              type="button"
+              onClick={handleToggleHelpModal}
+              title="Klavye Kısayolları (?)"
+              aria-label="Klavye kısayollarını göster"
+              className="hidden sm:flex w-9 h-9 rounded-full items-center justify-center text-[var(--md-sys-color-on-surface-variant)] hover:text-[var(--md-sys-color-on-surface)] hover:bg-[var(--md-sys-color-on-surface)]/8 transition-colors cursor-pointer"
+            >
+              <Keyboard className="w-4 h-4" />
+            </button>
+          </div>
+        </div>
+      </div>
+
+      {/* Floating New Posts M3 Pill */}
       <AnimatePresence>
         {newPostsAvailable && (
           <motion.div
-            initial={{ opacity: 0, y: -20, scale: 0.9 }}
+            initial={{ opacity: 0, y: -16, scale: 0.94 }}
             animate={{ opacity: 1, y: 0, scale: 1 }}
-            exit={{ opacity: 0, y: -20, scale: 0.9 }}
-            className="sticky top-[70px] z-30 flex justify-center pointer-events-none py-2"
+            exit={{ opacity: 0, y: -16, scale: 0.94 }}
+            className="sticky top-[118px] z-30 flex justify-center pointer-events-none py-2"
           >
             <button
               type="button"
               onClick={handleRefreshToNewPosts}
-              className="pointer-events-auto inline-flex items-center gap-2 px-4 py-2 bg-blue-600 hover:bg-blue-700 active:scale-95 text-white text-xs font-bold rounded-full shadow-lg shadow-blue-500/30 transition-all cursor-pointer"
+              className="pointer-events-auto inline-flex items-center gap-2 px-5 py-2.5 bg-[var(--md-sys-color-primary)] text-[var(--md-sys-color-on-primary)] text-xs font-semibold rounded-full shadow-[var(--md-elevation-3)] transition-all active:scale-95 cursor-pointer"
             >
-              <ArrowUp className="w-3.5 h-3.5 animate-bounce" />
+              <ArrowUp className="w-3.5 h-3.5" />
               <span>Yeni Gönderiler Var</span>
             </button>
           </motion.div>
         )}
       </AnimatePresence>
 
-      {/* MAIN FEED CONTAINER */}
-      <div className="w-full max-w-2xl mx-auto px-3 sm:px-4 pt-3.5 pb-16 flex flex-col gap-3.5">
-        {/* 1. PERSONALIZED GREETING & STREAK BANNER (Matching Mockup 5) */}
-        <div className="flex items-center justify-between gap-3 px-0.5">
-          <div className="flex items-center gap-3 min-w-0">
-            <Link
-              to={user ? `/profile/${user.username}` : "/login"}
-              className="shrink-0 group"
-            >
-              <Avatar
-                url={user?.avatarUrl}
-                name={user?.displayName || user?.username || "Genç Üretici"}
-                size="md"
-                className="w-11 h-11 rounded-2xl ring-2 ring-white dark:ring-white/10 shadow-xs group-hover:scale-105 transition-transform"
-              />
-            </Link>
-            <div className="min-w-0">
-              <p className="text-xs font-medium text-slate-500 dark:text-slate-400 leading-tight">
-                {greetingText}
-              </p>
-              <h1 className="text-base sm:text-lg font-extrabold text-slate-900 dark:text-white tracking-tight truncate">
-                {user?.displayName || user?.username || "Genç Üretici"}
-              </h1>
+      {/* MAIN CENTER STREAM */}
+      <div className="w-full max-w-2xl mx-auto px-3 sm:px-4 pt-4 pb-16 flex flex-col gap-4">
+        {/* 2. GREETING & M3 TONAL QUICK HUBS */}
+        {(activePrimaryTab === "for_you" || activePrimaryTab === "following") && (
+          <>
+            <div className="flex items-end justify-between gap-3 px-1">
+              <div className="min-w-0">
+                <p className="text-xs font-medium text-[var(--md-sys-color-on-surface-variant)]">
+                  {isAuthenticated ? greetingText : "Genç Sosyal"}
+                </p>
+                <h1 className="text-xl sm:text-[22px] font-bold text-[var(--md-sys-color-on-surface)] tracking-tight truncate">
+                  {isAuthenticated
+                    ? user?.displayName || user?.username
+                    : "Genç üreticilerin buluşma noktası"}
+                </h1>
+              </div>
+
+              {isAuthenticated ? (
+                <Link
+                  to="/projects"
+                  className="hidden sm:inline-flex items-center gap-1.5 px-3.5 py-2 rounded-full bg-[var(--md-sys-color-surface-container)] hover:bg-[var(--md-sys-color-surface-container-high)] text-xs font-semibold text-[var(--md-sys-color-on-surface)] transition-colors shrink-0"
+                >
+                  <FolderGit2 className="w-3.5 h-3.5 text-[var(--md-sys-color-primary)]" />
+                  <span>Projeler</span>
+                  <ArrowRight className="w-3 h-3" />
+                </Link>
+              ) : (
+                <button
+                  type="button"
+                  onClick={() => openModal()}
+                  className="px-4 py-2 rounded-full bg-[var(--md-sys-color-primary)] text-[var(--md-sys-color-on-primary)] text-xs font-semibold transition-all hover:shadow-sm cursor-pointer shrink-0"
+                >
+                  Katıl / Giriş Yap
+                </button>
+              )}
             </div>
-          </div>
 
-          <div className="flex items-center gap-1.5 shrink-0">
-            {/* Genç Quiz Quick Action Pill */}
-            <button
-              type="button"
-              onClick={() => navigate("/quiz")}
-              title="Genç Quiz Yarışmalarına Katıl"
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-white dark:bg-[#0D1424] border border-slate-200/90 dark:border-white/[0.08] shadow-2xs hover:border-amber-400/60 transition-all active:scale-95 cursor-pointer"
-            >
-              <Flame className="w-4 h-4 text-amber-500 fill-amber-500" />
-              <span className="text-xs font-extrabold text-slate-800 dark:text-slate-100">
-                Genç Quiz
-              </span>
-            </button>
+            {/* Material Design 3 Tonal Quick Hub Cards */}
+            <nav aria-label="Platform Modülleri" className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
+              {QUICK_HUBS.map((hub) => {
+                const Icon = hub.icon;
+                return (
+                  <Link
+                    key={hub.to}
+                    to={hub.to}
+                    className="group m3-card flex items-center gap-2.5 px-3 py-3 hover:shadow-[var(--md-elevation-2)] dark:hover:bg-[var(--md-sys-color-surface-container-high)] transition-all min-w-0"
+                  >
+                    <span
+                      className={cn(
+                        "w-9 h-9 rounded-2xl flex items-center justify-center shrink-0 transition-transform duration-150 group-hover:scale-105",
+                        hub.containerClass
+                      )}
+                    >
+                      <Icon className="w-4 h-4" />
+                    </span>
+                    <div className="min-w-0">
+                      <p className="text-xs font-semibold text-[var(--md-sys-color-on-surface)] group-hover:text-[var(--md-sys-color-primary)] truncate transition-colors">
+                        {hub.label}
+                      </p>
+                      <p className="text-[11px] text-[var(--md-sys-color-on-surface-variant)] truncate leading-tight">
+                        {hub.subtitle}
+                      </p>
+                    </div>
+                  </Link>
+                );
+              })}
+            </nav>
 
-            {/* Refresh & Keyboard Help */}
-            <button
-              type="button"
-              onClick={handleRefreshFeed}
-              title="Akışı Yenile"
-              aria-label="Akışı yenile"
-              className="w-8 h-8 rounded-full flex items-center justify-center bg-white dark:bg-[#0D1424] hover:bg-slate-100 dark:hover:bg-white/[0.08] text-slate-500 dark:text-slate-400 border border-slate-200/80 dark:border-white/[0.08] transition-all active:scale-95 cursor-pointer"
-            >
-              <RefreshCw className={cn("w-3.5 h-3.5", loading && "animate-spin text-blue-600")} />
-            </button>
+            <StoriesBar />
 
-            <button
-              type="button"
-              onClick={handleToggleHelpModal}
-              title="Klavye Kısayolları (?)"
-              aria-label="Klavye kısayollarını göster"
-              className="hidden sm:flex w-8 h-8 rounded-full items-center justify-center bg-white dark:bg-[#0D1424] hover:bg-slate-100 dark:hover:bg-white/[0.08] text-slate-500 dark:text-slate-400 border border-slate-200/80 dark:border-white/[0.08] transition-all active:scale-95 cursor-pointer"
-            >
-              <Keyboard className="w-3.5 h-3.5" />
-            </button>
-          </div>
-        </div>
+            <HomeCreatePost onPostCreated={handlePostCreated} />
+          </>
+        )}
 
-        {/* Stories Bar */}
-        <StoriesBar />
-
-        {/* 2. INLINE QUICK COMPOSER ("Bugün ne üretiyorsun?" + Medya | Proje | Etiket) */}
-        <HomeCreatePost onPostCreated={handlePostCreated} />
-
-        {/* 3. FEED FILTER PILLS: Senin İçin | Takip Edilenler | Projeler | Topluluklar */}
-        <div
-          role="tablist"
-          aria-label="Akış Kategorileri"
-          className="flex items-center gap-2 overflow-x-auto no-scrollbar py-0.5"
-        >
-          {[
-            { id: "for_you" as PrimaryFeedTab, label: "Senin İçin" },
-            { id: "following" as PrimaryFeedTab, label: "Takip Edilenler" },
-            { id: "projects" as PrimaryFeedTab, label: "Projeler" },
-            { id: "communities" as PrimaryFeedTab, label: "Topluluklar" },
-          ].map((tab) => {
-            const isActive = activePrimaryTab === tab.id;
-            return (
-              <button
-                key={tab.id}
-                type="button"
-                role="tab"
-                aria-selected={isActive}
-                onClick={() => handleSelectPrimaryTab(tab.id)}
-                className={cn(
-                  "px-4 py-2 rounded-xl text-xs sm:text-[13px] font-bold whitespace-nowrap transition-all cursor-pointer select-none border",
-                  isActive
-                    ? "bg-slate-900 dark:bg-blue-600 text-white border-slate-900 dark:border-blue-500 shadow-xs"
-                    : "bg-white dark:bg-[#0D1424] hover:bg-slate-100/80 dark:hover:bg-white/[0.06] text-slate-600 dark:text-slate-300 border-slate-200/80 dark:border-white/[0.08]"
-                )}
+        {/* 3. REAL-DATA PROJECTS SHOWCASE */}
+        {activePrimaryTab === "projects" && (
+          <div className="flex flex-col gap-4">
+            <div className="flex items-center justify-between gap-3 px-1">
+              <div>
+                <h1 className="text-xl font-bold text-[var(--md-sys-color-on-surface)] tracking-tight">
+                  Öğrenci & Üretici Projeleri
+                </h1>
+                <p className="text-xs text-[var(--md-sys-color-on-surface-variant)] mt-0.5">
+                  Topluluk tarafından geliştirilen açık kaynak çalışmalar ve prototipler
+                </p>
+              </div>
+              <Link
+                to="/projects"
+                className="inline-flex items-center gap-1.5 px-4 py-2 rounded-full bg-[var(--md-sys-color-secondary-container)] text-[var(--md-sys-color-on-secondary-container)] text-xs font-semibold transition-all hover:brightness-95 shrink-0"
               >
-                {tab.label}
-              </button>
-            );
-          })}
-        </div>
-
-        {/* 4. "ÖNE ÇIKANLAR" (FEATURED MODULES CAROUSEL) */}
-        <div className="space-y-2">
-          <div className="flex items-center justify-between px-0.5">
-            <h2 className="text-sm sm:text-[15px] font-extrabold text-slate-900 dark:text-white tracking-tight">
-              Öne Çıkanlar
-            </h2>
-            <Link
-              to="/explore"
-              className="text-xs font-bold text-blue-600 dark:text-blue-400 hover:underline"
-            >
-              Tümü
-            </Link>
-          </div>
-
-          <div className="flex items-stretch gap-3 overflow-x-auto no-scrollbar pb-1">
-            {/* Card 1: TEKNOFEST Modülü */}
-            <div
-              onClick={() => navigate("/teknofest")}
-              role="button"
-              tabIndex={0}
-              onKeyDown={(e) => e.key === "Enter" && navigate("/teknofest")}
-              className="relative min-w-[250px] sm:min-w-[275px] h-[136px] rounded-2xl overflow-hidden bg-gradient-to-br from-slate-900 via-[#0F172A] to-blue-950 p-4 flex flex-col justify-between text-white shadow-sm border border-slate-800/80 cursor-pointer group shrink-0"
-            >
-              <div className="absolute inset-0 opacity-25 bg-[radial-gradient(#38bdf8_1px,transparent_1px)] [background-size:14px_14px] group-hover:scale-105 transition-transform duration-300" />
-              <div className="relative z-10 flex items-center justify-between">
-                <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-white/15 backdrop-blur-md text-[11px] font-bold text-sky-300 border border-white/15">
-                  <Rocket className="w-3.5 h-3.5 text-sky-400" />
-                  <span>TEKNOFEST Modülü</span>
-                </span>
-              </div>
-              <div className="relative z-10">
-                <h3 className="text-sm sm:text-[15px] font-extrabold leading-snug text-white group-hover:text-sky-200 transition-colors">
-                  Takımını kur, projeni topluluğa tanıt
-                </h3>
-              </div>
+                <span>Tümü</span>
+                <ArrowRight className="w-3.5 h-3.5" />
+              </Link>
             </div>
 
-            {/* Card 2: Haftanın Bilgi Quiz'i */}
-            <div
-              onClick={() => navigate("/quiz")}
-              role="button"
-              tabIndex={0}
-              onKeyDown={(e) => e.key === "Enter" && navigate("/quiz")}
-              className="min-w-[195px] sm:min-w-[215px] h-[136px] rounded-2xl bg-white dark:bg-[#0D1424] border border-slate-200/90 dark:border-white/[0.08] p-4 flex flex-col justify-between shadow-2xs hover:border-blue-500/40 transition-all cursor-pointer group shrink-0"
-            >
-              <div className="w-9 h-9 rounded-xl bg-blue-50 dark:bg-blue-950/60 text-blue-600 dark:text-blue-400 flex items-center justify-center">
-                <Brain className="w-5 h-5" />
+            {projectsLoading ? (
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                {[1, 2, 3, 4].map((i) => (
+                  <div key={i} className="m3-card p-4 space-y-2.5">
+                    <Skeleton className="h-28 w-full rounded-2xl" />
+                    <Skeleton className="h-4 w-3/4 rounded-md" />
+                    <Skeleton className="h-3 w-1/2 rounded-md" />
+                  </div>
+                ))}
               </div>
-              <div>
-                <h3 className="text-sm font-extrabold text-slate-900 dark:text-white leading-tight">
-                  Genç Quiz Odaları
-                </h3>
-                <p className="text-[11px] font-medium text-slate-500 dark:text-slate-400 mt-0.5">
-                  Canlı bilgi yarışması
+            ) : featuredProjects.length > 0 ? (
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                {featuredProjects.slice(0, 4).map((proj) => (
+                  <Link
+                    key={proj.id}
+                    to={`/projects/${proj.id}`}
+                    className="group m3-card overflow-hidden flex flex-col hover:shadow-[var(--md-elevation-2)] transition-all"
+                  >
+                    {proj.imageUrl ? (
+                      <div className="h-32 w-full overflow-hidden bg-[var(--md-sys-color-surface-container-high)]">
+                        <img
+                          src={proj.imageUrl}
+                          alt={proj.title}
+                          loading="lazy"
+                          className="w-full h-full object-cover group-hover:scale-[1.03] transition-transform duration-300"
+                        />
+                      </div>
+                    ) : (
+                      <div className="h-22 w-full bg-[var(--md-sys-color-surface-container-low)] dark:bg-[var(--md-sys-color-surface-container-high)] px-4 flex items-center justify-between">
+                        <FolderGit2 className="w-6 h-6 text-[var(--md-sys-color-primary)]" />
+                        {proj.category && (
+                          <span className="text-[10px] font-semibold uppercase tracking-wider text-[var(--md-sys-color-on-surface-variant)]">
+                            {proj.category}
+                          </span>
+                        )}
+                      </div>
+                    )}
+
+                    <div className="p-4 flex-1 flex flex-col justify-between gap-2.5">
+                      <div>
+                        {proj.imageUrl && proj.category && (
+                          <p className="text-[10px] font-semibold uppercase tracking-wider text-[var(--md-sys-color-primary)] mb-1">
+                            {proj.category}
+                          </p>
+                        )}
+                        <h2 className="text-sm font-semibold text-[var(--md-sys-color-on-surface)] group-hover:text-[var(--md-sys-color-primary)] transition-colors line-clamp-1">
+                          {proj.title}
+                        </h2>
+                        {proj.description && (
+                          <p className="text-xs text-[var(--md-sys-color-on-surface-variant)] line-clamp-2 mt-1 leading-relaxed">
+                            {proj.description}
+                          </p>
+                        )}
+                      </div>
+
+                      <div className="flex items-center justify-between pt-2.5 border-t border-[var(--md-sys-color-outline-variant)]/35 text-[11px] text-[var(--md-sys-color-on-surface-variant)]">
+                        <span className="truncate">
+                          {proj.username ? `@${proj.username}` : "Genç Üretici"}
+                        </span>
+                        <span className="font-semibold text-[var(--md-sys-color-primary)] shrink-0">
+                          İncele &rarr;
+                        </span>
+                      </div>
+                    </div>
+                  </Link>
+                ))}
+              </div>
+            ) : (
+              <div className="m3-card p-6 text-center">
+                <p className="text-sm font-semibold text-[var(--md-sys-color-on-surface)]">
+                  Henüz vitrinde proje bulunmuyor
                 </p>
-                <span className="inline-flex items-center gap-1 text-xs font-bold text-blue-600 dark:text-blue-400 mt-1.5 group-hover:translate-x-0.5 transition-transform">
-                  <span>Başla</span>
-                  <ArrowRight className="w-3.5 h-3.5" />
-                </span>
-              </div>
-            </div>
-
-            {/* Card 3: Projeler Vitrini */}
-            <div
-              onClick={() => navigate("/projects")}
-              role="button"
-              tabIndex={0}
-              onKeyDown={(e) => e.key === "Enter" && navigate("/projects")}
-              className="min-w-[195px] sm:min-w-[215px] h-[136px] rounded-2xl bg-white dark:bg-[#0D1424] border border-slate-200/90 dark:border-white/[0.08] p-4 flex flex-col justify-between shadow-2xs hover:border-emerald-500/40 transition-all cursor-pointer group shrink-0"
-            >
-              <div className="w-9 h-9 rounded-xl bg-emerald-50 dark:bg-emerald-950/60 text-emerald-600 dark:text-emerald-400 flex items-center justify-center">
-                <Sparkles className="w-5 h-5" />
-              </div>
-              <div>
-                <h3 className="text-sm font-extrabold text-slate-900 dark:text-white leading-tight">
-                  Öğrenci Projeleri
-                </h3>
-                <p className="text-[11px] font-medium text-slate-500 dark:text-slate-400 mt-0.5">
-                  Açık kaynak & prototipler
+                <p className="text-xs text-[var(--md-sys-color-on-surface-variant)] mt-1 mb-4">
+                  Üzerinde çalıştığın ilk projeyi ekleyerek topluluğa ilham ol.
                 </p>
-                <span className="inline-flex items-center gap-1 text-xs font-bold text-emerald-600 dark:text-emerald-400 mt-1.5 group-hover:translate-x-0.5 transition-transform">
-                  <span>Keşfet</span>
-                  <ArrowRight className="w-3.5 h-3.5" />
-                </span>
+                <Link
+                  to="/projects"
+                  className="inline-flex items-center gap-1.5 px-5 py-2.5 rounded-full bg-[var(--md-sys-color-primary)] text-[var(--md-sys-color-on-primary)] text-xs font-semibold transition-all"
+                >
+                  <Plus className="w-3.5 h-3.5" />
+                  <span>Projeler Sayfasına Git</span>
+                </Link>
               </div>
+            )}
+
+            <div className="flex items-center justify-between pt-1 px-1">
+              <h2 className="text-xs font-semibold uppercase tracking-wider text-[var(--md-sys-color-on-surface-variant)]">
+                Proje Paylaşımları
+              </h2>
             </div>
           </div>
-        </div>
+        )}
+
+        {/* 4. REAL-DATA COMMUNITIES & TEAMS HUB */}
+        {activePrimaryTab === "communities" && (
+          <div className="flex flex-col gap-4">
+            <div className="flex items-center justify-between gap-3 px-1">
+              <div>
+                <h1 className="text-xl font-bold text-[var(--md-sys-color-on-surface)] tracking-tight">
+                  Topluluklar ve Takımlar
+                </h1>
+                <p className="text-xs text-[var(--md-sys-color-on-surface-variant)] mt-0.5">
+                  İlgi alanına göre kulüplere katıl, birlikte üretim yap
+                </p>
+              </div>
+              <Link
+                to="/communities"
+                className="inline-flex items-center gap-1.5 px-4 py-2 rounded-full bg-[var(--md-sys-color-secondary-container)] text-[var(--md-sys-color-on-secondary-container)] text-xs font-semibold transition-all hover:brightness-95 shrink-0"
+              >
+                <span>Tümü</span>
+                <ArrowRight className="w-3.5 h-3.5" />
+              </Link>
+            </div>
+
+            {communitiesLoading ? (
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                {[1, 2, 3, 4].map((i) => (
+                  <div key={i} className="m3-card p-4 space-y-2">
+                    <Skeleton className="h-4 w-2/3 rounded-md" />
+                    <Skeleton className="h-3 w-full rounded-md" />
+                    <Skeleton className="h-3 w-1/3 rounded-md" />
+                  </div>
+                ))}
+              </div>
+            ) : featuredCommunities.length > 0 ? (
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                {featuredCommunities.slice(0, 4).map((comm) => (
+                  <Link
+                    key={comm.id}
+                    to={`/communities/${comm.slug}`}
+                    className="group m3-card p-4 flex flex-col justify-between gap-3 hover:shadow-[var(--md-elevation-2)] transition-all"
+                  >
+                    <div className="flex items-start gap-3">
+                      {comm.avatarUrl ? (
+                        <img
+                          src={comm.avatarUrl}
+                          alt={comm.name}
+                          className="w-11 h-11 rounded-2xl object-cover shrink-0"
+                        />
+                      ) : (
+                        <div className="w-11 h-11 rounded-2xl bg-[var(--md-sys-color-primary-container)] text-[var(--md-sys-color-on-primary-container)] flex items-center justify-center font-bold text-xs shrink-0">
+                          {comm.name.substring(0, 2).toUpperCase()}
+                        </div>
+                      )}
+                      <div className="min-w-0 flex-1">
+                        <h2 className="text-sm font-semibold text-[var(--md-sys-color-on-surface)] group-hover:text-[var(--md-sys-color-primary)] truncate transition-colors">
+                          {comm.name}
+                        </h2>
+                        {comm.description && (
+                          <p className="text-xs text-[var(--md-sys-color-on-surface-variant)] line-clamp-2 mt-0.5 leading-relaxed">
+                            {comm.description}
+                          </p>
+                        )}
+                      </div>
+                    </div>
+
+                    <div className="flex items-center justify-between pt-2.5 border-t border-[var(--md-sys-color-outline-variant)]/35 text-[11px] text-[var(--md-sys-color-on-surface-variant)]">
+                      <span className="tabular-nums">
+                        {comm.memberCount ?? 0} üye
+                        {typeof comm.postCount === "number" ? ` · ${comm.postCount} gönderi` : ""}
+                      </span>
+                      <span className="font-semibold text-[var(--md-sys-color-primary)]">
+                        {comm.isMember ? "Üyesin" : "İncele"} &rarr;
+                      </span>
+                    </div>
+                  </Link>
+                ))}
+              </div>
+            ) : (
+              <div className="m3-card p-6 text-center">
+                <p className="text-sm font-semibold text-[var(--md-sys-color-on-surface)]">
+                  Henüz aktif topluluk bulunmuyor
+                </p>
+                <p className="text-xs text-[var(--md-sys-color-on-surface-variant)] mt-1 mb-4">
+                  Kendi ilgi alanın için ilk topluluğu kurabilirsin.
+                </p>
+                <Link
+                  to="/communities"
+                  className="inline-flex items-center gap-1.5 px-5 py-2.5 rounded-full bg-[var(--md-sys-color-primary)] text-[var(--md-sys-color-on-primary)] text-xs font-semibold transition-all"
+                >
+                  <span>Toplulukları Keşfet</span>
+                </Link>
+              </div>
+            )}
+
+            {featuredTeams.length > 0 && (
+              <div className="m3-card p-4.5">
+                <div className="flex items-center justify-between mb-3">
+                  <div className="flex items-center gap-2">
+                    <Layers className="w-4 h-4 text-[var(--md-sys-color-primary)]" />
+                    <h2 className="text-sm font-semibold text-[var(--md-sys-color-on-surface)]">
+                      Aktif Takımlar
+                    </h2>
+                  </div>
+                  <Link
+                    to="/teams"
+                    className="text-xs font-semibold text-[var(--md-sys-color-primary)] hover:underline"
+                  >
+                    Tüm Takımlar &rarr;
+                  </Link>
+                </div>
+
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                  {featuredTeams.slice(0, 4).map((team) => (
+                    <Link
+                      key={team.id}
+                      to={`/teams/${team.slug}`}
+                      className="flex items-center justify-between gap-2.5 p-3 rounded-2xl bg-[var(--md-sys-color-surface-container-low)] dark:bg-[var(--md-sys-color-surface-container-high)]/75 hover:bg-[var(--md-sys-color-surface-container-high)] transition-colors group"
+                    >
+                      <div className="min-w-0">
+                        <p className="text-xs font-semibold text-[var(--md-sys-color-on-surface)] group-hover:text-[var(--md-sys-color-primary)] truncate transition-colors">
+                          {team.name}
+                        </p>
+                        <p className="text-[11px] text-[var(--md-sys-color-on-surface-variant)] tabular-nums mt-0.5">
+                          {team.memberCount ?? 1}
+                          {team.maxMembers ? ` / ${team.maxMembers}` : ""} üye
+                        </p>
+                      </div>
+                      <ArrowRight className="w-3.5 h-3.5 text-[var(--md-sys-color-on-surface-variant)] group-hover:text-[var(--md-sys-color-primary)] shrink-0 transition-colors" />
+                    </Link>
+                  ))}
+                </div>
+              </div>
+            )}
+
+            <div className="flex items-center justify-between pt-1 px-1">
+              <h2 className="text-xs font-semibold uppercase tracking-wider text-[var(--md-sys-color-on-surface-variant)]">
+                Topluluk Paylaşımları
+              </h2>
+            </div>
+          </div>
+        )}
 
         {/* 5. POSTS STREAM */}
         <div role="feed" aria-label="Sosyal akış" className="w-full flex flex-col gap-3.5">
           {loading ? (
-            <div className="w-full flex flex-col gap-3">
+            <div className="w-full flex flex-col gap-3.5">
               {[1, 2, 3].map((i) => (
-                <div
-                  key={i}
-                  className="w-full bg-white dark:bg-[#0B1329] rounded-2xl border border-slate-200/80 dark:border-white/[0.07] p-4 flex flex-col gap-3 shadow-2xs"
-                >
+                <div key={i} className="w-full m3-card p-5 flex flex-col gap-3">
                   <div className="flex items-center gap-3">
                     <Skeleton className="w-10 h-10 rounded-full shrink-0" />
                     <div className="flex-1 space-y-1.5">
@@ -626,72 +929,96 @@ export function Feed() {
                   </div>
                   <Skeleton className="h-3.5 w-full rounded-md" />
                   <Skeleton className="h-3.5 w-4/5 rounded-md" />
-                  <Skeleton className="h-44 sm:h-56 w-full rounded-xl mt-1" />
+                  <Skeleton className="h-44 sm:h-52 w-full rounded-2xl mt-1" />
                 </div>
               ))}
             </div>
           ) : error ? (
-            <div className="w-full bg-white dark:bg-[#0B1329] border border-rose-200/80 dark:border-rose-900/40 rounded-2xl p-6 sm:p-8 text-center shadow-2xs">
-              <div className="w-12 h-12 rounded-2xl bg-rose-50 dark:bg-rose-950/40 text-rose-600 dark:text-rose-400 flex items-center justify-center mx-auto mb-3">
+            <div className="w-full m3-card p-7 text-center">
+              <div className="w-12 h-12 rounded-2xl bg-[var(--md-sys-color-error-container)] text-[var(--md-sys-color-on-error-container)] flex items-center justify-center mx-auto mb-3">
                 <AlertCircle className="w-6 h-6 stroke-[1.75]" />
               </div>
-              <h3 className="text-base font-bold text-slate-900 dark:text-slate-100 tracking-tight mb-1">
+              <h3 className="text-base font-semibold text-[var(--md-sys-color-on-surface)] tracking-tight mb-1">
                 Akış yüklenemedi
               </h3>
-              <p className="text-xs sm:text-sm text-slate-500 dark:text-slate-400 max-w-sm mx-auto mb-4">
+              <p className="text-xs sm:text-sm text-[var(--md-sys-color-on-surface-variant)] max-w-sm mx-auto mb-5">
                 {error}
               </p>
               <button
                 type="button"
                 onClick={() => loadPosts(1, feedType, true)}
-                className="inline-flex items-center gap-2 px-4 py-2 rounded-xl text-xs font-semibold bg-blue-600 hover:bg-blue-700 text-white shadow-xs active:scale-95 transition-all cursor-pointer"
+                className="inline-flex items-center gap-2 px-5 py-2.5 rounded-full text-xs font-semibold bg-[var(--md-sys-color-primary)] text-[var(--md-sys-color-on-primary)] active:scale-95 transition-all cursor-pointer"
               >
                 <RefreshCw className="w-3.5 h-3.5" />
                 <span>Tekrar Dene</span>
               </button>
             </div>
           ) : filteredPosts.length === 0 ? (
-            <div className="w-full bg-white dark:bg-[#0B1329] border border-slate-200/80 dark:border-white/[0.08] rounded-2xl p-7 text-center shadow-2xs">
-              <div className="w-12 h-12 rounded-2xl bg-blue-50 dark:bg-blue-950/40 text-blue-600 dark:text-blue-400 flex items-center justify-center mx-auto mb-3">
-                {feedType === "following" ? (
+            <div className="w-full m3-card p-7 text-center">
+              <div className="w-12 h-12 rounded-2xl bg-[var(--md-sys-color-primary-container)] text-[var(--md-sys-color-on-primary-container)] flex items-center justify-center mx-auto mb-3">
+                {activePrimaryTab === "following" ? (
                   <Users className="w-6 h-6 stroke-[1.75]" />
+                ) : activePrimaryTab === "projects" ? (
+                  <FolderGit2 className="w-6 h-6 stroke-[1.75]" />
                 ) : (
-                  <Sparkles className="w-6 h-6 stroke-[1.75]" />
+                  <Compass className="w-6 h-6 stroke-[1.75]" />
                 )}
               </div>
-              <h3 className="text-base font-bold text-slate-900 dark:text-slate-100 tracking-tight mb-1">
-                {feedType === "following"
-                  ? "Takip ettiğin kimse yok"
+
+              <h3 className="text-base font-semibold text-[var(--md-sys-color-on-surface)] tracking-tight mb-1">
+                {activePrimaryTab === "following"
+                  ? "Takip ettiğin kişilerden henüz gönderi yok"
+                  : activePrimaryTab === "projects"
+                  ? "Henüz proje etiketiyle gönderi yok"
+                  : activePrimaryTab === "communities"
+                  ? "Henüz topluluk paylaşımı bulunmuyor"
                   : "Henüz gönderi bulunmuyor"}
               </h3>
-              <p className="text-xs sm:text-sm text-slate-500 dark:text-slate-400 max-w-sm mx-auto mb-5 leading-relaxed">
-                {feedType === "following"
-                  ? "İlgini çeken üreticileri ve geliştiricileri takip ederek akışını zenginleştir."
-                  : "İlk gönderiyi paylaşarak toplulukta sohbeti başlatabilirsin!"}
+
+              <p className="text-xs sm:text-sm text-[var(--md-sys-color-on-surface-variant)] max-w-sm mx-auto mb-5 leading-relaxed">
+                {activePrimaryTab === "following"
+                  ? "İlgini çeken üreticileri ve geliştiricileri takip ederek kişisel akışını oluştur."
+                  : activePrimaryTab === "projects"
+                  ? "Üzerinde çalıştığın projeyi #proje etiketiyle paylaşarak ilk adımı atabilirsin."
+                  : activePrimaryTab === "communities"
+                  ? "Bir topluluğa katılıp ilk sohbeti başlatabilir veya tüm akışa dönebilirsin."
+                  : "İlk gönderiyi paylaşarak toplulukta sohbeti başlatabilirsin."}
               </p>
-              {feedType === "following" ? (
+
+              {activePrimaryTab === "following" ? (
                 <button
                   type="button"
                   onClick={() => handleSelectPrimaryTab("for_you")}
-                  className="px-4 py-2 rounded-xl font-semibold text-xs bg-blue-600 hover:bg-blue-700 text-white shadow-xs active:scale-95 transition-all cursor-pointer"
+                  className="px-5 py-2.5 rounded-full font-semibold text-xs bg-[var(--md-sys-color-primary)] text-[var(--md-sys-color-on-primary)] active:scale-95 transition-all cursor-pointer"
                 >
-                  Senin İçin Akışına Git
+                  Senin İçin Akışına Dön
                 </button>
               ) : (
-                <button
-                  type="button"
-                  onClick={() => {
-                    if (!isAuthenticated) openModal();
-                    else navigate("/create");
-                  }}
-                  className="px-4 py-2 rounded-xl font-semibold text-xs bg-blue-600 hover:bg-blue-700 text-white shadow-xs active:scale-95 transition-all cursor-pointer"
-                >
-                  İlk Gönderiyi Paylaş
-                </button>
+                <div className="flex items-center justify-center gap-2 flex-wrap">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      if (!isAuthenticated) openModal();
+                      else navigate("/create");
+                    }}
+                    className="px-5 py-2.5 rounded-full font-semibold text-xs bg-[var(--md-sys-color-primary)] text-[var(--md-sys-color-on-primary)] active:scale-95 transition-all cursor-pointer"
+                  >
+                    Gönderi Paylaş
+                  </button>
+                  {activePrimaryTab !== "for_you" && (
+                    <button
+                      type="button"
+                      onClick={() => handleSelectPrimaryTab("for_you")}
+                      className="px-5 py-2.5 rounded-full font-semibold text-xs bg-[var(--md-sys-color-secondary-container)] text-[var(--md-sys-color-on-secondary-container)] transition-all cursor-pointer"
+                    >
+                      Tüm Akışı Gör
+                    </button>
+                  )}
+                </div>
               )}
 
-              {feedType === "following" && (
-                <div className="mt-8 text-left border-t border-slate-100 dark:border-white/[0.06] pt-6">
+              {activePrimaryTab === "following" && (
+                <div className="mt-7 text-left pt-4">
                   <FeedSuggestedUsers />
                 </div>
               )}
@@ -706,27 +1033,83 @@ export function Feed() {
                     isKeyboardFocused={focusedIndex === idx}
                     onPostDeleted={handlePostDeleted}
                   />
+
+                  {/* Organic Real-Data Projects Discovery Shelf after 3rd post */}
+                  {activePrimaryTab === "for_you" && idx === 2 && featuredProjects.length > 0 && (
+                    <section aria-label="Topluluktan Projeler" className="w-full m3-card p-5">
+                      <div className="flex items-center justify-between gap-2 mb-3.5">
+                        <div>
+                          <h2 className="text-sm font-semibold text-[var(--md-sys-color-on-surface)] tracking-tight">
+                            Topluluktan Projeler
+                          </h2>
+                          <p className="text-xs text-[var(--md-sys-color-on-surface-variant)]">
+                            Genç geliştiricilerin son paylaştığı çalışmalar
+                          </p>
+                        </div>
+                        <Link
+                          to="/projects"
+                          className="inline-flex items-center gap-1 text-xs font-semibold text-[var(--md-sys-color-primary)] hover:underline shrink-0"
+                        >
+                          <span>Tümünü Gör</span>
+                          <ArrowRight className="w-3.5 h-3.5" />
+                        </Link>
+                      </div>
+
+                      <div className="flex gap-2.5 overflow-x-auto no-scrollbar pb-0.5">
+                        {featuredProjects.slice(0, 5).map((proj) => (
+                          <Link
+                            key={proj.id}
+                            to={`/projects/${proj.id}`}
+                            className="group w-[224px] shrink-0 rounded-[20px] bg-[var(--md-sys-color-surface-container-low)] dark:bg-[var(--md-sys-color-surface-container-high)]/75 hover:bg-[var(--md-sys-color-surface-container)] dark:hover:bg-[var(--md-sys-color-surface-container-high)] p-4 flex flex-col justify-between gap-2.5 transition-colors"
+                          >
+                            <div>
+                              {proj.category && (
+                                <p className="text-[10px] font-semibold uppercase tracking-wider text-[var(--md-sys-color-primary)] mb-1 truncate">
+                                  {proj.category}
+                                </p>
+                              )}
+                              <h3 className="text-xs sm:text-[13px] font-semibold text-[var(--md-sys-color-on-surface)] group-hover:text-[var(--md-sys-color-primary)] line-clamp-1 transition-colors">
+                                {proj.title}
+                              </h3>
+                              {proj.description && (
+                                <p className="text-[11px] text-[var(--md-sys-color-on-surface-variant)] line-clamp-2 mt-1 leading-relaxed">
+                                  {proj.description}
+                                </p>
+                              )}
+                            </div>
+
+                            <div className="flex items-center justify-between text-[11px] text-[var(--md-sys-color-on-surface-variant)] pt-2 border-t border-[var(--md-sys-color-outline-variant)]/35">
+                              <span className="truncate">
+                                {proj.username ? `@${proj.username}` : "Proje"}
+                              </span>
+                              <ArrowRight className="w-3.5 h-3.5 text-[var(--md-sys-color-on-surface-variant)] group-hover:text-[var(--md-sys-color-primary)] shrink-0 transition-colors" />
+                            </div>
+                          </Link>
+                        ))}
+                      </div>
+                    </section>
+                  )}
+
+                  {showInlineSuggested && idx === 5 && <FeedSuggestedUsers />}
                 </React.Fragment>
               ))}
 
-              {/* End of Feed Discovery */}
               {!hasMore && (
-                <div className="pt-3 pb-6 flex flex-col gap-4">
-                  <FeedSuggestedUsers />
-                  <div className="text-center py-4 text-xs text-slate-400 dark:text-slate-500 font-medium select-none">
-                    Tüm güncel gönderileri gördün ✨
+                <div className="pt-2 pb-4 flex flex-col gap-4">
+                  {!showInlineSuggested && <FeedSuggestedUsers />}
+                  <div className="text-center py-4 text-xs text-[var(--md-sys-color-on-surface-variant)] font-medium select-none">
+                    Tüm güncel gönderileri gördün
                   </div>
                 </div>
               )}
             </>
           )}
 
-          {/* Infinite Scroll Trigger & Loader */}
           {hasMore && !loading && posts.length > 0 && (
-            <div ref={loadMoreRef} className="py-6 flex justify-center">
+            <div ref={loadMoreRef} className="py-5 flex justify-center">
               {loadingMore && (
-                <div className="inline-flex items-center gap-2 px-4 py-2 rounded-full bg-white dark:bg-[#0B1329] border border-slate-200/80 dark:border-white/[0.08] shadow-xs text-xs text-slate-500 dark:text-slate-400 font-semibold">
-                  <RefreshCw className="w-3.5 h-3.5 animate-spin text-blue-500" />
+                <div className="inline-flex items-center gap-2 px-4 py-2 rounded-full bg-[var(--md-sys-color-surface-container)] text-xs text-[var(--md-sys-color-on-surface-variant)] font-semibold">
+                  <RefreshCw className="w-3.5 h-3.5 animate-spin text-[var(--md-sys-color-primary)]" />
                   <span>Daha fazla gönderi yükleniyor...</span>
                 </div>
               )}
@@ -735,39 +1118,69 @@ export function Feed() {
         </div>
       </div>
 
-      {/* KEYBOARD SHORTCUTS HELP MODAL */}
+      {/* M3 SMALL FAB: SCROLL TO TOP */}
+      <AnimatePresence>
+        {showScrollTop && (
+          <motion.button
+            type="button"
+            initial={{ opacity: 0, scale: 0.9, y: 12 }}
+            animate={{ opacity: 1, scale: 1, y: 0 }}
+            exit={{ opacity: 0, scale: 0.9, y: 12 }}
+            transition={{ duration: 0.16 }}
+            onClick={() => {
+              triggerHaptic("light");
+              window.scrollTo({ top: 0, behavior: "smooth" });
+            }}
+            aria-label="Başa dön"
+            title="Başa dön"
+            className="m3-fab fixed bottom-24 md:bottom-6 right-4 md:right-6 z-30 w-12 h-12 flex items-center justify-center active:scale-95 cursor-pointer"
+          >
+            <ArrowUp className="w-5 h-5" />
+          </motion.button>
+        )}
+      </AnimatePresence>
+
+      {/* M3 DIALOG: KEYBOARD SHORTCUTS */}
       <AnimatePresence>
         {showKeyboardHelp && (
-          <div className="fixed inset-0 z-50 flex items-end justify-center sm:items-center p-0 sm:p-4 overflow-hidden">
+          <div
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="keyboard-help-title"
+            className="fixed inset-0 z-50 flex items-end justify-center sm:items-center p-0 sm:p-4 overflow-hidden"
+          >
             <motion.div
               initial={{ opacity: 0 }}
               animate={{ opacity: 1 }}
               exit={{ opacity: 0 }}
               onClick={() => setShowKeyboardHelp(false)}
-              className="fixed inset-0 bg-black/65 backdrop-blur-md"
+              className="fixed inset-0 bg-black/45 dark:bg-black/65"
             />
             <motion.div
-              initial={{ y: "100%", opacity: 0 }}
+              initial={{ y: 24, opacity: 0 }}
               animate={{ y: 0, opacity: 1 }}
-              exit={{ y: "100%", opacity: 0 }}
-              transition={{ type: "spring", stiffness: 400, damping: 32, mass: 0.8 }}
-              className="relative w-full max-w-md bg-gradient-to-b from-[#0F172A] via-[#090D16] to-[#020408] text-white backdrop-blur-2xl rounded-t-[32px] sm:rounded-3xl border border-white/15 shadow-2xl shadow-black/90 p-5 sm:p-6 z-10 overflow-hidden"
+              exit={{ y: 24, opacity: 0 }}
+              transition={{ duration: 0.18 }}
+              className="relative w-full max-w-md bg-[var(--md-sys-color-surface-container-high)] text-[var(--md-sys-color-on-surface)] rounded-t-[28px] sm:rounded-[28px] shadow-[var(--md-elevation-3)] p-6 z-10 overflow-hidden"
             >
-              <div className="pt-1 pb-3 flex justify-center items-center sm:hidden">
-                <div className="w-12 h-1.5 bg-white/20 rounded-full" />
+              <div className="pt-0.5 pb-3 flex justify-center items-center sm:hidden">
+                <div className="w-9 h-1 bg-[var(--md-sys-color-on-surface-variant)]/40 rounded-full" />
               </div>
 
-              <div className="flex items-center justify-between pb-3.5 border-b border-white/10">
-                <div className="flex items-center gap-2.5">
-                  <div className="w-9 h-9 rounded-2xl bg-white/10 border border-white/15 text-white flex items-center justify-center">
+              <div className="flex items-center justify-between pb-4">
+                <div className="flex items-center gap-3">
+                  <div className="w-10 h-10 rounded-2xl bg-[var(--md-sys-color-primary-container)] text-[var(--md-sys-color-on-primary-container)] flex items-center justify-center">
                     <Command className="w-4.5 h-4.5" />
                   </div>
                   <div>
-                    <h3 className="text-base font-bold text-white tracking-tight">
+                    <h3
+                      id="keyboard-help-title"
+                      className="text-base font-semibold text-[var(--md-sys-color-on-surface)] tracking-tight"
+                    >
                       Klavye Kısayolları
                     </h3>
-                    <p className="text-xs text-slate-400">
-                      Akışta hızlı gezinti için klavyenizi kullanın
+                    <p className="text-xs text-[var(--md-sys-color-on-surface-variant)]">
+                      Akışta hızlı gezinme tuşları
                     </p>
                   </div>
                 </div>
@@ -775,32 +1188,35 @@ export function Feed() {
                 <button
                   type="button"
                   onClick={() => setShowKeyboardHelp(false)}
-                  className="w-8 h-8 rounded-full flex items-center justify-center text-slate-400 hover:text-white hover:bg-white/10 transition-all active:scale-90 cursor-pointer"
+                  aria-label="Kapat"
+                  className="w-9 h-9 rounded-full flex items-center justify-center text-[var(--md-sys-color-on-surface-variant)] hover:bg-[var(--md-sys-color-on-surface)]/8 transition-colors cursor-pointer"
                 >
                   <X className="w-4 h-4" />
                 </button>
               </div>
 
-              <div className="py-4 space-y-2">
+              <div className="py-2 space-y-1">
                 {[
                   { keys: ["J", "↓"], label: "Sonraki gönderiye odaklan" },
                   { keys: ["K", "↑"], label: "Önceki gönderiye odaklan" },
                   { keys: ["L"], label: "Odaklanılan gönderiyi beğen" },
                   { keys: ["R"], label: "Odaklanılan gönderiyi yeniden paylaş" },
-                  { keys: ["C"], label: "Yeni gönderi oluşturma kutusuna odaklan" },
-                  { keys: ["."], label: "Akışı en baştan yenile" },
-                  { keys: ["?", "H"], label: "Kısayollar menüsünü göster / kapat" },
+                  { keys: ["C"], label: "Yeni gönderi kutusuna odaklan" },
+                  { keys: ["."], label: "Akışı baştan yenile" },
+                  { keys: ["?", "H"], label: "Kısayollar penceresini aç / kapat" },
                 ].map((item, i) => (
                   <div
                     key={i}
-                    className="flex items-center justify-between text-xs py-1.5 px-2.5 rounded-xl hover:bg-white/5 transition-colors"
+                    className="flex items-center justify-between text-xs py-2 px-3 rounded-xl hover:bg-[var(--md-sys-color-on-surface)]/6 transition-colors"
                   >
-                    <span className="text-slate-300 font-medium">{item.label}</span>
+                    <span className="text-[var(--md-sys-color-on-surface)] font-medium">
+                      {item.label}
+                    </span>
                     <div className="flex items-center gap-1">
                       {item.keys.map((k, kIdx) => (
                         <kbd
                           key={kIdx}
-                          className="px-2 py-0.5 rounded-lg bg-white/10 border border-white/15 text-[11px] font-mono font-bold text-white shadow-2xs"
+                          className="min-w-[26px] text-center px-2 py-0.5 rounded-lg bg-[var(--md-sys-color-surface-container-lowest)] dark:bg-[var(--md-sys-color-surface-container-highest)] text-[11px] font-mono font-semibold text-[var(--md-sys-color-on-surface)]"
                         >
                           {k}
                         </kbd>
@@ -810,11 +1226,11 @@ export function Feed() {
                 ))}
               </div>
 
-              <div className="pt-3 border-t border-white/10 text-center">
+              <div className="pt-4 flex justify-end">
                 <button
                   type="button"
                   onClick={() => setShowKeyboardHelp(false)}
-                  className="w-full py-2.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-semibold text-xs shadow-md transition-all active:scale-95 cursor-pointer"
+                  className="px-6 py-2.5 rounded-full bg-[var(--md-sys-color-primary)] text-[var(--md-sys-color-on-primary)] font-semibold text-xs transition-all active:scale-95 cursor-pointer"
                 >
                   Anlaşıldı
                 </button>

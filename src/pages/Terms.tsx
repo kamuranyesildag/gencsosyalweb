@@ -9,7 +9,6 @@ import {
   Users,
   Rocket,
   AlertTriangle,
-  CheckCircle2,
 } from "lucide-react";
 import { useSEO } from "../hooks/useSEO";
 
@@ -28,14 +27,14 @@ export function Terms() {
   }, []);
 
   return (
-    <div className="min-h-screen bg-slate-50 dark:bg-[#070A10] py-8 sm:py-12 px-4">
+    <div className="min-h-screen bg-[var(--md-sys-color-surface)] text-[var(--md-sys-color-on-surface)] py-8 sm:py-12 px-4 transition-colors">
       <div className="max-w-4xl mx-auto space-y-6">
         {/* Top Legal Center Navigation */}
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 bg-white dark:bg-[#0D121D] p-4 sm:px-6 rounded-2xl border border-slate-200/80 dark:border-white/[0.08] shadow-xs">
+        <div className="m3-card rounded-[28px] p-3.5 sm:px-5 flex flex-col sm:flex-row sm:items-center justify-between gap-3.5">
           <button
             type="button"
             onClick={() => navigate(-1)}
-            className="inline-flex items-center gap-2 text-xs sm:text-sm font-semibold text-slate-600 dark:text-slate-300 hover:text-blue-600 dark:hover:text-blue-400 transition-colors self-start sm:self-auto"
+            className="inline-flex items-center gap-2 px-3.5 py-2 rounded-full text-xs sm:text-sm font-semibold text-[var(--md-sys-color-on-surface-variant)] hover:bg-[var(--md-sys-color-surface-container-high)] hover:text-[var(--md-sys-color-on-surface)] transition-colors self-start sm:self-auto"
           >
             <ArrowLeft className="w-4 h-4" />
             <span>Geri Dön</span>
@@ -47,21 +46,21 @@ export function Terms() {
           >
             <Link
               to="/privacy"
-              className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-semibold bg-slate-100 dark:bg-white/[0.05] text-slate-700 dark:text-slate-300 hover:bg-slate-200/70 dark:hover:bg-white/[0.1] transition-colors"
+              className="inline-flex items-center gap-1.5 px-4 py-2 rounded-full text-xs font-semibold bg-[var(--md-sys-color-surface-container-low)] text-[var(--md-sys-color-on-surface-variant)] hover:bg-[var(--md-sys-color-surface-container-high)] hover:text-[var(--md-sys-color-on-surface)] transition-colors"
             >
               <Shield className="w-3.5 h-3.5" />
               <span>Gizlilik Politikası</span>
             </Link>
             <Link
               to="/terms"
-              className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-bold bg-blue-600 text-white shadow-xs"
+              className="inline-flex items-center gap-1.5 px-4 py-2 rounded-full text-xs font-bold bg-[var(--md-sys-color-secondary-container)] text-[var(--md-sys-color-on-secondary-container)]"
             >
               <FileText className="w-3.5 h-3.5" />
               <span>Kullanım Şartları</span>
             </Link>
             <Link
               to="/kvkk"
-              className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-semibold bg-slate-100 dark:bg-white/[0.05] text-slate-700 dark:text-slate-300 hover:bg-slate-200/70 dark:hover:bg-white/[0.1] transition-colors"
+              className="inline-flex items-center gap-1.5 px-4 py-2 rounded-full text-xs font-semibold bg-[var(--md-sys-color-surface-container-low)] text-[var(--md-sys-color-on-surface-variant)] hover:bg-[var(--md-sys-color-surface-container-high)] hover:text-[var(--md-sys-color-on-surface)] transition-colors"
             >
               <Scale className="w-3.5 h-3.5" />
               <span>KVKK Aydınlatma Metni</span>
@@ -70,59 +69,59 @@ export function Terms() {
         </div>
 
         {/* Main Document Card */}
-        <article className="bg-white dark:bg-[#0D121D] rounded-3xl shadow-xs border border-slate-200/80 dark:border-white/[0.08] overflow-hidden">
-          <header className="border-b border-slate-200/80 dark:border-white/[0.08] p-6 sm:p-10 bg-gradient-to-br from-blue-500/[0.06] via-transparent to-transparent">
+        <article className="m3-card rounded-[32px] overflow-hidden">
+          <header className="border-b border-[var(--md-sys-color-outline-variant)] p-6 sm:p-10 bg-[var(--md-sys-color-surface-container-low)]">
             <div className="flex items-start justify-between gap-4">
-              <div className="space-y-2">
-                <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-md text-xs font-bold uppercase tracking-wider bg-blue-500/10 text-blue-600 dark:text-blue-400 border border-blue-500/20">
+              <div className="space-y-2.5">
+                <span className="inline-flex items-center gap-1.5 px-3.5 py-1 rounded-full text-xs font-bold uppercase tracking-wider bg-[var(--md-sys-color-primary-container)] text-[var(--md-sys-color-on-primary-container)]">
                   Üyelik Sözleşmesi &amp; Topluluk Kuralları • Sürüm 2026.2
                 </span>
-                <h1 className="text-2xl sm:text-3xl font-black text-slate-900 dark:text-white tracking-tight">
+                <h1 className="text-2xl sm:text-3xl font-black text-[var(--md-sys-color-on-surface)] tracking-tight">
                   Kullanım Şartları ve Hizmet Koşulları
                 </h1>
-                <p className="text-sm text-slate-600 dark:text-slate-400 max-w-2xl leading-relaxed">
+                <p className="text-sm text-[var(--md-sys-color-on-surface-variant)] max-w-2xl leading-relaxed">
                   Bu Kullanım Şartları, Genç Sosyal platformuna erişiminizi, hesap oluşturmanızı,
                   proje ve içerik paylaşımlarınızı, topluluk yönetimini ve doğrulama süreçlerini
                   düzenleyen bağlayıcı kuralları içerir.
                 </p>
-                <p className="text-xs font-semibold text-slate-400 dark:text-slate-500 pt-1 tabular-nums">
+                <p className="text-xs font-semibold text-[var(--md-sys-color-on-surface-variant)] opacity-80 pt-1 tabular-nums">
                   Yürürlük ve Son Güncelleme Tarihi: 10 Kasım 2026
                 </p>
               </div>
-              <div className="hidden sm:flex w-14 h-14 rounded-2xl bg-blue-500/10 border border-blue-500/20 items-center justify-center text-blue-600 dark:text-blue-400 shrink-0">
+              <div className="hidden sm:flex w-14 h-14 rounded-2xl bg-[var(--md-sys-color-primary-container)] text-[var(--md-sys-color-on-primary-container)] items-center justify-center shrink-0">
                 <FileText className="w-7 h-7" />
               </div>
             </div>
 
-            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 mt-6 pt-6 border-t border-slate-200/60 dark:border-white/[0.06]">
-              <div className="p-3.5 rounded-2xl bg-slate-50 dark:bg-white/[0.03] border border-slate-200/60 dark:border-white/[0.06]">
-                <div className="flex items-center gap-2 text-xs font-bold text-slate-900 dark:text-white mb-1">
-                  <Rocket className="w-4 h-4 text-blue-500" />
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3.5 mt-6 pt-6 border-t border-[var(--md-sys-color-outline-variant)]">
+              <div className="p-4 rounded-[22px] bg-[var(--md-sys-color-surface-container)] border border-[var(--md-sys-color-outline-variant)]">
+                <div className="flex items-center gap-2 text-xs font-bold text-[var(--md-sys-color-on-surface)] mb-1.5">
+                  <Rocket className="w-4 h-4 text-[var(--md-sys-color-primary)]" />
                   <span>Üretici Hakları</span>
                 </div>
-                <p className="text-xs text-slate-600 dark:text-slate-400 leading-relaxed">
+                <p className="text-xs text-[var(--md-sys-color-on-surface-variant)] leading-relaxed">
                   Paylaştığınız yazılım, tasarım ve TEKNOFEST projelerinin fikri mülkiyeti size ve
                   takımınıza aittir.
                 </p>
               </div>
 
-              <div className="p-3.5 rounded-2xl bg-slate-50 dark:bg-white/[0.03] border border-slate-200/60 dark:border-white/[0.06]">
-                <div className="flex items-center gap-2 text-xs font-bold text-slate-900 dark:text-white mb-1">
-                  <BadgeCheck className="w-4 h-4 text-blue-500" />
+              <div className="p-4 rounded-[22px] bg-[var(--md-sys-color-surface-container)] border border-[var(--md-sys-color-outline-variant)]">
+                <div className="flex items-center gap-2 text-xs font-bold text-[var(--md-sys-color-on-surface)] mb-1.5">
+                  <BadgeCheck className="w-4 h-4 text-[var(--md-sys-color-primary)]" />
                   <span>Adil Doğrulama</span>
                 </div>
-                <p className="text-xs text-slate-600 dark:text-slate-400 leading-relaxed">
+                <p className="text-xs text-[var(--md-sys-color-on-surface-variant)] leading-relaxed">
                   Mavi tik yalnızca kriterleri sağlayan özgün hesaplara verilir; manipülasyon
                   durumunda geri alınır.
                 </p>
               </div>
 
-              <div className="p-3.5 rounded-2xl bg-slate-50 dark:bg-white/[0.03] border border-slate-200/60 dark:border-white/[0.06]">
-                <div className="flex items-center gap-2 text-xs font-bold text-slate-900 dark:text-white mb-1">
-                  <Users className="w-4 h-4 text-emerald-500" />
+              <div className="p-4 rounded-[22px] bg-[var(--md-sys-color-surface-container)] border border-[var(--md-sys-color-outline-variant)]">
+                <div className="flex items-center gap-2 text-xs font-bold text-[var(--md-sys-color-on-surface)] mb-1.5">
+                  <Users className="w-4 h-4 text-emerald-600 dark:text-emerald-400" />
                   <span>Güvenli Topluluk</span>
                 </div>
-                <p className="text-xs text-slate-600 dark:text-slate-400 leading-relaxed">
+                <p className="text-xs text-[var(--md-sys-color-on-surface-variant)] leading-relaxed">
                   Zorbalık, nefret söylemi, bot etkileşim ve spam faaliyetlerine sıfır tolerans
                   uygulanır.
                 </p>
@@ -130,10 +129,10 @@ export function Terms() {
             </div>
           </header>
 
-          <div className="p-6 sm:p-10 space-y-8 text-sm sm:text-[15px] text-slate-600 dark:text-slate-300 leading-relaxed">
+          <div className="p-6 sm:p-10 space-y-8 text-sm sm:text-[15px] text-[var(--md-sys-color-on-surface-variant)] leading-relaxed">
             <section className="space-y-3">
-              <h2 className="text-lg font-bold text-slate-900 dark:text-white flex items-center gap-2">
-                <span className="w-6 h-6 rounded-lg bg-blue-500/10 text-blue-600 dark:text-blue-400 text-xs font-black flex items-center justify-center">
+              <h2 className="text-lg font-bold text-[var(--md-sys-color-on-surface)] flex items-center gap-2.5">
+                <span className="w-7 h-7 rounded-full bg-[var(--md-sys-color-primary-container)] text-[var(--md-sys-color-on-primary-container)] text-xs font-black flex items-center justify-center shrink-0">
                   1
                 </span>
                 Genel Hükümler ve Hizmetin Tanımı
@@ -148,33 +147,33 @@ export function Terms() {
             </section>
 
             <section className="space-y-3">
-              <h2 className="text-lg font-bold text-slate-900 dark:text-white flex items-center gap-2">
-                <span className="w-6 h-6 rounded-lg bg-blue-500/10 text-blue-600 dark:text-blue-400 text-xs font-black flex items-center justify-center">
+              <h2 className="text-lg font-bold text-[var(--md-sys-color-on-surface)] flex items-center gap-2.5">
+                <span className="w-7 h-7 rounded-full bg-[var(--md-sys-color-primary-container)] text-[var(--md-sys-color-on-primary-container)] text-xs font-black flex items-center justify-center shrink-0">
                   2
                 </span>
                 Üyelik, Yaş Sınırları ve Hesap Güvenliği
               </h2>
               <ul className="list-disc pl-5 space-y-2">
                 <li>
-                  <strong>Doğru Bilgi Beyanı:</strong> Kayıt sırasında geçerli bir e-posta adresi
+                  <strong className="text-[var(--md-sys-color-on-surface)]">Doğru Bilgi Beyanı:</strong> Kayıt sırasında geçerli bir e-posta adresi
                   ve doğru doğum tarihi bilgisi vermekle yükümlüsünüz.
                 </li>
                 <li>
-                  <strong>10 Ekim 2026 Yönetmeliği ve Yaş Sınıflandırması:</strong> 15 yaş altı
+                  <strong className="text-[var(--md-sys-color-on-surface)]">10 Ekim 2026 Yönetmeliği ve Yaş Sınıflandırması:</strong> 15 yaş altı
                   kullanıcıların platformda standart hesap açması mevzuat gereği kısıtlanmıştır.
                   15-18 yaş aralığındaki genç kullanıcılar için çocuk güvenliği kuralları,
                   varsayılan takipçi görünürlüğü ve ebeveyn denetimi hükümleri uygulanır.
                 </li>
                 <li>
-                  <strong>Hesap Güvenliği:</strong> Şifrenizin ve varsa İki Faktörlü Doğrulama
+                  <strong className="text-[var(--md-sys-color-on-surface)]">Hesap Güvenliği:</strong> Şifrenizin ve varsa İki Faktörlü Doğrulama
                   (2FA) kurtarma kodlarınızın gizliliğinden tamamen kullanıcı sorumludur.
                 </li>
               </ul>
             </section>
 
             <section className="space-y-3">
-              <h2 className="text-lg font-bold text-slate-900 dark:text-white flex items-center gap-2">
-                <span className="w-6 h-6 rounded-lg bg-blue-500/10 text-blue-600 dark:text-blue-400 text-xs font-black flex items-center justify-center">
+              <h2 className="text-lg font-bold text-[var(--md-sys-color-on-surface)] flex items-center gap-2.5">
+                <span className="w-7 h-7 rounded-full bg-[var(--md-sys-color-primary-container)] text-[var(--md-sys-color-on-primary-container)] text-xs font-black flex items-center justify-center shrink-0">
                   3
                 </span>
                 İçerik Mülkiyeti, Projeler ve Ortak Yayınlar
@@ -191,8 +190,8 @@ export function Terms() {
             </section>
 
             <section className="space-y-3">
-              <h2 className="text-lg font-bold text-slate-900 dark:text-white flex items-center gap-2">
-                <span className="w-6 h-6 rounded-lg bg-blue-500/10 text-blue-600 dark:text-blue-400 text-xs font-black flex items-center justify-center">
+              <h2 className="text-lg font-bold text-[var(--md-sys-color-on-surface)] flex items-center gap-2.5">
+                <span className="w-7 h-7 rounded-full bg-[var(--md-sys-color-primary-container)] text-[var(--md-sys-color-on-primary-container)] text-xs font-black flex items-center justify-center shrink-0">
                   4
                 </span>
                 Mavi Tik (Doğrulanmış Hesap) Kuralları
@@ -221,52 +220,52 @@ export function Terms() {
             </section>
 
             <section className="space-y-3">
-              <h2 className="text-lg font-bold text-slate-900 dark:text-white flex items-center gap-2">
-                <span className="w-6 h-6 rounded-lg bg-blue-500/10 text-blue-600 dark:text-blue-400 text-xs font-black flex items-center justify-center">
+              <h2 className="text-lg font-bold text-[var(--md-sys-color-on-surface)] flex items-center gap-2.5">
+                <span className="w-7 h-7 rounded-full bg-[var(--md-sys-color-primary-container)] text-[var(--md-sys-color-on-primary-container)] text-xs font-black flex items-center justify-center shrink-0">
                   5
                 </span>
                 Topluluk Standartları ve Yasaklı Davranışlar
               </h2>
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-1">
-                <div className="p-4 rounded-2xl bg-rose-500/[0.04] border border-rose-500/20 space-y-1.5">
-                  <div className="flex items-center gap-2 text-xs font-bold text-rose-600 dark:text-rose-400">
-                    <AlertTriangle className="w-4 h-4" />
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5 pt-1">
+                <div className="p-4 rounded-[22px] bg-rose-500/8 border border-rose-500/25 space-y-1.5">
+                  <div className="flex items-center gap-2 text-xs font-bold text-rose-700 dark:text-rose-300">
+                    <AlertTriangle className="w-4 h-4 shrink-0" />
                     <span>Taciz, Nefret Söylemi ve Zorbalık</span>
                   </div>
-                  <p className="text-xs text-slate-600 dark:text-slate-400 leading-relaxed">
+                  <p className="text-xs text-[var(--md-sys-color-on-surface-variant)] leading-relaxed">
                     Kişilere veya gruplara yönelik hakaret, siber zorbalık, ayrımcılık, tehdit ve
                     hedef gösterme kesinlikle yasaktır.
                   </p>
                 </div>
 
-                <div className="p-4 rounded-2xl bg-rose-500/[0.04] border border-rose-500/20 space-y-1.5">
-                  <div className="flex items-center gap-2 text-xs font-bold text-rose-600 dark:text-rose-400">
-                    <AlertTriangle className="w-4 h-4" />
+                <div className="p-4 rounded-[22px] bg-rose-500/8 border border-rose-500/25 space-y-1.5">
+                  <div className="flex items-center gap-2 text-xs font-bold text-rose-700 dark:text-rose-300">
+                    <AlertTriangle className="w-4 h-4 shrink-0" />
                     <span>Platform Manipülasyonu ve Bot Etkileşim</span>
                   </div>
-                  <p className="text-xs text-slate-600 dark:text-slate-400 leading-relaxed">
+                  <p className="text-xs text-[var(--md-sys-color-on-surface-variant)] leading-relaxed">
                     Takipçi satın alma, otomatik botlarla beğeni/yorum/puan üretme ve Genç Lig /
                     Genç Quiz yarışmalarında hile yapma yasaktır.
                   </p>
                 </div>
 
-                <div className="p-4 rounded-2xl bg-rose-500/[0.04] border border-rose-500/20 space-y-1.5">
-                  <div className="flex items-center gap-2 text-xs font-bold text-rose-600 dark:text-rose-400">
-                    <AlertTriangle className="w-4 h-4" />
+                <div className="p-4 rounded-[22px] bg-rose-500/8 border border-rose-500/25 space-y-1.5">
+                  <div className="flex items-center gap-2 text-xs font-bold text-rose-700 dark:text-rose-300">
+                    <AlertTriangle className="w-4 h-4 shrink-0" />
                     <span>Kişisel Verilerin İfşası (Doxxing)</span>
                   </div>
-                  <p className="text-xs text-slate-600 dark:text-slate-400 leading-relaxed">
+                  <p className="text-xs text-[var(--md-sys-color-on-surface-variant)] leading-relaxed">
                     Başka bireylerin kimlik bilgilerini, telefon numaralarını, adreslerini veya özel
                     yazışmalarını izinsiz paylaşmak yasaktır.
                   </p>
                 </div>
 
-                <div className="p-4 rounded-2xl bg-rose-500/[0.04] border border-rose-500/20 space-y-1.5">
-                  <div className="flex items-center gap-2 text-xs font-bold text-rose-600 dark:text-rose-400">
-                    <AlertTriangle className="w-4 h-4" />
+                <div className="p-4 rounded-[22px] bg-rose-500/8 border border-rose-500/25 space-y-1.5">
+                  <div className="flex items-center gap-2 text-xs font-bold text-rose-700 dark:text-rose-300">
+                    <AlertTriangle className="w-4 h-4 shrink-0" />
                     <span>Zararlı Yazılım ve Sistem Güvenliği İhlali</span>
                   </div>
-                  <p className="text-xs text-slate-600 dark:text-slate-400 leading-relaxed">
+                  <p className="text-xs text-[var(--md-sys-color-on-surface-variant)] leading-relaxed">
                     API uç noktalarına aşırı yük bindirme, yetkisiz erişim denemesi ve zararlı
                     bağlantı paylaşımı hesabın kalıcı olarak kapatılması sebebidir.
                   </p>
@@ -275,8 +274,8 @@ export function Terms() {
             </section>
 
             <section className="space-y-3">
-              <h2 className="text-lg font-bold text-slate-900 dark:text-white flex items-center gap-2">
-                <span className="w-6 h-6 rounded-lg bg-blue-500/10 text-blue-600 dark:text-blue-400 text-xs font-black flex items-center justify-center">
+              <h2 className="text-lg font-bold text-[var(--md-sys-color-on-surface)] flex items-center gap-2.5">
+                <span className="w-7 h-7 rounded-full bg-[var(--md-sys-color-primary-container)] text-[var(--md-sys-color-on-primary-container)] text-xs font-black flex items-center justify-center shrink-0">
                   6
                 </span>
                 Moderasyon, Yaptırımlar ve İtiraz Hakkı (Appeals)
@@ -292,8 +291,8 @@ export function Terms() {
             </section>
 
             <section className="space-y-3">
-              <h2 className="text-lg font-bold text-slate-900 dark:text-white flex items-center gap-2">
-                <span className="w-6 h-6 rounded-lg bg-blue-500/10 text-blue-600 dark:text-blue-400 text-xs font-black flex items-center justify-center">
+              <h2 className="text-lg font-bold text-[var(--md-sys-color-on-surface)] flex items-center gap-2.5">
+                <span className="w-7 h-7 rounded-full bg-[var(--md-sys-color-primary-container)] text-[var(--md-sys-color-on-primary-container)] text-xs font-black flex items-center justify-center shrink-0">
                   7
                 </span>
                 Yürürlük ve Güncellemeler

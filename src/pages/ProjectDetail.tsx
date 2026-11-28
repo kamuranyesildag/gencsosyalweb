@@ -266,6 +266,7 @@ export function ProjectDetail() {
           size="sm"
           leftIcon={<ArrowLeft className="w-4 h-4" />}
           onClick={() => navigate(-1)}
+          className="rounded-full"
         >
           Geri
         </Button>
@@ -276,6 +277,7 @@ export function ProjectDetail() {
             size="sm"
             leftIcon={copied ? <Check className="w-4 h-4 text-emerald-600" /> : <Share2 className="w-4 h-4" />}
             onClick={handleShare}
+            className="rounded-full"
           >
             {copied ? "Kopyalandı" : "Paylaş"}
           </Button>
@@ -286,6 +288,7 @@ export function ProjectDetail() {
               size="sm"
               leftIcon={<Edit3 className="w-4 h-4" />}
               onClick={() => navigate(`/settings?tab=projects&edit=${project.id}`)}
+              className="rounded-full"
             >
               Düzenle
             </Button>
@@ -294,9 +297,9 @@ export function ProjectDetail() {
       </div>
 
       {/* Main Project Card */}
-      <div className="glass-card bg-white/95 dark:bg-[#0B1329]/95 backdrop-blur-md rounded-2xl border border-slate-200/80 dark:border-white/[0.08] shadow-xs overflow-hidden">
+      <div className="m3-card rounded-[28px] overflow-hidden">
         {project.imageUrl && (
-          <div className="w-full h-72 sm:h-96 md:h-[420px] bg-slate-900 border-b border-slate-200/70 dark:border-white/[0.08] overflow-hidden">
+          <div className="w-full h-72 sm:h-96 md:h-[420px] bg-[var(--md-sys-color-surface-container-high)] border-b border-[var(--md-sys-color-outline-variant)] overflow-hidden">
             <img
               src={project.imageUrl}
               alt={project.title}
@@ -308,58 +311,61 @@ export function ProjectDetail() {
 
         <div className="p-6 sm:p-8 md:p-10 space-y-6">
           <div className="space-y-3">
-            <div className="flex items-center gap-2 text-xs sm:text-sm font-medium text-slate-500 dark:text-slate-400">
-              <span className="text-blue-600 dark:text-blue-400 font-semibold">{project.category}</span>
-              <span aria-hidden="true" className="opacity-40">·</span>
-              <span>{getStatusText(project.status)}</span>
+            <div className="flex flex-wrap items-center gap-2 text-xs font-semibold">
+              <span className="px-3 py-1 rounded-full bg-[var(--md-sys-color-primary-container)] text-[var(--md-sys-color-on-primary-container)]">
+                {project.category}
+              </span>
+              <span className="px-3 py-1 rounded-full bg-[var(--md-sys-color-secondary-container)] text-[var(--md-sys-color-on-secondary-container)]">
+                {getStatusText(project.status)}
+              </span>
             </div>
 
             {project.username && (
               <div
-                className="flex items-center gap-2.5 cursor-pointer group w-fit"
+                className="flex items-center gap-2.5 cursor-pointer group w-fit pt-1"
                 onClick={() => navigate(`/profile/${project.username}`)}
               >
                 <Avatar name={project.username} size="sm" />
                 <div>
-                  <div className="text-sm font-bold text-slate-900 dark:text-slate-100 group-hover:text-slate-900 dark:text-slate-100 transition-colors">
+                  <div className="text-sm font-bold text-[var(--md-sys-color-on-surface)] group-hover:text-[var(--md-sys-color-primary)] transition-colors">
                     @{project.username}
                   </div>
-                  <div className="text-[10px] text-slate-400 font-semibold">Proje Sahibi</div>
+                  <div className="text-[11px] text-[var(--md-sys-color-on-surface-variant)] font-medium">Proje Sahibi</div>
                 </div>
               </div>
             )}
 
-            <h1 className="text-2xl sm:text-3xl md:text-4xl font-black text-slate-900 dark:text-slate-100 tracking-tight leading-tight">
+            <h1 className="text-2xl sm:text-3xl md:text-4xl font-extrabold text-[var(--md-sys-color-on-surface)] tracking-tight leading-tight">
               {project.title}
             </h1>
-            <p className="text-base sm:text-lg text-slate-600 dark:text-slate-400 leading-relaxed font-medium">
+            <p className="text-base sm:text-lg text-[var(--md-sys-color-on-surface-variant)] leading-relaxed">
               {project.description}
             </p>
           </div>
 
           {/* Social Stats & External Links */}
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 py-5 border-y border-slate-100 dark:border-white/[0.06]">
-            <div className="flex items-center gap-3">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 py-5 border-y border-[var(--md-sys-color-outline-variant)]">
+            <div className="flex items-center gap-2.5">
               <button
                 type="button"
                 onClick={handleToggleLike}
                 disabled={likeLoading}
-                className={`flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl font-bold text-sm transition-colors cursor-pointer ${
+                className={`flex items-center gap-1.5 px-4 py-2 rounded-full font-semibold text-sm transition-all cursor-pointer ${
                   hasLiked
                     ? "bg-rose-50 dark:bg-rose-950/40 text-rose-600 dark:text-rose-400 border border-rose-200/80 dark:border-rose-900/40"
-                    : "bg-slate-50 dark:bg-[#161E2E] text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-[#1f293d] border border-slate-200/80 dark:border-white/[0.08]"
+                    : "bg-[var(--md-sys-color-surface-container-high)] text-[var(--md-sys-color-on-surface-variant)] hover:bg-[var(--md-sys-color-surface-container-highest)]"
                 }`}
               >
                 <Heart className={`w-4 h-4 ${hasLiked ? "fill-rose-600 text-rose-600" : ""}`} />
-                <span>{likesCount}</span>
+                <span className="tabular-nums">{likesCount}</span>
               </button>
 
-              <div className="flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl bg-slate-50 dark:bg-[#161E2E] text-slate-600 dark:text-slate-400 font-bold text-sm border border-slate-200/80 dark:border-white/[0.08]">
+              <div className="flex items-center gap-1.5 px-4 py-2 rounded-full bg-[var(--md-sys-color-surface-container-high)] text-[var(--md-sys-color-on-surface-variant)] font-semibold text-sm">
                 <MessageSquare className="w-4 h-4" />
-                <span>{comments.length}</span>
+                <span className="tabular-nums">{comments.length}</span>
               </div>
 
-              <div className="text-xs text-slate-400 font-medium ml-2 hidden sm:flex items-center gap-1">
+              <div className="text-xs text-[var(--md-sys-color-on-surface-variant)] font-medium ml-2 hidden sm:flex items-center gap-1.5">
                 <Calendar className="w-3.5 h-3.5" />
                 {new Date(project.createdAt).toLocaleDateString("tr-TR", {
                   day: "numeric",
@@ -375,7 +381,7 @@ export function ProjectDetail() {
                   href={project.githubUrl}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="flex-1 sm:flex-none flex items-center justify-center gap-2 bg-slate-900 dark:bg-[#161E2E] hover:bg-slate-800 dark:hover:bg-[#1f293d] text-white px-4 py-2 rounded-xl text-xs sm:text-sm font-bold border border-slate-800 dark:border-white/[0.08] transition-colors shadow-xs"
+                  className="flex-1 sm:flex-none flex items-center justify-center gap-2 bg-[var(--md-sys-color-surface-container-high)] hover:bg-[var(--md-sys-color-surface-container-highest)] text-[var(--md-sys-color-on-surface)] px-5 py-2.5 rounded-full text-xs sm:text-sm font-semibold transition-colors"
                 >
                   <Github className="w-4 h-4" /> GitHub
                 </a>
@@ -385,7 +391,7 @@ export function ProjectDetail() {
                   href={project.projectUrl}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="flex-1 sm:flex-none flex items-center justify-center gap-2 bg-blue-600 hover:bg-blue-700 text-white px-4 py-2 rounded-xl text-xs sm:text-sm font-bold transition-colors shadow-xs"
+                  className="flex-1 sm:flex-none flex items-center justify-center gap-2 bg-[var(--md-sys-color-primary)] hover:brightness-110 text-[var(--md-sys-color-on-primary)] px-5 py-2.5 rounded-full text-xs sm:text-sm font-semibold transition-all"
                 >
                   <LinkIcon className="w-4 h-4" /> İncele
                 </a>
@@ -396,8 +402,8 @@ export function ProjectDetail() {
           {/* Detailed Description */}
           {project.detailedDescription && (
             <div className="space-y-2">
-              <h3 className="text-base sm:text-lg font-bold text-slate-900 dark:text-slate-100">Proje Detayları</h3>
-              <p className="text-sm sm:text-base text-slate-600 dark:text-slate-300 leading-relaxed whitespace-pre-wrap">
+              <h3 className="text-base sm:text-lg font-bold text-[var(--md-sys-color-on-surface)]">Proje Detayları</h3>
+              <p className="text-sm sm:text-base text-[var(--md-sys-color-on-surface-variant)] leading-relaxed whitespace-pre-wrap">
                 {project.detailedDescription}
               </p>
             </div>
@@ -405,13 +411,13 @@ export function ProjectDetail() {
 
           {/* Tags */}
           {project.tags && project.tags.length > 0 && (
-            <div className="space-y-2">
-              <h3 className="text-sm font-bold text-slate-900 dark:text-slate-100">Kullanılan Teknolojiler</h3>
+            <div className="space-y-2.5">
+              <h3 className="text-sm font-bold text-[var(--md-sys-color-on-surface)]">Kullanılan Teknolojiler</h3>
               <div className="flex flex-wrap gap-2">
                 {project.tags.map((tag) => (
                   <span
                     key={tag}
-                    className="text-xs font-semibold text-slate-700 dark:text-slate-300 bg-slate-100 dark:bg-white/[0.06] border border-slate-200/60 dark:border-white/[0.06] px-3 py-1 rounded-lg"
+                    className="text-xs font-semibold text-[var(--md-sys-color-on-surface)] bg-[var(--md-sys-color-surface-container-high)] border border-[var(--md-sys-color-outline-variant)] px-3.5 py-1.5 rounded-full"
                   >
                     {tag}
                   </span>
@@ -423,9 +429,9 @@ export function ProjectDetail() {
       </div>
 
       {/* Comments Section */}
-      <div className="bg-white dark:bg-[#0D121D] rounded-2xl border border-slate-200/80 dark:border-white/[0.08] shadow-xs p-6 sm:p-8 transition-colors">
-        <h3 className="text-lg sm:text-xl font-bold text-slate-900 dark:text-slate-100 mb-5 flex items-center gap-2">
-          <MessageSquare className="w-5 h-5 text-blue-600 dark:text-blue-400" />
+      <div className="m3-card rounded-[28px] p-6 sm:p-8 transition-colors">
+        <h3 className="text-lg sm:text-xl font-bold text-[var(--md-sys-color-on-surface)] mb-5 flex items-center gap-2.5">
+          <MessageSquare className="w-5 h-5 text-[var(--md-sys-color-primary)]" />
           Yorumlar ({comments.length})
         </h3>
 
@@ -440,7 +446,7 @@ export function ProjectDetail() {
               onClick={() => {
                 if (!isAuthenticated) openModal();
               }}
-              className="w-full p-4 bg-slate-50 dark:bg-[#070A10] border border-slate-200/80 dark:border-white/[0.08] rounded-xl text-xs sm:text-sm text-slate-900 dark:text-slate-100 placeholder:text-slate-400 focus:bg-white dark:focus:bg-[#0D121D] focus:border-blue-600 focus:ring-2 focus:ring-blue-500/20 outline-none transition-all resize-none"
+              className="w-full p-4 bg-[var(--md-sys-color-surface-container-high)] focus:bg-[var(--md-sys-color-surface-container-highest)] border border-transparent focus:border-[var(--md-sys-color-primary)] rounded-2xl text-xs sm:text-sm text-[var(--md-sys-color-on-surface)] placeholder:text-[var(--md-sys-color-on-surface-variant)] outline-none transition-all resize-none"
             />
             <div className="flex justify-end">
               <Button
@@ -449,7 +455,7 @@ export function ProjectDetail() {
                 size="sm"
                 disabled={!commentText.trim() || commentLoading}
                 isLoading={commentLoading}
-                className="rounded-xl font-bold shadow-xs"
+                className="rounded-full font-semibold"
                 rightIcon={<Send className="w-3.5 h-3.5" />}
               >
                 Yorum Gönder
@@ -459,13 +465,13 @@ export function ProjectDetail() {
         </div>
 
         {/* Comments List */}
-        <div className="space-y-4">
+        <div className="space-y-3.5">
           {commentsLoading ? (
             <div className="space-y-3">
               <SkeletonCard />
             </div>
           ) : comments.length === 0 ? (
-            <div className="text-center py-8 px-4 border border-dashed border-slate-200/80 dark:border-white/[0.08] rounded-2xl text-slate-400 text-xs sm:text-sm font-medium">
+            <div className="text-center py-8 px-4 border border-dashed border-[var(--md-sys-color-outline-variant)] rounded-2xl text-[var(--md-sys-color-on-surface-variant)] text-xs sm:text-sm font-medium">
               Henüz yorum yapılmamış. İlk yorumu siz yazın!
             </div>
           ) : (
@@ -473,25 +479,25 @@ export function ProjectDetail() {
               <div
                 key={c.id}
                 id={`comment-${c.id}`}
-                className="p-4 bg-slate-50/70 dark:bg-white/[0.02] border border-slate-200/80 dark:border-white/[0.08] rounded-2xl flex gap-3 relative group scroll-mt-24"
+                className="p-4 bg-[var(--md-sys-color-surface-container)] border border-[var(--md-sys-color-outline-variant)]/70 rounded-2xl flex gap-3 relative group scroll-mt-24"
               >
                 <Avatar name={c.username} size="sm" />
                 <div className="flex-1 min-w-0">
                   <div className="flex items-center justify-between mb-1">
                     <div className="flex items-center gap-1.5 text-xs sm:text-sm">
-                      <span className="font-bold text-slate-900 dark:text-slate-100 truncate">
+                      <span className="font-bold text-[var(--md-sys-color-on-surface)] truncate">
                         {c.fullName || c.username}
                       </span>
-                      <span className="text-slate-400 font-medium">@{c.username}</span>
+                      <span className="text-[var(--md-sys-color-on-surface-variant)] font-medium">@{c.username}</span>
                     </div>
-                    <span className="text-[10px] text-slate-400">
+                    <span className="text-[11px] text-[var(--md-sys-color-on-surface-variant)]">
                       {new Date(c.createdAt).toLocaleDateString("tr-TR", {
                         day: "numeric",
                         month: "short",
                       })}
                     </span>
                   </div>
-                  <p className="text-xs sm:text-sm text-slate-700 dark:text-slate-300 whitespace-pre-wrap leading-relaxed">
+                  <p className="text-xs sm:text-sm text-[var(--md-sys-color-on-surface)] whitespace-pre-wrap leading-relaxed">
                     {c.content}
                   </p>
                 </div>
@@ -500,7 +506,7 @@ export function ProjectDetail() {
                   <button
                     type="button"
                     onClick={() => handleDeleteComment(c.id)}
-                    className="p-1 text-slate-400 hover:text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/30 rounded-lg opacity-0 group-hover:opacity-100 transition-all self-start cursor-pointer"
+                    className="w-8 h-8 flex items-center justify-center text-[var(--md-sys-color-on-surface-variant)] hover:text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/30 rounded-full opacity-0 group-hover:opacity-100 transition-all self-start cursor-pointer"
                     title="Sil"
                   >
                     <Trash2 className="w-4 h-4" />

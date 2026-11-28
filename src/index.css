@@ -1,214 +1,316 @@
-@import url('https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=Inter:wght@400;500;600;700&family=Dancing+Script:wght@600;700&display=swap');
+@import url('https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=Roboto:wght@400;500;700&family=Dancing+Script:wght@600;700&display=swap');
 
 @import "tailwindcss";
 
 @custom-variant dark (&:where(.dark, .dark *));
 
+/* =========================================================================
+   MATERIAL DESIGN 3 (MATERIAL YOU) — GENÇ SOSYAL DESIGN SYSTEM
+   Seed: Genç Sosyal Royal Blue (#0B57D0)
+   Full Tonal Surface Elevation, Color Roles, Shape Scale & State Layers
+   ========================================================================= */
+
+:root {
+  --sat: env(safe-area-inset-top, 0px);
+  --sab: env(safe-area-inset-bottom, 0px);
+  --sal: env(safe-area-inset-left, 0px);
+  --sar: env(safe-area-inset-right, 0px);
+  color-scheme: light dark;
+
+  /* M3 Light Color Roles */
+  --md-sys-color-primary: #0b57d0;
+  --md-sys-color-on-primary: #ffffff;
+  --md-sys-color-primary-container: #d3e3fd;
+  --md-sys-color-on-primary-container: #041e49;
+
+  --md-sys-color-secondary: #00639b;
+  --md-sys-color-on-secondary: #ffffff;
+  --md-sys-color-secondary-container: #c2e7ff;
+  --md-sys-color-on-secondary-container: #001d35;
+
+  --md-sys-color-tertiary: #65558f;
+  --md-sys-color-on-tertiary: #ffffff;
+  --md-sys-color-tertiary-container: #eaddff;
+  --md-sys-color-on-tertiary-container: #21005d;
+
+  --md-sys-color-error: #b3261e;
+  --md-sys-color-on-error: #ffffff;
+  --md-sys-color-error-container: #f9dedc;
+  --md-sys-color-on-error-container: #410e0b;
+
+  /* M3 Tonal Surface Ladder (Light) */
+  --md-sys-color-surface: #f8fafd;
+  --md-sys-color-surface-dim: #d8dce4;
+  --md-sys-color-surface-container-lowest: #ffffff;
+  --md-sys-color-surface-container-low: #f3f6fc;
+  --md-sys-color-surface-container: #edf2fa;
+  --md-sys-color-surface-container-high: #e6ecf7;
+  --md-sys-color-surface-container-highest: #dce3f0;
+
+  --md-sys-color-on-surface: #1b1b1f;
+  --md-sys-color-on-surface-variant: #44474e;
+  --md-sys-color-outline: #74777f;
+  --md-sys-color-outline-variant: #c4c6d0;
+
+  --md-sys-color-inverse-surface: #2e3036;
+  --md-sys-color-inverse-on-surface: #f0f0f7;
+  --md-sys-color-inverse-primary: #a8c7fa;
+
+  /* M3 Elevation Shadows */
+  --md-elevation-1: 0 1px 2px rgba(15, 23, 42, 0.08), 0 1px 3px 1px rgba(15, 23, 42, 0.05);
+  --md-elevation-2: 0 1px 2px rgba(15, 23, 42, 0.1), 0 2px 6px 2px rgba(15, 23, 42, 0.07);
+  --md-elevation-3: 0 1px 3px rgba(15, 23, 42, 0.12), 0 4px 12px 3px rgba(15, 23, 42, 0.09);
+}
+
+html.dark {
+  /* M3 Dark Color Roles */
+  --md-sys-color-primary: #a8c7fa;
+  --md-sys-color-on-primary: #062e6f;
+  --md-sys-color-primary-container: #0842a0;
+  --md-sys-color-on-primary-container: #d3e3fd;
+
+  --md-sys-color-secondary: #7fcfff;
+  --md-sys-color-on-secondary: #003355;
+  --md-sys-color-secondary-container: #004a77;
+  --md-sys-color-on-secondary-container: #c2e7ff;
+
+  --md-sys-color-tertiary: #d0bcff;
+  --md-sys-color-on-tertiary: #381e72;
+  --md-sys-color-tertiary-container: #4f378b;
+  --md-sys-color-on-tertiary-container: #eaddff;
+
+  --md-sys-color-error: #f2b8b5;
+  --md-sys-color-on-error: #601410;
+  --md-sys-color-error-container: #8c1d18;
+  --md-sys-color-on-error-container: #f9dedc;
+
+  /* M3 Tonal Surface Ladder (Dark) */
+  --md-sys-color-surface: #111318;
+  --md-sys-color-surface-dim: #0c0e13;
+  --md-sys-color-surface-container-lowest: #0c0e13;
+  --md-sys-color-surface-container-low: #191c22;
+  --md-sys-color-surface-container: #1d2026;
+  --md-sys-color-surface-container-high: #272a31;
+  --md-sys-color-surface-container-highest: #32353c;
+
+  --md-sys-color-on-surface: #e2e2e9;
+  --md-sys-color-on-surface-variant: #c4c6d0;
+  --md-sys-color-outline: #8e9099;
+  --md-sys-color-outline-variant: #44474e;
+
+  --md-sys-color-inverse-surface: #e2e2e9;
+  --md-sys-color-inverse-on-surface: #2e3036;
+  --md-sys-color-inverse-primary: #0b57d0;
+
+  --md-elevation-1: 0 1px 3px 1px rgba(0, 0, 0, 0.35), 0 1px 2px rgba(0, 0, 0, 0.45);
+  --md-elevation-2: 0 2px 6px 2px rgba(0, 0, 0, 0.4), 0 1px 2px rgba(0, 0, 0, 0.5);
+  --md-elevation-3: 0 4px 12px 3px rgba(0, 0, 0, 0.48), 0 1px 3px rgba(0, 0, 0, 0.55);
+}
+
 @theme {
-  /* Neutral Color Palette (Deep Navy / Frost Slate) */
-  --color-slate-50: #f8fafc;
-  --color-slate-100: #f1f5f9;
-  --color-slate-200: #e2e8f0;
-  --color-slate-300: #cbd5e1;
-  --color-slate-400: #94a3b8;
-  --color-slate-500: #64748b;
-  --color-slate-600: #475569;
-  --color-slate-700: #334155;
-  --color-slate-800: #1e293b;
-  --color-slate-900: #0f172a;
-  --color-navy-950: #080e1a;
-  --color-navy-900: #0b1329;
-  --color-navy-800: #101c38;
+  /* M3-harmonized Neutral & Brand Palette */
+  --color-slate-50: #f8fafd;
+  --color-slate-100: #edf2fa;
+  --color-slate-200: #dce3f0;
+  --color-slate-300: #c4c6d0;
+  --color-slate-400: #8e9099;
+  --color-slate-500: #60636c;
+  --color-slate-600: #44474e;
+  --color-slate-700: #32353c;
+  --color-slate-800: #1d2026;
+  --color-slate-900: #1b1b1f;
+  --color-navy-950: #111318;
+  --color-navy-900: #1d2026;
+  --color-navy-800: #272a31;
 
-  /* Brand Palette: Crisp, accessible Royal Blue */
-  --color-blue-50: #eff6ff;
-  --color-blue-100: #dbeafe;
-  --color-blue-200: #bfdbfe;
-  --color-blue-300: #93c5fd;
-  --color-blue-400: #60a5fa;
-  --color-blue-500: #3b82f6;
-  --color-blue-600: #2563eb;
-  --color-blue-700: #1d4ed8;
-  --color-blue-800: #1e40af;
-  --color-blue-900: #1e3a8a;
+  /* M3 Royal Blue Brand Palette */
+  --color-blue-50: #edf3fe;
+  --color-blue-100: #d3e3fd;
+  --color-blue-200: #a8c7fa;
+  --color-blue-300: #7cacf8;
+  --color-blue-400: #4c8df6;
+  --color-blue-500: #1b6ef3;
+  --color-blue-600: #0b57d0;
+  --color-blue-700: #0842a0;
+  --color-blue-800: #062e6f;
+  --color-blue-900: #041e49;
 
-  /* Semantic Token Colors for Design System */
-  --color-canvas-light: #f8fafc;
-  --color-canvas-dark: #080e1a;
-  --color-surface-base-light: #ffffff;
-  --color-surface-base-dark: #0b1329;
-  --color-surface-elevated-light: #ffffff;
-  --color-surface-elevated-dark: #101c38;
-  --color-surface-subtle-light: #f1f5f9;
-  --color-surface-subtle-dark: #142244;
-
-  /* Standardized Radius System: xs(4px), sm(8px), md(12px), lg(16px), xl(20px), pill(9999px) */
+  /* M3 Shape Scale */
   --radius-xs: 0.25rem;   /* 4px */
   --radius-sm: 0.5rem;    /* 8px */
-  --radius-md: 0.75rem;   /* 12px - Controls, Inputs, Buttons */
-  --radius-lg: 1rem;      /* 16px - Cards */
-  --radius-xl: 1.25rem;   /* 20px - Modals, Floating Panels */
-  --radius-2xl: 1.5rem;   /* 24px - Floating Bars, Large Drawers */
-  --radius-pill: 9999px;  /* Badges, Avatars */
+  --radius-md: 0.75rem;   /* 12px */
+  --radius-lg: 1rem;      /* 16px */
+  --radius-xl: 1.5rem;    /* 24px */
+  --radius-2xl: 1.75rem;  /* 28px - M3 Dialogs & Sheets */
+  --radius-pill: 9999px;
   --radius-full: 9999px;
 
-  /* Font Family & Hierarchy - Plus Jakarta Sans for Premium Modern Feel */
-  --font-sans: 'Plus Jakarta Sans', 'Inter', ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
-  
-  /* Modern soft shadows - Natural, low-intensity, no aggressive neon */
-  --shadow-xs: 0 1px 2px 0 rgba(15, 23, 42, 0.04);
-  --shadow-sm: 0 2px 4px 0 rgba(15, 23, 42, 0.05), 0 1px 2px -1px rgba(15, 23, 42, 0.03);
-  --shadow: 0 4px 8px -1px rgba(15, 23, 42, 0.05), 0 2px 4px -2px rgba(15, 23, 42, 0.03);
-  --shadow-md: 0 10px 20px -3px rgba(15, 23, 42, 0.06), 0 4px 6px -4px rgba(15, 23, 42, 0.03);
-  --shadow-lg: 0 20px 30px -5px rgba(15, 23, 42, 0.07), 0 8px 12px -6px rgba(15, 23, 42, 0.03);
-  --shadow-xl: 0 25px 50px -12px rgba(15, 23, 42, 0.14);
+  /* M3 Clean Expressive Sans */
+  --font-sans: 'Plus Jakarta Sans', 'Roboto', ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+
+  /* M3 Elevation Shadows */
+  --shadow-xs: 0 1px 2px 0 rgba(15, 23, 42, 0.05);
+  --shadow-sm: 0 1px 3px 1px rgba(15, 23, 42, 0.06), 0 1px 2px 0 rgba(15, 23, 42, 0.04);
+  --shadow: 0 2px 6px 2px rgba(15, 23, 42, 0.07), 0 1px 2px 0 rgba(15, 23, 42, 0.05);
+  --shadow-md: 0 4px 10px 2px rgba(15, 23, 42, 0.08), 0 2px 4px 0 rgba(15, 23, 42, 0.05);
+  --shadow-lg: 0 8px 20px 3px rgba(15, 23, 42, 0.1), 0 3px 6px 0 rgba(15, 23, 42, 0.06);
+  --shadow-xl: 0 14px 32px 4px rgba(15, 23, 42, 0.14);
 }
 
 @layer base {
-  :root {
-    --sat: env(safe-area-inset-top, 0px);
-    --sab: env(safe-area-inset-bottom, 0px);
-    --sal: env(safe-area-inset-left, 0px);
-    --sar: env(safe-area-inset-right, 0px);
-    color-scheme: light dark;
-  }
-
   html {
     scroll-behavior: smooth;
     -webkit-tap-highlight-color: transparent;
     text-rendering: optimizeLegibility;
     -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;
-    background-color: #f8fafc;
-    color: #0f172a;
+    background-color: var(--md-sys-color-surface);
+    color: var(--md-sys-color-on-surface);
     font-feature-settings: "cv02", "cv03", "cv04", "cv11";
-  }
-
-  html.dark {
-    background-color: #080e1a;
-    color: #f8fafc;
   }
 
   body {
     min-height: 100vh;
     overflow-x: hidden;
+    background-color: var(--md-sys-color-surface);
+    color: var(--md-sys-color-on-surface);
   }
 
-  /* Accessible keyboard focus rings */
   :focus-visible {
-    outline: 2px solid var(--color-blue-600, #2563eb);
+    outline: 2px solid var(--md-sys-color-primary);
     outline-offset: 2px;
   }
 
-  .dark :focus-visible {
-    outline-color: var(--color-blue-500, #3b82f6);
-  }
-
-  /* Accessible selection */
   ::selection {
-    background-color: rgba(37, 99, 235, 0.15);
-    color: #0f172a;
-  }
-
-  .dark ::selection {
-    background-color: rgba(59, 130, 246, 0.25);
-    color: #f8fafc;
+    background-color: var(--md-sys-color-primary-container);
+    color: var(--md-sys-color-on-primary-container);
   }
 }
 
 /* =========================================================================
-   DIJITAL GENÇLIK ATÖLYESI — DESIGN SYSTEM UTILITIES
-   Provides crisp, high-contrast, editorial surfaces with refined borders
+   MATERIAL DESIGN 3 SURFACE & COMPONENT UTILITIES
    ========================================================================= */
 
+.m3-surface {
+  background-color: var(--md-sys-color-surface);
+  color: var(--md-sys-color-on-surface);
+}
+
+.m3-surface-low {
+  background-color: var(--md-sys-color-surface-container-low);
+  color: var(--md-sys-color-on-surface);
+}
+
+.m3-surface-container {
+  background-color: var(--md-sys-color-surface-container);
+  color: var(--md-sys-color-on-surface);
+}
+
+.m3-surface-high {
+  background-color: var(--md-sys-color-surface-container-high);
+  color: var(--md-sys-color-on-surface);
+}
+
+.m3-card {
+  background-color: var(--md-sys-color-surface-container-lowest);
+  border-radius: 1.5rem;
+  box-shadow: var(--md-elevation-1);
+}
+
+.dark .m3-card {
+  background-color: var(--md-sys-color-surface-container);
+  box-shadow: none;
+}
+
+.m3-card-filled {
+  background-color: var(--md-sys-color-surface-container-low);
+  border-radius: 1.5rem;
+}
+
+.dark .m3-card-filled {
+  background-color: var(--md-sys-color-surface-container);
+}
+
+.m3-card-elevated {
+  background-color: var(--md-sys-color-surface-container-lowest);
+  border-radius: 1.5rem;
+  box-shadow: var(--md-elevation-2);
+}
+
+.dark .m3-card-elevated {
+  background-color: var(--md-sys-color-surface-container-high);
+  box-shadow: var(--md-elevation-2);
+}
+
+.m3-card-outlined {
+  background-color: var(--md-sys-color-surface-container-lowest);
+  border: 1px solid var(--md-sys-color-outline-variant);
+  border-radius: 1.5rem;
+}
+
+.dark .m3-card-outlined {
+  background-color: var(--md-sys-color-surface-container-low);
+  border: 1px solid var(--md-sys-color-outline-variant);
+}
+
+.m3-fab {
+  background-color: var(--md-sys-color-primary-container);
+  color: var(--md-sys-color-on-primary-container);
+  border-radius: 1rem;
+  box-shadow: var(--md-elevation-3);
+  transition: transform 160ms cubic-bezier(0.2, 0, 0, 1), box-shadow 160ms cubic-bezier(0.2, 0, 0, 1), filter 160ms ease;
+}
+
+.m3-fab:hover {
+  filter: brightness(0.96);
+}
+
+.dark .m3-fab:hover {
+  filter: brightness(1.08);
+}
+
+/* Legacy glass-* utility aliases smoothly mapped to M3 tonal surfaces */
 .glass-nav {
-  background-color: #ffffff;
-  border-bottom: 1px solid rgba(226, 232, 240, 0.9);
+  background-color: var(--md-sys-color-surface);
+  border-bottom: 1px solid color-mix(in srgb, var(--md-sys-color-outline-variant) 45%, transparent);
 }
 
-.dark .glass-nav {
-  background-color: #0b1329;
-  border-bottom: 1px solid rgba(255, 255, 255, 0.08);
-}
-
-.glass-surface {
-  background-color: #ffffff;
-  border: 1px solid rgba(226, 232, 240, 0.9);
-  box-shadow: 0 1px 3px 0 rgba(15, 23, 42, 0.03);
-}
-
-.dark .glass-surface {
-  background-color: #0b1329;
-  border: 1px solid rgba(255, 255, 255, 0.08);
-  box-shadow: 0 4px 16px -2px rgba(0, 0, 0, 0.4);
-}
-
+.glass-surface,
 .glass-card {
-  background-color: #ffffff;
-  border: 1px solid rgba(226, 232, 240, 0.9);
-  box-shadow: 0 1px 2px 0 rgba(15, 23, 42, 0.02);
+  background-color: var(--md-sys-color-surface-container-lowest);
+  border: 1px solid color-mix(in srgb, var(--md-sys-color-outline-variant) 35%, transparent);
+  box-shadow: var(--md-elevation-1);
 }
 
+.dark .glass-surface,
 .dark .glass-card {
-  background-color: #0b1329;
-  border: 1px solid rgba(255, 255, 255, 0.08);
-  box-shadow: 0 4px 12px -2px rgba(0, 0, 0, 0.35);
+  background-color: var(--md-sys-color-surface-container);
+  border: 1px solid color-mix(in srgb, var(--md-sys-color-outline-variant) 35%, transparent);
+  box-shadow: none;
 }
 
-.glass-floating {
-  background-color: #ffffff;
-  border: 1px solid rgba(226, 232, 240, 0.9);
-  box-shadow: 0 12px 32px -4px rgba(15, 23, 42, 0.08);
-}
-
-.dark .glass-floating {
-  background-color: #0b1329;
-  border: 1px solid rgba(255, 255, 255, 0.12);
-  box-shadow: 0 16px 40px -4px rgba(0, 0, 0, 0.6);
-}
-
+.glass-floating,
 .glass-dropdown {
-  background-color: #ffffff;
-  border: 1px solid rgba(226, 232, 240, 0.95);
-  box-shadow: 0 12px 28px -4px rgba(15, 23, 42, 0.10);
-}
-
-.dark .glass-dropdown {
-  background-color: #0b1329;
-  border: 1px solid rgba(255, 255, 255, 0.12);
-  box-shadow: 0 16px 40px -4px rgba(0, 0, 0, 0.65);
+  background-color: var(--md-sys-color-surface-container-high);
+  border: 1px solid color-mix(in srgb, var(--md-sys-color-outline-variant) 40%, transparent);
+  box-shadow: var(--md-elevation-3);
 }
 
 .glass-modal {
-  background-color: #ffffff;
-  border: 1px solid rgba(226, 232, 240, 0.95);
-  box-shadow: 0 20px 50px -10px rgba(15, 23, 42, 0.18);
+  background-color: var(--md-sys-color-surface-container-high);
+  border: 1px solid color-mix(in srgb, var(--md-sys-color-outline-variant) 35%, transparent);
+  box-shadow: var(--md-elevation-3);
 }
 
-.dark .glass-modal {
-  background-color: #0b1329;
-  border: 1px solid rgba(255, 255, 255, 0.14);
-  box-shadow: 0 25px 60px -10px rgba(0, 0, 0, 0.8);
+/* Scrollbar utilities */
+.no-scrollbar::-webkit-scrollbar,
+.scrollbar-none::-webkit-scrollbar {
+  display: none;
 }
-
-/* Fallback for environments lacking backdrop-filter support */
-@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
-  .glass-nav,
-  .glass-surface,
-  .glass-card,
-  .glass-floating,
-  .glass-dropdown,
-  .glass-modal {
-    background-color: #ffffff !important;
-  }
-  .dark .glass-nav,
-  .dark .glass-surface,
-  .dark .glass-card,
-  .dark .glass-floating,
-  .dark .glass-dropdown,
-  .dark .glass-modal {
-    background-color: #0b1329 !important;
-  }
+.no-scrollbar,
+.scrollbar-none {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
 }
 
 /* Reduced motion preference override */
@@ -256,20 +358,12 @@
 }
 
 ::-webkit-scrollbar-thumb {
-  background: rgba(15, 23, 42, 0.12);
+  background: color-mix(in srgb, var(--md-sys-color-outline) 30%, transparent);
   border-radius: 9999px;
 }
 
-.dark ::-webkit-scrollbar-thumb {
-  background: rgba(255, 255, 255, 0.12);
-}
-
 ::-webkit-scrollbar-thumb:hover {
-  background: rgba(15, 23, 42, 0.2);
-}
-
-.dark ::-webkit-scrollbar-thumb:hover {
-  background: rgba(255, 255, 255, 0.2);
+  background: color-mix(in srgb, var(--md-sys-color-outline) 50%, transparent);
 }
 
 @keyframes shimmer {

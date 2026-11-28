@@ -80,18 +80,17 @@ export function ProfileProjects({ userId }: ProfileProjectsProps) {
 
   return (
     <div className="p-4 sm:p-6 space-y-5">
-      <div className="flex justify-between items-center">
+      <div className="flex justify-between items-center gap-3">
         <div>
-          <h3 className="text-lg font-bold text-slate-900 dark:text-slate-100">Üretimler & Projeler</h3>
-          <p className="text-xs text-slate-500 dark:text-slate-400 font-medium">Kullanıcının geliştirdiği ve katkıda bulunduğu projeler</p>
+          <h3 className="text-lg font-bold text-[var(--md-sys-color-on-surface)] tracking-tight">Üretimler & Projeler</h3>
+          <p className="text-xs text-[var(--md-sys-color-on-surface-variant)] font-medium mt-0.5">Kullanıcının geliştirdiği ve katkıda bulunduğu projeler</p>
         </div>
         {isOwner && (
           <Button
             variant="secondary"
             size="sm"
-            leftIcon={<Plus className="w-4 h-4 text-slate-900 dark:text-slate-100" />}
+            leftIcon={<Plus className="w-4 h-4" />}
             onClick={() => navigate("/settings?tab=projects")}
-            className="rounded-xl font-bold text-slate-900 dark:text-slate-100 hover:text-slate-700 bg-slate-100 dark:bg-slate-900/70 hover:bg-slate-100 dark:bg-slate-900/70 border-slate-200 dark:border-slate-800/60"
           >
             Proje Ekle
           </Button>
@@ -99,7 +98,7 @@ export function ProfileProjects({ userId }: ProfileProjectsProps) {
       </div>
 
       {projects.length === 0 ? (
-        <div className="py-6 max-w-md mx-auto">
+        <div className="py-4 max-w-md mx-auto">
           <EmptyState
             icon={<Rocket className="w-7 h-7" />}
             title="Henüz Proje Eklenmemiş"
@@ -127,28 +126,28 @@ export function ProfileProjects({ userId }: ProfileProjectsProps) {
               transition={{ delay: idx * 0.04 }}
               key={project.id}
               onClick={() => navigate(`/projects/${project.id}`)}
-              className="bg-white dark:bg-slate-950 border border-slate-200 dark:border-slate-800/80 shadow-xs rounded-2xl hover:shadow-md hover:border-slate-200 dark:border-slate-800 transition-all flex flex-col group relative overflow-hidden cursor-pointer"
+              className="m3-card hover:shadow-[var(--md-elevation-2)] transition-all flex flex-col group relative overflow-hidden cursor-pointer"
             >
               {/* Image Header */}
               {project.imageUrl ? (
-                <div className="w-full aspect-[16/9] bg-slate-100 dark:bg-slate-900 overflow-hidden flex-shrink-0 relative border-b border-slate-200 dark:border-slate-800">
+                <div className="w-full aspect-[16/9] bg-[var(--md-sys-color-surface-container-high)] overflow-hidden flex-shrink-0 relative">
                   <img 
                     src={project.imageUrl} 
                     alt={project.title} 
-                    className="w-full h-full object-cover group-hover:scale-102 transition-transform duration-500"
+                    className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
                     referrerPolicy="no-referrer"
                   />
                 </div>
               ) : (
-                <div className="w-full h-24 bg-gradient-to-br from-slate-50 to-slate-50 flex items-center justify-center flex-shrink-0 border-b border-slate-100 dark:border-slate-800">
-                  <Rocket className="w-8 h-8 text-slate-300" />
+                <div className="w-full h-24 bg-[var(--md-sys-color-primary-container)]/50 flex items-center justify-center flex-shrink-0">
+                  <Rocket className="w-8 h-8 text-[var(--md-sys-color-primary)] opacity-75" />
                 </div>
               )}
 
               {/* Content Area */}
               <div className="flex-1 p-4 sm:p-5 flex flex-col">
-                <div className="flex justify-between items-start gap-2 mb-1.5">
-                  <h4 className="font-bold text-slate-900 dark:text-slate-100 text-base sm:text-lg leading-tight line-clamp-1 group-hover:text-slate-900 dark:text-slate-100 transition-colors">
+                <div className="flex justify-between items-start gap-2 mb-2">
+                  <h4 className="font-bold text-[var(--md-sys-color-on-surface)] text-base sm:text-lg leading-tight line-clamp-1 group-hover:text-[var(--md-sys-color-primary)] transition-colors">
                     {project.title}
                   </h4>
                   {isOwner && (
@@ -160,7 +159,7 @@ export function ProfileProjects({ userId }: ProfileProjectsProps) {
                           e.stopPropagation();
                           navigate(`/settings?tab=projects&edit=${project.id}`);
                         }}
-                        className="p-1.5 text-slate-400 hover:text-slate-900 dark:text-slate-100 hover:bg-slate-100 dark:bg-slate-900 rounded-lg transition-colors"
+                        className="p-1.5 text-[var(--md-sys-color-on-surface-variant)] hover:text-[var(--md-sys-color-on-surface)] hover:bg-[var(--md-sys-color-surface-container-highest)] rounded-full transition-colors cursor-pointer"
                       >
                         <Edit3 className="w-4 h-4" />
                       </button>
@@ -171,7 +170,7 @@ export function ProfileProjects({ userId }: ProfileProjectsProps) {
                           e.stopPropagation();
                           handleDelete(project.id);
                         }}
-                        className="p-1.5 text-slate-400 hover:text-rose-600 hover:bg-rose-50 rounded-lg transition-colors"
+                        className="p-1.5 text-[var(--md-sys-color-on-surface-variant)] hover:text-[var(--md-sys-color-error)] hover:bg-[var(--md-sys-color-error-container)]/60 rounded-full transition-colors cursor-pointer"
                       >
                         <Trash2 className="w-4 h-4" />
                       </button>
@@ -180,22 +179,22 @@ export function ProfileProjects({ userId }: ProfileProjectsProps) {
                 </div>
 
                 <div className="flex flex-wrap items-center gap-1.5 mb-2.5">
-                  <span className="text-[11px] font-bold tracking-wide text-slate-700 uppercase bg-slate-100 dark:bg-slate-900 px-2 py-0.5 rounded-md whitespace-nowrap">
+                  <span className="text-[11px] font-semibold text-[var(--md-sys-color-on-primary-container)] bg-[var(--md-sys-color-primary-container)] px-2.5 py-0.5 rounded-full whitespace-nowrap">
                     {project.category}
                   </span>
-                  <span className="text-[10px] font-bold tracking-wide text-slate-600 dark:text-slate-400 uppercase bg-slate-100 dark:bg-slate-900 px-2 py-0.5 rounded-md whitespace-nowrap">
+                  <span className="text-[11px] font-medium text-[var(--md-sys-color-on-secondary-container)] bg-[var(--md-sys-color-secondary-container)] px-2.5 py-0.5 rounded-full whitespace-nowrap">
                     {getStatusText(project.status)}
                   </span>
                 </div>
 
-                <p className="text-xs sm:text-sm text-slate-600 dark:text-slate-400 mb-3 line-clamp-2 leading-relaxed">
+                <p className="text-xs sm:text-sm text-[var(--md-sys-color-on-surface-variant)] mb-3 line-clamp-2 leading-relaxed">
                   {project.description}
                 </p>
 
                 {project.tags && project.tags.length > 0 && (
-                  <div className="flex flex-wrap gap-1 mb-3 mt-auto">
+                  <div className="flex flex-wrap gap-1.5 mb-3 mt-auto">
                     {project.tags.map(tag => (
-                      <span key={tag} className="text-[11px] font-medium text-slate-600 dark:text-slate-400 bg-slate-100 dark:bg-slate-900 px-2 py-0.5 rounded-md">
+                      <span key={tag} className="text-[11px] font-medium text-[var(--md-sys-color-on-surface-variant)] bg-[var(--md-sys-color-surface-container-high)] px-2.5 py-0.5 rounded-full">
                         #{tag}
                       </span>
                     ))}
@@ -204,8 +203,8 @@ export function ProfileProjects({ userId }: ProfileProjectsProps) {
                 
                 {(!project.tags || project.tags.length === 0) && <div className="mt-auto" />}
 
-                <div className="flex items-center justify-between pt-3 border-t border-slate-100 dark:border-slate-800 text-xs text-slate-400">
-                  <div className="flex items-center gap-1">
+                <div className="flex items-center justify-between pt-3 border-t border-[var(--md-sys-color-outline-variant)]/50 text-xs text-[var(--md-sys-color-on-surface-variant)]">
+                  <div className="flex items-center gap-1.5">
                     <Calendar className="w-3.5 h-3.5" />
                     <span>{new Date(project.createdAt).toLocaleDateString('tr-TR', { month: 'short', year: 'numeric' })}</span>
                   </div>
@@ -216,7 +215,7 @@ export function ProfileProjects({ userId }: ProfileProjectsProps) {
                         onClick={(e) => e.stopPropagation()}
                         target="_blank"
                         rel="noopener noreferrer"
-                        className="flex items-center gap-1 font-semibold text-slate-700 hover:text-slate-900 dark:text-slate-100 transition-colors"
+                        className="flex items-center gap-1 font-semibold text-[var(--md-sys-color-on-surface)] hover:text-[var(--md-sys-color-primary)] transition-colors"
                       >
                         <Github className="w-3.5 h-3.5" /> GitHub
                       </a>
@@ -227,7 +226,7 @@ export function ProfileProjects({ userId }: ProfileProjectsProps) {
                         onClick={(e) => e.stopPropagation()}
                         target="_blank"
                         rel="noopener noreferrer"
-                        className="flex items-center gap-1 font-semibold text-slate-900 dark:text-slate-100 hover:text-slate-700 transition-colors"
+                        className="flex items-center gap-1 font-semibold text-[var(--md-sys-color-primary)] hover:underline transition-colors"
                       >
                         <LinkIcon className="w-3.5 h-3.5" /> Demo
                       </a>

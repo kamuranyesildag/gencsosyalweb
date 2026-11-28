@@ -208,8 +208,8 @@ export function Settings() {
 
   if (profileLoading) {
     return (
-      <div className="flex min-h-[60vh] items-center justify-center">
-        <Loader2 className="w-8 h-8 animate-spin text-slate-900 dark:text-white" />
+      <div className="flex min-h-[60vh] items-center justify-center bg-[var(--md-sys-color-surface)]">
+        <Loader2 className="w-8 h-8 animate-spin text-[var(--md-sys-color-primary)]" />
       </div>
     );
   }
@@ -218,20 +218,20 @@ export function Settings() {
   const currentItem = allItems.find((item) => item.id === activeTab) || allItems[0];
 
   return (
-    <div className="min-h-screen bg-slate-50/60 dark:bg-[#070A10] pt-4 sm:pt-6 pb-24 transition-colors">
+    <div className="min-h-screen bg-[var(--md-sys-color-surface)] pt-4 sm:pt-6 pb-24 transition-colors">
       <div className="max-w-6xl mx-auto px-4 sm:px-6">
         {/* Page Header */}
         <div className="mb-5 sm:mb-6">
-          <h1 className="text-2xl sm:text-3xl font-black text-slate-900 dark:text-slate-100 tracking-tight">
+          <h1 className="text-2xl sm:text-3xl font-black text-[var(--md-sys-color-on-surface)] tracking-tight">
             Ayarlar
           </h1>
-          <p className="text-slate-500 dark:text-slate-400 font-medium text-xs sm:text-sm mt-1">
+          <p className="text-[var(--md-sys-color-on-surface-variant)] font-medium text-xs sm:text-sm mt-1">
             Hesabınızı özelleştirin, gizlilik tercihlerinizi ve portföyünüzü yönetin.
           </p>
         </div>
 
         {/* MOBILE HORIZONTAL TABS */}
-        <div className="md:hidden mb-6 -mx-4 px-4 overflow-x-auto no-scrollbar flex items-center gap-2 border-b border-slate-200/80 dark:border-white/[0.08] pb-3">
+        <div className="md:hidden mb-6 -mx-4 px-4 overflow-x-auto no-scrollbar flex items-center gap-2 border-b border-[var(--md-sys-color-outline-variant)] pb-3">
           {allItems.map((item) => {
             const Icon = item.icon;
             const isActive = activeTab === item.id;
@@ -240,10 +240,10 @@ export function Settings() {
                 key={item.id}
                 type="button"
                 onClick={() => handleTabChange(item.id)}
-                className={`flex items-center gap-2 px-3.5 py-2 rounded-xl text-xs font-bold whitespace-nowrap transition-all shrink-0 ${
+                className={`flex items-center gap-2 px-4 py-2 rounded-full text-xs font-bold whitespace-nowrap transition-all shrink-0 ${
                   isActive
-                    ? "bg-blue-600 dark:bg-blue-600 text-white shadow-xs"
-                    : "bg-white dark:bg-[#0D121D] text-slate-600 dark:text-slate-300 border border-slate-200/80 dark:border-white/[0.08] hover:bg-slate-50 dark:hover:bg-[#161E2E]"
+                    ? "bg-[var(--md-sys-color-secondary-container)] text-[var(--md-sys-color-on-secondary-container)]"
+                    : "bg-[var(--md-sys-color-surface-container-low)] text-[var(--md-sys-color-on-surface-variant)] border border-[var(--md-sys-color-outline-variant)] hover:bg-[var(--md-sys-color-surface-container-high)]"
                 }`}
               >
                 <Icon className="w-4 h-4" />
@@ -256,11 +256,11 @@ export function Settings() {
         {/* MAIN SETTINGS GRID */}
         <div className="grid grid-cols-1 md:grid-cols-12 gap-6 lg:gap-8 items-start">
           {/* DESKTOP SIDEBAR NAV */}
-          <aside className="hidden md:block md:col-span-4 bg-white dark:bg-[#0D121D] border border-slate-200/80 dark:border-white/[0.08] rounded-2xl p-3.5 shadow-xs sticky top-[76px] transition-colors">
+          <aside className="hidden md:block md:col-span-4 m3-card rounded-[28px] p-3.5 sticky top-[76px] transition-colors">
             <nav className="space-y-4" aria-label="Ayarlar Gezintisi">
               {navGroups.map((group, gIdx) => (
-                <div key={group.title} className={gIdx > 0 ? "pt-2 border-t border-slate-100 dark:border-white/[0.06]" : ""}>
-                  <div className="px-3 py-1 text-[11px] font-bold text-slate-400 dark:text-slate-500 uppercase tracking-wider">
+                <div key={group.title} className={gIdx > 0 ? "pt-3 border-t border-[var(--md-sys-color-outline-variant)]" : ""}>
+                  <div className="px-3.5 py-1 text-[11px] font-bold text-[var(--md-sys-color-on-surface-variant)] uppercase tracking-wider">
                     {group.title}
                   </div>
                   <div className="space-y-1 mt-1">
@@ -272,17 +272,17 @@ export function Settings() {
                           key={item.id}
                           type="button"
                           onClick={() => handleTabChange(item.id)}
-                          className={`flex items-center gap-3 w-full px-3.5 py-2.5 rounded-xl font-bold transition-all text-left group ${
+                          className={`flex items-center gap-3 w-full px-3.5 py-2.5 rounded-full font-bold transition-all text-left group ${
                             isActive
-                              ? "bg-blue-600 text-white shadow-xs shadow-blue-500/20"
-                              : "text-slate-600 dark:text-slate-400 hover:bg-slate-50 dark:hover:bg-[#161E2E] hover:text-slate-900 dark:hover:text-white"
+                              ? "bg-[var(--md-sys-color-secondary-container)] text-[var(--md-sys-color-on-secondary-container)]"
+                              : "text-[var(--md-sys-color-on-surface-variant)] hover:bg-[var(--md-sys-color-surface-container-high)] hover:text-[var(--md-sys-color-on-surface)]"
                           }`}
                         >
                           <div
-                            className={`p-1.5 rounded-lg transition-colors ${
+                            className={`w-8 h-8 rounded-full flex items-center justify-center transition-colors shrink-0 ${
                               isActive
-                                ? "bg-white/20 text-white"
-                                : "bg-slate-100 dark:bg-white/[0.06] text-slate-500 dark:text-slate-400 group-hover:text-slate-900 dark:group-hover:text-white"
+                                ? "bg-[var(--md-sys-color-primary)] text-[var(--md-sys-color-on-primary)]"
+                                : "bg-[var(--md-sys-color-surface-container)] text-[var(--md-sys-color-on-surface-variant)] group-hover:text-[var(--md-sys-color-on-surface)]"
                             }`}
                           >
                             <Icon className="w-4 h-4" />
@@ -291,8 +291,8 @@ export function Settings() {
                           <ChevronRight
                             className={`w-4 h-4 transition-transform ${
                               isActive
-                                ? "text-white/80 translate-x-0.5"
-                                : "text-slate-300 dark:text-slate-600 group-hover:text-slate-500 dark:group-hover:text-slate-400"
+                                ? "text-[var(--md-sys-color-on-secondary-container)] translate-x-0.5"
+                                : "text-[var(--md-sys-color-on-surface-variant)]/50 group-hover:text-[var(--md-sys-color-on-surface-variant)]"
                             }`}
                           />
                         </button>
@@ -313,7 +313,7 @@ export function Settings() {
                   initial={{ opacity: 0, y: -8, scale: 0.98 }}
                   animate={{ opacity: 1, y: 0, scale: 1 }}
                   exit={{ opacity: 0, y: -8, scale: 0.98 }}
-                  className={`mb-6 p-4 rounded-2xl text-sm font-bold flex items-center gap-3 border shadow-xs ${
+                  className={`mb-6 p-4 rounded-[24px] text-sm font-bold flex items-center gap-3 border ${
                     msg.type === "success"
                       ? "bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-300 border-emerald-200 dark:border-emerald-800"
                       : "bg-rose-50 dark:bg-rose-950/40 text-rose-700 dark:text-rose-300 border-rose-200 dark:border-rose-800"
@@ -340,23 +340,23 @@ export function Settings() {
               >
                 {activeTab === "profile" && (
                   <div className="space-y-6">
-                    <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 p-4 sm:p-5 rounded-2xl bg-gradient-to-br from-indigo-50/90 via-white to-violet-50/70 dark:from-indigo-950/40 dark:via-slate-900 dark:to-violet-950/30 border border-indigo-200/70 dark:border-indigo-800/50">
+                    <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 p-5 sm:p-6 rounded-[28px] bg-[var(--md-sys-color-primary-container)]/50 border border-[var(--md-sys-color-outline-variant)]">
                       <div className="flex items-start gap-3.5">
-                        <div className="w-10 h-10 rounded-xl bg-indigo-600 text-white flex items-center justify-center shrink-0 shadow-sm">
+                        <div className="w-11 h-11 rounded-2xl bg-[var(--md-sys-color-primary)] text-[var(--md-sys-color-on-primary)] flex items-center justify-center shrink-0">
                           <Sparkles className="w-5 h-5" />
                         </div>
                         <div className="min-w-0">
-                          <h3 className="text-sm font-bold text-slate-900 dark:text-slate-100">
+                          <h3 className="text-sm font-bold text-[var(--md-sys-color-on-surface)]">
                             Profil Stüdyosu
                           </h3>
-                          <p className="text-xs text-slate-600 dark:text-slate-400 mt-0.5 leading-relaxed">
+                          <p className="text-xs text-[var(--md-sys-color-on-surface-variant)] mt-0.5 leading-relaxed">
                             Tema, arka plan, renk paleti, yazı tipi, sosyal bağlantılar ve öne çıkan kartı tam ekran canlı önizleme ile özelleştirin.
                           </p>
                         </div>
                       </div>
                       <Link
                         to="/profile/customize"
-                        className="inline-flex items-center justify-center gap-1.5 min-h-[44px] px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold shrink-0 transition-colors"
+                        className="inline-flex items-center justify-center gap-1.5 min-h-[44px] px-5 py-2.5 rounded-full bg-[var(--md-sys-color-primary)] hover:opacity-95 text-[var(--md-sys-color-on-primary)] text-xs font-bold shrink-0 transition-opacity"
                       >
                         <Palette className="w-4 h-4" />
                         Stüdyoyu Aç
