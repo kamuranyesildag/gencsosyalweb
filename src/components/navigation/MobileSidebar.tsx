@@ -108,8 +108,8 @@ export function MobileSidebar({ onItemClick }: { onItemClick?: () => void }) {
               className={cn(
                 'relative flex items-center gap-3.5 px-4 h-12 rounded-full transition-colors duration-150 w-full cursor-pointer text-left active:scale-[0.99]',
                 isActive
-                  ? 'bg-[var(--md-sys-color-secondary-container)] text-[var(--md-sys-color-on-secondary-container)] font-semibold'
-                  : 'text-[var(--md-sys-color-on-surface-variant)] hover:bg-[var(--md-sys-color-on-surface)]/8 hover:text-[var(--md-sys-color-on-surface)] font-medium'
+                  ? 'liquid-glass-pill text-[var(--md-sys-color-primary)] font-semibold'
+                  : 'text-[var(--md-sys-color-on-surface-variant)] hover:bg-white/45 dark:hover:bg-white/[0.08] hover:text-[var(--md-sys-color-on-surface)] font-medium'
               )}
             >
               <Icon className={cn('w-5 h-5 shrink-0', isActive ? 'stroke-[2.2]' : 'stroke-[1.8]')} />
@@ -138,7 +138,7 @@ export function MobileSidebar({ onItemClick }: { onItemClick?: () => void }) {
             <button
               type="button"
               onClick={() => handleAuthAction(`/profile/${user.username}`, true)}
-              className="w-full flex items-center gap-3 p-3 rounded-[20px] bg-[var(--md-sys-color-surface-container)] hover:bg-[var(--md-sys-color-surface-container-high)] transition-colors cursor-pointer text-left"
+              className="w-full flex items-center gap-3 p-3 rounded-[22px] liquid-glass hover:bg-white/75 dark:hover:bg-white/[0.10] transition-colors cursor-pointer text-left"
             >
               <Avatar
                 url={user.avatarUrl}
@@ -160,14 +160,14 @@ export function MobileSidebar({ onItemClick }: { onItemClick?: () => void }) {
             <button
               type="button"
               onClick={() => handleAuthAction('/create', true)}
-              className="m3-fab w-full h-12 px-5 flex items-center justify-center gap-2.5 font-semibold text-sm cursor-pointer active:scale-[0.98]"
+              className="liquid-glass-orb rounded-full w-full h-12 px-5 flex items-center justify-center gap-2.5 font-semibold text-sm cursor-pointer active:scale-[0.98] transition-transform"
             >
               <PenSquare className="w-4 h-4 stroke-[2.2]" />
               <span>Gönderi Oluştur</span>
             </button>
           </>
         ) : (
-          <div className="p-4 rounded-[24px] bg-[var(--md-sys-color-primary-container)]/50 space-y-3">
+          <div className="p-4 rounded-[24px] liquid-glass space-y-3">
             <div>
               <div className="text-sm font-bold text-[var(--md-sys-color-on-surface)]">
                 Genç Sosyal&apos;e Katıl
@@ -183,7 +183,7 @@ export function MobileSidebar({ onItemClick }: { onItemClick?: () => void }) {
                   onItemClick?.();
                   navigate('/register');
                 }}
-                className="h-10 px-3 rounded-full bg-[var(--md-sys-color-primary)] text-[var(--md-sys-color-on-primary)] text-xs font-semibold flex items-center justify-center gap-1.5 cursor-pointer"
+                className="h-10 px-3 rounded-full liquid-glass-orb text-xs font-semibold flex items-center justify-center gap-1.5 cursor-pointer"
               >
                 <UserPlus className="w-3.5 h-3.5" />
                 <span>Kaydol</span>
@@ -194,7 +194,7 @@ export function MobileSidebar({ onItemClick }: { onItemClick?: () => void }) {
                   onItemClick?.();
                   navigate('/login');
                 }}
-                className="h-10 px-3 rounded-full bg-[var(--md-sys-color-surface-container-lowest)] dark:bg-[var(--md-sys-color-surface-container-high)] text-[var(--md-sys-color-on-surface)] text-xs font-semibold flex items-center justify-center gap-1.5 cursor-pointer"
+                className="h-10 px-3 rounded-full liquid-glass text-[var(--md-sys-color-on-surface)] text-xs font-semibold flex items-center justify-center gap-1.5 cursor-pointer"
               >
                 <LogIn className="w-3.5 h-3.5 text-[var(--md-sys-color-primary)]" />
                 <span>Giriş Yap</span>
@@ -223,7 +223,7 @@ export function MobileSidebar({ onItemClick }: { onItemClick?: () => void }) {
             type="button"
             onClick={() => toggleTheme()}
             aria-label={actualTheme === 'dark' ? 'Açık temaya geç' : 'Koyu temaya geç'}
-            className="flex-1 h-11 px-4 rounded-full bg-[var(--md-sys-color-surface-container-high)] hover:bg-[var(--md-sys-color-surface-container-highest)] flex items-center justify-between gap-2 text-[var(--md-sys-color-on-surface)] transition-colors cursor-pointer"
+            className="flex-1 h-11 px-4 rounded-full liquid-glass hover:bg-white/75 dark:hover:bg-white/[0.10] flex items-center justify-between gap-2 text-[var(--md-sys-color-on-surface)] transition-colors cursor-pointer"
           >
             <span className="flex items-center gap-2 text-xs font-semibold truncate">
               {actualTheme === 'dark' ? (

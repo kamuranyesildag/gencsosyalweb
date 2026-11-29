@@ -19,7 +19,7 @@ export function AuthLayout() {
   const { actualTheme, toggleTheme } = useThemeStore();
 
   return (
-    <div className="min-h-screen w-full flex bg-white dark:bg-[#070A10] text-slate-900 dark:text-slate-100 transition-colors">
+    <div className="min-h-screen w-full flex bg-transparent text-[var(--md-sys-color-on-surface)] transition-colors">
       {/* LEFT: Brand Hero Panel (Desktop only, 1024px+) */}
       <aside className="hidden lg:flex lg:w-1/2 xl:w-[48%] relative bg-slate-950 text-white flex-col justify-between p-12 overflow-hidden border-r border-white/[0.08]">
         {/* Subtle Ambient Background Gradients (Zero AI-slop: deep, controlled architectural geometry) */}
@@ -73,7 +73,7 @@ export function AuthLayout() {
           </div>
 
           {/* Authentic Product Preview Card */}
-          <div className="bg-[#0D121D] border border-white/[0.08] rounded-2xl p-5 shadow-2xl backdrop-blur-sm space-y-3.5">
+          <div className="bg-white/[0.08] border border-white/[0.18] rounded-[26px] p-5 shadow-[0_24px_56px_-18px_rgba(0,0,0,0.55),inset_0_1px_0_rgba(255,255,255,0.22)] backdrop-blur-2xl space-y-3.5">
             <div className="flex items-center justify-between">
               <div className="flex items-center gap-3">
                 <div className="w-10 h-10 rounded-full bg-gradient-to-tr from-blue-600 to-indigo-600 text-white font-bold text-sm flex items-center justify-center ring-2 ring-white/10">
@@ -148,7 +148,7 @@ export function AuthLayout() {
         <div className="w-full max-w-md mx-auto flex items-center justify-between mb-6">
           <Link
             to="/"
-            className="inline-flex items-center gap-2 text-xs sm:text-sm font-semibold text-slate-500 hover:text-slate-900 dark:text-slate-400 dark:hover:text-white transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600 rounded-lg px-2 py-1 -ml-2"
+            className="inline-flex items-center gap-2 text-xs sm:text-sm font-semibold text-[var(--md-sys-color-on-surface-variant)] hover:text-[var(--md-sys-color-on-surface)] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--md-sys-color-primary)] rounded-full px-3 py-1.5 -ml-2 liquid-glass"
           >
             <ArrowLeft className="w-4 h-4" />
             <span>Ana Sayfa</span>
@@ -156,11 +156,11 @@ export function AuthLayout() {
 
           {/* Mobile Center Logo (visible only on <1024px) */}
           <div className="lg:hidden flex items-center gap-2">
-            <div className="w-7 h-7 rounded-lg bg-blue-600 text-white flex items-center justify-center font-black text-xs">
+            <div className="w-7 h-7 rounded-full liquid-glass-orb flex items-center justify-center font-black text-xs">
               GS
             </div>
-            <span className="font-bold text-sm tracking-tight text-slate-900 dark:text-white">
-              Genç <span className="text-blue-600">Sosyal</span>
+            <span className="font-bold text-sm tracking-tight text-[var(--md-sys-color-on-surface)]">
+              Genç <span className="text-[var(--md-sys-color-primary)]">Sosyal</span>
             </span>
           </div>
 
@@ -168,10 +168,10 @@ export function AuthLayout() {
           <button
             type="button"
             onClick={toggleTheme}
-            className="w-9 h-9 rounded-xl flex items-center justify-center text-slate-500 hover:text-slate-900 dark:text-slate-400 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-white/[0.06] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600"
+            className="w-9 h-9 rounded-full liquid-glass flex items-center justify-center text-[var(--md-sys-color-on-surface-variant)] hover:text-[var(--md-sys-color-on-surface)] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--md-sys-color-primary)] cursor-pointer"
             aria-label={actualTheme === "dark" ? "Açık temaya geç" : "Koyu temaya geç"}
           >
-            {actualTheme === "dark" ? <Sun className="w-4 h-4" /> : <Moon className="w-4 h-4" />}
+            {actualTheme === "dark" ? <Sun className="w-4 h-4 text-amber-300" /> : <Moon className="w-4 h-4" />}
           </button>
         </div>
 

@@ -92,8 +92,8 @@ export function DesktopSidebar() {
         className={cn(
           'relative flex items-center justify-center xl:justify-start gap-3.5 xl:px-4 h-12 xl:h-11 rounded-full transition-colors duration-150 group w-14 xl:w-full mx-auto xl:mx-0 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--md-sys-color-primary)]',
           isActive
-            ? 'bg-[var(--md-sys-color-secondary-container)] text-[var(--md-sys-color-on-secondary-container)] font-semibold'
-            : 'text-[var(--md-sys-color-on-surface-variant)] hover:bg-[var(--md-sys-color-on-surface)]/8 hover:text-[var(--md-sys-color-on-surface)] font-medium'
+            ? 'liquid-glass-pill text-[var(--md-sys-color-primary)] font-semibold'
+            : 'text-[var(--md-sys-color-on-surface-variant)] hover:bg-white/45 dark:hover:bg-white/[0.08] hover:text-[var(--md-sys-color-on-surface)] font-medium'
         )}
       >
         <div className="relative flex items-center justify-center shrink-0 w-5 h-5">
@@ -148,7 +148,7 @@ export function DesktopSidebar() {
               <button
                 type="button"
                 onClick={handleCreateClick}
-                className="m3-fab flex items-center justify-center w-14 h-14 cursor-pointer active:scale-95"
+                className="liquid-glass-orb flex items-center justify-center w-14 h-14 rounded-full cursor-pointer active:scale-95 transition-transform"
                 aria-label="Gönderi Oluştur"
               >
                 <PenSquare className="w-5 h-5 stroke-[2.1]" />
@@ -159,7 +159,7 @@ export function DesktopSidebar() {
             <button
               type="button"
               onClick={handleCreateClick}
-              className="m3-fab flex items-center justify-center gap-2.5 h-14 px-6 w-fit cursor-pointer active:scale-[0.98] text-[14.5px] font-semibold tracking-tight"
+              className="liquid-glass-orb flex items-center justify-center gap-2.5 h-13 px-6 rounded-full w-full cursor-pointer active:scale-[0.98] transition-transform text-[14.5px] font-semibold tracking-tight"
             >
               <PenSquare className="w-5 h-5 stroke-[2.1]" />
               <span>Oluştur</span>
@@ -200,8 +200,8 @@ export function DesktopSidebar() {
                   className={cn(
                     'relative flex items-center justify-center xl:justify-start gap-3.5 xl:px-4 h-12 xl:h-11 rounded-full transition-colors duration-150 group w-14 xl:w-full mx-auto xl:mx-0 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--md-sys-color-primary)]',
                     isProfileActive
-                      ? 'bg-[var(--md-sys-color-secondary-container)] text-[var(--md-sys-color-on-secondary-container)] font-semibold'
-                      : 'text-[var(--md-sys-color-on-surface-variant)] hover:bg-[var(--md-sys-color-on-surface)]/8 hover:text-[var(--md-sys-color-on-surface)] font-medium'
+                      ? 'liquid-glass-pill text-[var(--md-sys-color-primary)] font-semibold'
+                      : 'text-[var(--md-sys-color-on-surface-variant)] hover:bg-white/45 dark:hover:bg-white/[0.08] hover:text-[var(--md-sys-color-on-surface)] font-medium'
                   )}
                 >
                   <div className="flex items-center justify-center shrink-0 w-5 h-5">
@@ -244,7 +244,7 @@ export function DesktopSidebar() {
         {isAuthenticated && user && (
           <Link
             to={profilePath}
-            className="flex items-center justify-center xl:justify-start gap-3 p-2 xl:px-3 rounded-full hover:bg-[var(--md-sys-color-on-surface)]/8 transition-colors group w-full text-left"
+            className="flex items-center justify-center xl:justify-start gap-3 p-2 xl:px-3 rounded-full hover:bg-white/45 dark:hover:bg-white/[0.08] transition-colors group w-full text-left"
           >
             <Avatar
               url={user.avatarUrl}

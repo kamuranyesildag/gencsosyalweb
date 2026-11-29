@@ -13,15 +13,29 @@ export const suggestionQuerySchema = z.object({
 
 const hexColorSchema = z.string().regex(/^#[0-9A-Fa-f]{6}$/, "Geçerli bir HEX renk kodu giriniz.");
 
-const safeImageUrlSchema = z.string().max(500).refine(
+const safeImageUrlSchema = z.string().trim().max(500).refine(
   (val) => {
     if (val === "") return true;
     if (val.includes("..") || val.includes("\\")) return false;
-    return (
-      /^\/uploads\/[a-zA-Z0-9._/-]+$/.test(val) ||
-      /^\/assets\/[a-zA-Z0-9._/-]+$/.test(val) ||
-      /^https:\/\/[a-zA-Z0-9.-]+\/[a-zA-Z0-9._~:/?#[\]@!$&'()*+,;=-]*$/.test(val)
-    );
+    if (
+      /^\/uploads\/[a-zA-Z0-9._/%-]+$/.test(val) ||
+      /^\/assets\/[a-zA-Z0-9._/%-]+$/.test(val)
+    ) {
+      return true;
+    }
+    try {
+      const parsed = new URL(val);
+      if (parsed.protocol === "https:") return true;
+      if (
+        parsed.protocol === "http:" &&
+        (parsed.hostname === "localhost" || parsed.hostname === "127.0.0.1")
+      ) {
+        return true;
+      }
+      return false;
+    } catch {
+      return false;
+    }
   },
   "Geçersiz veya güvenli olmayan görsel bağlantısı."
 );
@@ -196,9 +210,14 @@ export const profileCustomizationSchema = z.object({
 
 export const saveProfileStudioSchema = z.object({
   customization: profileCustomizationSchema,
-  coverUrl: safeImageUrlSchema.optional(),
-  avatarUrl: safeImageUrlSchema.optional(),
-  displayName: z.string().trim().min(2, "Görünen ad en az 2 karakter olmalıdır.").max(100).optional(),
+  coverUrl: safeImageUrlSchema.nullable().optional(),
+  avatarUrl: safeImageUrlSchema.nullable().optional(),
+  displayName: z
+    .string()
+    .trim()
+    .max(100)
+    .refine((v) => v.length === 0 || v.length >= 2, "Görünen ad en az 2 karakter olmalıdır.")
+    .optional(),
   bio: z.string().trim().max(500).optional(),
   location: z.string().trim().max(100).optional(),
   website: safeOptionalHttpUrlSchema.optional(),

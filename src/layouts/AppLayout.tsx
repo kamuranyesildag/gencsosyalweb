@@ -33,33 +33,35 @@ export function AppLayout() {
   const isMessagesRoute = location.pathname.startsWith("/messages");
 
   return (
-    <div className="min-h-screen bg-[var(--md-sys-color-surface)] text-[var(--md-sys-color-on-surface)] font-sans flex flex-col transition-colors relative">
-      {/* 1. Material Design 3 Top App Bar */}
+    <div className="min-h-screen bg-transparent text-[var(--md-sys-color-on-surface)] font-sans flex flex-col transition-colors relative">
+      {/* 1. Liquid Glass Top App Bar */}
       {!isProfilePage && <AppHeader onMenuClick={() => setIsMobileMenuOpen(true)} />}
 
       {/* 1.5 Active Emergency Security Alert Banner */}
       <EmergencyAlertBanner />
 
-      {/* 2. Material Design 3 Modal Navigation Drawer (Mobile) */}
+      {/* 2. Liquid Glass Navigation Drawer (Mobile) */}
       <MobileSidebarDrawer isOpen={isMobileMenuOpen} onClose={() => setIsMobileMenuOpen(false)} />
 
-      {/* 3. Material Design 3 Adaptive Canonical Layout */}
+      {/* 3. Adaptive Liquid Glass Layout */}
       <div className="w-full max-w-[1360px] mx-auto flex flex-1 relative z-10">
-        {/* Left Navigation Rail (md-lg) / Navigation Drawer (xl+) */}
+        {/* Left Floating Liquid Glass Rail (md-lg) / Drawer (xl+) */}
         <aside
           aria-label="Sol Gezinme Menüsü"
-          className={`hidden md:flex flex-col w-[84px] xl:w-[264px] sticky ${
-            isProfilePage ? "top-0 h-screen" : "top-[64px] h-[calc(100vh-64px)]"
-          } bg-[var(--md-sys-color-surface)] z-20 shrink-0 transition-colors`}
+          className={`hidden md:flex flex-col w-[92px] xl:w-[272px] sticky ${
+            isProfilePage ? "top-0 h-screen py-3" : "top-[64px] h-[calc(100vh-64px)] py-3"
+          } px-2.5 bg-transparent z-20 shrink-0 transition-colors`}
         >
-          <DesktopSidebar />
+          <div className="liquid-glass rounded-[28px] h-full overflow-hidden flex flex-col">
+            <DesktopSidebar />
+          </div>
         </aside>
 
         {/* Main Content Pane */}
         <main
           id="main-content"
           className={`flex-1 min-w-0 bg-transparent ${
-            isMessageThread ? "pb-0" : "pb-[calc(78px+env(safe-area-inset-bottom,0px))]"
+            isMessageThread ? "pb-0" : "pb-[calc(98px+env(safe-area-inset-bottom,0px))]"
           } ${isMessagesRoute ? "md:pb-0" : "md:pb-10"} ${
             isProfilePage ? "min-h-screen" : "min-h-[calc(100vh-64px)]"
           } transition-colors`}
@@ -81,7 +83,7 @@ export function AppLayout() {
           </aside>
         )}
 
-        {/* Material Design 3 Bottom Navigation Bar (Mobile) */}
+        {/* Rounded Floating Liquid Glass Bottom Navigation Dock (Mobile) */}
         <MobileBottomNav />
       </div>
 

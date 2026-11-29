@@ -9,23 +9,18 @@ export interface CardProps extends React.HTMLAttributes<HTMLDivElement> {
 }
 
 const variantStyles: Record<CardVariant, string> = {
-  // M3 Filled Container Card
-  default:
-    'bg-[var(--md-sys-color-surface-container-lowest)] dark:bg-[var(--md-sys-color-surface-container)] shadow-[var(--md-elevation-1)] dark:shadow-none',
-  // M3 Outlined Card
-  bordered:
-    'bg-[var(--md-sys-color-surface-container-lowest)] dark:bg-[var(--md-sys-color-surface-container-low)] border border-[var(--md-sys-color-outline-variant)]/75 shadow-none',
-  // M3 Tonal Surface Card
-  flat:
-    'bg-[var(--md-sys-color-surface-container-low)] dark:bg-[var(--md-sys-color-surface-container)] shadow-none',
-  // M3 Elevated Card
-  elevated:
-    'bg-[var(--md-sys-color-surface-container-lowest)] dark:bg-[var(--md-sys-color-surface-container-high)] shadow-[var(--md-elevation-2)]',
-  // M3 Interactive Card with tonal state layer
+  // Frosted Liquid Glass Card
+  default: 'liquid-glass',
+  // Outlined Frosted Glass Card
+  bordered: 'liquid-glass border border-[var(--lg-border)]',
+  // Subtle Translucent Glass Surface
+  flat: 'liquid-glass shadow-none',
+  // High-refraction Elevated Liquid Glass Card
+  elevated: 'liquid-glass-strong',
+  // Interactive Frosted Liquid Glass Card
   interactive:
-    'bg-[var(--md-sys-color-surface-container-lowest)] dark:bg-[var(--md-sys-color-surface-container)] shadow-[var(--md-elevation-1)] dark:shadow-none hover:bg-[var(--md-sys-color-surface-container-low)] dark:hover:bg-[var(--md-sys-color-surface-container-high)] hover:shadow-[var(--md-elevation-2)] cursor-pointer transition-all duration-150 ease-out',
-  glass:
-    'bg-[var(--md-sys-color-surface-container-low)]/95 dark:bg-[var(--md-sys-color-surface-container)]/95 backdrop-blur-md shadow-[var(--md-elevation-1)]',
+    'liquid-glass hover:bg-white/75 dark:hover:bg-white/[0.09] hover:-translate-y-[1px] hover:shadow-[var(--lg-dock-shadow)] cursor-pointer transition-all duration-200 ease-out',
+  glass: 'liquid-glass-strong',
 };
 
 const paddingStyles = {
@@ -91,7 +86,7 @@ export function CardFooter({ className, ...props }: React.HTMLAttributes<HTMLDiv
   return (
     <div
       className={cn(
-        'p-5 sm:p-6 pt-3 border-t border-[var(--md-sys-color-outline-variant)]/40 flex items-center',
+        'p-5 sm:p-6 pt-3 border-t border-[var(--lg-border)] flex items-center',
         className
       )}
       {...props}

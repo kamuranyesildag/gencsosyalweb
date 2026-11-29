@@ -75,7 +75,7 @@ export function Modal({
             animate="visible"
             exit="exit"
             onClick={closeOnBackdropClick ? onClose : undefined}
-            className="fixed inset-0 bg-black/45 dark:bg-black/65 backdrop-blur-[2px] z-[9999]"
+            className="fixed inset-0 bg-black/40 dark:bg-black/60 backdrop-blur-sm z-[9999]"
           />
 
           {/* M3 Dialog / Bottom Sheet Container (28px corners, Surface Container High) */}
@@ -89,7 +89,7 @@ export function Modal({
             aria-modal="true"
             aria-labelledby={title ? 'modal-title' : undefined}
             className={cn(
-              'relative w-full bg-[var(--md-sys-color-surface-container-high)] text-[var(--md-sys-color-on-surface)] rounded-t-[28px] sm:rounded-[28px] shadow-[var(--md-elevation-3)] overflow-hidden flex flex-col z-[10000] max-h-[88vh] sm:max-h-[85vh]',
+              'relative w-full liquid-glass-strong text-[var(--md-sys-color-on-surface)] rounded-t-[32px] sm:rounded-[32px] overflow-hidden flex flex-col z-[10000] max-h-[88vh] sm:max-h-[85vh]',
               sizeStyles[size],
               className
             )}
@@ -138,7 +138,7 @@ export function Modal({
 
             {/* Footer */}
             {footer && (
-              <div className="px-6 py-4 border-t border-[var(--md-sys-color-outline-variant)]/40 flex items-center justify-end gap-2.5 shrink-0">
+              <div className="px-6 py-4 border-t border-[var(--lg-border)] bg-white/20 dark:bg-white/[0.03] flex items-center justify-end gap-2.5 shrink-0">
                 {footer}
               </div>
             )}

@@ -317,7 +317,7 @@ export function HomeCreatePost({ onPostCreated, className }: HomeCreatePostProps
             <button
               type="button"
               onClick={() => handleOpenComposer("NORMAL")}
-              className="inline-flex items-center justify-center px-4 min-h-[36px] rounded-full bg-[var(--md-sys-color-primary)] text-[var(--md-sys-color-on-primary)] hover:brightness-105 text-xs font-semibold transition-all active:scale-[0.98] cursor-pointer shrink-0"
+              className="inline-flex items-center justify-center px-4 min-h-[36px] rounded-full liquid-glass-orb hover:brightness-105 text-xs font-semibold transition-all active:scale-[0.98] cursor-pointer shrink-0"
             >
               Paylaş
             </button>
@@ -355,7 +355,7 @@ export function HomeCreatePost({ onPostCreated, className }: HomeCreatePostProps
                   type="button"
                   onClick={() => setShowVisibilityMenu(!showVisibilityMenu)}
                   aria-label={`Görünürlük: ${activeVisibility.label}`}
-                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-semibold text-[var(--md-sys-color-on-secondary-container)] bg-[var(--md-sys-color-secondary-container)] hover:brightness-95 dark:hover:brightness-110 transition-all cursor-pointer select-none"
+                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-semibold text-[var(--md-sys-color-primary)] liquid-glass-pill hover:bg-white/75 dark:hover:bg-white/[0.14] transition-all cursor-pointer select-none"
                 >
                   <ActiveIcon className="w-3.5 h-3.5 shrink-0" />
                   <span className="hidden sm:inline">{activeVisibility.label}</span>
@@ -374,7 +374,7 @@ export function HomeCreatePost({ onPostCreated, className }: HomeCreatePostProps
                       animate={{ opacity: 1, scale: 1, y: 0 }}
                       exit={{ opacity: 0, scale: 0.96, y: 4 }}
                       transition={{ duration: 0.14 }}
-                      className="absolute right-0 top-full mt-1.5 w-56 bg-[var(--md-sys-color-surface-container-high)] rounded-2xl shadow-[var(--md-elevation-3)] py-1.5 z-30 overflow-hidden"
+                      className="absolute right-0 top-full mt-1.5 w-56 liquid-glass-strong rounded-[22px] p-1.5 z-30 overflow-hidden space-y-0.5"
                     >
                       {VISIBILITY_OPTIONS.map((opt) => {
                         const Icon = opt.icon;
@@ -388,10 +388,10 @@ export function HomeCreatePost({ onPostCreated, className }: HomeCreatePostProps
                               setShowVisibilityMenu(false);
                             }}
                             className={cn(
-                              "w-full flex items-start gap-2.5 px-3.5 py-2.5 text-left transition-colors cursor-pointer",
+                              "w-full flex items-start gap-2.5 px-3 py-2.5 rounded-2xl text-left transition-colors cursor-pointer",
                               isSelected
-                                ? "bg-[var(--md-sys-color-secondary-container)] text-[var(--md-sys-color-on-secondary-container)] font-semibold"
-                                : "text-[var(--md-sys-color-on-surface)] hover:bg-[var(--md-sys-color-on-surface)]/8"
+                                ? "liquid-glass-pill text-[var(--md-sys-color-primary)] font-semibold"
+                                : "text-[var(--md-sys-color-on-surface)] hover:bg-white/45 dark:hover:bg-white/[0.08]"
                             )}
                           >
                             <Icon className="w-4 h-4 shrink-0 mt-0.5" />
@@ -581,8 +581,8 @@ export function HomeCreatePost({ onPostCreated, className }: HomeCreatePostProps
                 className={cn(
                   "px-5 min-h-[38px] rounded-full font-semibold text-xs transition-all active:scale-[0.98] flex items-center gap-1.5 cursor-pointer",
                   isFormValid()
-                    ? "bg-[var(--md-sys-color-primary)] text-[var(--md-sys-color-on-primary)] hover:shadow-sm"
-                    : "bg-[var(--md-sys-color-surface-container-high)] text-[var(--md-sys-color-outline)] cursor-not-allowed"
+                    ? "liquid-glass-orb hover:brightness-105"
+                    : "bg-white/40 dark:bg-white/[0.06] border border-[var(--lg-border)] text-[var(--md-sys-color-outline)] cursor-not-allowed"
                 )}
               >
                 <Send className="w-3.5 h-3.5" />
