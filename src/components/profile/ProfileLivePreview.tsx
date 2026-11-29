@@ -133,10 +133,10 @@ export const ProfileLivePreview: React.FC<ProfileLivePreviewProps> = ({
       {/* Preview Toolbar */}
       <div className="flex items-center justify-between gap-2 px-0.5">
         <div className="flex items-center gap-2 min-w-0">
-          <span className="text-xs font-semibold text-slate-600 dark:text-slate-300 truncate">
+          <span className="text-xs font-semibold text-[var(--md-sys-color-on-surface)] truncate">
             Canlı Profil Önizlemesi
           </span>
-          <span aria-hidden="true" className="text-slate-300 dark:text-slate-700">·</span>
+          <span aria-hidden="true" className="text-[var(--md-sys-color-outline)]">·</span>
           <span
             className={`text-xs font-semibold inline-flex items-center gap-1 tabular-nums ${
               hasLowContrast
@@ -154,14 +154,14 @@ export const ProfileLivePreview: React.FC<ProfileLivePreviewProps> = ({
         </div>
 
         {showDeviceSwitch && (
-          <div className="inline-flex items-center bg-slate-100 dark:bg-slate-800/90 p-1 rounded-xl border border-slate-200/80 dark:border-slate-700/70 shrink-0">
+          <div className="inline-flex items-center liquid-glass p-1 rounded-full shrink-0">
             <button
               type="button"
               onClick={() => onDeviceChange("mobile")}
-              className={`min-h-[32px] inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-semibold transition-colors cursor-pointer ${
+              className={`min-h-[32px] inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold transition-all cursor-pointer ${
                 device === "mobile"
-                  ? "bg-white dark:bg-slate-900 text-slate-900 dark:text-white shadow-xs"
-                  : "text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white"
+                  ? "liquid-glass-pill text-[var(--md-sys-color-primary)]"
+                  : "text-[var(--md-sys-color-on-surface-variant)] hover:text-[var(--md-sys-color-on-surface)]"
               }`}
             >
               <Smartphone className="w-3.5 h-3.5" />
@@ -170,10 +170,10 @@ export const ProfileLivePreview: React.FC<ProfileLivePreviewProps> = ({
             <button
               type="button"
               onClick={() => onDeviceChange("desktop")}
-              className={`min-h-[32px] inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-semibold transition-colors cursor-pointer ${
+              className={`min-h-[32px] inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold transition-all cursor-pointer ${
                 device === "desktop"
-                  ? "bg-white dark:bg-slate-900 text-slate-900 dark:text-white shadow-xs"
-                  : "text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white"
+                  ? "liquid-glass-pill text-[var(--md-sys-color-primary)]"
+                  : "text-[var(--md-sys-color-on-surface-variant)] hover:text-[var(--md-sys-color-on-surface)]"
               }`}
             >
               <Monitor className="w-3.5 h-3.5" />
@@ -202,9 +202,9 @@ export const ProfileLivePreview: React.FC<ProfileLivePreviewProps> = ({
       )}
 
       {/* Preview Canvas */}
-      <div className="flex-1 flex items-start justify-center bg-slate-200/60 dark:bg-slate-950/70 rounded-2xl p-3 sm:p-4 border border-slate-200/80 dark:border-slate-800/80 overflow-y-auto">
+      <div className="flex-1 flex items-start justify-center liquid-glass rounded-[28px] p-3 sm:p-4 overflow-y-auto">
         <div
-          className={`relative overflow-hidden transition-all duration-300 shadow-xl border border-slate-300/70 dark:border-slate-700/70 ${
+          className={`relative overflow-hidden transition-all duration-300 shadow-xl border border-white/20 dark:border-white/10 ${
             device === "mobile"
               ? "w-full max-w-[360px] rounded-[28px]"
               : "w-full max-w-[640px] rounded-2xl"

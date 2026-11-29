@@ -173,7 +173,7 @@ export function AppHeader({ onMenuClick }: AppHeaderProps) {
           animate={{ opacity: 1, y: 0 }}
           exit={{ opacity: 0, y: 6 }}
           transition={{ duration: 0.15 }}
-          className="absolute top-full left-0 right-0 mt-2 bg-[var(--md-sys-color-surface-container-high)] rounded-[24px] shadow-[var(--md-elevation-3)] overflow-hidden z-50"
+          className="absolute top-full left-0 right-0 mt-2 liquid-glass-strong rounded-[24px] overflow-hidden z-50"
         >
           {searchLoading ? (
             <div className="p-4 text-center text-xs text-[var(--md-sys-color-on-surface-variant)] font-medium">
@@ -240,10 +240,8 @@ export function AppHeader({ onMenuClick }: AppHeaderProps) {
     <header
       role="banner"
       className={cn(
-        'sticky top-0 left-0 right-0 z-40 h-[64px] flex items-center justify-center transition-colors duration-200',
-        isScrolled
-          ? 'bg-[var(--md-sys-color-surface-container)]/95 backdrop-blur-xl shadow-[var(--md-elevation-1)]'
-          : 'bg-[var(--md-sys-color-surface)]/95 backdrop-blur-xl'
+        'sticky top-0 left-0 right-0 z-40 h-[64px] flex items-center justify-center liquid-glass-header transition-shadow duration-200',
+        isScrolled && 'shadow-[var(--lg-shadow)]'
       )}
     >
       <div className="w-full max-w-[1360px] px-3 sm:px-4 md:px-6 flex items-center justify-between h-full relative">
@@ -273,7 +271,7 @@ export function AppHeader({ onMenuClick }: AppHeaderProps) {
                     onChange={(e) => setQuery(e.target.value)}
                     placeholder="Genç Sosyal'de ara..."
                     aria-label="Genç Sosyal içinde ara"
-                    className="w-full h-11 pl-10 pr-10 rounded-full bg-[var(--md-sys-color-surface-container-high)] text-sm text-[var(--md-sys-color-on-surface)] placeholder:text-[var(--md-sys-color-on-surface-variant)] focus:outline-none focus:ring-2 focus:ring-[var(--md-sys-color-primary)]"
+                    className="w-full h-11 pl-10 pr-10 rounded-full liquid-glass text-sm text-[var(--md-sys-color-on-surface)] placeholder:text-[var(--md-sys-color-on-surface-variant)] focus:outline-none focus:ring-2 focus:ring-[var(--md-sys-color-primary)]/70"
                   />
                   {query && (
                     <button
@@ -325,8 +323,8 @@ export function AppHeader({ onMenuClick }: AppHeaderProps) {
                     className={cn(
                       'flex items-center justify-center w-10 h-10 rounded-full transition-colors active:scale-95 cursor-pointer',
                       isExploreActive
-                        ? 'bg-[var(--md-sys-color-secondary-container)] text-[var(--md-sys-color-on-secondary-container)]'
-                        : 'text-[var(--md-sys-color-on-surface-variant)] hover:bg-[var(--md-sys-color-on-surface)]/8'
+                        ? 'liquid-glass-pill text-[var(--md-sys-color-primary)]'
+                        : 'text-[var(--md-sys-color-on-surface-variant)] hover:bg-white/40 dark:hover:bg-white/[0.08]'
                     )}
                   >
                     <Search className="w-5 h-5 stroke-[1.9]" />
@@ -363,8 +361,8 @@ export function AppHeader({ onMenuClick }: AppHeaderProps) {
                         className={cn(
                           'relative flex items-center justify-center w-10 h-10 rounded-full transition-colors active:scale-95 cursor-pointer',
                           isMessagesActive
-                            ? 'bg-[var(--md-sys-color-secondary-container)] text-[var(--md-sys-color-on-secondary-container)]'
-                            : 'text-[var(--md-sys-color-on-surface-variant)] hover:bg-[var(--md-sys-color-on-surface)]/8'
+                            ? 'liquid-glass-pill text-[var(--md-sys-color-primary)]'
+                            : 'text-[var(--md-sys-color-on-surface-variant)] hover:bg-white/40 dark:hover:bg-white/[0.08]'
                         )}
                       >
                         <Mail className="w-5 h-5 stroke-[1.9]" />
@@ -412,7 +410,7 @@ export function AppHeader({ onMenuClick }: AppHeaderProps) {
                   onFocus={() => setSearchFocused(true)}
                   placeholder="Kişi, proje veya konu ara..."
                   aria-label="Arama Yap"
-                  className="w-full pl-11 pr-12 h-11 bg-[var(--md-sys-color-surface-container-high)] hover:bg-[var(--md-sys-color-surface-container-highest)]/85 focus:bg-[var(--md-sys-color-surface-container-lowest)] dark:focus:bg-[var(--md-sys-color-surface-container-highest)] focus:ring-2 focus:ring-[var(--md-sys-color-primary)] rounded-full text-[13.5px] font-normal text-[var(--md-sys-color-on-surface)] placeholder:text-[var(--md-sys-color-on-surface-variant)] focus:outline-none transition-all"
+                  className="w-full pl-11 pr-12 h-11 liquid-glass focus:bg-white/80 dark:focus:bg-white/[0.12] focus:ring-2 focus:ring-[var(--md-sys-color-primary)]/70 rounded-full text-[13.5px] font-normal text-[var(--md-sys-color-on-surface)] placeholder:text-[var(--md-sys-color-on-surface-variant)] focus:outline-none transition-all"
                 />
 
                 {query ? (
@@ -473,8 +471,8 @@ export function AppHeader({ onMenuClick }: AppHeaderProps) {
               className={cn(
                 'flex items-center justify-center w-10 h-10 rounded-full transition-colors active:scale-95 cursor-pointer',
                 isExploreActive
-                  ? 'bg-[var(--md-sys-color-secondary-container)] text-[var(--md-sys-color-on-secondary-container)]'
-                  : 'text-[var(--md-sys-color-on-surface-variant)] hover:text-[var(--md-sys-color-on-surface)] hover:bg-[var(--md-sys-color-on-surface)]/8'
+                  ? 'liquid-glass-pill text-[var(--md-sys-color-primary)]'
+                  : 'text-[var(--md-sys-color-on-surface-variant)] hover:text-[var(--md-sys-color-on-surface)] hover:bg-white/40 dark:hover:bg-white/[0.08]'
               )}
             >
               <Compass className={cn('w-5 h-5', isExploreActive ? 'stroke-[2.2]' : 'stroke-[1.8]')} />
@@ -504,8 +502,8 @@ export function AppHeader({ onMenuClick }: AppHeaderProps) {
                   className={cn(
                     'relative flex items-center justify-center w-10 h-10 rounded-full transition-colors active:scale-95 cursor-pointer',
                     isMessagesActive
-                      ? 'bg-[var(--md-sys-color-secondary-container)] text-[var(--md-sys-color-on-secondary-container)]'
-                      : 'text-[var(--md-sys-color-on-surface-variant)] hover:text-[var(--md-sys-color-on-surface)] hover:bg-[var(--md-sys-color-on-surface)]/8'
+                      ? 'liquid-glass-pill text-[var(--md-sys-color-primary)]'
+                      : 'text-[var(--md-sys-color-on-surface-variant)] hover:text-[var(--md-sys-color-on-surface)] hover:bg-white/40 dark:hover:bg-white/[0.08]'
                   )}
                 >
                   <Mail className={cn('w-5 h-5', isMessagesActive ? 'stroke-[2.2]' : 'stroke-[1.8]')} />
@@ -524,8 +522,8 @@ export function AppHeader({ onMenuClick }: AppHeaderProps) {
                   className={cn(
                     'relative flex items-center justify-center w-10 h-10 rounded-full transition-colors active:scale-95 cursor-pointer',
                     isNotificationsActive
-                      ? 'bg-[var(--md-sys-color-secondary-container)] text-[var(--md-sys-color-on-secondary-container)]'
-                      : 'text-[var(--md-sys-color-on-surface-variant)] hover:text-[var(--md-sys-color-on-surface)] hover:bg-[var(--md-sys-color-on-surface)]/8'
+                      ? 'liquid-glass-pill text-[var(--md-sys-color-primary)]'
+                      : 'text-[var(--md-sys-color-on-surface-variant)] hover:text-[var(--md-sys-color-on-surface)] hover:bg-white/40 dark:hover:bg-white/[0.08]'
                   )}
                 >
                   <Bell className={cn('w-5 h-5', isNotificationsActive ? 'stroke-[2.2]' : 'stroke-[1.8]')} />

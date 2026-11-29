@@ -47,6 +47,8 @@ import {
   getProfileCustomizationStyles,
   isColorDark,
   isSafeHttpUrl,
+  normalizeHttpUrl,
+  isValidHexColor,
   BackgroundType,
   ThemePresetId,
   HeaderLayoutId,
@@ -187,25 +189,35 @@ export function ProfileCustomize() {
     followingCount: 0,
   });
 
-  // Draft & Saved Snapshot for dirty check + Undo/Redo
-  const [draft, setDraft] = useState<StudioDraftState>({
-    config: normalizeProfileCustomization(null),
-    displayName: user?.displayName || "",
-    bio: user?.bio || "",
-    location: user?.location || "",
-    website: user?.website || "",
-    avatarUrl: user?.avatarUrl || "",
-    coverUrl: user?.coverUrl || "",
-  });
+  // Consolidated History + Draft State (StrictMode-safe pure Undo/Redo)
+  const [studioHistory, setStudioHistory] = useState<{
+    past: StudioDraftState[];
+    present: StudioDraftState;
+    future: StudioDraftState[];
+  }>(() => ({
+    past: [],
+    present: {
+      config: normalizeProfileCustomization(null),
+      displayName: user?.displayName || "",
+      bio: user?.bio || "",
+      location: user?.location || "",
+      website: user?.website || "",
+      avatarUrl: user?.avatarUrl || "",
+      coverUrl: user?.coverUrl || "",
+    },
+    future: [],
+  }));
+  const draft = studioHistory.present;
+  const history = studioHistory.past;
+  const future = studioHistory.future;
+
   const [savedSnapshot, setSavedSnapshot] = useState<string>("");
-  const [history, setHistory] = useState<StudioDraftState[]>([]);
-  const [future, setFuture] = useState<StudioDraftState[]>([]);
+  const [bgHexText, setBgHexText] = useState<string>(DEFAULT_PROFILE_CUSTOMIZATION.bgSolidColor);
 
   // Uploads & Interactive states
   const [uploadingAvatar, setUploadingAvatar] = useState(false);
   const [uploadingCover, setUploadingCover] = useState(false);
   const [uploadingBg, setUploadingBg] = useState(false);
-  const [textTestInput, setTextTestInput] = useState("");
   const [newSocialPlatform, setNewSocialPlatform] = useState<SocialPlatformId>("github");
   const [newSocialUrl, setNewSocialUrl] = useState("");
   const [newSocialLabel, setNewSocialLabel] = useState("");
@@ -250,7 +262,12 @@ export function ProfileCustomize() {
             avatarUrl: data.avatarUrl || "",
             coverUrl: data.coverUrl || "",
           };
-          setDraft(initialDraft);
+          setStudioHistory({
+            past: [],
+            present: initialDraft,
+            future: [],
+          });
+          setBgHexText(initialDraft.config.bgSolidColor);
           setSavedSnapshot(JSON.stringify(initialDraft));
           setProfileMeta({
             username: data.username || user?.username || "",
@@ -261,7 +278,6 @@ export function ProfileCustomize() {
             followersCount: data.followersCount || 0,
             followingCount: data.followingCount || 0,
           });
-          setTextTestInput(data.bio || data.displayName || data.username || "");
         }
       } catch (err: any) {
         showToast({
@@ -295,15 +311,22 @@ export function ProfileCustomize() {
     return () => window.removeEventListener("beforeunload", handler);
   }, [isDirty]);
 
-  // Immutable state updater with Undo/Redo history (max 30 steps)
+  // Keep bgHexText synced whenever bgSolidColor changes externally (picker, preset, undo/redo)
+  useEffect(() => {
+    setBgHexText(draft.config.bgSolidColor);
+  }, [draft.config.bgSolidColor]);
+
+  // Immutable state updater with pure Undo/Redo history (max 30 steps, StrictMode-safe)
   const commitDraft = useCallback(
     (updater: (prev: StudioDraftState) => StudioDraftState) => {
-      setDraft((prev) => {
-        const next = updater(prev);
-        if (JSON.stringify(prev) === JSON.stringify(next)) return prev;
-        setHistory((h) => [...h.slice(-29), prev]);
-        setFuture([]);
-        return next;
+      setStudioHistory((state) => {
+        const next = updater(state.present);
+        if (JSON.stringify(state.present) === JSON.stringify(next)) return state;
+        return {
+          past: [...state.past.slice(-29), state.present],
+          present: next,
+          future: [],
+        };
       });
     },
     []
@@ -335,26 +358,35 @@ export function ProfileCustomize() {
     [commitDraft]
   );
 
-  const handleUndo = () => {
-    if (history.length === 0) return;
-    const previous = history[history.length - 1];
-    setHistory((h) => h.slice(0, -1));
-    setFuture((f) => [draft, ...f.slice(0, 29)]);
-    setDraft(previous);
-  };
+  const handleUndo = useCallback(() => {
+    setStudioHistory((state) => {
+      if (state.past.length === 0) return state;
+      const previous = state.past[state.past.length - 1];
+      return {
+        past: state.past.slice(0, -1),
+        present: previous,
+        future: [state.present, ...state.future.slice(0, 29)],
+      };
+    });
+  }, []);
 
-  const handleRedo = () => {
-    if (future.length === 0) return;
-    const next = future[0];
-    setFuture((f) => f.slice(1));
-    setHistory((h) => [...h.slice(-29), draft]);
-    setDraft(next);
-  };
+  const handleRedo = useCallback(() => {
+    setStudioHistory((state) => {
+      if (state.future.length === 0) return state;
+      const next = state.future[0];
+      return {
+        past: [...state.past.slice(-29), state.present],
+        present: next,
+        future: state.future.slice(1),
+      };
+    });
+  }, []);
 
   const applyThemePreset = (presetId: ThemePresetId) => {
     const preset = COLOR_THEME_PRESETS.find((p) => p.id === presetId);
     if (!preset) return;
-    patchConfig({
+    const isDarkPreset = isColorDark(preset.cardBgColor);
+    const patch: Partial<ProfileCustomizationConfig> = {
       themePreset: preset.id,
       primaryAccent: preset.primaryAccent,
       secondaryAccent: preset.secondaryAccent,
@@ -365,7 +397,13 @@ export function ProfileCustomize() {
       avatarFrameColor: preset.primaryAccent,
       bgGradientStart: preset.bgGradientStart,
       bgGradientEnd: preset.bgGradientEnd,
-    });
+    };
+    if (isDarkPreset && draft.config.backgroundType === "default_light") {
+      patch.backgroundType = "gradient";
+    } else if (!isDarkPreset && draft.config.backgroundType === "dark") {
+      patch.backgroundType = "gradient";
+    }
+    patchConfig(patch);
   };
 
   const handleFixContrast = () => {
@@ -430,47 +468,74 @@ export function ProfileCustomize() {
       return;
     }
 
-    if (draft.website.trim() && !isSafeHttpUrl(draft.website.trim())) {
+    const normalizedWebsite = normalizeHttpUrl(draft.website);
+    if (normalizedWebsite && !isSafeHttpUrl(normalizedWebsite)) {
       showToast({ title: "Web sitesi geçerli bir https:// bağlantısı olmalıdır.", type: "error" });
       setActiveTab("identity");
       return;
     }
 
-    if (
-      draft.config.featuredHighlight.url.trim() &&
-      !isSafeHttpUrl(draft.config.featuredHighlight.url.trim())
-    ) {
+    const normalizedHighlightUrl = normalizeHttpUrl(draft.config.featuredHighlight.url);
+    if (normalizedHighlightUrl && !isSafeHttpUrl(normalizedHighlightUrl)) {
       showToast({ title: "Vitrin bağlantısı geçerli bir https:// adresi olmalıdır.", type: "error" });
       setActiveTab("links");
       return;
     }
 
+    const safeHex = (val: string, fallback: string) => (isValidHexColor(val) ? val : fallback);
+
+    const normalizedSocialLinks = (draft.config.socialLinks || [])
+      .map((l) => ({ ...l, url: normalizeHttpUrl(l.url), label: (l.label || "").trim() }))
+      .filter((l) => isSafeHttpUrl(l.url));
+
     setSaving(true);
     try {
       const cleanConfig: ProfileCustomizationConfig = {
         ...draft.config,
+        bgSolidColor: safeHex(draft.config.bgSolidColor, DEFAULT_PROFILE_CUSTOMIZATION.bgSolidColor),
+        bgGradientStart: safeHex(draft.config.bgGradientStart, DEFAULT_PROFILE_CUSTOMIZATION.bgGradientStart),
+        bgGradientEnd: safeHex(draft.config.bgGradientEnd, DEFAULT_PROFILE_CUSTOMIZATION.bgGradientEnd),
+        bgOverlayColor: safeHex(draft.config.bgOverlayColor, DEFAULT_PROFILE_CUSTOMIZATION.bgOverlayColor),
+        primaryAccent: safeHex(draft.config.primaryAccent, DEFAULT_PROFILE_CUSTOMIZATION.primaryAccent),
+        secondaryAccent: safeHex(draft.config.secondaryAccent, DEFAULT_PROFILE_CUSTOMIZATION.secondaryAccent),
+        linkColor: safeHex(draft.config.linkColor, DEFAULT_PROFILE_CUSTOMIZATION.linkColor),
+        buttonColor: safeHex(draft.config.buttonColor, DEFAULT_PROFILE_CUSTOMIZATION.buttonColor),
+        cardBgColor: safeHex(draft.config.cardBgColor, DEFAULT_PROFILE_CUSTOMIZATION.cardBgColor),
+        borderColor: safeHex(draft.config.borderColor, DEFAULT_PROFILE_CUSTOMIZATION.borderColor),
+        avatarFrameColor: safeHex(draft.config.avatarFrameColor, DEFAULT_PROFILE_CUSTOMIZATION.avatarFrameColor),
         compactHeader: draft.config.coverHeight === "compact",
+        socialLinks: normalizedSocialLinks,
+        featuredHighlight: {
+          title: draft.config.featuredHighlight.title.trim(),
+          subtitle: draft.config.featuredHighlight.subtitle.trim(),
+          url: normalizedHighlightUrl,
+        },
       };
 
       await api.put("/users/me/customization", {
         customization: cleanConfig,
-        coverUrl: draft.coverUrl,
-        avatarUrl: draft.avatarUrl,
+        coverUrl: draft.coverUrl.trim(),
+        avatarUrl: draft.avatarUrl.trim(),
         displayName: trimmedName || undefined,
         bio: draft.bio.trim(),
         location: draft.location.trim(),
-        website: draft.website.trim(),
+        website: normalizedWebsite,
       });
 
       const nextSaved: StudioDraftState = {
         ...draft,
         config: cleanConfig,
-        displayName: trimmedName,
+        displayName: trimmedName || draft.displayName,
         bio: draft.bio.trim(),
         location: draft.location.trim(),
-        website: draft.website.trim(),
+        website: normalizedWebsite,
+        avatarUrl: draft.avatarUrl.trim(),
+        coverUrl: draft.coverUrl.trim(),
       };
-      setDraft(nextSaved);
+      setStudioHistory((state) => ({
+        ...state,
+        present: nextSaved,
+      }));
       setSavedSnapshot(JSON.stringify(nextSaved));
 
       if (user) {
@@ -512,17 +577,28 @@ export function ProfileCustomize() {
         try {
           await api.delete("/users/me/customization");
           const freshConfig = normalizeProfileCustomization(DEFAULT_PROFILE_CUSTOMIZATION);
-          const nextState: StudioDraftState = {
-            ...draft,
-            config: freshConfig,
-          };
-          setDraft(nextState);
-          setSavedSnapshot(JSON.stringify(nextState));
-          setHistory([]);
-          setFuture([]);
+          setStudioHistory((state) => ({
+            past: [],
+            present: {
+              ...state.present,
+              config: freshConfig,
+            },
+            future: [],
+          }));
+          setSavedSnapshot((prevSnap) => {
+            try {
+              const parsed = JSON.parse(prevSnap) as StudioDraftState;
+              return JSON.stringify({ ...parsed, config: freshConfig });
+            } catch {
+              return JSON.stringify({ ...draft, config: freshConfig });
+            }
+          });
           showToast({ title: "Profil varsayılan görünüme döndürüldü", type: "success" });
         } catch (err: any) {
-          showToast({ title: err?.message || "Sıfırlama başarısız", type: "error" });
+          showToast({
+            title: err?.response?.data?.error?.message || err?.message || "Sıfırlama başarısız",
+            type: "error",
+          });
         } finally {
           setResetting(false);
         }
@@ -551,9 +627,9 @@ export function ProfileCustomize() {
 
   // Social Links Handlers
   const handleAddSocialLink = () => {
-    const trimmedUrl = newSocialUrl.trim();
-    if (!isSafeHttpUrl(trimmedUrl)) {
-      showToast({ title: "Lütfen https:// ile başlayan geçerli bir bağlantı girin.", type: "error" });
+    const normalizedUrl = normalizeHttpUrl(newSocialUrl);
+    if (!isSafeHttpUrl(normalizedUrl)) {
+      showToast({ title: "Lütfen geçerli bir bağlantı adresi girin (ör. https://github.com/...).", type: "error" });
       return;
     }
     if (draft.config.socialLinks.length >= 6) {
@@ -562,7 +638,7 @@ export function ProfileCustomize() {
     }
     const nextItem: ProfileSocialLink = {
       platform: newSocialPlatform,
-      url: trimmedUrl,
+      url: normalizedUrl,
       label: newSocialLabel.trim(),
     };
     updateConfig("socialLinks", [...draft.config.socialLinks, nextItem]);
@@ -607,19 +683,19 @@ export function ProfileCustomize() {
 
   if (loading) {
     return (
-      <div className="min-h-screen bg-[var(--md-sys-color-surface)] flex flex-col">
-        <div className="h-16 border-b border-[var(--md-sys-color-outline-variant)] bg-[var(--md-sys-color-surface-container-low)] px-4 flex items-center justify-between">
-          <div className="h-6 w-36 rounded-full bg-[var(--md-sys-color-surface-container-highest)] animate-pulse" />
-          <div className="h-9 w-28 rounded-full bg-[var(--md-sys-color-surface-container-highest)] animate-pulse" />
+      <div className="min-h-screen bg-transparent flex flex-col">
+        <div className="h-16 liquid-glass-header px-4 flex items-center justify-between">
+          <div className="h-6 w-36 rounded-full bg-[var(--md-sys-color-surface-container-highest)]/60 animate-pulse" />
+          <div className="h-9 w-28 rounded-full bg-[var(--md-sys-color-surface-container-highest)]/60 animate-pulse" />
         </div>
         <div className="max-w-7xl w-full mx-auto p-4 sm:p-6 grid grid-cols-1 lg:grid-cols-12 gap-6">
           <div className="lg:col-span-7 space-y-4">
-            <div className="h-12 rounded-full bg-[var(--md-sys-color-surface-container-high)] animate-pulse" />
-            <div className="h-64 rounded-[28px] bg-[var(--md-sys-color-surface-container-high)] animate-pulse" />
-            <div className="h-48 rounded-[28px] bg-[var(--md-sys-color-surface-container-high)] animate-pulse" />
+            <div className="h-12 rounded-full liquid-glass animate-pulse" />
+            <div className="h-64 rounded-[28px] liquid-glass animate-pulse" />
+            <div className="h-48 rounded-[28px] liquid-glass animate-pulse" />
           </div>
           <div className="hidden lg:block lg:col-span-5">
-            <div className="h-[520px] rounded-[28px] bg-[var(--md-sys-color-surface-container-high)] animate-pulse" />
+            <div className="h-[520px] rounded-[28px] liquid-glass animate-pulse" />
           </div>
         </div>
       </div>
@@ -627,16 +703,16 @@ export function ProfileCustomize() {
   }
 
   return (
-    <div className="min-h-screen bg-[var(--md-sys-color-surface)] text-[var(--md-sys-color-on-surface)] flex flex-col">
-      {/* 1. COMPACT STICKY M3 TOP APP BAR */}
-      <header className="sticky top-0 z-30 h-16 bg-[var(--md-sys-color-surface)]/92 backdrop-blur-xl border-b border-[var(--md-sys-color-outline-variant)] px-3 sm:px-6 flex items-center justify-between gap-3">
+    <div className="min-h-screen bg-transparent text-[var(--md-sys-color-on-surface)] flex flex-col">
+      {/* 1. COMPACT STICKY LIQUID GLASS TOP APP BAR */}
+      <header className="sticky top-0 z-30 h-16 liquid-glass-header px-3 sm:px-6 flex items-center justify-between gap-3">
         {/* Left: Back + Title */}
         <div className="flex items-center gap-2.5 min-w-0">
           <button
             type="button"
             onClick={handleNavigateBack}
             aria-label="Profile dön"
-            className="w-10 h-10 -ml-1 rounded-full flex items-center justify-center text-[var(--md-sys-color-on-surface)] hover:bg-[var(--md-sys-color-surface-container-high)] transition-colors cursor-pointer shrink-0"
+            className="w-10 h-10 -ml-1 rounded-full flex items-center justify-center text-[var(--md-sys-color-on-surface)] hover:bg-[var(--glass-tint-hover)] transition-colors cursor-pointer shrink-0"
           >
             <ArrowLeft className="w-5 h-5" />
           </button>
@@ -668,7 +744,7 @@ export function ProfileCustomize() {
             onClick={handleUndo}
             aria-label="Geri Al"
             title="Geri Al"
-            className="w-10 h-10 rounded-full flex items-center justify-center text-[var(--md-sys-color-on-surface-variant)] hover:bg-[var(--md-sys-color-surface-container-high)] disabled:opacity-35 transition-colors cursor-pointer disabled:cursor-not-allowed"
+            className="w-10 h-10 rounded-full flex items-center justify-center text-[var(--md-sys-color-on-surface-variant)] hover:bg-[var(--glass-tint-hover)] disabled:opacity-35 transition-colors cursor-pointer disabled:cursor-not-allowed"
           >
             <Undo2 className="w-4 h-4" />
           </button>
@@ -678,7 +754,7 @@ export function ProfileCustomize() {
             onClick={handleRedo}
             aria-label="İleri Al"
             title="İleri Al"
-            className="w-10 h-10 rounded-full flex items-center justify-center text-[var(--md-sys-color-on-surface-variant)] hover:bg-[var(--md-sys-color-surface-container-high)] disabled:opacity-35 transition-colors cursor-pointer disabled:cursor-not-allowed"
+            className="w-10 h-10 rounded-full flex items-center justify-center text-[var(--md-sys-color-on-surface-variant)] hover:bg-[var(--glass-tint-hover)] disabled:opacity-35 transition-colors cursor-pointer disabled:cursor-not-allowed"
           >
             <Redo2 className="w-4 h-4" />
           </button>
@@ -686,8 +762,8 @@ export function ProfileCustomize() {
           {profileMeta.username && (
             <button
               type="button"
-              onClick={() => navigate(`/profile/${profileMeta.username}`)}
-              className="hidden md:inline-flex min-h-[40px] items-center gap-1.5 px-4 rounded-full bg-[var(--md-sys-color-surface-container-high)] hover:bg-[var(--md-sys-color-surface-container-highest)] text-xs font-semibold text-[var(--md-sys-color-on-surface)] transition-colors cursor-pointer"
+              onClick={handleNavigateBack}
+              className="hidden md:inline-flex min-h-[40px] items-center gap-1.5 px-4 rounded-full liquid-glass hover:brightness-105 text-xs font-semibold text-[var(--md-sys-color-on-surface)] transition-all cursor-pointer"
             >
               <ExternalLink className="w-3.5 h-3.5" />
               <span>Profili Gör</span>
@@ -698,7 +774,11 @@ export function ProfileCustomize() {
             type="button"
             disabled={saving || !isDirty}
             onClick={handleSave}
-            className="hidden lg:inline-flex min-h-[40px] items-center gap-2 px-5 rounded-full bg-[var(--md-sys-color-primary)] hover:brightness-110 disabled:bg-[var(--md-sys-color-surface-container-highest)] text-[var(--md-sys-color-on-primary)] disabled:text-[var(--md-sys-color-on-surface-variant)] text-xs font-semibold transition-all cursor-pointer disabled:cursor-not-allowed"
+            className={`hidden lg:inline-flex min-h-[40px] items-center gap-2 px-5 rounded-full text-xs font-semibold transition-all cursor-pointer disabled:cursor-not-allowed ${
+              saving || !isDirty
+                ? "liquid-glass text-[var(--md-sys-color-on-surface-variant)] opacity-70"
+                : "liquid-glass-orb text-[var(--md-sys-color-on-primary)] hover:brightness-110 active:scale-[0.98]"
+            }`}
           >
             {saving ? <Loader2 className="w-4 h-4 animate-spin" /> : <Save className="w-4 h-4" />}
             <span>{saving ? "Kaydediliyor..." : isDirty ? "Değişiklikleri Kaydet" : "Kaydedildi"}</span>
@@ -707,7 +787,7 @@ export function ProfileCustomize() {
       </header>
 
       {/* 2. MAIN WORKSPACE */}
-      <main className="flex-1 w-full max-w-7xl mx-auto px-3 sm:px-6 pt-4 pb-24 lg:pb-10">
+      <main className="flex-1 w-full max-w-7xl mx-auto px-3 sm:px-6 pt-4 pb-[calc(104px+env(safe-area-inset-bottom,0px))] lg:pb-10">
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
           {/* LEFT COLUMN: EDITOR CONTROLS */}
           <div
@@ -715,10 +795,10 @@ export function ProfileCustomize() {
               mobileMode === "preview" ? "hidden lg:block" : "block"
             }`}
           >
-            {/* Horizontal M3 Filter Chip Tabs */}
+            {/* Horizontal Liquid Glass Filter Pill Tabs */}
             <nav
               aria-label="Özelleştirme kategorileri"
-              className="flex items-center gap-2 overflow-x-auto pb-1 -mx-1 px-1 no-scrollbar"
+              className="flex items-center gap-2 overflow-x-auto pb-1.5 -mx-1 px-1 no-scrollbar"
             >
               {STUDIO_TABS.map((tab) => {
                 const Icon = tab.icon;
@@ -728,10 +808,10 @@ export function ProfileCustomize() {
                     key={tab.id}
                     type="button"
                     onClick={() => setActiveTab(tab.id)}
-                    className={`min-h-[40px] px-4 rounded-full text-xs sm:text-[13px] font-semibold whitespace-nowrap shrink-0 inline-flex items-center gap-2 border transition-all cursor-pointer ${
+                    className={`min-h-[40px] px-4 rounded-full text-xs sm:text-[13px] font-semibold whitespace-nowrap shrink-0 inline-flex items-center gap-2 transition-all cursor-pointer ${
                       active
-                        ? "bg-[var(--md-sys-color-secondary-container)] text-[var(--md-sys-color-on-secondary-container)] border-transparent"
-                        : "bg-[var(--md-sys-color-surface-container-low)] text-[var(--md-sys-color-on-surface-variant)] border-[var(--md-sys-color-outline-variant)] hover:bg-[var(--md-sys-color-surface-container-high)]"
+                        ? "liquid-glass-pill text-[var(--md-sys-color-primary)]"
+                        : "liquid-glass text-[var(--md-sys-color-on-surface-variant)] hover:text-[var(--md-sys-color-on-surface)]"
                     }`}
                   >
                     <Icon className="w-4 h-4 shrink-0" />
@@ -987,18 +1067,24 @@ export function ProfileCustomize() {
                     </div>
 
                     {draft.config.avatarFrame !== "none" && (
-                      <div className="flex items-center justify-between gap-3 p-3.5 rounded-xl bg-slate-50 dark:bg-slate-900/60 border border-slate-200/80 dark:border-slate-800 mt-2">
+                      <div className="flex items-center justify-between gap-3 p-3.5 rounded-2xl liquid-glass mt-2">
                         <div>
-                          <p className="text-xs font-semibold text-slate-800 dark:text-slate-200">
+                          <p className="text-xs font-semibold text-[var(--md-sys-color-on-surface)]">
                             Çerçeve Rengi
                           </p>
-                          <p className="text-[11px] font-mono text-slate-500">{draft.config.avatarFrameColor}</p>
+                          <p className="text-[11px] font-mono text-[var(--md-sys-color-on-surface-variant)]">
+                            {draft.config.avatarFrameColor}
+                          </p>
                         </div>
                         <input
                           type="color"
-                          value={draft.config.avatarFrameColor}
+                          value={
+                            isValidHexColor(draft.config.avatarFrameColor)
+                              ? draft.config.avatarFrameColor
+                              : DEFAULT_PROFILE_CUSTOMIZATION.avatarFrameColor
+                          }
                           onChange={(e) => updateConfig("avatarFrameColor", e.target.value)}
-                          className="w-10 h-10 rounded-xl border border-slate-300 dark:border-slate-700 cursor-pointer"
+                          className="w-10 h-10 rounded-xl border border-[var(--glass-border)] cursor-pointer"
                         />
                       </div>
                     )}
@@ -1282,26 +1368,39 @@ export function ProfileCustomize() {
                 {/* Solid or Pattern Base Color */}
                 {(draft.config.backgroundType === "solid" ||
                   draft.config.backgroundType.startsWith("pattern_")) && (
-                  <div className="p-4 rounded-2xl bg-slate-50 dark:bg-slate-900/50 border border-slate-200/80 dark:border-slate-800 space-y-3">
-                    <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300">
+                  <div className="p-4 rounded-2xl liquid-glass space-y-3">
+                    <label className="block text-xs font-semibold text-[var(--md-sys-color-on-surface)]">
                       Zemin Rengi
                     </label>
                     <div className="flex items-center gap-3">
                       <input
                         type="color"
-                        value={draft.config.bgSolidColor}
+                        value={
+                          isValidHexColor(draft.config.bgSolidColor)
+                            ? draft.config.bgSolidColor
+                            : DEFAULT_PROFILE_CUSTOMIZATION.bgSolidColor
+                        }
                         onChange={(e) => updateConfig("bgSolidColor", e.target.value)}
-                        className="w-11 h-11 rounded-xl border border-slate-300 dark:border-slate-700 cursor-pointer"
+                        className="w-11 h-11 rounded-xl border border-[var(--glass-border)] cursor-pointer"
                       />
                       <input
                         type="text"
-                        value={draft.config.bgSolidColor}
+                        value={bgHexText}
+                        maxLength={7}
+                        placeholder="#F8FAFC"
                         onChange={(e) => {
-                          if (/^#[0-9A-Fa-f]{0,6}$/.test(e.target.value)) {
-                            updateConfig("bgSolidColor", e.target.value);
+                          const raw = e.target.value.trim();
+                          const withHash = raw.startsWith("#") ? raw : `#${raw}`;
+                          if (/^#[0-9A-Fa-f]{0,6}$/.test(withHash)) {
+                            const upper = withHash.toUpperCase();
+                            setBgHexText(upper);
+                            if (isValidHexColor(upper)) {
+                              updateConfig("bgSolidColor", upper);
+                            }
                           }
                         }}
-                        className="min-h-[42px] px-3 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-xs font-mono font-semibold w-32"
+                        onBlur={() => setBgHexText(draft.config.bgSolidColor)}
+                        className="min-h-[42px] px-3 rounded-xl liquid-glass-input text-xs font-mono font-semibold text-[var(--md-sys-color-on-surface)] w-32"
                       />
                     </div>
                   </div>
@@ -1309,9 +1408,9 @@ export function ProfileCustomize() {
 
                 {/* Gradient Controls */}
                 {draft.config.backgroundType === "gradient" && (
-                  <div className="p-4 rounded-2xl bg-slate-50 dark:bg-slate-900/50 border border-slate-200/80 dark:border-slate-800 space-y-4">
+                  <div className="p-4 rounded-2xl liquid-glass space-y-4">
                     <div className="space-y-2">
-                      <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300">
+                      <label className="block text-xs font-semibold text-[var(--md-sys-color-on-surface)]">
                         Hızlı Gradyan Paletleri
                       </label>
                       <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
@@ -1322,7 +1421,7 @@ export function ProfileCustomize() {
                             onClick={() =>
                               patchConfig({ bgGradientStart: g.start, bgGradientEnd: g.end })
                             }
-                            className="min-h-[42px] px-3 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 flex items-center gap-2 text-xs font-semibold text-slate-700 dark:text-slate-200 hover:border-slate-300 cursor-pointer"
+                            className="min-h-[42px] px-3 rounded-xl liquid-glass flex items-center gap-2 text-xs font-semibold text-[var(--md-sys-color-on-surface)] hover:brightness-105 cursor-pointer transition-all"
                           >
                             <span
                               className="w-5 h-5 rounded-full shrink-0 border border-black/10"
@@ -1336,33 +1435,41 @@ export function ProfileCustomize() {
 
                     <div className="grid grid-cols-2 gap-4">
                       <div>
-                        <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1.5">
+                        <label className="block text-xs font-semibold text-[var(--md-sys-color-on-surface)] mb-1.5">
                           Başlangıç Rengi
                         </label>
                         <div className="flex items-center gap-2">
                           <input
                             type="color"
-                            value={draft.config.bgGradientStart}
+                            value={
+                              isValidHexColor(draft.config.bgGradientStart)
+                                ? draft.config.bgGradientStart
+                                : DEFAULT_PROFILE_CUSTOMIZATION.bgGradientStart
+                            }
                             onChange={(e) => updateConfig("bgGradientStart", e.target.value)}
-                            className="w-10 h-10 rounded-xl border border-slate-300 dark:border-slate-700 cursor-pointer"
+                            className="w-10 h-10 rounded-xl border border-[var(--glass-border)] cursor-pointer"
                           />
-                          <span className="text-xs font-mono text-slate-500">
+                          <span className="text-xs font-mono text-[var(--md-sys-color-on-surface-variant)]">
                             {draft.config.bgGradientStart}
                           </span>
                         </div>
                       </div>
                       <div>
-                        <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1.5">
+                        <label className="block text-xs font-semibold text-[var(--md-sys-color-on-surface)] mb-1.5">
                           Bitiş Rengi
                         </label>
                         <div className="flex items-center gap-2">
                           <input
                             type="color"
-                            value={draft.config.bgGradientEnd}
+                            value={
+                              isValidHexColor(draft.config.bgGradientEnd)
+                                ? draft.config.bgGradientEnd
+                                : DEFAULT_PROFILE_CUSTOMIZATION.bgGradientEnd
+                            }
                             onChange={(e) => updateConfig("bgGradientEnd", e.target.value)}
-                            className="w-10 h-10 rounded-xl border border-slate-300 dark:border-slate-700 cursor-pointer"
+                            className="w-10 h-10 rounded-xl border border-[var(--glass-border)] cursor-pointer"
                           />
-                          <span className="text-xs font-mono text-slate-500">
+                          <span className="text-xs font-mono text-[var(--md-sys-color-on-surface-variant)]">
                             {draft.config.bgGradientEnd}
                           </span>
                         </div>
@@ -1623,24 +1730,26 @@ export function ProfileCustomize() {
                       return (
                         <div
                           key={field.key}
-                          className="p-3 rounded-xl bg-slate-50 dark:bg-slate-900/60 border border-slate-200/80 dark:border-slate-800 flex items-center justify-between gap-3"
+                          className="p-3 rounded-2xl liquid-glass flex items-center justify-between gap-3"
                         >
                           <div className="min-w-0">
-                            <p className="text-xs font-semibold text-slate-800 dark:text-slate-200">
+                            <p className="text-xs font-semibold text-[var(--md-sys-color-on-surface)]">
                               {field.label}
                             </p>
-                            <p className="text-[11px] font-mono text-slate-500 mt-0.5">{val}</p>
+                            <p className="text-[11px] font-mono text-[var(--md-sys-color-on-surface-variant)] mt-0.5">
+                              {val}
+                            </p>
                           </div>
                           <input
                             type="color"
-                            value={val}
+                            value={isValidHexColor(val) ? val : DEFAULT_PROFILE_CUSTOMIZATION[field.key]}
                             onChange={(e) =>
                               patchConfig({
                                 themePreset: "custom",
                                 [field.key]: e.target.value,
                               })
                             }
-                            className="w-10 h-10 rounded-xl border border-slate-300 dark:border-slate-700 cursor-pointer shrink-0"
+                            className="w-10 h-10 rounded-xl border border-[var(--glass-border)] cursor-pointer shrink-0"
                           />
                         </div>
                       );
@@ -1792,8 +1901,11 @@ export function ProfileCustomize() {
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
                     {TEXT_TRANSFORM_OPTIONS.map((opt) => {
                       const isSelected = draft.config.textTransform === opt.id;
+                      const sampleSource =
+                        (draft.bio || draft.displayName || profileMeta.username || "").trim() ||
+                        opt.exampleInput;
                       const previewSample = applySpecialTextTransform(
-                        textTestInput.trim() || opt.exampleInput,
+                        sampleSource.slice(0, 48),
                         opt.id
                       );
                       return (
@@ -2298,13 +2410,17 @@ export function ProfileCustomize() {
         </div>
       </main>
 
-      {/* 3. MOBILE M3 BOTTOM ACTION BAR */}
-      <div className="lg:hidden fixed bottom-0 left-0 right-0 z-30 bg-[var(--md-sys-color-surface-container)]/95 backdrop-blur-xl border-t border-[var(--md-sys-color-outline-variant)] px-3 py-2.5 pb-[max(0.625rem,env(safe-area-inset-bottom))]">
-        <div className="flex items-center gap-2.5 max-w-lg mx-auto">
+      {/* 3. MOBILE FLOATING ROUNDED LIQUID GLASS CAPSULE DOCK */}
+      <div className="lg:hidden fixed bottom-[calc(12px+env(safe-area-inset-bottom,0px))] inset-x-3 z-30 pointer-events-none">
+        <div className="pointer-events-auto flex items-center gap-2 max-w-[420px] mx-auto rounded-full liquid-glass-dock p-1.5">
           <button
             type="button"
             onClick={() => setMobileMode((m) => (m === "edit" ? "preview" : "edit"))}
-            className="min-h-[44px] flex-1 px-4 rounded-full bg-[var(--md-sys-color-secondary-container)] text-[var(--md-sys-color-on-secondary-container)] text-xs font-semibold inline-flex items-center justify-center gap-2 transition-all cursor-pointer"
+            className={`min-h-[44px] flex-1 px-4 rounded-full text-xs font-semibold inline-flex items-center justify-center gap-2 transition-all cursor-pointer active:scale-[0.98] ${
+              mobileMode === "preview"
+                ? "liquid-glass-pill text-[var(--md-sys-color-primary)]"
+                : "text-[var(--md-sys-color-on-surface)] hover:bg-[var(--glass-tint-hover)]"
+            }`}
           >
             {mobileMode === "edit" ? (
               <>
@@ -2323,7 +2439,11 @@ export function ProfileCustomize() {
             type="button"
             disabled={saving || !isDirty}
             onClick={handleSave}
-            className="min-h-[44px] flex-1 px-4 rounded-full bg-[var(--md-sys-color-primary)] hover:brightness-110 disabled:bg-[var(--md-sys-color-surface-container-highest)] text-[var(--md-sys-color-on-primary)] disabled:text-[var(--md-sys-color-on-surface-variant)] text-xs font-semibold inline-flex items-center justify-center gap-2 transition-all cursor-pointer disabled:cursor-not-allowed"
+            className={`min-h-[44px] flex-1 px-4 rounded-full text-xs font-semibold inline-flex items-center justify-center gap-2 transition-all cursor-pointer disabled:cursor-not-allowed active:scale-[0.98] ${
+              saving || !isDirty
+                ? "text-[var(--md-sys-color-on-surface-variant)] opacity-60"
+                : "liquid-glass-orb text-[var(--md-sys-color-on-primary)] hover:brightness-110"
+            }`}
           >
             {saving ? <Loader2 className="w-4 h-4 animate-spin" /> : <Save className="w-4 h-4" />}
             <span>{saving ? "Kaydediliyor..." : isDirty ? "Kaydet" : "Kaydedildi"}</span>

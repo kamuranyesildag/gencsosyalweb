@@ -54,17 +54,17 @@ export function BottomSheet({
     <AnimatePresence>
       {isOpen && (
         <div className="fixed inset-0 z-[9999] flex items-end justify-center sm:items-center p-0 sm:p-4 overflow-hidden">
-          {/* Backdrop with dark blur */}
+          {/* Backdrop with frosted blur */}
           <motion.div
             variants={backdropVariants}
             initial="hidden"
             animate="visible"
             exit="exit"
             onClick={onClose}
-            className="fixed inset-0 bg-black/65 backdrop-blur-md z-[9999]"
+            className="fixed inset-0 bg-black/40 dark:bg-black/60 backdrop-blur-sm z-[9999]"
           />
 
-          {/* Bottom Sheet Card */}
+          {/* Liquid Glass Bottom Sheet Card */}
           <motion.div
             variants={sheetVariants}
             initial="hidden"
@@ -74,27 +74,27 @@ export function BottomSheet({
             aria-modal="true"
             aria-labelledby={title ? 'bottom-sheet-title' : undefined}
             className={cn(
-              'relative w-full sm:max-w-lg bg-gradient-to-b from-[#0F172A] via-[#090D16] to-[#020408] text-slate-100 backdrop-blur-2xl rounded-t-[32px] sm:rounded-3xl border border-white/15 shadow-2xl shadow-black/80 overflow-hidden flex flex-col z-[10000]',
+              'relative w-full sm:max-w-lg liquid-glass-strong text-[var(--md-sys-color-on-surface)] rounded-t-[32px] sm:rounded-[32px] overflow-hidden flex flex-col z-[10000]',
               maxHeight,
               className
             )}
           >
             {/* Grab Handle */}
             <div className="pt-3.5 pb-1 flex justify-center items-center shrink-0">
-              <div className="w-12 h-1.5 bg-white/20 hover:bg-white/35 transition-colors rounded-full cursor-grab active:cursor-grabbing" />
+              <div className="w-12 h-1.5 bg-[var(--md-sys-color-on-surface-variant)]/35 hover:bg-[var(--md-sys-color-on-surface-variant)]/55 transition-colors rounded-full cursor-grab active:cursor-grabbing" />
             </div>
 
             {/* Header */}
             {(title || showCloseButton) && (
-              <div className="flex items-start justify-between px-6 pt-2 pb-3.5 border-b border-white/10 shrink-0">
+              <div className="flex items-start justify-between px-6 pt-2 pb-3.5 border-b border-[var(--lg-border)] shrink-0">
                 <div className="flex flex-col space-y-0.5 pr-4">
                   {title && (
-                    <h3 id="bottom-sheet-title" className="text-lg sm:text-xl font-bold text-white tracking-tight">
+                    <h3 id="bottom-sheet-title" className="text-lg sm:text-xl font-bold text-[var(--md-sys-color-on-surface)] tracking-tight">
                       {title}
                     </h3>
                   )}
                   {description && (
-                    <p className="text-xs sm:text-sm text-slate-400 font-normal leading-relaxed">
+                    <p className="text-xs sm:text-sm text-[var(--md-sys-color-on-surface-variant)] font-normal leading-relaxed">
                       {description}
                     </p>
                   )}
@@ -105,7 +105,7 @@ export function BottomSheet({
                     type="button"
                     onClick={onClose}
                     aria-label="Kapat"
-                    className="p-2 -mr-2 -mt-1 rounded-full text-slate-400 hover:text-white hover:bg-white/10 active:scale-90 transition-all shrink-0 cursor-pointer"
+                    className="p-2 -mr-2 -mt-1 rounded-full text-[var(--md-sys-color-on-surface-variant)] hover:text-[var(--md-sys-color-on-surface)] hover:bg-white/45 dark:hover:bg-white/[0.08] active:scale-90 transition-all shrink-0 cursor-pointer"
                   >
                     <X className="w-5 h-5" />
                   </button>
@@ -114,13 +114,13 @@ export function BottomSheet({
             )}
 
             {/* Content */}
-            <div className="px-6 py-4 overflow-y-auto flex-1 text-slate-200 min-h-0">
+            <div className="px-6 py-4 overflow-y-auto flex-1 text-[var(--md-sys-color-on-surface)] min-h-0">
               {children}
             </div>
 
             {/* Footer */}
             {footer && (
-              <div className="px-6 py-3.5 bg-black/40 border-t border-white/10 flex items-center justify-end gap-3 shrink-0">
+              <div className="px-6 py-3.5 bg-white/25 dark:bg-white/[0.04] border-t border-[var(--lg-border)] flex items-center justify-end gap-3 shrink-0">
                 {footer}
               </div>
             )}

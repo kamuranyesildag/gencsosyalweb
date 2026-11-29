@@ -86,7 +86,7 @@ export function RightSidebar() {
     <div className="flex flex-col gap-4 pb-8">
       {/* 1. Unauthenticated CTA M3 Tonal Card */}
       {!isAuthenticated && (
-        <div className="bg-[var(--md-sys-color-primary-container)]/55 dark:bg-[var(--md-sys-color-surface-container)] rounded-[24px] p-5">
+        <div className="liquid-glass rounded-[24px] p-5">
           <div className="w-10 h-10 rounded-2xl bg-[var(--md-sys-color-primary-container)] text-[var(--md-sys-color-on-primary-container)] flex items-center justify-center mb-3">
             <Sparkles className="w-5 h-5 stroke-[2]" />
           </div>
@@ -168,7 +168,7 @@ export function RightSidebar() {
               <Link
                 key={tag.name}
                 to={`/hashtags/${tag.name}`}
-                className="flex items-center justify-between px-3 py-2.5 rounded-2xl hover:bg-[var(--md-sys-color-on-surface)]/6 transition-colors group"
+                className="flex items-center justify-between px-3 py-2.5 rounded-2xl hover:bg-white/45 dark:hover:bg-white/[0.07] transition-colors group"
               >
                 <div className="min-w-0">
                   <p className="text-xs font-semibold text-[var(--md-sys-color-on-surface)] group-hover:text-[var(--md-sys-color-primary)] transition-colors">
@@ -233,7 +233,7 @@ export function RightSidebar() {
                 key={c.id}
                 type="button"
                 onClick={() => navigate(`/communities/${c.slug}`)}
-                className="flex items-center justify-between w-full p-2.5 rounded-2xl bg-[var(--md-sys-color-surface-container-low)] dark:bg-[var(--md-sys-color-surface-container-high)]/70 hover:bg-[var(--md-sys-color-surface-container-high)] transition-colors cursor-pointer text-left group"
+                className="flex items-center justify-between w-full p-2.5 rounded-2xl bg-white/40 dark:bg-white/[0.05] hover:bg-white/70 dark:hover:bg-white/[0.09] border border-[var(--lg-border)] transition-colors cursor-pointer text-left group"
               >
                 <div className="flex items-center gap-2.5 min-w-0 flex-1">
                   <div className="w-8 h-8 rounded-xl bg-[var(--md-sys-color-primary-container)] text-[var(--md-sys-color-on-primary-container)] flex items-center justify-center shrink-0 font-bold text-[11px]">

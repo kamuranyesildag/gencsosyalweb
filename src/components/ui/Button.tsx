@@ -18,24 +18,24 @@ export interface ButtonProps extends React.ButtonHTMLAttributes<HTMLButtonElemen
 }
 
 const variantStyles: Record<ButtonVariant, string> = {
-  // M3 Filled Button
+  // Liquid Glass Specular Primary Button
   primary:
-    'bg-[var(--md-sys-color-primary)] text-[var(--md-sys-color-on-primary)] hover:shadow-sm hover:brightness-[1.06] active:brightness-[0.96] border border-transparent',
-  // M3 Filled Tonal Button
+    'liquid-glass-orb hover:brightness-[1.06] active:brightness-[0.96] border border-white/25',
+  // Frosted Liquid Glass Tonal Button
   secondary:
-    'bg-[var(--md-sys-color-secondary-container)] text-[var(--md-sys-color-on-secondary-container)] hover:shadow-xs hover:brightness-[0.97] dark:hover:brightness-[1.08] border border-transparent',
-  // M3 Outlined Button
+    'liquid-glass-pill text-[var(--md-sys-color-primary)] hover:bg-white/75 dark:hover:bg-white/[0.14]',
+  // Frosted Outlined Glass Button
   outline:
-    'bg-transparent border border-[var(--md-sys-color-outline-variant)] text-[var(--md-sys-color-primary)] hover:bg-[var(--md-sys-color-primary)]/8 active:bg-[var(--md-sys-color-primary)]/14',
-  // M3 Text Button
+    'bg-white/40 dark:bg-white/[0.05] backdrop-blur-md border border-[var(--lg-border)] text-[var(--md-sys-color-primary)] hover:bg-white/70 dark:hover:bg-white/[0.10] active:bg-white/80 dark:active:bg-white/[0.14]',
+  // Translucent Text Button
   ghost:
-    'bg-transparent text-[var(--md-sys-color-on-surface-variant)] hover:text-[var(--md-sys-color-on-surface)] hover:bg-[var(--md-sys-color-on-surface)]/8 active:bg-[var(--md-sys-color-on-surface)]/12 border border-transparent',
-  // M3 Error Filled Button
+    'bg-transparent text-[var(--md-sys-color-on-surface-variant)] hover:text-[var(--md-sys-color-on-surface)] hover:bg-white/45 dark:hover:bg-white/[0.08] active:bg-white/60 dark:active:bg-white/[0.12] border border-transparent',
+  // Specular Error Button
   danger:
-    'bg-[var(--md-sys-color-error)] text-[var(--md-sys-color-on-error)] hover:shadow-sm hover:brightness-[1.05] border border-transparent',
-  // M3 Success Filled Button
+    'bg-[var(--md-sys-color-error)] text-[var(--md-sys-color-on-error)] shadow-[inset_0_1px_0_rgba(255,255,255,0.28)] hover:brightness-[1.06] border border-white/15',
+  // Specular Success Button
   success:
-    'bg-emerald-700 hover:bg-emerald-800 dark:bg-emerald-400 dark:text-emerald-950 dark:hover:bg-emerald-300 text-white hover:shadow-sm border border-transparent',
+    'bg-emerald-700 hover:bg-emerald-800 dark:bg-emerald-400 dark:text-emerald-950 dark:hover:bg-emerald-300 text-white shadow-[inset_0_1px_0_rgba(255,255,255,0.25)] border border-white/15',
 };
 
 const sizeStyles: Record<ButtonSize, string> = {

@@ -51,7 +51,7 @@ export function MobileSidebarDrawer({
                 exit={{ opacity: 0 }}
                 transition={{ duration: 0.2, ease: 'easeOut' }}
                 onClick={onClose}
-                className="absolute inset-0 bg-black/45 dark:bg-black/65"
+                className="absolute inset-0 bg-black/35 dark:bg-black/55 backdrop-blur-sm"
                 aria-hidden="true"
               />
 
@@ -69,7 +69,7 @@ export function MobileSidebarDrawer({
                 dragConstraints={{ left: -320, right: 0 }}
                 dragElastic={{ left: 0.08, right: 0 }}
                 onDragEnd={handleDragEnd}
-                className="relative w-[312px] max-w-[86vw] h-full bg-[var(--md-sys-color-surface-container-low)] text-[var(--md-sys-color-on-surface)] rounded-r-[28px] shadow-[var(--md-elevation-3)] flex flex-col overflow-hidden pt-safe"
+                className="relative w-[312px] max-w-[86vw] h-full liquid-glass-strong text-[var(--md-sys-color-on-surface)] rounded-r-[32px] flex flex-col overflow-hidden pt-safe"
               >
                 {/* M3 Drawer Header */}
                 <div className="flex items-center justify-between px-5 h-[64px] shrink-0">

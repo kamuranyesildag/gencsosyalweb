@@ -79,14 +79,14 @@ export const Input = React.forwardRef<HTMLInputElement, InputProps>(
               error ? errorId : isSuccess && successMessage ? successId : helperText ? helperId : undefined
             }
             className={cn(
-              'w-full min-h-[46px] px-4 py-2.5 bg-[var(--md-sys-color-surface-container-low)] dark:bg-[var(--md-sys-color-surface-container-high)] border rounded-2xl text-sm text-[var(--md-sys-color-on-surface)] font-normal placeholder:text-[var(--md-sys-color-outline)] transition-all duration-150 ease-out focus:outline-none',
+              'w-full min-h-[46px] px-4 py-2.5 bg-white/55 dark:bg-white/[0.06] backdrop-blur-md border rounded-2xl text-sm text-[var(--md-sys-color-on-surface)] font-normal placeholder:text-[var(--md-sys-color-outline)] shadow-[inset_0_1px_0_rgba(255,255,255,0.45)] dark:shadow-[inset_0_1px_0_rgba(255,255,255,0.08)] transition-all duration-150 ease-out focus:outline-none',
               leftIcon ? 'pl-11' : 'pl-4',
               rightIcon || (clearable && hasValue) || isSuccess ? 'pr-11' : 'pr-4',
               error
                 ? 'border-[var(--md-sys-color-error)] bg-[var(--md-sys-color-error-container)]/35 focus:ring-2 focus:ring-[var(--md-sys-color-error)]/25'
                 : isSuccess
                 ? 'border-emerald-500 bg-emerald-50/30 dark:bg-emerald-950/20 focus:ring-2 focus:ring-emerald-500/25'
-                : 'border-[var(--md-sys-color-outline-variant)] hover:border-[var(--md-sys-color-outline)] focus:bg-[var(--md-sys-color-surface-container-lowest)] dark:focus:bg-[var(--md-sys-color-surface-container-highest)] focus:border-[var(--md-sys-color-primary)] focus:ring-2 focus:ring-[var(--md-sys-color-primary)]/20',
+                : 'border-[var(--lg-border)] hover:border-[var(--md-sys-color-outline)] focus:bg-white/80 dark:focus:bg-white/[0.10] focus:border-[var(--md-sys-color-primary)] focus:ring-2 focus:ring-[var(--md-sys-color-primary)]/25',
               disabled && 'opacity-50 cursor-not-allowed select-none',
               className
             )}

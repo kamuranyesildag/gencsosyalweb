@@ -267,6 +267,23 @@ export function isSafeHttpUrl(url?: string | null): boolean {
   }
 }
 
+export function normalizeHttpUrl(url?: string | null): string {
+  if (!url || typeof url !== "string") return "";
+  const trimmed = url.trim();
+  if (!trimmed) return "";
+  if (/^[a-zA-Z][a-zA-Z0-9+.-]*:/.test(trimmed)) {
+    return trimmed;
+  }
+  if (/^[^\s/]+\.[^\s/]+/.test(trimmed)) {
+    return `https://${trimmed}`;
+  }
+  return trimmed;
+}
+
+export function isValidHexColor(hex?: string | null): boolean {
+  return typeof hex === "string" && /^#[0-9A-Fa-f]{6}$/.test(hex);
+}
+
 export const SOCIAL_PLATFORM_OPTIONS: Array<{
   id: SocialPlatformId;
   name: string;
@@ -988,8 +1005,10 @@ export const TEXT_TRANSFORM_OPTIONS: {
 ];
 
 function hexToRgba(hex: string, alpha: number): string {
-  const clean = hex.replace("#", "");
-  if (clean.length !== 6) return `rgba(255, 255, 255, ${alpha})`;
+  if (typeof hex !== "string" || !/^#[0-9A-Fa-f]{6}$/.test(hex)) {
+    return `rgba(255, 255, 255, ${alpha})`;
+  }
+  const clean = hex.slice(1);
   const r = parseInt(clean.slice(0, 2), 16);
   const g = parseInt(clean.slice(2, 4), 16);
   const b = parseInt(clean.slice(4, 6), 16);
@@ -997,8 +1016,8 @@ function hexToRgba(hex: string, alpha: number): string {
 }
 
 export function isColorDark(hex: string): boolean {
-  const clean = hex.replace("#", "");
-  if (clean.length !== 6) return false;
+  if (typeof hex !== "string" || !/^#[0-9A-Fa-f]{6}$/.test(hex)) return false;
+  const clean = hex.slice(1);
   const r = parseInt(clean.slice(0, 2), 16);
   const g = parseInt(clean.slice(2, 4), 16);
   const b = parseInt(clean.slice(4, 6), 16);
@@ -1007,8 +1026,8 @@ export function isColorDark(hex: string): boolean {
 }
 
 function getRelativeLuminance(hex: string): number {
-  const clean = hex.replace("#", "");
-  if (clean.length !== 6) return 1;
+  if (typeof hex !== "string" || !/^#[0-9A-Fa-f]{6}$/.test(hex)) return 1;
+  const clean = hex.slice(1);
   const channels = [0, 2, 4].map((offset) => {
     const v = parseInt(clean.slice(offset, offset + 2), 16) / 255;
     return v <= 0.03928 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4);
@@ -1166,6 +1185,7 @@ export function getProfileCustomizationStyles(raw?: Partial<ProfileCustomization
 
   const shadowAlpha = (config.cardShadowIntensity / 100) * 0.18;
   const cardStyle: React.CSSProperties = {
+    backgroundImage: "none",
     backgroundColor: hexToRgba(config.cardBgColor, cardAlpha),
     borderColor: config.borderColor,
     borderWidth: config.cardStyle === "thin_border" ? "1.5px" : "1px",
@@ -1198,24 +1218,29 @@ export function getProfileCustomizationStyles(raw?: Partial<ProfileCustomization
   let primaryButtonStyle: React.CSSProperties;
   if (config.buttonStyle === "outline") {
     primaryButtonStyle = {
+      backgroundImage: "none",
       backgroundColor: "transparent",
       color: config.buttonColor,
       borderColor: config.buttonColor,
       borderWidth: "1.5px",
       borderStyle: "solid",
       borderRadius: buttonRadius,
+      boxShadow: "none",
     };
   } else if (config.buttonStyle === "soft") {
     primaryButtonStyle = {
+      backgroundImage: "none",
       backgroundColor: hexToRgba(config.buttonColor, isDarkCard ? 0.22 : 0.12),
       color: isDarkCard ? "#F8FAFC" : config.buttonColor,
       borderColor: hexToRgba(config.buttonColor, 0.28),
       borderWidth: "1px",
       borderStyle: "solid",
       borderRadius: buttonRadius,
+      boxShadow: "none",
     };
   } else {
     primaryButtonStyle = {
+      backgroundImage: "none",
       backgroundColor: config.buttonColor,
       color: isColorDark(config.buttonColor) ? "#FFFFFF" : "#0F172A",
       borderColor: config.buttonColor,

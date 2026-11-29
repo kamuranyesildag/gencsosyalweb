@@ -128,7 +128,7 @@ export function DropdownContent({
           exit="exit"
           role="menu"
           className={cn(
-            'absolute top-full mt-2 z-50 bg-[var(--md-sys-color-surface-container)] border border-[var(--md-sys-color-outline-variant)]/50 rounded-[20px] shadow-[var(--md-elevation-2)] py-2 overflow-hidden',
+            'absolute top-full mt-2 z-50 liquid-glass-strong rounded-[22px] p-1.5 overflow-hidden',
             width,
             alignStyles[align],
             className
@@ -174,10 +174,10 @@ export function DropdownItem({
       disabled={disabled}
       onClick={handleClick}
       className={cn(
-        'w-full flex items-center gap-3 px-4 py-2.5 text-sm font-medium text-left transition-colors duration-150 cursor-pointer',
+        'w-full flex items-center gap-3 px-3.5 py-2.5 rounded-2xl text-sm font-medium text-left transition-colors duration-150 cursor-pointer',
         isDanger
           ? 'text-[var(--md-sys-color-error)] hover:bg-[var(--md-sys-color-error-container)]/60'
-          : 'text-[var(--md-sys-color-on-surface)] hover:bg-[var(--md-sys-color-surface-container-highest)]/70',
+          : 'text-[var(--md-sys-color-on-surface)] hover:bg-white/45 dark:hover:bg-white/[0.08]',
         disabled && 'opacity-50 cursor-not-allowed pointer-events-none',
         className
       )}

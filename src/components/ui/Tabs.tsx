@@ -70,9 +70,9 @@ export function TabList({ children, className, fullWidth = false }: TabListProps
       className={cn(
         'flex items-center gap-1 overflow-x-auto no-scrollbar',
         variant === 'pills' &&
-          'bg-[var(--md-sys-color-surface-container)] p-1 rounded-full',
+          'liquid-glass p-1 rounded-full',
         variant === 'underline' &&
-          'border-b border-[var(--md-sys-color-outline-variant)]/50 gap-2',
+          'border-b border-[var(--lg-border)] gap-2',
         fullWidth && 'w-full',
         className
       )}
@@ -115,7 +115,7 @@ export function TabTrigger({
         variant === 'pills' && [
           'rounded-full z-10 flex-1',
           isActive
-            ? 'text-[var(--md-sys-color-on-secondary-container)] font-semibold'
+            ? 'text-[var(--md-sys-color-primary)] font-semibold'
             : 'text-[var(--md-sys-color-on-surface-variant)] hover:text-[var(--md-sys-color-on-surface)]',
         ],
         variant === 'underline' && [
@@ -136,7 +136,7 @@ export function TabTrigger({
         <motion.div
           layoutId={`${layoutIdPrefix}-pill-indicator`}
           transition={{ type: 'spring', stiffness: 460, damping: 34 }}
-          className="absolute inset-0 bg-[var(--md-sys-color-secondary-container)] rounded-full -z-10"
+          className="absolute inset-0 liquid-glass-pill rounded-full -z-10"
         />
       )}
 

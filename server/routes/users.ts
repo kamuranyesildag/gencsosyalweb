@@ -107,8 +107,8 @@ usersRouter.put("/me/customization", requireAuth, standardLimiter, async (req, r
         });
       }
       customizationData = parsed.data.customization;
-      validatedCoverUrl = parsed.data.coverUrl;
-      validatedAvatarUrl = parsed.data.avatarUrl;
+      validatedCoverUrl = parsed.data.coverUrl === undefined ? undefined : (parsed.data.coverUrl || "");
+      validatedAvatarUrl = parsed.data.avatarUrl === undefined ? undefined : (parsed.data.avatarUrl || "");
       validatedDisplayName = parsed.data.displayName;
       validatedBio = parsed.data.bio;
       validatedLocation = parsed.data.location;
@@ -163,25 +163,53 @@ usersRouter.put("/me/customization", requireAuth, standardLimiter, async (req, r
       updatedAt: new Date()
     };
 
-    if (validatedCoverUrl !== undefined) updatePayload.coverUrl = validatedCoverUrl;
-    if (validatedAvatarUrl !== undefined) updatePayload.avatarUrl = validatedAvatarUrl;
-    if (validatedDisplayName !== undefined) updatePayload.displayName = validatedDisplayName;
+    if (validatedCoverUrl !== undefined) updatePayload.coverUrl = validatedCoverUrl || null;
+    if (validatedAvatarUrl !== undefined) updatePayload.avatarUrl = validatedAvatarUrl || null;
+    if (validatedDisplayName !== undefined && validatedDisplayName.length >= 2) {
+      updatePayload.displayName = validatedDisplayName;
+    }
     if (validatedBio !== undefined) updatePayload.bio = validatedBio;
     if (validatedLocation !== undefined) updatePayload.location = validatedLocation;
     if (validatedWebsite !== undefined) updatePayload.website = validatedWebsite;
 
-    await db
-      .update(profiles)
-      .set(updatePayload)
-      .where(eq(profiles.userId, currentUserId));
+    const existingProfile = await db
+      .select({ userId: profiles.userId })
+      .from(profiles)
+      .where(eq(profiles.userId, currentUserId))
+      .limit(1);
+
+    if (existingProfile.length === 0) {
+      const [u] = await db
+        .select({ username: users.username })
+        .from(users)
+        .where(eq(users.id, currentUserId))
+        .limit(1);
+
+      await db.insert(profiles).values({
+        userId: currentUserId,
+        displayName: (validatedDisplayName && validatedDisplayName.length >= 2) ? validatedDisplayName : (u?.username || "Kullanıcı"),
+        bio: validatedBio || "",
+        location: validatedLocation || "",
+        website: validatedWebsite || "",
+        avatarUrl: validatedAvatarUrl || null,
+        coverUrl: validatedCoverUrl || null,
+        profileCustomization: customizationData,
+        updatedAt: new Date(),
+      });
+    } else {
+      await db
+        .update(profiles)
+        .set(updatePayload)
+        .where(eq(profiles.userId, currentUserId));
+    }
 
     res.json({
       success: true,
       data: {
         message: "Profil görünümü başarıyla kaydedildi.",
         profileCustomization: customizationData,
-        coverUrl: validatedCoverUrl,
-        avatarUrl: validatedAvatarUrl,
+        coverUrl: validatedCoverUrl !== undefined ? (validatedCoverUrl || null) : undefined,
+        avatarUrl: validatedAvatarUrl !== undefined ? (validatedAvatarUrl || null) : undefined,
         displayName: validatedDisplayName,
         bio: validatedBio,
         location: validatedLocation,
@@ -202,13 +230,21 @@ usersRouter.delete("/me/customization", requireAuth, standardLimiter, async (req
   try {
     const currentUserId = requireAuthContext(req);
 
-    await db
-      .update(profiles)
-      .set({
-        profileCustomization: {},
-        updatedAt: new Date()
-      })
-      .where(eq(profiles.userId, currentUserId));
+    const existingProfile = await db
+      .select({ userId: profiles.userId })
+      .from(profiles)
+      .where(eq(profiles.userId, currentUserId))
+      .limit(1);
+
+    if (existingProfile.length > 0) {
+      await db
+        .update(profiles)
+        .set({
+          profileCustomization: {},
+          updatedAt: new Date()
+        })
+        .where(eq(profiles.userId, currentUserId));
+    }
 
     res.json({
       success: true,
