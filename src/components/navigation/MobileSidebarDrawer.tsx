@@ -44,37 +44,37 @@ export function MobileSidebarDrawer({
               aria-modal="true"
               aria-label="Mobil Gezinme Menüsü"
             >
-              {/* M3 Scrim */}
+              {/* Scrim (no double-blur over page cards) */}
               <motion.div
                 initial={{ opacity: 0 }}
                 animate={{ opacity: 1 }}
                 exit={{ opacity: 0 }}
-                transition={{ duration: 0.2, ease: 'easeOut' }}
+                transition={{ duration: 0.16, ease: 'easeOut' }}
                 onClick={onClose}
-                className="absolute inset-0 bg-black/35 dark:bg-black/55 backdrop-blur-sm"
+                className="absolute inset-0 bg-black/40 dark:bg-black/60"
                 aria-hidden="true"
               />
 
-              {/* M3 Modal Navigation Drawer (28px right corners, surface-container-low) */}
+              {/* Liquid Glass Navigation Drawer */}
               <motion.div
                 initial={shouldReduceMotion ? { opacity: 0 } : { x: '-100%' }}
                 animate={shouldReduceMotion ? { opacity: 1 } : { x: 0 }}
                 exit={shouldReduceMotion ? { opacity: 0 } : { x: '-100%' }}
                 transition={
                   shouldReduceMotion
-                    ? { duration: 0.14 }
-                    : { type: 'spring', stiffness: 380, damping: 34, mass: 0.85 }
+                    ? { duration: 0.12 }
+                    : { duration: 0.22, ease: [0.22, 1, 0.36, 1] }
                 }
                 drag={shouldReduceMotion ? false : 'x'}
-                dragConstraints={{ left: -320, right: 0 }}
+                dragConstraints={{ left: -280, right: 0 }}
                 dragElastic={{ left: 0.08, right: 0 }}
                 onDragEnd={handleDragEnd}
-                className="relative w-[312px] max-w-[86vw] h-full liquid-glass-strong text-[var(--md-sys-color-on-surface)] rounded-r-[32px] flex flex-col overflow-hidden pt-safe"
+                className="relative w-[276px] max-w-[82vw] h-full liquid-glass-strong will-change-transform text-[var(--md-sys-color-on-surface)] rounded-r-[26px] flex flex-col overflow-hidden pt-safe"
               >
-                {/* M3 Drawer Header */}
-                <div className="flex items-center justify-between px-5 h-[64px] shrink-0">
+                {/* Drawer Header */}
+                <div className="flex items-center justify-between px-4 h-[52px] shrink-0">
                   <div className="min-w-0">
-                    <div className="font-black text-[19px] tracking-[-0.03em] text-[var(--md-sys-color-on-surface)] leading-tight truncate">
+                    <div className="font-black text-[17px] tracking-[-0.03em] text-[var(--md-sys-color-on-surface)] leading-tight truncate">
                       Genç <span className="text-[var(--md-sys-color-primary)]">Sosyal</span>
                     </div>
                   </div>

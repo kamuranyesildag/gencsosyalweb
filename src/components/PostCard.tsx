@@ -467,7 +467,7 @@ export function PostCard({
           }
         }}
         className={cn(
-          "group relative flex flex-col sm:flex-row gap-3 sm:gap-4 p-4 sm:p-5 w-full",
+          "group relative flex flex-col sm:flex-row gap-2.5 sm:gap-4 p-3 sm:p-5 w-full",
           "m3-card transition-all duration-200",
           "hover:shadow-[var(--md-elevation-2)] dark:hover:bg-[var(--md-sys-color-surface-container-high)]/75",
           "cursor-pointer",

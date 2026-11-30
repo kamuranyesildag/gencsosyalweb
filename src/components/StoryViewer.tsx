@@ -18,6 +18,7 @@ import { useAuthStore } from "../context/useAuth";
 import { useStoryCreateModalStore } from "../context/useStoryCreateModal";
 import { useStoryViewerStore } from "../context/useStoryViewerStore";
 import { toast } from "./ui/Toast";
+import { confirmDialog } from "./ui/ConfirmDialog";
 
 export interface Story {
   id: number;
@@ -145,7 +146,18 @@ export function StoryViewer({
 
   const handleDelete = async () => {
     if (!currentStory) return;
-    if (!confirm("Bu hikayeyi silmek istediğinize emin misiniz?")) return;
+    setIsPaused(true);
+    const confirmed = await confirmDialog({
+      title: "Hikayeyi Sil",
+      message: "Bu hikayeyi kalıcı olarak silmek istediğinize emin misiniz?",
+      confirmLabel: "Sil",
+      cancelLabel: "İptal",
+      variant: "danger",
+    });
+    if (!confirmed) {
+      setIsPaused(false);
+      return;
+    }
 
     setIsDeleting(true);
     try {
@@ -453,8 +465,8 @@ export function StoryViewer({
                       initial={{ y: "100%" }}
                       animate={{ y: 0 }}
                       exit={{ y: "100%" }}
-                      transition={{ type: "spring", damping: 25, stiffness: 200 }}
-                      className="absolute bottom-0 inset-x-0 bg-white dark:bg-[#0D121D] z-50 rounded-t-3xl max-h-[60%] flex flex-col border-t border-slate-200 dark:border-white/10 shadow-2xl"
+                      transition={{ duration: 0.24, ease: [0.22, 1, 0.36, 1] }}
+                      className="absolute bottom-0 inset-x-0 liquid-glass-strong z-50 rounded-t-[28px] max-h-[60%] flex flex-col shadow-2xl"
                     >
                       <div className="w-10 h-1 bg-slate-300 dark:bg-white/20 rounded-full mx-auto my-2.5 shrink-0" />
                       <div className="flex items-center justify-between px-5 py-3 border-b border-slate-100 dark:border-white/10">

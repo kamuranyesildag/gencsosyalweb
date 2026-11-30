@@ -128,7 +128,7 @@ export function DropdownContent({
           exit="exit"
           role="menu"
           className={cn(
-            'absolute top-full mt-2 z-50 liquid-glass-strong rounded-[22px] p-1.5 overflow-hidden',
+            'absolute top-full mt-2 z-50 liquid-glass-strong will-change-transform rounded-[22px] p-1.5 overflow-hidden',
             width,
             alignStyles[align],
             className

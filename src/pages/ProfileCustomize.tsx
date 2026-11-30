@@ -705,7 +705,7 @@ export function ProfileCustomize() {
   return (
     <div className="min-h-screen bg-transparent text-[var(--md-sys-color-on-surface)] flex flex-col">
       {/* 1. COMPACT STICKY LIQUID GLASS TOP APP BAR */}
-      <header className="sticky top-0 z-30 h-16 liquid-glass-header px-3 sm:px-6 flex items-center justify-between gap-3">
+      <header className="sticky top-0 z-30 h-[52px] sm:h-16 liquid-glass-header px-2.5 sm:px-6 flex items-center justify-between gap-2 sm:gap-3">
         {/* Left: Back + Title */}
         <div className="flex items-center gap-2.5 min-w-0">
           <button
@@ -787,7 +787,7 @@ export function ProfileCustomize() {
       </header>
 
       {/* 2. MAIN WORKSPACE */}
-      <main className="flex-1 w-full max-w-7xl mx-auto px-3 sm:px-6 pt-4 pb-[calc(104px+env(safe-area-inset-bottom,0px))] lg:pb-10">
+      <main className="flex-1 w-full max-w-7xl mx-auto px-2.5 sm:px-6 pt-3 sm:pt-4 pb-[calc(80px+env(safe-area-inset-bottom,0px))] lg:pb-10">
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
           {/* LEFT COLUMN: EDITOR CONTROLS */}
           <div
@@ -2411,12 +2411,12 @@ export function ProfileCustomize() {
       </main>
 
       {/* 3. MOBILE FLOATING ROUNDED LIQUID GLASS CAPSULE DOCK */}
-      <div className="lg:hidden fixed bottom-[calc(12px+env(safe-area-inset-bottom,0px))] inset-x-3 z-30 pointer-events-none">
-        <div className="pointer-events-auto flex items-center gap-2 max-w-[420px] mx-auto rounded-full liquid-glass-dock p-1.5">
+      <div className="lg:hidden fixed bottom-[calc(8px+env(safe-area-inset-bottom,0px))] inset-x-3 z-30 pointer-events-none">
+        <div className="pointer-events-auto flex items-center gap-1.5 max-w-[380px] mx-auto rounded-full liquid-glass-dock p-1">
           <button
             type="button"
             onClick={() => setMobileMode((m) => (m === "edit" ? "preview" : "edit"))}
-            className={`min-h-[44px] flex-1 px-4 rounded-full text-xs font-semibold inline-flex items-center justify-center gap-2 transition-all cursor-pointer active:scale-[0.98] ${
+            className={`min-h-[40px] flex-1 px-3.5 rounded-full text-xs font-semibold inline-flex items-center justify-center gap-1.5 transition-all cursor-pointer active:scale-[0.98] ${
               mobileMode === "preview"
                 ? "liquid-glass-pill text-[var(--md-sys-color-primary)]"
                 : "text-[var(--md-sys-color-on-surface)] hover:bg-[var(--glass-tint-hover)]"
@@ -2439,7 +2439,7 @@ export function ProfileCustomize() {
             type="button"
             disabled={saving || !isDirty}
             onClick={handleSave}
-            className={`min-h-[44px] flex-1 px-4 rounded-full text-xs font-semibold inline-flex items-center justify-center gap-2 transition-all cursor-pointer disabled:cursor-not-allowed active:scale-[0.98] ${
+            className={`min-h-[40px] flex-1 px-3.5 rounded-full text-xs font-semibold inline-flex items-center justify-center gap-1.5 transition-all cursor-pointer disabled:cursor-not-allowed active:scale-[0.98] ${
               saving || !isDirty
                 ? "text-[var(--md-sys-color-on-surface-variant)] opacity-60"
                 : "liquid-glass-orb text-[var(--md-sys-color-on-primary)] hover:brightness-110"

@@ -75,10 +75,10 @@ export function Modal({
             animate="visible"
             exit="exit"
             onClick={closeOnBackdropClick ? onClose : undefined}
-            className="fixed inset-0 bg-black/40 dark:bg-black/60 backdrop-blur-sm z-[9999]"
+            className="fixed inset-0 bg-black/45 dark:bg-black/65 z-[9999]"
           />
 
-          {/* M3 Dialog / Bottom Sheet Container (28px corners, Surface Container High) */}
+          {/* Liquid Glass Dialog / Bottom Sheet Container */}
           <motion.div
             ref={contentRef}
             variants={modalVariants}
@@ -89,7 +89,7 @@ export function Modal({
             aria-modal="true"
             aria-labelledby={title ? 'modal-title' : undefined}
             className={cn(
-              'relative w-full liquid-glass-strong text-[var(--md-sys-color-on-surface)] rounded-t-[32px] sm:rounded-[32px] overflow-hidden flex flex-col z-[10000] max-h-[88vh] sm:max-h-[85vh]',
+              'relative w-full liquid-glass-strong will-change-transform text-[var(--md-sys-color-on-surface)] rounded-t-[32px] sm:rounded-[32px] overflow-hidden flex flex-col z-[10000] max-h-[88vh] sm:max-h-[85vh]',
               sizeStyles[size],
               className
             )}

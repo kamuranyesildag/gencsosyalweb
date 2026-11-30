@@ -20,12 +20,11 @@ export function PageTransition({ children }: { children: React.ReactNode }) {
       <AnimatePresence mode="wait" initial={false}>
         <motion.div
           key={location.pathname}
-          initial={{ opacity: 0, y: 10 }}
-          animate={{ opacity: 1, y: 0 }}
-          exit={{ opacity: 0, y: -4, transition: { duration: 0.11, ease: 'easeIn' } }}
-          transition={{ duration: 0.24, ease: [0.16, 1, 0.3, 1] }}
+          initial={{ opacity: 0 }}
+          animate={{ opacity: 1 }}
+          exit={{ opacity: 0, transition: { duration: 0.08, ease: 'easeIn' } }}
+          transition={{ duration: 0.15, ease: 'easeOut' }}
           className="w-full h-full flex-1 flex flex-col"
-          style={{ willChange: 'opacity, transform' }}
         >
           {children}
         </motion.div>

@@ -24,9 +24,9 @@ const variantStyles: Record<ButtonVariant, string> = {
   // Frosted Liquid Glass Tonal Button
   secondary:
     'liquid-glass-pill text-[var(--md-sys-color-primary)] hover:bg-white/75 dark:hover:bg-white/[0.14]',
-  // Frosted Outlined Glass Button
+  // Frosted Outlined Glass Button (no nested backdrop-filter over cards)
   outline:
-    'bg-white/40 dark:bg-white/[0.05] backdrop-blur-md border border-[var(--lg-border)] text-[var(--md-sys-color-primary)] hover:bg-white/70 dark:hover:bg-white/[0.10] active:bg-white/80 dark:active:bg-white/[0.14]',
+    'bg-white/55 dark:bg-white/[0.06] border border-[var(--lg-border)] text-[var(--md-sys-color-primary)] hover:bg-white/80 dark:hover:bg-white/[0.12] active:bg-white/90 dark:active:bg-white/[0.16]',
   // Translucent Text Button
   ghost:
     'bg-transparent text-[var(--md-sys-color-on-surface-variant)] hover:text-[var(--md-sys-color-on-surface)] hover:bg-white/45 dark:hover:bg-white/[0.08] active:bg-white/60 dark:active:bg-white/[0.12] border border-transparent',
@@ -73,7 +73,7 @@ export const Button = React.forwardRef<HTMLButtonElement, ButtonProps>(
         disabled={isDisabled}
         aria-busy={isLoading}
         className={cn(
-          'inline-flex items-center justify-center font-medium select-none whitespace-nowrap active:scale-[0.98] transition-all duration-150 ease-out cursor-pointer',
+          'inline-flex items-center justify-center font-medium select-none whitespace-nowrap active:scale-[0.98] transition-[background-color,color,border-color,transform,opacity] duration-150 ease-out cursor-pointer',
           isPill ? 'rounded-full' : 'rounded-2xl',
           variant === 'danger' ? tokens.focus.ringDanger : tokens.focus.ring,
           variantStyles[variant],

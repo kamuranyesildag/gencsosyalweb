@@ -79,7 +79,7 @@ export const Input = React.forwardRef<HTMLInputElement, InputProps>(
               error ? errorId : isSuccess && successMessage ? successId : helperText ? helperId : undefined
             }
             className={cn(
-              'w-full min-h-[46px] px-4 py-2.5 bg-white/55 dark:bg-white/[0.06] backdrop-blur-md border rounded-2xl text-sm text-[var(--md-sys-color-on-surface)] font-normal placeholder:text-[var(--md-sys-color-outline)] shadow-[inset_0_1px_0_rgba(255,255,255,0.45)] dark:shadow-[inset_0_1px_0_rgba(255,255,255,0.08)] transition-all duration-150 ease-out focus:outline-none',
+              'w-full min-h-[46px] px-4 py-2.5 bg-white/62 dark:bg-white/[0.06] border rounded-2xl text-sm text-[var(--md-sys-color-on-surface)] font-normal placeholder:text-[var(--md-sys-color-outline)] shadow-[inset_0_1px_0_rgba(255,255,255,0.45)] dark:shadow-[inset_0_1px_0_rgba(255,255,255,0.08)] transition-colors duration-150 ease-out focus:outline-none',
               leftIcon ? 'pl-11' : 'pl-4',
               rightIcon || (clearable && hasValue) || isSuccess ? 'pr-11' : 'pr-4',
               error

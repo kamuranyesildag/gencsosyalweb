@@ -1,10 +1,22 @@
 import { encryptString } from "../utils/encryption.js";
 import { Router, Request, Response } from "express";
+import net from "net";
+import { z } from "zod";
 import { db } from "../../src/db/index.js";
 import type { DbTransaction } from "../../src/db/index.js";
-import { users, profiles, verificationRequests, adminAuditLogs, moderationLogs, posts, comments, projectComments, projects, reports, communities, systemSettings, recoveryCodes, refreshTokens, notifications, notificationPreferences, announcements, announcementViews, appeals } from "../../src/db/schema.js";
-import { eq, ilike, or, desc, sql, and, inArray } from "drizzle-orm";
+import { users, profiles, verificationRequests, adminAuditLogs, securityAuditLogs, moderationLogs, posts, comments, projectComments, projects, reports, communities, systemSettings, recoveryCodes, refreshTokens, notifications, notificationPreferences, announcements, announcementViews, appeals } from "../../src/db/schema.js";
+import { eq, ilike, or, desc, sql, and, inArray, isNull, gt, gte, ne } from "drizzle-orm";
 import { requireAuth, requireAuthContext, optionalAuthContext, requireRole } from "../middleware/auth.js";
+import {
+  getSecurityPolicy,
+  saveSecurityPolicy,
+  getIpBlocklist,
+  saveIpBlocklist,
+  getSecurityTelemetry,
+  getClientIp,
+  normalizeClientIp,
+  isLoopbackIp,
+} from "../middleware/securityPolicy.js";
 import {
   sendVerificationStatusEmail,
   sendSmtpTestEmail,
@@ -34,27 +46,116 @@ const getPagination = (req: Request) => {
 // Apply auth and admin role check to all admin routes
 adminRouter.use(requireAuth, requireRole("ADMIN"));
 
-// GET /api/v1/admin/stats - Basic admin dashboard stats
+// GET /api/v1/admin/stats - Comprehensive admin dashboard & security stats
 adminRouter.get("/stats", async (req: Request, res: Response): Promise<void> => {
   try {
-    const totalUsers = await db.select({ count: sql<number>`cast(count(*) as integer)` }).from(users);
-    const bannedUsers = await db.select({ count: sql<number>`cast(count(*) as integer)` }).from(users).where(eq(users.isActive, false));
-    const pendingVerifications = await db
-      .select({ count: sql<number>`cast(count(*) as integer)` })
-      .from(verificationRequests)
-      .where(inArray(verificationRequests.status, ['pending', 'under_review', 'info_required']));
-    const pendingReports = await db
-      .select({ count: sql<number>`cast(count(*) as integer)` })
-      .from(reports)
-      .where(eq(reports.status, 'PENDING'));
+    const now = new Date();
+    const sevenDaysAgo = new Date(now.getTime() - 7 * 24 * 60 * 60 * 1000);
+
+    const [
+      totalUsersRes,
+      newUsers7dRes,
+      bannedUsersRes,
+      verifiedUsersRes,
+      twoFactorUsersRes,
+      adminsCountRes,
+      officialAccountsRes,
+      totalPostsRes,
+      totalProjectsRes,
+      totalCommunitiesRes,
+      pendingVerificationsRes,
+      pendingReportsRes,
+      pendingAppealsRes,
+      pendingModerationRes,
+      activeSessionsRes,
+      recentAuditRows,
+      securityPolicy,
+      ipBlocklist,
+      smtpRow,
+      admin2faRes,
+    ] = await Promise.all([
+      db.select({ count: sql<number>`cast(count(*) as integer)` }).from(users),
+      db.select({ count: sql<number>`cast(count(*) as integer)` }).from(users).where(gte(users.createdAt, sevenDaysAgo)),
+      db.select({ count: sql<number>`cast(count(*) as integer)` }).from(users).where(eq(users.isActive, false)),
+      db.select({ count: sql<number>`cast(count(*) as integer)` }).from(users).where(eq(users.isVerified, true)),
+      db.select({ count: sql<number>`cast(count(*) as integer)` }).from(users).where(eq(users.twoFactorEnabled, true)),
+      db.select({ count: sql<number>`cast(count(*) as integer)` }).from(users).where(eq(users.role, "ADMIN")),
+      db.select({ count: sql<number>`cast(count(*) as integer)` }).from(users).where(eq(users.isOfficialAccount, true)),
+      db.select({ count: sql<number>`cast(count(*) as integer)` }).from(posts),
+      db.select({ count: sql<number>`cast(count(*) as integer)` }).from(projects),
+      db.select({ count: sql<number>`cast(count(*) as integer)` }).from(communities).where(isNull(communities.deletedAt)),
+      db.select({ count: sql<number>`cast(count(*) as integer)` }).from(verificationRequests).where(inArray(verificationRequests.status, ['pending', 'under_review', 'info_required'])),
+      db.select({ count: sql<number>`cast(count(*) as integer)` }).from(reports).where(eq(reports.status, 'PENDING')),
+      db.select({ count: sql<number>`cast(count(*) as integer)` }).from(appeals).where(eq(appeals.status, 'PENDING')),
+      db.select({ count: sql<number>`cast(count(*) as integer)` }).from(moderationLogs).where(eq(moderationLogs.status, 'PENDING')),
+      db.select({ count: sql<number>`cast(count(*) as integer)` }).from(refreshTokens).where(and(isNull(refreshTokens.revokedAt), gt(refreshTokens.expiresAt, now))),
+      db
+        .select({
+          id: adminAuditLogs.id,
+          action: adminAuditLogs.action,
+          targetType: adminAuditLogs.targetType,
+          targetId: adminAuditLogs.targetId,
+          createdAt: adminAuditLogs.createdAt,
+          adminUsername: users.username,
+          adminDisplayName: profiles.displayName,
+        })
+        .from(adminAuditLogs)
+        .leftJoin(users, eq(adminAuditLogs.adminUserId, users.id))
+        .leftJoin(profiles, eq(users.id, profiles.userId))
+        .orderBy(desc(adminAuditLogs.createdAt))
+        .limit(6),
+      getSecurityPolicy(),
+      getIpBlocklist(),
+      db.select().from(systemSettings).where(eq(systemSettings.key, "smtp_host")).limit(1),
+      db.select({ count: sql<number>`cast(count(*) as integer)` }).from(users).where(and(eq(users.role, "ADMIN"), eq(users.twoFactorEnabled, true))),
+    ]);
+
+    const totalUsers = totalUsersRes[0]?.count || 0;
+    const adminsCount = adminsCountRes[0]?.count || 0;
+    const admin2faCount = admin2faRes[0]?.count || 0;
+    const twoFactorUsers = twoFactorUsersRes[0]?.count || 0;
+    const pendingReports = pendingReportsRes[0]?.count || 0;
+    const pendingModeration = pendingModerationRes[0]?.count || 0;
+    const smtpConfigured = smtpRow.length > 0 && Boolean(smtpRow[0].value?.trim());
+
+    // Compute Security Posture Score (0-100) from live platform controls
+    let securityScore = 50; // Baseline: Argon2id + Helmet + JWT + Rate Limiters
+    if (adminsCount > 0 && admin2faCount === adminsCount) securityScore += 15;
+    else if (admin2faCount > 0) securityScore += 8;
+    if (smtpConfigured) securityScore += 10;
+    if (securityPolicy.requireEmailVerificationForPosting) securityScore += 10;
+    if (securityPolicy.strictRateLimitMode) securityScore += 5;
+    if (pendingReports === 0 && pendingModeration === 0) securityScore += 5;
+    if (totalUsers > 0 && twoFactorUsers / totalUsers >= 0.2) securityScore += 5;
+    securityScore = Math.min(100, Math.max(0, securityScore));
+
+    const telemetry = getSecurityTelemetry();
 
     res.json({
       success: true,
       data: {
-        totalUsers: totalUsers[0]?.count || 0,
-        bannedUsers: bannedUsers[0]?.count || 0,
-        pendingVerifications: pendingVerifications[0]?.count || 0,
-        openReports: pendingReports[0]?.count || 0,
+        totalUsers,
+        newUsers7d: newUsers7dRes[0]?.count || 0,
+        bannedUsers: bannedUsersRes[0]?.count || 0,
+        verifiedUsers: verifiedUsersRes[0]?.count || 0,
+        twoFactorEnabledUsers: twoFactorUsers,
+        adminsCount,
+        officialAccounts: officialAccountsRes[0]?.count || 0,
+        totalPosts: totalPostsRes[0]?.count || 0,
+        totalProjects: totalProjectsRes[0]?.count || 0,
+        totalCommunities: totalCommunitiesRes[0]?.count || 0,
+        pendingVerifications: pendingVerificationsRes[0]?.count || 0,
+        openReports: pendingReports,
+        pendingAppeals: pendingAppealsRes[0]?.count || 0,
+        pendingModeration,
+        activeSessionsCount: activeSessionsRes[0]?.count || 0,
+        securityScore,
+        lockdownReadOnlyMode: securityPolicy.lockdownReadOnlyMode,
+        registrationsEnabled: securityPolicy.registrationsEnabled,
+        strictRateLimitMode: securityPolicy.strictRateLimitMode,
+        blockedIpCount: ipBlocklist.length,
+        blockedRequestsCount: telemetry.totalBlockedEvents,
+        recentAuditLogs: recentAuditRows,
       }
     });
   } catch (error) {
@@ -2087,5 +2188,583 @@ adminRouter.delete("/announcements/:id", async (req: Request, res: Response): Pr
     res.status(500).json({ success: false, error: { message: "Duyuru silinemedi." } });
   }
 });
+
+// ============================================================================
+// SECURITY CENTER: POLICIES, IP BLOCKLIST, ACTIVE SESSIONS & SAFE AUDIT EXPORT
+// ============================================================================
+
+const securityPolicyUpdateSchema = z.object({
+  registrationsEnabled: z.boolean().optional(),
+  lockdownReadOnlyMode: z.boolean().optional(),
+  requireEmailVerificationForPosting: z.boolean().optional(),
+  strictRateLimitMode: z.boolean().optional(),
+  maxActiveSessionsPerUser: z.number().int().min(1).max(50).optional(),
+  maintenanceMessage: z.string().trim().min(5).max(300).optional(),
+});
+
+const ipBanSchema = z.object({
+  ip: z.string().trim().min(3).max(64),
+  reason: z.string().trim().min(3, "Engelleme sebebi en az 3 karakter olmalıdır.").max(200),
+  durationHours: z.number().int().min(1).max(8760).nullable().optional(),
+});
+
+const ipUnbanSchema = z.object({
+  ip: z.string().trim().min(3).max(64),
+});
+
+function sanitizeCsvCell(value: unknown): string {
+  const str = value === null || value === undefined ? "" : String(value);
+  // Neutralize spreadsheet formula injection characters (=, +, -, @, tab, CR)
+  const neutralized = /^[=+\-@\t\r]/.test(str) ? `'${str}` : str;
+  return `"${neutralized.replace(/"/g, '""')}"`;
+}
+
+// GET /api/v1/admin/security/overview
+adminRouter.get("/security/overview", async (req: Request, res: Response): Promise<void> => {
+  try {
+    const now = new Date();
+    const [
+      policy,
+      ipBlocklist,
+      adminsRows,
+      totalUsersRes,
+      twoFactorUsersRes,
+      emailVerifiedUsersRes,
+      activeSessionsRes,
+      smtpRow,
+      recentSecurityEvents,
+    ] = await Promise.all([
+      getSecurityPolicy(),
+      getIpBlocklist(),
+      db
+        .select({
+          id: users.id,
+          username: users.username,
+          twoFactorEnabled: users.twoFactorEnabled,
+          emailVerified: users.emailVerified,
+        })
+        .from(users)
+        .where(eq(users.role, "ADMIN")),
+      db.select({ count: sql<number>`cast(count(*) as integer)` }).from(users),
+      db.select({ count: sql<number>`cast(count(*) as integer)` }).from(users).where(eq(users.twoFactorEnabled, true)),
+      db.select({ count: sql<number>`cast(count(*) as integer)` }).from(users).where(eq(users.emailVerified, true)),
+      db
+        .select({ count: sql<number>`cast(count(*) as integer)` })
+        .from(refreshTokens)
+        .where(and(isNull(refreshTokens.revokedAt), gt(refreshTokens.expiresAt, now))),
+      db.select().from(systemSettings).where(eq(systemSettings.key, "smtp_host")).limit(1),
+      db
+        .select({
+          id: securityAuditLogs.id,
+          userId: securityAuditLogs.userId,
+          username: users.username,
+          action: securityAuditLogs.action,
+          ipAddress: securityAuditLogs.ipAddress,
+          createdAt: securityAuditLogs.createdAt,
+        })
+        .from(securityAuditLogs)
+        .leftJoin(users, eq(securityAuditLogs.userId, users.id))
+        .orderBy(desc(securityAuditLogs.createdAt))
+        .limit(15),
+    ]);
+
+    const totalUsers = totalUsersRes[0]?.count || 0;
+    const twoFactorUsers = twoFactorUsersRes[0]?.count || 0;
+    const emailVerifiedUsers = emailVerifiedUsersRes[0]?.count || 0;
+    const adminsTotal = adminsRows.length;
+    const adminsWith2FA = adminsRows.filter((a: { twoFactorEnabled: boolean }) => a.twoFactorEnabled).length;
+    const smtpConfigured = smtpRow.length > 0 && Boolean(smtpRow[0].value?.trim());
+
+    const postureChecks = [
+      {
+        id: "admin_2fa",
+        title: "Yönetici 2FA Koruması",
+        status: adminsTotal > 0 && adminsWith2FA === adminsTotal ? "pass" : adminsWith2FA > 0 ? "warn" : "fail",
+        detail: `${adminsWith2FA}/${adminsTotal} yönetici hesabında 2FA etkin.`,
+      },
+      {
+        id: "smtp_alerts",
+        title: "Güvenlik Bildirim & E-posta (SMTP)",
+        status: smtpConfigured ? "pass" : "warn",
+        detail: smtpConfigured ? "SMTP sunucusu yapılandırılmış ve hazır." : "SMTP yapılandırılmadı; e-posta OTP/uyarıları devre dışı olabilir.",
+      },
+      {
+        id: "posting_email_gate",
+        title: "Paylaşım İçin E-posta Doğrulama Kapısı",
+        status: policy.requireEmailVerificationForPosting ? "pass" : "warn",
+        detail: policy.requireEmailVerificationForPosting
+          ? "Yalnızca doğrulanmış e-postaya sahip hesaplar içerik üretebilir."
+          : "Doğrulanmamış hesaplar paylaşım yapabilir (spam riski).",
+      },
+      {
+        id: "headers_crypto",
+        title: "Argon2id + Helmet + Rate Limiter",
+        status: "pass",
+        detail: "Şifreler Argon2id ile özetlenir; HTTP güvenlik başlıkları ve hız sınırları aktif.",
+      },
+      {
+        id: "lockdown_state",
+        title: "Platform Yazma Erişimi",
+        status: policy.lockdownReadOnlyMode ? "warn" : "pass",
+        detail: policy.lockdownReadOnlyMode
+          ? "Salt-okunur acil kilit modu şu anda AKTİF."
+          : "Platform normal operasyon modunda.",
+      },
+    ];
+
+    let securityScore = 50;
+    if (adminsTotal > 0 && adminsWith2FA === adminsTotal) securityScore += 15;
+    else if (adminsWith2FA > 0) securityScore += 8;
+    if (smtpConfigured) securityScore += 10;
+    if (policy.requireEmailVerificationForPosting) securityScore += 10;
+    if (policy.strictRateLimitMode) securityScore += 5;
+    if (totalUsers > 0 && twoFactorUsers / totalUsers >= 0.2) securityScore += 5;
+    if (totalUsers > 0 && emailVerifiedUsers / totalUsers >= 0.5) securityScore += 5;
+    securityScore = Math.min(100, Math.max(0, securityScore));
+
+    const mem = process.memoryUsage();
+    const telemetry = getSecurityTelemetry();
+
+    res.json({
+      success: true,
+      data: {
+        securityScore,
+        policy,
+        ipBlocklist,
+        currentAdminIp: getClientIp(req),
+        telemetry,
+        postureChecks,
+        metrics: {
+          totalUsers,
+          twoFactorUsers,
+          emailVerifiedUsers,
+          adminsTotal,
+          adminsWith2FA,
+          activeSessionsCount: activeSessionsRes[0]?.count || 0,
+        },
+        serverHealth: {
+          uptimeSeconds: Math.floor(process.uptime()),
+          memoryRssMb: Math.round(mem.rss / 1024 / 1024),
+          heapUsedMb: Math.round(mem.heapUsed / 1024 / 1024),
+          nodeVersion: process.version,
+          environment: process.env.NODE_ENV || "development",
+        },
+        recentSecurityEvents,
+      },
+    });
+  } catch (error) {
+    console.error("Admin security overview error:", error);
+    res.status(500).json({ success: false, error: { message: "Güvenlik merkezi verileri alınamadı." } });
+  }
+});
+
+// PUT /api/v1/admin/security/policy
+adminRouter.put("/security/policy", async (req: Request, res: Response): Promise<void> => {
+  try {
+    const adminId = requireAuthContext(req);
+    const parsed = securityPolicyUpdateSchema.safeParse(req.body);
+    if (!parsed.success) {
+      res.status(400).json({
+        success: false,
+        error: { message: parsed.error.issues[0]?.message || "Geçersiz güvenlik politikası verisi." },
+      });
+      return;
+    }
+
+    const current = await getSecurityPolicy();
+    const merged = {
+      ...current,
+      ...parsed.data,
+    };
+
+    const updated = await saveSecurityPolicy(merged, adminId);
+
+    await db.insert(adminAuditLogs).values({
+      adminUserId: adminId,
+      action: "SECURITY_POLICY_UPDATED",
+      targetType: "SYSTEM_POLICY",
+      targetId: "security_policy",
+      metadata: {
+        changes: parsed.data,
+        resultingPolicy: updated,
+      },
+    }).catch(console.error);
+
+    res.json({
+      success: true,
+      data: updated,
+      message: "Platform güvenlik politikası güncellendi ve anında devreye alındı.",
+    });
+  } catch (error) {
+    console.error("Admin update security policy error:", error);
+    res.status(500).json({ success: false, error: { message: "Güvenlik politikası güncellenemedi." } });
+  }
+});
+
+// POST /api/v1/admin/security/ip-ban
+adminRouter.post("/security/ip-ban", async (req: Request, res: Response): Promise<void> => {
+  try {
+    const adminId = requireAuthContext(req);
+    const parsed = ipBanSchema.safeParse(req.body);
+    if (!parsed.success) {
+      res.status(400).json({
+        success: false,
+        error: { message: parsed.error.issues[0]?.message || "Geçersiz IP engelleme bilgisi." },
+      });
+      return;
+    }
+
+    const normalizedIp = normalizeClientIp(parsed.data.ip);
+    if (net.isIP(normalizedIp) === 0) {
+      res.status(400).json({
+        success: false,
+        error: { message: "Geçerli bir IPv4 veya IPv6 adresi giriniz (ör. 203.0.113.42)." },
+      });
+      return;
+    }
+
+    const adminIp = getClientIp(req);
+    if (isLoopbackIp(normalizedIp) || normalizedIp === adminIp) {
+      res.status(400).json({
+        success: false,
+        error: { message: "Kendi IP adresinizi veya yerel sunucu adresini engelleyemezsiniz." },
+      });
+      return;
+    }
+
+    const existing = await getIpBlocklist();
+    if (existing.some((entry) => normalizeClientIp(entry.ip) === normalizedIp)) {
+      res.status(409).json({
+        success: false,
+        error: { message: "Bu IP adresi zaten engelleme listesinde bulunuyor." },
+      });
+      return;
+    }
+
+    if (existing.length >= 250) {
+      res.status(400).json({
+        success: false,
+        error: { message: "IP engelleme listesi üst sınırına (250) ulaşıldı." },
+      });
+      return;
+    }
+
+    const expiresAt =
+      parsed.data.durationHours && parsed.data.durationHours > 0
+        ? new Date(Date.now() + parsed.data.durationHours * 60 * 60 * 1000).toISOString()
+        : null;
+
+    const newEntry = {
+      ip: normalizedIp,
+      reason: parsed.data.reason,
+      blockedBy: adminId,
+      blockedByUsername: req.user?.username || `admin_${adminId}`,
+      createdAt: new Date().toISOString(),
+      expiresAt,
+    };
+
+    const updated = await saveIpBlocklist([newEntry, ...existing], adminId);
+
+    await db.insert(adminAuditLogs).values({
+      adminUserId: adminId,
+      action: "SECURITY_IP_BANNED",
+      targetType: "IP_ADDRESS",
+      targetId: normalizedIp,
+      metadata: {
+        reason: parsed.data.reason,
+        durationHours: parsed.data.durationHours || null,
+        expiresAt,
+      },
+    }).catch(console.error);
+
+    res.status(201).json({
+      success: true,
+      data: updated,
+      message: `${normalizedIp} adresi güvenlik duvarına eklendi.`,
+    });
+  } catch (error) {
+    console.error("Admin IP ban error:", error);
+    res.status(500).json({ success: false, error: { message: "IP engelleme işlemi başarısız oldu." } });
+  }
+});
+
+// DELETE /api/v1/admin/security/ip-ban
+adminRouter.delete("/security/ip-ban", async (req: Request, res: Response): Promise<void> => {
+  try {
+    const adminId = requireAuthContext(req);
+    const rawIp = typeof req.body?.ip === "string" ? req.body.ip : (req.query.ip as string);
+    const parsed = ipUnbanSchema.safeParse({ ip: rawIp || "" });
+    if (!parsed.success) {
+      res.status(400).json({ success: false, error: { message: "Kaldırılacak IP adresi gereklidir." } });
+      return;
+    }
+
+    const normalizedIp = normalizeClientIp(parsed.data.ip);
+    const existing = await getIpBlocklist();
+    const filtered = existing.filter((entry) => normalizeClientIp(entry.ip) !== normalizedIp);
+
+    if (filtered.length === existing.length) {
+      res.status(404).json({ success: false, error: { message: "IP adresi engelleme listesinde bulunamadı." } });
+      return;
+    }
+
+    const updated = await saveIpBlocklist(filtered, adminId);
+
+    await db.insert(adminAuditLogs).values({
+      adminUserId: adminId,
+      action: "SECURITY_IP_UNBANNED",
+      targetType: "IP_ADDRESS",
+      targetId: normalizedIp,
+      metadata: { removedIp: normalizedIp },
+    }).catch(console.error);
+
+    res.json({
+      success: true,
+      data: updated,
+      message: `${normalizedIp} adresinin engeli kaldırıldı.`,
+    });
+  } catch (error) {
+    console.error("Admin IP unban error:", error);
+    res.status(500).json({ success: false, error: { message: "IP engeli kaldırılamadı." } });
+  }
+});
+
+// GET /api/v1/admin/security/sessions
+adminRouter.get("/security/sessions", async (req: Request, res: Response): Promise<void> => {
+  try {
+    const now = new Date();
+    const q = typeof req.query.q === "string" ? req.query.q.trim() : "";
+
+    const conditions = [
+      isNull(refreshTokens.revokedAt),
+      gt(refreshTokens.expiresAt, now),
+    ];
+
+    if (q.length > 0) {
+      const term = `%${q}%`;
+      conditions.push(
+        or(
+          ilike(users.username, term),
+          ilike(users.email, term),
+          ilike(refreshTokens.ipAddress, term)
+        )!
+      );
+    }
+
+    const rows = await db
+      .select({
+        id: refreshTokens.id,
+        userId: refreshTokens.userId,
+        username: users.username,
+        email: users.email,
+        role: users.role,
+        displayName: profiles.displayName,
+        avatarUrl: profiles.avatarUrl,
+        ipAddress: refreshTokens.ipAddress,
+        browser: refreshTokens.browser,
+        os: refreshTokens.os,
+        deviceInfo: refreshTokens.deviceInfo,
+        lastActiveAt: refreshTokens.lastActiveAt,
+        createdAt: refreshTokens.createdAt,
+        expiresAt: refreshTokens.expiresAt,
+      })
+      .from(refreshTokens)
+      .innerJoin(users, eq(refreshTokens.userId, users.id))
+      .leftJoin(profiles, eq(users.id, profiles.userId))
+      .where(and(...conditions))
+      .orderBy(desc(refreshTokens.lastActiveAt))
+      .limit(60);
+
+    res.json({ success: true, data: rows });
+  } catch (error) {
+    console.error("Admin active sessions error:", error);
+    res.status(500).json({ success: false, error: { message: "Aktif oturumlar listelenemedi." } });
+  }
+});
+
+// DELETE /api/v1/admin/security/sessions/:tokenId
+adminRouter.delete("/security/sessions/:tokenId", async (req: Request, res: Response): Promise<void> => {
+  try {
+    const adminId = requireAuthContext(req);
+    const tokenId = parseParamId(req.params.tokenId);
+    if (isNaN(tokenId)) {
+      res.status(400).json({ success: false, error: { message: "Geçersiz oturum ID." } });
+      return;
+    }
+
+    const [revoked] = await db
+      .update(refreshTokens)
+      .set({ revokedAt: new Date() })
+      .where(and(eq(refreshTokens.id, tokenId), isNull(refreshTokens.revokedAt)))
+      .returning();
+
+    if (!revoked) {
+      res.status(404).json({ success: false, error: { message: "Aktif oturum bulunamadı." } });
+      return;
+    }
+
+    await db.insert(adminAuditLogs).values({
+      adminUserId: adminId,
+      action: "SECURITY_SESSION_REVOKED",
+      targetType: "REFRESH_TOKEN",
+      targetId: tokenId.toString(),
+      metadata: {
+        targetUserId: revoked.userId,
+        ipAddress: revoked.ipAddress,
+        browser: revoked.browser,
+      },
+    }).catch(console.error);
+
+    res.json({ success: true, message: "Oturum başarıyla sonlandırıldı." });
+  } catch (error) {
+    console.error("Admin revoke session error:", error);
+    res.status(500).json({ success: false, error: { message: "Oturum sonlandırılamadı." } });
+  }
+});
+
+// POST /api/v1/admin/security/sessions/revoke-user/:userId
+adminRouter.post("/security/sessions/revoke-user/:userId", async (req: Request, res: Response): Promise<void> => {
+  try {
+    const adminId = requireAuthContext(req);
+    const targetUserId = parseParamId(req.params.userId);
+    if (isNaN(targetUserId)) {
+      res.status(400).json({ success: false, error: { message: "Geçersiz kullanıcı ID." } });
+      return;
+    }
+
+    const revokedRows = await db
+      .update(refreshTokens)
+      .set({ revokedAt: new Date() })
+      .where(and(eq(refreshTokens.userId, targetUserId), isNull(refreshTokens.revokedAt)))
+      .returning({ id: refreshTokens.id });
+
+    await db.insert(adminAuditLogs).values({
+      adminUserId: adminId,
+      action: "SECURITY_USER_SESSIONS_REVOKED",
+      targetType: "USER",
+      targetId: targetUserId.toString(),
+      metadata: { revokedCount: revokedRows.length },
+    }).catch(console.error);
+
+    res.json({
+      success: true,
+      data: { revokedCount: revokedRows.length },
+      message: `Kullanıcının ${revokedRows.length} aktif oturumu sonlandırıldı.`,
+    });
+  } catch (error) {
+    console.error("Admin revoke user sessions error:", error);
+    res.status(500).json({ success: false, error: { message: "Kullanıcı oturumları sonlandırılamadı." } });
+  }
+});
+
+// POST /api/v1/admin/security/sessions/revoke-all-non-admin
+adminRouter.post("/security/sessions/revoke-all-non-admin", async (req: Request, res: Response): Promise<void> => {
+  try {
+    const adminId = requireAuthContext(req);
+    const nonAdminUsers = await db
+      .select({ id: users.id })
+      .from(users)
+      .where(ne(users.role, "ADMIN"));
+
+    const nonAdminIds = nonAdminUsers.map((u: { id: number }) => u.id);
+    let revokedCount = 0;
+
+    if (nonAdminIds.length > 0) {
+      const revokedRows = await db
+        .update(refreshTokens)
+        .set({ revokedAt: new Date() })
+        .where(and(inArray(refreshTokens.userId, nonAdminIds), isNull(refreshTokens.revokedAt)))
+        .returning({ id: refreshTokens.id });
+      revokedCount = revokedRows.length;
+    }
+
+    await db.insert(adminAuditLogs).values({
+      adminUserId: adminId,
+      action: "SECURITY_EMERGENCY_SESSION_PURGE",
+      targetType: "SYSTEM",
+      targetId: "all_non_admin_sessions",
+      metadata: { revokedCount },
+    }).catch(console.error);
+
+    res.json({
+      success: true,
+      data: { revokedCount },
+      message: `Yönetici olmayan toplam ${revokedCount} aktif oturum acil olarak sonlandırıldı.`,
+    });
+  } catch (error) {
+    console.error("Admin emergency session purge error:", error);
+    res.status(500).json({ success: false, error: { message: "Toplu oturum sonlandırma başarısız oldu." } });
+  }
+});
+
+// GET /api/v1/admin/audit-logs/export?format=csv|json&action=...
+adminRouter.get("/audit-logs/export", async (req: Request, res: Response): Promise<void> => {
+  try {
+    const adminId = requireAuthContext(req);
+    const format = req.query.format === "json" ? "json" : "csv";
+    const action = typeof req.query.action === "string" ? req.query.action.trim() : "";
+
+    let query = db
+      .select({
+        id: adminAuditLogs.id,
+        adminUserId: adminAuditLogs.adminUserId,
+        adminUsername: users.username,
+        action: adminAuditLogs.action,
+        targetType: adminAuditLogs.targetType,
+        targetId: adminAuditLogs.targetId,
+        metadata: adminAuditLogs.metadata,
+        createdAt: adminAuditLogs.createdAt,
+      })
+      .from(adminAuditLogs)
+      .leftJoin(users, eq(adminAuditLogs.adminUserId, users.id));
+
+    if (action.length > 0) {
+      query = query.where(ilike(adminAuditLogs.action, `%${action}%`)) as any;
+    }
+
+    const rows = await query.orderBy(desc(adminAuditLogs.createdAt)).limit(500);
+
+    await db.insert(adminAuditLogs).values({
+      adminUserId: adminId,
+      action: "AUDIT_LOGS_EXPORTED",
+      targetType: "AUDIT_LOG",
+      targetId: format,
+      metadata: { format, actionFilter: action || null, exportedRows: rows.length },
+    }).catch(console.error);
+
+    const dateStamp = new Date().toISOString().slice(0, 10);
+    res.setHeader("X-Content-Type-Options", "nosniff");
+
+    if (format === "json") {
+      res.setHeader("Content-Type", "application/json; charset=utf-8");
+      res.setHeader("Content-Disposition", `attachment; filename="audit-logs-${dateStamp}.json"`);
+      res.send(JSON.stringify({ exportedAt: new Date().toISOString(), count: rows.length, logs: rows }, null, 2));
+      return;
+    }
+
+    const header = ["ID", "Yonetici_ID", "Yonetici", "Eylem", "Hedef_Tip", "Hedef_ID", "Tarih", "Metadata"].join(",");
+    const lines = rows.map((row: any) =>
+      [
+        sanitizeCsvCell(row.id),
+        sanitizeCsvCell(row.adminUserId),
+        sanitizeCsvCell(row.adminUsername || ""),
+        sanitizeCsvCell(row.action),
+        sanitizeCsvCell(row.targetType),
+        sanitizeCsvCell(row.targetId),
+        sanitizeCsvCell(row.createdAt ? new Date(row.createdAt).toISOString() : ""),
+        sanitizeCsvCell(JSON.stringify(row.metadata || {})),
+      ].join(",")
+    );
+
+    const csvBody = "\uFEFF" + [header, ...lines].join("\r\n");
+    res.setHeader("Content-Type", "text/csv; charset=utf-8");
+    res.setHeader("Content-Disposition", `attachment; filename="audit-logs-${dateStamp}.csv"`);
+    res.send(csvBody);
+  } catch (error) {
+    console.error("Admin export audit logs error:", error);
+    res.status(500).json({ success: false, error: { message: "Denetim kayıtları dışa aktarılamadı." } });
+  }
+});
+
 
 

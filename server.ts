@@ -184,6 +184,9 @@ async function startServer() {
     return res.redirect(301, `/hashtags/${encodeURIComponent(req.params.name)}`);
   });
 
+  const { securityPolicyMiddleware } = await import("./server/middleware/securityPolicy.js");
+  app.use("/api", securityPolicyMiddleware);
+
   const { healthRouter } = await import("./server/routes/health.js");
   app.use("/api/v1/health", healthRouter);
   app.use("/api/health", healthRouter);
