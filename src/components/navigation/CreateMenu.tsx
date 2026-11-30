@@ -46,7 +46,7 @@ export function CreateMenu({ isOpen, onClose }: { isOpen: boolean; onClose: () =
                 animate="visible"
                 exit="exit"
                 onClick={onClose}
-                className="fixed inset-0 bg-slate-950/40 backdrop-blur-sm"
+                className="fixed inset-0 bg-black/45 dark:bg-black/65"
               />
 
               <motion.div
@@ -57,7 +57,7 @@ export function CreateMenu({ isOpen, onClose }: { isOpen: boolean; onClose: () =
                 role="dialog"
                 aria-modal="true"
                 aria-labelledby="create-sheet-title"
-                className="relative z-10 w-full max-w-lg mx-auto bg-white/95 dark:bg-[#0B1329]/95 backdrop-blur-2xl rounded-t-2xl sm:rounded-2xl border-t sm:border border-slate-200/90 dark:border-white/[0.12] shadow-2xl pb-[var(--sab,0px)] overflow-hidden max-h-[85vh] flex flex-col transition-colors"
+                className="relative z-10 w-full max-w-lg mx-auto liquid-glass-strong will-change-transform rounded-t-[32px] sm:rounded-[32px] pb-[var(--sab,0px)] overflow-hidden max-h-[85vh] flex flex-col"
               >
                 {/* Drag Handle */}
                 <div className="w-10 h-1 bg-slate-200 dark:bg-white/[0.12] rounded-full mx-auto my-2.5 shrink-0" />

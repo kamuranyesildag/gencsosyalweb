@@ -88,13 +88,13 @@ export function LoginBottomSheet() {
               aria-labelledby="auth-modal-title"
               aria-describedby="auth-modal-desc"
             >
-              {/* Soft Frosted Backdrop */}
+              {/* Backdrop Scrim */}
               <motion.div
                 initial={{ opacity: 0 }}
                 animate={{ opacity: 1 }}
                 exit={{ opacity: 0 }}
-                transition={{ duration: 0.22, ease: "easeOut" }}
-                className="fixed inset-0 bg-slate-950/55 backdrop-blur-sm"
+                transition={{ duration: 0.16, ease: "easeOut" }}
+                className="fixed inset-0 bg-slate-950/60"
                 onClick={closeModal}
                 aria-hidden="true"
               />

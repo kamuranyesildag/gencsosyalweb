@@ -70,20 +70,21 @@ export function InfoModal({
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
+            transition={{ duration: 0.15, ease: "easeOut" }}
             onClick={onClose}
-            className="fixed inset-0 bg-black/75 backdrop-blur-md z-[9999]"
+            className="fixed inset-0 bg-black/65 z-[9999]"
           />
 
           {/* Modal Container */}
           <motion.div
-            initial={{ y: "100%", opacity: 0 }}
-            animate={{ y: 0, opacity: 1 }}
-            exit={{ y: "100%", opacity: 0 }}
-            transition={{ type: "spring", stiffness: 380, damping: 30, mass: 0.8 }}
+            initial={{ y: 24, opacity: 0, scale: 0.98 }}
+            animate={{ y: 0, opacity: 1, scale: 1 }}
+            exit={{ y: 16, opacity: 0, scale: 0.98 }}
+            transition={{ duration: 0.2, ease: [0.16, 1, 0.3, 1] }}
             role="dialog"
             aria-modal="true"
             className={cn(
-              "relative w-full sm:max-w-lg bg-gradient-to-b from-[#0F172A] via-[#090D16] to-[#020408] text-white backdrop-blur-2xl rounded-t-[32px] sm:rounded-3xl border border-white/15 shadow-2xl shadow-black/90 overflow-hidden flex flex-col z-[10000] max-h-[88vh] sm:max-h-[85vh]",
+              "relative w-full sm:max-w-lg will-change-transform bg-gradient-to-b from-[#0F172A] via-[#090D16] to-[#020408] text-white rounded-t-[32px] sm:rounded-3xl border border-white/15 shadow-2xl shadow-black/80 overflow-hidden flex flex-col z-[10000] max-h-[88vh] sm:max-h-[85vh]",
               className
             )}
             style={{

@@ -75,7 +75,21 @@ const storage = multer.diskStorage({
   }
 });
 
-const dangerousExts = ['.exe', '.sh', '.bat', '.cmd', '.php', '.js', '.html', '.htm', '.jar', '.vbs', '.scr'];
+const dangerousExts = [
+  '.exe', '.sh', '.bat', '.cmd', '.php', '.phtml', '.js', '.mjs', '.cjs',
+  '.html', '.htm', '.xhtml', '.svg', '.svgz', '.xml', '.jar', '.vbs', '.scr', '.msi', '.dll'
+];
+
+const SAFE_IMAGE_MIMES = new Set(["image/jpeg", "image/png", "image/webp", "image/gif"]);
+const SAFE_VIDEO_MIMES = new Set([
+  "video/mp4",
+  "video/quicktime",
+  "video/webm",
+  "video/x-matroska",
+  "video/3gpp",
+  "video/x-msvideo",
+  "application/mp4",
+]);
 
 const upload = multer({
   storage,
@@ -83,11 +97,13 @@ const upload = multer({
   fileFilter: (req, file, cb) => {
     const allowedMimes = Object.keys(MIME_CONFIG);
     const ext = path.extname(file.originalname).toLowerCase();
-    if (dangerousExts.includes(ext)) {
-      return cb(new Error("Güvenlik nedeniyle bu dosya uzantısına izin verilmiyor."));
+    const loweredMime = (file.mimetype || "").toLowerCase();
+
+    if (dangerousExts.includes(ext) || loweredMime.includes("svg") || loweredMime.includes("html") || loweredMime.includes("xml")) {
+      return cb(new Error("Güvenlik nedeniyle bu dosya türüne izin verilmiyor."));
     }
-    
-    if (!allowedMimes.includes(file.mimetype) && !file.mimetype.startsWith("video/") && !file.mimetype.startsWith("image/")) {
+
+    if (!allowedMimes.includes(loweredMime)) {
       return cb(new Error("Desteklenmeyen dosya formatı. Desteklenenler: JPG, PNG, GIF, WebP, MP4, MOV, WebM."));
     }
     cb(null, true);
@@ -148,24 +164,32 @@ mediaRouter.post("/upload", requireAuth, strictLimiter, (req, res, next) => {
   });
 
   try {
-    // 1. Verify actual MIME type using file-type
+    // 1. Strictly verify actual binary magic bytes via file-type (never trust client-supplied MIME header)
     const detected = await fileTypeFromFile(tempFilePath);
-    let mime = detected?.mime || req.file.mimetype;
+    if (!detected || !detected.mime) {
+      if (fs.existsSync(tempFilePath)) fs.unlinkSync(tempFilePath);
+      return res.status(400).json({
+        success: false,
+        error: { code: "INVALID_FILE_SIGNATURE", message: "Dosya imzası doğrulanamadı. Yalnızca geçerli görsel veya video dosyaları yüklenebilir." }
+      });
+    }
 
-    const isVideo = mime.startsWith("video/") || ["video/mp4", "video/quicktime", "video/webm", "video/x-matroska", "video/3gpp", "video/x-msvideo", "application/mp4"].includes(mime);
-    const isImage = mime.startsWith("image/");
+    const mime = detected.mime.toLowerCase();
+    const isVideo = SAFE_VIDEO_MIMES.has(mime);
+    const isImage = SAFE_IMAGE_MIMES.has(mime);
 
     if (!isVideo && !isImage) {
       if (fs.existsSync(tempFilePath)) fs.unlinkSync(tempFilePath);
       return res.status(400).json({ 
         success: false, 
-        error: { code: "INVALID_FILE_TYPE", message: "Geçersiz veya desteklenmeyen dosya içeriği." } 
+        error: { code: "INVALID_FILE_TYPE", message: "Geçersiz veya güvenlik politikasına aykırı dosya içeriği." } 
       });
     }
 
+    const isStoryContext = req.query.context === "story" || req.body?.context === "story";
     const fileSize = req.file.size;
 
-    // 2. Size limits based on file type
+    // 2. Size limits based on file type & context
     if (isImage && fileSize > 15 * 1024 * 1024) {
       if (fs.existsSync(tempFilePath)) fs.unlinkSync(tempFilePath);
       return res.status(400).json({ 
@@ -174,32 +198,40 @@ mediaRouter.post("/upload", requireAuth, strictLimiter, (req, res, next) => {
       });
     }
 
-    if (isVideo && fileSize > 100 * 1024 * 1024) {
+    const maxVideoBytes = isStoryContext ? 60 * 1024 * 1024 : 100 * 1024 * 1024;
+    if (isVideo && fileSize > maxVideoBytes) {
       if (fs.existsSync(tempFilePath)) fs.unlinkSync(tempFilePath);
       return res.status(400).json({ 
         success: false, 
-        error: { code: "VIDEO_TOO_LARGE", message: "Videolar maksimum 100MB olabilir." } 
+        error: {
+          code: "VIDEO_TOO_LARGE",
+          message: isStoryContext
+            ? "Hikaye videoları maksimum 60MB olabilir."
+            : "Videolar maksimum 100MB olabilir."
+        } 
       });
     }
 
-    // 3. Process Images
+    // 3. Process Images (pixel-bomb limit + EXIF/GPS stripping + re-encode to safe WebP)
     if (isImage) {
       const imageFileName = `${baseId}.webp`;
       const imageFilePath = path.join(uploadDir, imageFileName);
 
-      const metadata = await sharp(tempFilePath).metadata();
+      const metadata = await sharp(tempFilePath, { limitInputPixels: 64_000_000 }).metadata();
 
-      if ((metadata.width && metadata.width > 8000) || (metadata.height && metadata.height > 8000)) {
+      if (!metadata.width || !metadata.height || metadata.width > 8000 || metadata.height > 8000) {
         if (fs.existsSync(tempFilePath)) fs.unlinkSync(tempFilePath);
         return res.status(400).json({ 
           success: false, 
-          error: { code: "BAD_DIMENSIONS", message: "Görsel boyutları çok büyük (Maksimum 8000x8000)." } 
+          error: { code: "BAD_DIMENSIONS", message: "Görsel boyutları geçersiz veya çok büyük (Maksimum 8000x8000)." } 
         });
       }
 
-      await sharp(tempFilePath)
-        .rotate() // auto rotate based on EXIF
-        .webp({ quality: 82, effort: 4 })
+      // Re-encoding without .withMetadata() strips all EXIF, GPS location, and embedded ICC/comment payloads
+      await sharp(tempFilePath, { limitInputPixels: 64_000_000 })
+        .rotate() // auto rotate based on EXIF orientation before stripping EXIF
+        .resize({ width: isStoryContext ? 1440 : 2560, height: isStoryContext ? 2560 : 2560, fit: "inside", withoutEnlargement: true })
+        .webp({ quality: 84, effort: 4 })
         .toFile(imageFilePath);
 
       if (fs.existsSync(tempFilePath)) fs.unlinkSync(tempFilePath);
@@ -211,7 +243,8 @@ mediaRouter.post("/upload", requireAuth, strictLimiter, (req, res, next) => {
           url, 
           type: "image",
           width: metadata.width,
-          height: metadata.height
+          height: metadata.height,
+          metadataStripped: true
         } 
       });
     }
@@ -269,11 +302,17 @@ mediaRouter.post("/upload", requireAuth, strictLimiter, (req, res, next) => {
     const rawDuration = metadata.format?.duration ?? videoStream.duration ?? 0;
     const duration = Math.round(Number(rawDuration) || 0);
 
-    if (duration > 600) { // 10 minutes limit
+    const maxVideoDurationSec = isStoryContext ? 60 : 600;
+    if (duration > maxVideoDurationSec) {
       if (fs.existsSync(tempFilePath)) fs.unlinkSync(tempFilePath);
       return res.status(400).json({ 
         success: false, 
-        error: { code: "VIDEO_TOO_LONG", message: "Video süresi en fazla 10 dakika (600 saniye) olabilir." } 
+        error: {
+          code: "VIDEO_TOO_LONG",
+          message: isStoryContext
+            ? "Hikaye videoları en fazla 60 saniye olabilir."
+            : "Video süresi en fazla 10 dakika (600 saniye) olabilir."
+        } 
       });
     }
 
@@ -301,6 +340,7 @@ mediaRouter.post("/upload", requireAuth, strictLimiter, (req, res, next) => {
 
           const cmd = ffmpeg(tempFilePath)
             .outputOptions([
+              "-map_metadata -1", // Strip all GPS/camera/device metadata from container
               "-c:v libx264",
               "-preset veryfast",
               "-crf 26",

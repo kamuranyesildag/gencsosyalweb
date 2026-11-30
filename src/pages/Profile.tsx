@@ -256,7 +256,7 @@ export function Profile() {
   if (loading) {
     return (
       <div className="flex flex-col w-full min-h-screen bg-[var(--md-sys-color-surface)] transition-colors">
-        <div className="sticky top-[64px] z-20 bg-[var(--md-sys-color-surface)]/92 backdrop-blur-xl border-b border-[var(--md-sys-color-outline-variant)]/50 px-4 py-3 flex items-center gap-3">
+        <div className="sticky top-0 z-20 bg-[var(--md-sys-color-surface)]/92 backdrop-blur-xl border-b border-[var(--md-sys-color-outline-variant)]/50 px-3 sm:px-4 py-2.5 sm:py-3 flex items-center gap-3">
           <Skeleton variant="circular" className="w-10 h-10" />
           <div className="space-y-1.5 flex-1">
             <Skeleton className="h-4 w-32 rounded-full" />
@@ -343,8 +343,8 @@ export function Profile() {
         />
       )}
 
-      {/* STICKY M3 TOP APP BAR */}
-      <header className="sticky top-0 md:top-[64px] z-30 bg-[var(--md-sys-color-surface)]/92 backdrop-blur-xl border-b border-[var(--md-sys-color-outline-variant)]/50 h-[60px] px-4 sm:px-6 flex items-center justify-between transition-colors">
+      {/* STICKY LIQUID GLASS TOP APP BAR */}
+      <header className="sticky top-0 z-30 bg-[var(--md-sys-color-surface)]/92 backdrop-blur-xl border-b border-[var(--md-sys-color-outline-variant)]/50 h-[52px] sm:h-[60px] px-3 sm:px-6 flex items-center justify-between transition-colors">
         <div className="flex items-center gap-3 min-w-0">
           <button
             type="button"
@@ -426,10 +426,10 @@ export function Profile() {
           <div
             className={`relative ${
               isCustomActive && (customConfig.coverHeight === "compact" || customConfig.compactHeader)
-                ? "h-28 sm:h-36"
+                ? "h-24 sm:h-36"
                 : isCustomActive && customConfig.coverHeight === "tall"
-                ? "h-48 sm:h-64 md:h-72"
-                : "h-40 sm:h-52 md:h-56"
+                ? "h-40 sm:h-64 md:h-72"
+                : "h-32 sm:h-52 md:h-56"
             } w-full overflow-hidden shrink-0 group`}
             style={
               isCustomActive
@@ -485,10 +485,10 @@ export function Profile() {
             <div
               className={
                 isCenteredLayout
-                  ? "flex flex-col items-center -mt-14 sm:-mt-16 mb-3.5 gap-3"
+                  ? "flex flex-col items-center -mt-10 sm:-mt-16 mb-3 gap-2.5"
                   : isEditorialLayout
-                  ? "flex justify-between items-center pt-5 mb-4 flex-wrap gap-3"
-                  : "flex justify-between items-end -mt-14 sm:-mt-18 md:-mt-20 mb-4 flex-wrap gap-3"
+                  ? "flex justify-between items-center pt-4 mb-3 flex-wrap gap-2.5"
+                  : "flex justify-between items-end -mt-10 sm:-mt-18 md:-mt-20 mb-3 flex-wrap gap-2.5"
               }
             >
               {/* Avatar with Custom Frame Support */}
@@ -508,7 +508,7 @@ export function Profile() {
                   url={profile.avatarUrl}
                   name={profile.displayName || profile.username}
                   size="xl"
-                  className={`w-22 h-22 sm:w-28 sm:h-28 md:w-32 md:h-32 bg-[var(--md-sys-color-surface-container)] ${
+                  className={`w-[72px] h-[72px] sm:w-28 sm:h-28 md:w-32 md:h-32 bg-[var(--md-sys-color-surface-container)] ${
                     isCustomActive ? "rounded-[inherit]" : ""
                   }`}
                 />

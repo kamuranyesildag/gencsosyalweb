@@ -128,7 +128,7 @@ export function UserMenu() {
             role="menu"
             aria-orientation="vertical"
             aria-labelledby="user-menu-button"
-            className="absolute right-0 mt-2 w-72 liquid-glass-strong rounded-[24px] overflow-hidden z-50 origin-top-right focus:outline-none transition-colors"
+            className="absolute right-0 mt-2 w-72 liquid-glass-strong will-change-transform rounded-[24px] overflow-hidden z-50 origin-top-right focus:outline-none"
           >
             {/* User Info Header */}
             <div className="p-3.5 border-b border-[var(--lg-border)] bg-white/25 dark:bg-white/[0.04]">

@@ -97,12 +97,12 @@ export function StoriesBar() {
 
   if (loading) {
     return (
-      <div className="w-full m3-card px-4 py-3.5 overflow-hidden">
+      <div className="w-full py-1 overflow-hidden">
         <div className="flex gap-3.5 items-center">
           {[1, 2, 3, 4, 5, 6].map((i) => (
             <div key={i} className="flex flex-col items-center gap-1.5 shrink-0 animate-pulse">
-              <div className="w-[54px] h-[54px] rounded-full bg-[var(--md-sys-color-surface-container-high)]" />
-              <div className="w-11 h-2.5 bg-[var(--md-sys-color-surface-container-high)] rounded-full" />
+              <div className="w-[58px] h-[58px] rounded-full bg-[var(--md-sys-color-surface-container-high)]" />
+              <div className="w-11 h-2 bg-[var(--md-sys-color-surface-container-high)] rounded-full" />
             </div>
           ))}
         </div>
@@ -113,10 +113,10 @@ export function StoriesBar() {
   return (
     <>
       <section
-        className="w-full m3-card px-4 py-3.5 overflow-hidden select-none transition-colors"
+        className="w-full py-0.5 overflow-hidden select-none transition-colors"
         aria-label="Hikayeler"
       >
-        <div className="flex gap-3.5 items-center overflow-x-auto no-scrollbar overscroll-x-contain touch-pan-x snap-x">
+        <div className="flex gap-3.5 items-center overflow-x-auto no-scrollbar overscroll-x-contain touch-pan-x snap-x px-0.5 py-0.5">
           {/* 1. Current User Story Tile */}
           <div className="flex flex-col items-center gap-1.5 shrink-0 snap-start">
             <div className="relative">
@@ -134,16 +134,16 @@ export function StoriesBar() {
                 className={cn(
                   "relative rounded-full p-[2.5px] transition-transform duration-150 cursor-pointer active:scale-95",
                   currentUserHasStory
-                    ? "bg-gradient-to-tr from-[var(--md-sys-color-primary)] via-sky-500 to-indigo-400 hover:scale-[1.03]"
-                    : "border-2 border-dashed border-[var(--md-sys-color-outline-variant)] hover:border-[var(--md-sys-color-primary)]"
+                    ? "bg-gradient-to-tr from-[var(--md-sys-color-primary)] via-sky-400 to-indigo-500 hover:scale-[1.03]"
+                    : "ring-1.5 ring-[var(--lg-border)] bg-white/40 dark:bg-white/[0.06] hover:ring-[var(--md-sys-color-primary)]"
                 )}
               >
-                <div className="rounded-full p-[2px] bg-[var(--md-sys-color-surface-container-lowest)] dark:bg-[var(--md-sys-color-surface-container)]">
+                <div className="rounded-full p-[2px] bg-[var(--md-sys-color-surface)]">
                   <Avatar
                     url={currentUser?.avatarUrl}
                     name={currentUser?.displayName || currentUser?.username || "Sen"}
                     size="md"
-                    className="w-11 h-11"
+                    className="w-[52px] h-[52px]"
                   />
                 </div>
               </button>
@@ -156,19 +156,20 @@ export function StoriesBar() {
                 }}
                 aria-label="Yeni hikaye ekle"
                 title={currentUserHasStory ? "Başka hikaye ekle" : "Hikaye oluştur"}
-                className="absolute -bottom-0.5 -right-0.5 w-5 h-5 rounded-full bg-[var(--md-sys-color-primary)] text-[var(--md-sys-color-on-primary)] flex items-center justify-center ring-2 ring-[var(--md-sys-color-surface-container-lowest)] dark:ring-[var(--md-sys-color-surface-container)] active:scale-90 transition-all cursor-pointer z-10"
+                className="absolute bottom-0 right-0 w-[22px] h-[22px] rounded-full bg-[var(--md-sys-color-primary)] text-[var(--md-sys-color-on-primary)] flex items-center justify-center ring-2 ring-[var(--md-sys-color-surface)] shadow-sm active:scale-90 transition-all cursor-pointer z-10"
               >
-                <Plus className="w-3 h-3 stroke-[2.75]" />
+                <Plus className="w-3.5 h-3.5 stroke-[2.75]" />
               </button>
             </div>
-            <span className="text-[11px] font-medium text-[var(--md-sys-color-on-surface-variant)] truncate w-14 text-center leading-tight">
-              {currentUserHasStory ? "Hikayen" : "Ekle"}
+            <span className="text-[11.5px] font-medium text-[var(--md-sys-color-on-surface-variant)] truncate w-[62px] text-center leading-tight">
+              Hikayen
             </span>
           </div>
 
           {/* 2. Other Users' Stories */}
           {otherStories.map((u) => {
             const viewerIdx = usersWithStories.findIndex((us) => us.userId === u.userId);
+            const shortName = (u.user.displayName || u.user.username).split(" ")[0];
             return (
               <button
                 key={u.userId}
@@ -177,41 +178,41 @@ export function StoriesBar() {
                 aria-label={`${u.user.displayName || u.user.username} kullanıcısının hikayesi`}
                 className="flex flex-col items-center gap-1.5 shrink-0 snap-start group cursor-pointer rounded-2xl"
               >
-                <div className="rounded-full p-[2.5px] bg-gradient-to-tr from-[var(--md-sys-color-primary)] via-sky-500 to-indigo-400 transition-transform duration-150 group-hover:scale-[1.04] active:scale-95">
-                  <div className="rounded-full p-[2px] bg-[var(--md-sys-color-surface-container-lowest)] dark:bg-[var(--md-sys-color-surface-container)]">
+                <div className="rounded-full p-[2.5px] bg-gradient-to-tr from-[var(--md-sys-color-primary)] via-sky-400 to-indigo-500 transition-transform duration-150 group-hover:scale-[1.04] active:scale-95">
+                  <div className="rounded-full p-[2px] bg-[var(--md-sys-color-surface)]">
                     <Avatar
                       url={u.user.avatarUrl}
                       name={u.user.displayName || u.user.username}
                       size="md"
-                      className="w-11 h-11"
+                      className="w-[52px] h-[52px]"
                     />
                   </div>
                 </div>
-                <span className="text-[11px] font-medium text-[var(--md-sys-color-on-surface-variant)] group-hover:text-[var(--md-sys-color-primary)] truncate w-14 text-center leading-tight transition-colors">
-                  {u.user.displayName || u.user.username}
+                <span className="text-[11.5px] font-medium text-[var(--md-sys-color-on-surface-variant)] group-hover:text-[var(--md-sys-color-primary)] truncate w-[62px] text-center leading-tight transition-colors">
+                  {shortName}
                 </span>
               </button>
             );
           })}
 
-          {/* Interactive prompt when no stories exist yet */}
+          {/* Subtle Liquid Glass Story Prompt when no active stories exist */}
           {usersWithStories.length === 0 && (
             <button
               type="button"
               onClick={handleCreateStory}
-              className="flex-1 min-w-[200px] flex items-center justify-between gap-3 px-4 py-2.5 rounded-2xl bg-[var(--md-sys-color-surface-container-low)] dark:bg-[var(--md-sys-color-surface-container-high)]/75 hover:bg-[var(--md-sys-color-surface-container-high)] text-left transition-colors cursor-pointer group"
+              className="flex items-center gap-3 px-4 py-2.5 rounded-full liquid-glass hover:border-[var(--md-sys-color-primary)]/40 text-left transition-all active:scale-[0.98] cursor-pointer group shrink-0"
             >
-              <div className="min-w-0">
-                <p className="text-xs font-semibold text-[var(--md-sys-color-on-surface)] truncate">
-                  Günün ilk anını paylaş
-                </p>
-                <p className="text-[11px] text-[var(--md-sys-color-on-surface-variant)] truncate mt-0.5">
-                  Çalışma masandan, kodundan veya gününden bir kare ekle
-                </p>
-              </div>
-              <span className="w-9 h-9 rounded-full bg-[var(--md-sys-color-primary-container)] text-[var(--md-sys-color-on-primary-container)] flex items-center justify-center shrink-0 group-hover:scale-105 transition-transform">
+              <span className="w-8 h-8 rounded-full bg-[var(--md-sys-color-primary)]/14 text-[var(--md-sys-color-primary)] flex items-center justify-center shrink-0 group-hover:scale-105 transition-transform">
                 <Camera className="w-4 h-4" />
               </span>
+              <div className="min-w-0 pr-1">
+                <p className="text-xs font-semibold text-[var(--md-sys-color-on-surface)] leading-tight">
+                  Anını paylaş
+                </p>
+                <p className="text-[11px] text-[var(--md-sys-color-on-surface-variant)] leading-tight mt-0.5">
+                  İlk hikayeyi sen ekle
+                </p>
+              </div>
             </button>
           )}
         </div>

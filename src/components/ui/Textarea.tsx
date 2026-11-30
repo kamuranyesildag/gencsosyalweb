@@ -102,7 +102,7 @@ export const Textarea = React.forwardRef<HTMLTextAreaElement, TextareaProps>(
             error ? errorId : isSuccess && successMessage ? successId : helperText ? helperId : undefined
           }
           className={cn(
-            'w-full px-4 py-3 bg-white/55 dark:bg-white/[0.06] backdrop-blur-md border rounded-2xl text-sm text-[var(--md-sys-color-on-surface)] font-normal placeholder:text-[var(--md-sys-color-outline)] shadow-[inset_0_1px_0_rgba(255,255,255,0.45)] dark:shadow-[inset_0_1px_0_rgba(255,255,255,0.08)] transition-all duration-150 ease-out resize-y min-h-[92px] focus:outline-none',
+            'w-full px-4 py-3 bg-white/62 dark:bg-white/[0.06] border rounded-2xl text-sm text-[var(--md-sys-color-on-surface)] font-normal placeholder:text-[var(--md-sys-color-outline)] shadow-[inset_0_1px_0_rgba(255,255,255,0.45)] dark:shadow-[inset_0_1px_0_rgba(255,255,255,0.08)] transition-colors duration-150 ease-out resize-y min-h-[92px] focus:outline-none',
             error
               ? 'border-[var(--md-sys-color-error)] bg-[var(--md-sys-color-error-container)]/35 focus:ring-2 focus:ring-[var(--md-sys-color-error)]/25'
               : isSuccess

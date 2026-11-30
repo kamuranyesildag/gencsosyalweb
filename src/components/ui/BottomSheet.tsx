@@ -61,7 +61,7 @@ export function BottomSheet({
             animate="visible"
             exit="exit"
             onClick={onClose}
-            className="fixed inset-0 bg-black/40 dark:bg-black/60 backdrop-blur-sm z-[9999]"
+            className="fixed inset-0 bg-black/45 dark:bg-black/65 z-[9999]"
           />
 
           {/* Liquid Glass Bottom Sheet Card */}
@@ -74,7 +74,7 @@ export function BottomSheet({
             aria-modal="true"
             aria-labelledby={title ? 'bottom-sheet-title' : undefined}
             className={cn(
-              'relative w-full sm:max-w-lg liquid-glass-strong text-[var(--md-sys-color-on-surface)] rounded-t-[32px] sm:rounded-[32px] overflow-hidden flex flex-col z-[10000]',
+              'relative w-full sm:max-w-lg liquid-glass-strong will-change-transform text-[var(--md-sys-color-on-surface)] rounded-t-[32px] sm:rounded-[32px] overflow-hidden flex flex-col z-[10000]',
               maxHeight,
               className
             )}

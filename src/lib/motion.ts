@@ -47,27 +47,27 @@ export const pageInVariants: Variants = {
   exit: { opacity: 0, transition: standardExitTransition },
 };
 
-// Modals & Dialogs (Bottom-sliding on mobile, scale-up on desktop)
+// Modals & Dialogs (Crisp hardware-accelerated entrance without long spring tail)
 export const modalVariants: Variants = {
-  hidden: { opacity: 0, y: 30, scale: 0.96 },
+  hidden: { opacity: 0, y: 14, scale: 0.98 },
   visible: { 
     opacity: 1, 
     scale: 1, 
     y: 0, 
-    transition: { type: 'spring', stiffness: 400, damping: 32, mass: 0.8 } 
+    transition: { duration: 0.18, ease: easeOut } 
   },
   exit: { 
     opacity: 0, 
-    y: 20,
-    scale: 0.96, 
-    transition: { duration: 0.15, ease: easeIn } 
+    y: 10,
+    scale: 0.98, 
+    transition: { duration: 0.13, ease: easeIn } 
   },
 };
 
 export const backdropVariants: Variants = {
   hidden: { opacity: 0 },
-  visible: { opacity: 1, transition: { duration: 0.2, ease: easeOut } },
-  exit: { opacity: 0, transition: { duration: 0.15, ease: easeIn } },
+  visible: { opacity: 1, transition: { duration: 0.15, ease: 'easeOut' } },
+  exit: { opacity: 0, transition: { duration: 0.12, ease: 'easeIn' } },
 };
 
 // Dropdowns & Popovers
@@ -77,28 +77,28 @@ export const popoverVariants: Variants = {
     opacity: 1, 
     scale: 1, 
     y: 0, 
-    transition: standardTransition 
+    transition: { duration: 0.15, ease: easeOut } 
   },
   exit: { 
     opacity: 0, 
     scale: 0.98, 
-    y: -4, 
-    transition: standardExitTransition 
+    y: -3, 
+    transition: { duration: 0.11, ease: easeIn } 
   },
 };
 
 // Bottom Sheet & Slide-up Drawers
 export const sheetVariants: Variants = {
-  hidden: { y: '100%', opacity: 0 },
+  hidden: { y: '100%', opacity: 0.92 },
   visible: { 
     y: 0, 
     opacity: 1,
-    transition: { type: 'spring', stiffness: 380, damping: 30, mass: 0.8 } 
+    transition: { duration: 0.22, ease: easeOut } 
   },
   exit: { 
     y: '100%', 
-    opacity: 0,
-    transition: { duration: 0.18, ease: easeIn } 
+    opacity: 0.92,
+    transition: { duration: 0.16, ease: easeIn } 
   },
 };
 

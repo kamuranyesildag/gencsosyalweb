@@ -235,20 +235,20 @@ export function HomeCreatePost({ onPostCreated, className }: HomeCreatePostProps
       />
 
       {!isExpanded ? (
-        <div className="p-4 sm:p-4.5">
-          <div className="flex items-center gap-3">
+        <div className="p-3 sm:p-4.5">
+          <div className="flex items-center gap-2.5 sm:gap-3">
             <Avatar
               url={user?.avatarUrl}
               name={user?.displayName || user?.username || "Kullanıcı"}
               size="sm"
-              className="w-10 h-10 rounded-full shrink-0"
+              className="w-9 h-9 sm:w-10 sm:h-10 rounded-full shrink-0"
             />
 
             <button
               type="button"
               onClick={() => handleOpenComposer("NORMAL")}
               aria-label="Gönderi yazmaya başla"
-              className="flex-1 text-left px-4 min-h-[46px] rounded-full bg-[var(--md-sys-color-surface-container-low)] dark:bg-[var(--md-sys-color-surface-container-high)] hover:bg-[var(--md-sys-color-surface-container)] dark:hover:bg-[var(--md-sys-color-surface-container-highest)] text-[var(--md-sys-color-on-surface-variant)] text-sm font-normal transition-colors cursor-pointer select-none truncate"
+              className="flex-1 text-left px-3.5 sm:px-4 min-h-[40px] sm:min-h-[46px] rounded-full bg-[var(--md-sys-color-surface-container-low)] dark:bg-[var(--md-sys-color-surface-container-high)] hover:bg-[var(--md-sys-color-surface-container)] dark:hover:bg-[var(--md-sys-color-surface-container-highest)] text-[var(--md-sys-color-on-surface-variant)] text-xs sm:text-sm font-normal transition-colors cursor-pointer select-none truncate"
             >
               {firstName
                 ? `Bugün ne üretiyorsun, ${firstName}?`
@@ -256,7 +256,7 @@ export function HomeCreatePost({ onPostCreated, className }: HomeCreatePostProps
             </button>
           </div>
 
-          <div className="flex items-center justify-between gap-2 pt-3 mt-3 border-t border-[var(--md-sys-color-outline-variant)]/35">
+          <div className="flex items-center justify-between gap-1.5 sm:gap-2 pt-2.5 sm:pt-3 mt-2.5 sm:mt-3 border-t border-[var(--md-sys-color-outline-variant)]/35">
             <div className="flex items-center gap-1 overflow-x-auto no-scrollbar">
               <button
                 type="button"

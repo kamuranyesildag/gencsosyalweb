@@ -40,8 +40,6 @@ export function MoreMenu({ isOpen, onClose }: { isOpen: boolean; onClose: () => 
     };
   }, [isOpen, onClose]);
 
-  if (!isOpen) return null;
-
   const handleLogout = () => {
     logout();
     onClose();
@@ -78,7 +76,7 @@ export function MoreMenu({ isOpen, onClose }: { isOpen: boolean; onClose: () => 
             animate="visible"
             exit="exit"
             onClick={onClose}
-            className="fixed inset-0 bg-slate-950/40 "
+            className="fixed inset-0 bg-black/45 dark:bg-black/65"
           />
 
           <motion.div
@@ -89,7 +87,7 @@ export function MoreMenu({ isOpen, onClose }: { isOpen: boolean; onClose: () => 
             role="dialog"
             aria-modal="true"
             aria-labelledby="more-sheet-title"
-            className="relative z-10 w-full bg-white dark:bg-slate-950 rounded-t-3xl border-t border-slate-200 dark:border-slate-800/90 shadow-2xl pb-[env(safe-area-inset-bottom,20px)] overflow-hidden max-h-[88vh] flex flex-col"
+            className="relative z-10 w-full liquid-glass-strong will-change-transform rounded-t-[32px] pb-[env(safe-area-inset-bottom,20px)] overflow-hidden max-h-[88vh] flex flex-col"
           >
             {/* Handle bar */}
             <div className="w-12 h-1.5 bg-slate-200 dark:bg-slate-800 rounded-full mx-auto my-3 shrink-0" />

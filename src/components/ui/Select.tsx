@@ -64,7 +64,7 @@ export const Select = React.forwardRef<HTMLSelectElement, SelectProps>(
               error ? errorId : isSuccess && successMessage ? successId : helperText ? helperId : undefined
             }
             className={cn(
-              'w-full min-h-[46px] appearance-none pl-4 pr-10 py-2.5 bg-white/55 dark:bg-white/[0.06] backdrop-blur-md border rounded-2xl text-sm text-[var(--md-sys-color-on-surface)] font-medium shadow-[inset_0_1px_0_rgba(255,255,255,0.45)] dark:shadow-[inset_0_1px_0_rgba(255,255,255,0.08)] cursor-pointer transition-all duration-150 ease-out focus:outline-none',
+              'w-full min-h-[46px] appearance-none pl-4 pr-10 py-2.5 bg-white/62 dark:bg-white/[0.06] border rounded-2xl text-sm text-[var(--md-sys-color-on-surface)] font-medium shadow-[inset_0_1px_0_rgba(255,255,255,0.45)] dark:shadow-[inset_0_1px_0_rgba(255,255,255,0.08)] cursor-pointer transition-colors duration-150 ease-out focus:outline-none',
               error
                 ? 'border-[var(--md-sys-color-error)] bg-[var(--md-sys-color-error-container)]/35 focus:ring-2 focus:ring-[var(--md-sys-color-error)]/25'
                 : isSuccess

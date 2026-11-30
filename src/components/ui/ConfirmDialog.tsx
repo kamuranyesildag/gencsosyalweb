@@ -143,7 +143,7 @@ export function ConfirmDialog({
             onClick={() => {
               if (!isLoading) onClose();
             }}
-            className="fixed inset-0 bg-black/40 dark:bg-black/60 backdrop-blur-sm"
+            className="fixed inset-0 bg-black/45 dark:bg-black/65"
           />
 
           <motion.div
@@ -155,7 +155,7 @@ export function ConfirmDialog({
             aria-modal="true"
             aria-labelledby="confirm-title"
             aria-describedby="confirm-desc"
-            className="relative w-full sm:max-w-md liquid-glass-strong text-[var(--md-sys-color-on-surface)] rounded-t-[32px] sm:rounded-[32px] overflow-hidden z-10 p-5 sm:p-6"
+            className="relative w-full sm:max-w-md liquid-glass-strong will-change-transform text-[var(--md-sys-color-on-surface)] rounded-t-[32px] sm:rounded-[32px] overflow-hidden z-10 p-5 sm:p-6"
           >
             {/* Grab Handle */}
             <div className="pt-1 pb-3 flex justify-center items-center sm:hidden">
@@ -253,7 +253,7 @@ export function ConfirmDialogContainer() {
               onCancel();
               close();
             }}
-            className="fixed inset-0 bg-black/40 dark:bg-black/60 backdrop-blur-sm"
+            className="fixed inset-0 bg-black/45 dark:bg-black/65"
           />
 
           <motion.div
@@ -265,7 +265,7 @@ export function ConfirmDialogContainer() {
             aria-modal="true"
             aria-labelledby="confirm-title"
             aria-describedby="confirm-desc"
-            className="relative w-full sm:max-w-md liquid-glass-strong text-[var(--md-sys-color-on-surface)] rounded-t-[32px] sm:rounded-[32px] overflow-hidden z-10 p-5 sm:p-6"
+            className="relative w-full sm:max-w-md liquid-glass-strong will-change-transform text-[var(--md-sys-color-on-surface)] rounded-t-[32px] sm:rounded-[32px] overflow-hidden z-10 p-5 sm:p-6"
           >
             {/* Grab Handle */}
             <div className="pt-1 pb-3 flex justify-center items-center sm:hidden">

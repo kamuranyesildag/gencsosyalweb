@@ -61,9 +61,9 @@ export function AppLayout() {
         <main
           id="main-content"
           className={`flex-1 min-w-0 bg-transparent ${
-            isMessageThread ? "pb-0" : "pb-[calc(98px+env(safe-area-inset-bottom,0px))]"
+            isMessageThread ? "pb-0" : "pb-[calc(76px+env(safe-area-inset-bottom,0px))]"
           } ${isMessagesRoute ? "md:pb-0" : "md:pb-10"} ${
-            isProfilePage ? "min-h-screen" : "min-h-[calc(100vh-64px)]"
+            isProfilePage ? "min-h-screen" : "min-h-[calc(100vh-52px)] md:min-h-[calc(100vh-64px)]"
           } transition-colors`}
         >
           <PageTransition>

@@ -680,6 +680,18 @@ authRouter.post("/login", loginRateLimiter, async (req, res) => {
     const isPasswordValid = await argon2.verify(hashToVerify, password).catch(() => false);
 
     if (!user || !isPasswordValid) {
+      try {
+        const { recordSecurityEvent, getClientIp } = await import("../middleware/securityPolicy.js");
+        recordSecurityEvent({
+          type: "FAILED_LOGIN",
+          ip: getClientIp(req),
+          path: "/api/v1/auth/login",
+          method: "POST",
+          detail: `Başarısız giriş denemesi (${identifier.slice(0, 32)})`,
+        });
+      } catch {
+        // Non-blocking telemetry
+      }
       res.status(401).json({
         success: false,
         error: { code: "UNAUTHORIZED", message: "Geçersiz e-posta/kullanıcı adı veya şifre." }

@@ -2,22 +2,15 @@ import React, { useEffect, useState, useCallback } from "react";
 import { Link } from "react-router";
 import { fetchApi } from "../lib/api";
 import { Avatar } from "./ui/Avatar";
-import { Button } from "./ui/Button";
 import { motion, AnimatePresence } from "motion/react";
 import { toast } from "./ui/Toast";
-import {
-  UserPlus,
-  Check,
-  X,
-  Users,
-  FolderGit2,
-  Hash,
-  ArrowRight,
-  Compass,
-} from "lucide-react";
+import { UserPlus, Check, X } from "lucide-react";
 import { VerifiedBadge } from "./VerifiedBadge";
 import { Skeleton } from "./ui/Skeleton";
 import { useFollowStore } from "../context/useFollowStore";
+import { useAuthStore } from "../context/useAuth";
+import { useAuthModalStore } from "../context/useAuthModal";
+import { cn } from "../lib/utils";
 
 export interface FeedSuggestedUser {
   id: number;
@@ -29,8 +22,6 @@ export interface FeedSuggestedUser {
   isVerified?: boolean;
   mutualFollowers?: number;
   reason?: string;
-  commonCommunities?: number;
-  commonInterests?: string[];
 }
 
 const DISMISSED_FEED_KEY = "gencsosyal_dismissed_feed_users";
@@ -58,6 +49,8 @@ function saveDismissedId(id: number) {
 }
 
 export function FeedSuggestedUsers() {
+  const { isAuthenticated } = useAuthStore();
+  const { openModal } = useAuthModalStore();
   const [users, setUsers] = useState<FeedSuggestedUser[]>([]);
   const [loading, setLoading] = useState(true);
   const [followingMap, setFollowingMap] = useState<Record<number, boolean>>({});
@@ -80,7 +73,7 @@ export function FeedSuggestedUsers() {
       const dismissed = getDismissedIds();
       const excludeQuery = dismissed.length > 0 ? `&exclude=${dismissed.join(",")}` : "";
 
-      let res = await fetchApi(`/users/suggestions?limit=8${excludeQuery}`);
+      let res = await fetchApi(`/users/suggestions?limit=10${excludeQuery}`);
       if (!res.ok && res.status === 404) {
         res = await fetchApi("/onboarding/suggested-users");
       }
@@ -114,6 +107,11 @@ export function FeedSuggestedUsers() {
   }, []);
 
   const handleFollow = async (userId: number) => {
+    if (!isAuthenticated) {
+      openModal();
+      return;
+    }
+
     const isCurrentlyFollowing =
       followingMap[userId] !== undefined
         ? followingMap[userId]
@@ -157,32 +155,11 @@ export function FeedSuggestedUsers() {
     }
   };
 
-  const handleDismissUser = (userId: number, e: React.MouseEvent) => {
-    e.stopPropagation();
-    e.preventDefault();
-    saveDismissedId(userId);
-    setUsers((prev) => prev.filter((u) => u.id !== userId));
-  };
-
   const handleDismissSection = () => {
     setDismissedSection(true);
     try {
       sessionStorage.setItem(DISMISSED_SECTION_KEY, "true");
     } catch {}
-  };
-
-  const getReasonIcon = (reason?: string) => {
-    if (!reason) return <Compass className="w-3 h-3 text-[var(--md-sys-color-outline)] shrink-0" />;
-    if (reason.includes("ortak takip")) {
-      return <Users className="w-3 h-3 text-[var(--md-sys-color-primary)] shrink-0" />;
-    }
-    if (reason.includes("topluluğundan")) {
-      return <FolderGit2 className="w-3 h-3 text-emerald-600 dark:text-emerald-400 shrink-0" />;
-    }
-    if (reason.includes("ilgileniyor")) {
-      return <Hash className="w-3 h-3 text-amber-600 dark:text-amber-400 shrink-0" />;
-    }
-    return <Compass className="w-3 h-3 text-[var(--md-sys-color-primary)] shrink-0" />;
   };
 
   if (dismissedSection) return null;
@@ -191,134 +168,112 @@ export function FeedSuggestedUsers() {
   return (
     <section
       aria-label="Takip Önerileri"
-      className="w-full m3-card p-5 relative overflow-hidden transition-colors"
+      className="w-full liquid-glass rounded-[26px] px-4 py-4 sm:px-5 sm:py-4.5 relative overflow-hidden transition-colors"
     >
-      {/* Section Header */}
-      <div className="flex items-start justify-between gap-3 mb-3.5">
-        <div>
-          <h2 className="text-sm font-semibold text-[var(--md-sys-color-on-surface)] tracking-tight">
-            Tanışabileceğin Üreticiler
-          </h2>
-          <p className="text-xs text-[var(--md-sys-color-on-surface-variant)] mt-0.5">
-            İlgi alanlarına ve ortak topluluklarına göre öneriler
-          </p>
+      {/* Clean Header Row */}
+      <div className="flex items-start justify-between gap-3 mb-4">
+        <div className="flex items-center gap-3 min-w-0">
+          <div className="w-10 h-10 rounded-2xl bg-[var(--md-sys-color-primary)]/14 text-[var(--md-sys-color-primary)] ring-1 ring-[var(--md-sys-color-primary)]/25 flex items-center justify-center shrink-0">
+            <UserPlus className="w-[19px] h-[19px] stroke-[2.1]" />
+          </div>
+          <div className="min-w-0">
+            <h2 className="text-[14px] sm:text-[15px] font-bold text-[var(--md-sys-color-on-surface)] tracking-tight truncate">
+              Akışını Canlandır
+            </h2>
+            <p className="text-[11.5px] sm:text-xs text-[var(--md-sys-color-on-surface-variant)] mt-0.5 truncate">
+              Yeni üreticileri ve geliştiricileri takip et
+            </p>
+          </div>
         </div>
 
-        <div className="flex items-center gap-2 shrink-0">
-          <Link
-            to="/explore"
-            className="inline-flex items-center gap-1 text-xs font-semibold text-[var(--md-sys-color-primary)] hover:underline"
-          >
-            <span>Keşfet</span>
-            <ArrowRight className="w-3.5 h-3.5" />
-          </Link>
-          <button
-            type="button"
-            onClick={handleDismissSection}
-            className="w-8 h-8 flex items-center justify-center rounded-full text-[var(--md-sys-color-on-surface-variant)] hover:text-[var(--md-sys-color-on-surface)] hover:bg-[var(--md-sys-color-on-surface)]/8 transition-colors cursor-pointer"
-            aria-label="Önerileri gizle"
-          >
-            <X className="w-4 h-4" />
-          </button>
-        </div>
+        <button
+          type="button"
+          onClick={handleDismissSection}
+          className="w-8 h-8 flex items-center justify-center rounded-full text-[var(--md-sys-color-on-surface-variant)] hover:text-[var(--md-sys-color-on-surface)] hover:bg-[var(--md-sys-color-on-surface)]/8 transition-colors shrink-0 cursor-pointer"
+          aria-label="Önerileri gizle"
+        >
+          <X className="w-4 h-4" />
+        </button>
       </div>
 
       {/* Loading Skeleton */}
       {loading && (
-        <div className="flex gap-2.5 overflow-x-auto pb-1 no-scrollbar">
-          {[1, 2, 3, 4].map((i) => (
-            <div
-              key={i}
-              className="w-[170px] shrink-0 bg-[var(--md-sys-color-surface-container-low)] dark:bg-[var(--md-sys-color-surface-container-high)] rounded-[20px] p-3.5 flex flex-col items-center"
-            >
-              <Skeleton className="w-12 h-12 rounded-full mb-2.5" />
-              <Skeleton className="h-3.5 w-20 rounded-md mb-1" />
-              <Skeleton className="h-3 w-14 rounded-md mb-3" />
-              <Skeleton className="h-9 w-full rounded-full" />
+        <div className="flex gap-3.5 overflow-x-auto pb-1 no-scrollbar">
+          {[1, 2, 3, 4, 5].map((i) => (
+            <div key={i} className="w-[82px] shrink-0 flex flex-col items-center">
+              <Skeleton className="w-15 h-15 rounded-full mb-2" />
+              <Skeleton className="h-3 w-14 rounded-md mb-2" />
+              <Skeleton className="h-7 w-full rounded-full" />
             </div>
           ))}
         </div>
       )}
 
-      {/* User Cards Carousel */}
+      {/* Compact Circular Avatar Carousel */}
       {!loading && users.length > 0 && (
-        <div className="w-full overflow-x-auto pb-1 no-scrollbar">
-          <div className="flex gap-2.5 min-w-max">
+        <div className="w-full overflow-x-auto pb-0.5 no-scrollbar overscroll-x-contain touch-pan-x snap-x">
+          <div className="flex gap-3.5 min-w-max">
             <AnimatePresence mode="popLayout">
-              {users.map((user) => {
+              {users.map((u) => {
                 const isFollowing =
-                  followingMap[user.id] !== undefined
-                    ? followingMap[user.id]
-                    : useFollowStore.getState().isFollowing(user.id);
-                const isPending = pendingMap[user.id] || false;
+                  followingMap[u.id] !== undefined
+                    ? followingMap[u.id]
+                    : useFollowStore.getState().isFollowing(u.id);
+                const isPending = pendingMap[u.id] || false;
+                const firstName = (u.displayName || u.username).split(" ")[0];
 
                 return (
                   <motion.div
-                    key={user.id}
+                    key={u.id}
                     layout
-                    initial={{ opacity: 0, scale: 0.96 }}
+                    initial={{ opacity: 0, scale: 0.94 }}
                     animate={{ opacity: 1, scale: 1 }}
-                    exit={{ opacity: 0, scale: 0.92 }}
+                    exit={{ opacity: 0, scale: 0.9 }}
                     transition={{ duration: 0.15 }}
-                    className="group relative w-[174px] shrink-0 bg-[var(--md-sys-color-surface-container-low)] dark:bg-[var(--md-sys-color-surface-container-high)]/75 hover:bg-[var(--md-sys-color-surface-container)] dark:hover:bg-[var(--md-sys-color-surface-container-high)] rounded-[20px] p-4 flex flex-col items-center text-center transition-colors"
+                    className="w-[84px] sm:w-[92px] shrink-0 snap-start flex flex-col items-center text-center"
                   >
-                    <button
-                      type="button"
-                      onClick={(e) => handleDismissUser(user.id, e)}
-                      aria-label={`${user.username} önerisini gizle`}
-                      className="absolute top-2 right-2 opacity-70 sm:opacity-0 sm:group-hover:opacity-100 focus:opacity-100 w-6 h-6 rounded-full flex items-center justify-center text-[var(--md-sys-color-on-surface-variant)] hover:bg-[var(--md-sys-color-on-surface)]/10 transition-all z-10 cursor-pointer"
-                    >
-                      <X className="w-3 h-3" />
-                    </button>
-
                     <Link
-                      to={`/profile/${user.username}`}
-                      className="flex flex-col items-center w-full rounded-xl"
+                      to={`/profile/${u.username}`}
+                      className="group flex flex-col items-center w-full"
                     >
-                      <Avatar
-                        url={user.avatarUrl || user.avatar}
-                        name={user.displayName || user.username}
-                        size="md"
-                        className="w-12 h-12 mb-2.5"
-                      />
+                      <div className="rounded-full p-[2.5px] bg-gradient-to-tr from-[var(--md-sys-color-primary)]/75 via-sky-400/65 to-indigo-400/75 group-hover:scale-[1.04] transition-transform duration-150 mb-2">
+                        <div className="rounded-full p-[2px] bg-[var(--md-sys-color-surface)]">
+                          <Avatar
+                            url={u.avatarUrl || u.avatar}
+                            name={u.displayName || u.username}
+                            size="md"
+                            className="w-[54px] h-[54px]"
+                          />
+                        </div>
+                      </div>
 
-                      <div className="flex items-center gap-1 justify-center w-full px-1">
-                        <p className="font-semibold text-xs text-[var(--md-sys-color-on-surface)] truncate">
-                          {user.displayName || user.username}
-                        </p>
-                        {user.isVerified && (
+                      <div className="flex items-center justify-center gap-0.5 w-full px-0.5 mb-2">
+                        <span className="font-semibold text-[12px] text-[var(--md-sys-color-on-surface)] group-hover:text-[var(--md-sys-color-primary)] truncate transition-colors">
+                          {firstName}
+                        </span>
+                        {u.isVerified && (
                           <VerifiedBadge
-                            iconClassName="w-3 h-3 text-[var(--md-sys-color-primary)]"
+                            iconClassName="w-3 h-3 text-[var(--md-sys-color-primary)] shrink-0"
                             withModal={false}
                           />
                         )}
                       </div>
-                      <p className="text-[11px] text-[var(--md-sys-color-on-surface-variant)] w-full truncate mt-0.5">
-                        @{user.username}
-                      </p>
-
-                      <div className="flex items-center justify-center gap-1 mt-1.5 mb-3 max-w-full text-[11px] text-[var(--md-sys-color-on-surface-variant)] truncate">
-                        {getReasonIcon(user.reason)}
-                        <span className="truncate">{user.reason || "Aktif üretici"}</span>
-                      </div>
                     </Link>
 
-                    <Button
-                      variant={isFollowing ? "secondary" : "primary"}
-                      size="sm"
+                    <button
+                      type="button"
                       disabled={isPending}
-                      onClick={() => handleFollow(user.id)}
-                      className="w-full min-h-[36px]"
-                      leftIcon={
-                        isFollowing ? (
-                          <Check className="w-3.5 h-3.5" />
-                        ) : (
-                          <UserPlus className="w-3.5 h-3.5" />
-                        )
-                      }
+                      onClick={() => handleFollow(u.id)}
+                      className={cn(
+                        "w-full h-7 px-2.5 rounded-full text-[11.5px] font-semibold inline-flex items-center justify-center gap-1 transition-all active:scale-95 cursor-pointer disabled:opacity-60",
+                        isFollowing
+                          ? "liquid-glass-pill text-[var(--md-sys-color-on-surface)]"
+                          : "bg-[var(--md-sys-color-primary)] text-[var(--md-sys-color-on-primary)] hover:brightness-110 shadow-sm"
+                      )}
                     >
-                      {isFollowing ? "Takipte" : "Takip Et"}
-                    </Button>
+                      {isFollowing && <Check className="w-3 h-3 stroke-[2.5]" />}
+                      <span>{isFollowing ? "Takipte" : "Takip et"}</span>
+                    </button>
                   </motion.div>
                 );
               })}
