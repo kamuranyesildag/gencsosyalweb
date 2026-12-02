@@ -1,6 +1,5 @@
 import { useSEO } from "../hooks/useSEO";
 import React, { useState, useEffect } from "react";
-import { Link } from "react-router";
 import { useAuthStore } from "../context/useAuth";
 import { fetchApi } from "../lib/api";
 import { SettingsProjects } from "../components/SettingsProjects";
@@ -29,8 +28,7 @@ import {
   CheckCircle,
   Loader2,
   ChevronRight,
-  HelpCircle,
-  Sparkles
+  HelpCircle
 } from "lucide-react";
 
 export type SettingsTab = 
@@ -339,38 +337,13 @@ export function Settings() {
                 transition={{ duration: 0.18 }}
               >
                 {activeTab === "profile" && (
-                  <div className="space-y-6">
-                    <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 p-5 sm:p-6 rounded-[28px] bg-[var(--md-sys-color-primary-container)]/50 border border-[var(--md-sys-color-outline-variant)]">
-                      <div className="flex items-start gap-3.5">
-                        <div className="w-11 h-11 rounded-2xl bg-[var(--md-sys-color-primary)] text-[var(--md-sys-color-on-primary)] flex items-center justify-center shrink-0">
-                          <Sparkles className="w-5 h-5" />
-                        </div>
-                        <div className="min-w-0">
-                          <h3 className="text-sm font-bold text-[var(--md-sys-color-on-surface)]">
-                            Profil Stüdyosu
-                          </h3>
-                          <p className="text-xs text-[var(--md-sys-color-on-surface-variant)] mt-0.5 leading-relaxed">
-                            Tema, arka plan, renk paleti, yazı tipi, sosyal bağlantılar ve öne çıkan kartı tam ekran canlı önizleme ile özelleştirin.
-                          </p>
-                        </div>
-                      </div>
-                      <Link
-                        to="/profile/customize"
-                        className="inline-flex items-center justify-center gap-1.5 min-h-[44px] px-5 py-2.5 rounded-full bg-[var(--md-sys-color-primary)] hover:opacity-95 text-[var(--md-sys-color-on-primary)] text-xs font-bold shrink-0 transition-opacity"
-                      >
-                        <Palette className="w-4 h-4" />
-                        Stüdyoyu Aç
-                        <ChevronRight className="w-4 h-4" />
-                      </Link>
-                    </div>
-                    <SettingsProfile
-                      profileData={profileData}
-                      setProfileData={setProfileData}
-                      showMsg={showMsg}
-                      loadProfile={loadProfile}
-                      username={username}
-                    />
-                  </div>
+                  <SettingsProfile
+                    profileData={profileData}
+                    setProfileData={setProfileData}
+                    showMsg={showMsg}
+                    loadProfile={loadProfile}
+                    username={username}
+                  />
                 )}
                 {activeTab === "account" && (
                   <SettingsAccount email={email} showMsg={showMsg} />

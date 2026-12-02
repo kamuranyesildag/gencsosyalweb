@@ -45,14 +45,14 @@ export function AppLayout() {
 
       {/* 3. Adaptive Liquid Glass Layout */}
       <div className="w-full max-w-[1360px] mx-auto flex flex-1 relative z-10">
-        {/* Left Floating Liquid Glass Rail (md-lg) / Drawer (xl+) */}
+        {/* Left Architectural Navigation Rail (md-lg) / Sidebar (xl+) */}
         <aside
           aria-label="Sol Gezinme Menüsü"
-          className={`hidden md:flex flex-col w-[92px] xl:w-[272px] sticky ${
-            isProfilePage ? "top-0 h-screen py-3" : "top-[64px] h-[calc(100vh-64px)] py-3"
-          } px-2.5 bg-transparent z-20 shrink-0 transition-colors`}
+          className={`hidden md:flex flex-col w-[84px] xl:w-[260px] sticky ${
+            isProfilePage ? "top-0 h-screen" : "top-[64px] h-[calc(100vh-64px)]"
+          } border-r border-[var(--lg-border)] bg-transparent z-20 shrink-0 transition-colors`}
         >
-          <div className="liquid-glass rounded-[28px] h-full overflow-hidden flex flex-col">
+          <div className="h-full overflow-hidden flex flex-col">
             <DesktopSidebar />
           </div>
         </aside>
