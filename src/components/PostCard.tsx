@@ -635,9 +635,9 @@ export function PostCard({
                       type="button"
                       onClick={handleFollow}
                       disabled={isFollowLoading}
-                      className="px-3 py-1 rounded-full bg-blue-50 dark:bg-blue-950/40 text-blue-600 dark:text-blue-400 hover:bg-blue-600 hover:text-white dark:hover:bg-blue-500 dark:hover:text-white border border-blue-200/80 dark:border-blue-900/50 font-semibold text-xs active:scale-95 transition-all cursor-pointer disabled:opacity-50 shrink-0 ml-1 shadow-2xs"
+                      className="px-3 py-1 rounded-full bg-[var(--md-sys-color-on-surface)] text-[var(--md-sys-color-surface)] hover:opacity-85 font-semibold text-[11.5px] active:scale-95 transition-all cursor-pointer disabled:opacity-50 shrink-0 ml-1"
                     >
-                      {post.user?.followsMe ? "Sende Takip Et" : "Takip Et"}
+                      {post.user?.followsMe ? "Sen de Takip Et" : "Takip Et"}
                     </button>
                   )}
                 </div>

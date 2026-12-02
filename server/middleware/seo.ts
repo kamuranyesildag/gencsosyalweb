@@ -18,6 +18,16 @@ import type { ViteDevServer } from "vite";
 
 const MAX_PG_INT = 2147483647;
 let indexHtmlCache = "";
+let indexHtmlCacheMtime = 0;
+
+const CRAWLER_UA_REGEX =
+  /googlebot|bingbot|yandex|baiduspider|duckduckbot|slurp|facebot|facebookexternalhit|twitterbot|rogerbot|linkedinbot|embedly|quora link preview|showyoubot|outbrain|pinterest|slackbot|vkshare|w3c_validator|whatsapp|telegrambot|discordbot|applebot|petalbot|semrushbot|ahrefsbot|mj12bot|gptbot|claudebot|perplexitybot|oai-searchbot|crawler|spider|bot\b/i;
+
+function isSearchOrSocialBot(req: Request): boolean {
+  const ua = String(req.headers["user-agent"] || "");
+  if (!ua) return false;
+  return CRAWLER_UA_REGEX.test(ua);
+}
 
 function getIndexHtml(isProd: boolean): string {
   const distPath = path.join(process.cwd(), "dist", "index.html");
@@ -25,8 +35,12 @@ function getIndexHtml(isProd: boolean): string {
 
   try {
     if (isProd && fs.existsSync(distPath)) {
-      if (indexHtmlCache) return indexHtmlCache;
+      const mtime = fs.statSync(distPath).mtimeMs;
+      if (indexHtmlCache && indexHtmlCacheMtime === mtime) {
+        return indexHtmlCache;
+      }
       indexHtmlCache = fs.readFileSync(distPath, "utf-8");
+      indexHtmlCacheMtime = mtime;
       return indexHtmlCache;
     } else if (fs.existsSync(rootPath)) {
       return fs.readFileSync(rootPath, "utf-8");
@@ -1337,13 +1351,21 @@ export function createSeoMiddleware(vite?: ViteDevServer) {
 
       finalHtml = finalHtml.replace("</head>", `${headMetadata}\n  </head>`);
 
-      // Replace the blank initial-app-loader inside #root with rich semantic HTML for crawlers
-      // (React's createRoot().render() smoothly replaces #root contents immediately on hydration)
+      // Serve full visible semantic HTML inside #root ONLY to search/social crawlers.
+      // Human visitors keep the clean animated app loader (with <noscript> fallback for JS-disabled browsers)
+      // so users never see an unstyled SEO text wall while bundles load.
       if (semanticBody) {
-        finalHtml = finalHtml.replace(
-          /<div id="root">[\s\S]*?<\/div>\s*(?=<script\b|<\/body>)/i,
-          `<div id="root">${semanticBody}</div>\n    `
-        );
+        if (isSearchOrSocialBot(req)) {
+          finalHtml = finalHtml.replace(
+            /<div id="root">[\s\S]*?<\/div>\s*(?=<script\b|<\/body>)/i,
+            `<div id="root">${semanticBody}</div>\n    `
+          );
+        } else {
+          finalHtml = finalHtml.replace(
+            "</body>",
+            `  <noscript>${semanticBody}</noscript>\n  </body>`
+          );
+        }
       }
 
       if (vite) {
@@ -1357,15 +1379,16 @@ export function createSeoMiddleware(vite?: ViteDevServer) {
       const statusCode = isNotFound ? 404 : 200;
       res.setHeader("Content-Type", "text/html; charset=utf-8");
       res.setHeader("X-Robots-Tag", robotsContent);
-      if (shouldNoIndex || isNotFound) {
-        res.setHeader("Cache-Control", "no-store, max-age=0");
-      } else {
-        res.setHeader("Cache-Control", "public, max-age=60, s-maxage=300");
-      }
+      // Never allow CDN/browser to cache HTML referencing hashed Vite JS/CSS assets
+      res.setHeader("Cache-Control", "no-cache, no-store, must-revalidate");
+      res.setHeader("Pragma", "no-cache");
+      res.setHeader("Expires", "0");
+      res.setHeader("Vary", "User-Agent");
       res.status(statusCode).send(finalHtml);
     } catch (error) {
       console.error("SEO Middleware error:", error);
       res.setHeader("Content-Type", "text/html; charset=utf-8");
+      res.setHeader("Cache-Control", "no-cache, no-store, must-revalidate");
       res.status(200).send(template);
     }
   };

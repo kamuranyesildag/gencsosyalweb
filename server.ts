@@ -54,14 +54,13 @@ async function startServer() {
       directives: {
         defaultSrc: ["'self'"],
         scriptSrc: ["'self'", "'unsafe-inline'"],
-        styleSrc: ["'self'", "'unsafe-inline'"],
+        styleSrc: ["'self'", "'unsafe-inline'", "https://fonts.googleapis.com"],
         imgSrc: ["'self'", "data:", "blob:", "https:"],
         connectSrc: ["'self'", "https:", "wss:", process.env.FRONTEND_URL || "http://localhost:3000"],
-        fontSrc: ["'self'", "data:", "https:"],
+        fontSrc: ["'self'", "data:", "https:", "https://fonts.gstatic.com"],
         objectSrc: ["'none'"],
-        mediaSrc: ["'self'", "https:"],
+        mediaSrc: ["'self'", "blob:", "https:"],
         frameSrc: ["'none'"],
-        
       },
     } : false,
     crossOriginEmbedderPolicy: false,
@@ -325,14 +324,26 @@ async function startServer() {
     app.use(createSeoMiddleware(vite));
   } else {
     const distPath = path.join(process.cwd(), 'dist');
-    // Serve static files with dotfiles denied and index: false so "/" always passes through dynamic SSR SEO middleware
+    // Long-lived immutable caching for Vite hashed bundles in /assets
+    app.use(
+      '/assets',
+      express.static(path.join(distPath, 'assets'), {
+        dotfiles: 'deny',
+        maxAge: '1y',
+        immutable: true,
+      })
+    );
+    // Serve remaining static files with dotfiles denied and index: false so "/" always passes through dynamic SSR SEO middleware
     app.use(express.static(distPath, { dotfiles: 'deny', index: false }));
 
     // SPA fallback masking: Prevent sensitive routes and unhandled extensions from returning 200 OK index.html
-    // Return 403 Forbidden for security scanning tools
+    // Return 403 Forbidden for security scanning tools and 404 for missing static assets (never serve HTML for missing .js/.css)
     app.use((req, res, next) => {
       if (req.path.match(/\.(env|php|git|map|bak|sql|config|yml|yaml|js\.map|log)$/i) || req.path.match(/^\/(wp-admin|graphql|\.git|admin\.php)/i)) {
         return res.status(403).json({ success: false, error: { message: "403 Forbidden: Access is denied." } });
+      }
+      if (req.path.startsWith('/assets/') || req.path.match(/\.(js|mjs|css|png|jpg|jpeg|webp|gif|ico|svg|woff2?|ttf|mp4|webm|json)$/i)) {
+        return res.status(404).type('text/plain').send('Asset not found');
       }
       next();
     });
@@ -340,8 +351,9 @@ async function startServer() {
     const { createSeoMiddleware } = await import("./server/middleware/seo.js");
     app.use(createSeoMiddleware());
 
-    // SPA fallback
+    // SPA fallback (never cache HTML)
     app.get('*all', (req, res) => {
+      res.setHeader("Cache-Control", "no-cache, no-store, must-revalidate");
       res.sendFile(path.join(distPath, 'index.html'));
     });
   }

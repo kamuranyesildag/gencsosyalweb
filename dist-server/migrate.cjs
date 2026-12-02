@@ -76,6 +76,8 @@ __export(schema_exports, {
   conversationMembersRelations: () => conversationMembersRelations,
   conversations: () => conversations,
   conversationsRelations: () => conversationsRelations,
+  emergencyAlertAcknowledgments: () => emergencyAlertAcknowledgments,
+  emergencyAlerts: () => emergencyAlerts,
   feedbacks: () => feedbacks,
   feedbacksRelations: () => feedbacksRelations,
   follows: () => follows,
@@ -145,6 +147,14 @@ __export(schema_exports, {
   supportTickets: () => supportTickets,
   supportTicketsRelations: () => supportTicketsRelations,
   systemSettings: () => systemSettings,
+  teamAuditLogs: () => teamAuditLogs,
+  teamBans: () => teamBans,
+  teamInvitations: () => teamInvitations,
+  teamJoinRequests: () => teamJoinRequests,
+  teamMembers: () => teamMembers,
+  teamMembersRelations: () => teamMembersRelations,
+  teams: () => teams,
+  teamsRelations: () => teamsRelations,
   teknofestCategories: () => teknofestCategories,
   teknofestCategoriesRelations: () => teknofestCategoriesRelations,
   teknofestEvents: () => teknofestEvents,
@@ -218,6 +228,7 @@ var profiles = (0, import_pg_core.pgTable)("profiles", {
   // Minor safety features
   isScreenshotProtected: (0, import_pg_core.boolean)("is_screenshot_protected").default(false).notNull(),
   dailyScreenTimeLimitMinutes: (0, import_pg_core.integer)("daily_screen_time_limit_minutes").default(120),
+  profileCustomization: (0, import_pg_core.jsonb)("profile_customization").default({}),
   createdAt: (0, import_pg_core.timestamp)("created_at").defaultNow().notNull(),
   updatedAt: (0, import_pg_core.timestamp)("updated_at").defaultNow().notNull()
 });
@@ -441,6 +452,8 @@ var notifications = (0, import_pg_core.pgTable)("notifications", {
   commentId: (0, import_pg_core.integer)("comment_id").references(() => comments.id, { onDelete: "cascade" }),
   projectCommentId: (0, import_pg_core.integer)("project_comment_id").references(() => projectComments.id, { onDelete: "cascade" }),
   communityId: (0, import_pg_core.integer)("community_id").references(() => communities.id, { onDelete: "cascade" }),
+  emergencyAlertId: (0, import_pg_core.integer)("emergency_alert_id"),
+  content: (0, import_pg_core.text)("content"),
   isRead: (0, import_pg_core.boolean)("is_read").default(false).notNull(),
   createdAt: (0, import_pg_core.timestamp)("created_at").defaultNow().notNull()
 }, (t) => ({
@@ -448,7 +461,8 @@ var notifications = (0, import_pg_core.pgTable)("notifications", {
   isReadIdx: (0, import_pg_core.index)("notifications_is_read_idx").on(t.isRead),
   recipientUnreadDateIdx: (0, import_pg_core.index)("notifications_recipient_unread_date_idx").on(t.recipientId, t.isRead, t.createdAt),
   recipientCreatedAtIdx: (0, import_pg_core.index)("notifications_recipient_created_at_idx").on(t.recipientId, t.createdAt),
-  communityIdx: (0, import_pg_core.index)("notifications_community_idx").on(t.communityId)
+  communityIdx: (0, import_pg_core.index)("notifications_community_idx").on(t.communityId),
+  emergencyAlertIdx: (0, import_pg_core.index)("notifications_emergency_alert_idx").on(t.emergencyAlertId)
 }));
 var stories = (0, import_pg_core.pgTable)("stories", {
   id: (0, import_pg_core.serial)("id").primaryKey(),
@@ -467,12 +481,20 @@ var storyViews = (0, import_pg_core.pgTable)("story_views", {
 }));
 var conversations = (0, import_pg_core.pgTable)("conversations", {
   id: (0, import_pg_core.serial)("id").primaryKey(),
+  isGroup: (0, import_pg_core.boolean)("is_group").default(false).notNull(),
+  name: (0, import_pg_core.varchar)("name", { length: 100 }),
+  description: (0, import_pg_core.text)("description"),
+  avatarUrl: (0, import_pg_core.text)("avatar_url"),
+  createdBy: (0, import_pg_core.integer)("created_by").references(() => users.id, { onDelete: "set null" }),
   createdAt: (0, import_pg_core.timestamp)("created_at").defaultNow().notNull(),
   updatedAt: (0, import_pg_core.timestamp)("updated_at").defaultNow().notNull()
 });
 var conversationMembers = (0, import_pg_core.pgTable)("conversation_members", {
   conversationId: (0, import_pg_core.integer)("conversation_id").notNull().references(() => conversations.id, { onDelete: "cascade" }),
   userId: (0, import_pg_core.integer)("user_id").notNull().references(() => users.id, { onDelete: "cascade" }),
+  role: (0, import_pg_core.varchar)("role", { length: 20 }).default("MEMBER").notNull(),
+  // ADMIN, MEMBER
+  lastReadAt: (0, import_pg_core.timestamp)("last_read_at"),
   joinedAt: (0, import_pg_core.timestamp)("joined_at").defaultNow().notNull()
 }, (t) => ({
   pk: (0, import_pg_core.primaryKey)({ columns: [t.conversationId, t.userId] })
@@ -483,6 +505,8 @@ var messages = (0, import_pg_core.pgTable)("messages", {
   senderId: (0, import_pg_core.integer)("sender_id").notNull().references(() => users.id, { onDelete: "cascade" }),
   content: (0, import_pg_core.text)("content"),
   mediaUrl: (0, import_pg_core.text)("media_url"),
+  messageType: (0, import_pg_core.varchar)("message_type", { length: 20 }).default("TEXT").notNull(),
+  // TEXT, SYSTEM
   isRead: (0, import_pg_core.boolean)("is_read").default(false).notNull(),
   createdAt: (0, import_pg_core.timestamp)("created_at").defaultNow().notNull()
 }, (t) => ({
@@ -1693,6 +1717,169 @@ var teknofestMemoriesRelations = (0, import_drizzle_orm.relations)(teknofestMemo
     references: [posts.id]
   })
 }));
+var teams = (0, import_pg_core.pgTable)("teams", {
+  id: (0, import_pg_core.serial)("id").primaryKey(),
+  name: (0, import_pg_core.varchar)("name", { length: 80 }).notNull(),
+  slug: (0, import_pg_core.varchar)("slug", { length: 100 }).notNull().unique(),
+  tag: (0, import_pg_core.varchar)("tag", { length: 12 }),
+  description: (0, import_pg_core.text)("description").notNull(),
+  category: (0, import_pg_core.varchar)("category", { length: 40 }).default("GENEL").notNull(),
+  visibility: (0, import_pg_core.varchar)("visibility", { length: 20 }).default("PUBLIC").notNull(),
+  // PUBLIC, PRIVATE, INVITE_ONLY
+  joinPolicy: (0, import_pg_core.varchar)("join_policy", { length: 20 }).default("APPROVAL").notNull(),
+  // OPEN, APPROVAL, INVITE_ONLY
+  maxMembers: (0, import_pg_core.integer)("max_members").default(15).notNull(),
+  avatarUrl: (0, import_pg_core.text)("avatar_url"),
+  bannerColor: (0, import_pg_core.varchar)("banner_color", { length: 20 }).default("#2563EB").notNull(),
+  rules: (0, import_pg_core.text)("rules"),
+  skillsNeeded: (0, import_pg_core.jsonb)("skills_needed").$type().default([]).notNull(),
+  allowMemberInvites: (0, import_pg_core.boolean)("allow_member_invites").default(false).notNull(),
+  requireVerifiedEmailToJoin: (0, import_pg_core.boolean)("require_verified_email_to_join").default(false).notNull(),
+  isRecruiting: (0, import_pg_core.boolean)("is_recruiting").default(true).notNull(),
+  isLocked: (0, import_pg_core.boolean)("is_locked").default(false).notNull(),
+  inviteCode: (0, import_pg_core.varchar)("invite_code", { length: 24 }),
+  inviteCodeEnabled: (0, import_pg_core.boolean)("invite_code_enabled").default(true).notNull(),
+  inviteCodeExpiresAt: (0, import_pg_core.timestamp)("invite_code_expires_at"),
+  ownerId: (0, import_pg_core.integer)("owner_id").references(() => users.id, { onDelete: "cascade" }).notNull(),
+  memberCount: (0, import_pg_core.integer)("member_count").default(1).notNull(),
+  deletedAt: (0, import_pg_core.timestamp)("deleted_at"),
+  createdAt: (0, import_pg_core.timestamp)("created_at").defaultNow().notNull(),
+  updatedAt: (0, import_pg_core.timestamp)("updated_at").defaultNow().notNull()
+}, (t) => ({
+  ownerIdIdx: (0, import_pg_core.index)("teams_owner_id_idx").on(t.ownerId),
+  visibilityIdx: (0, import_pg_core.index)("teams_visibility_idx").on(t.visibility),
+  categoryIdx: (0, import_pg_core.index)("teams_category_idx").on(t.category),
+  inviteCodeIdx: (0, import_pg_core.index)("teams_invite_code_idx").on(t.inviteCode)
+}));
+var teamMembers = (0, import_pg_core.pgTable)("team_members", {
+  id: (0, import_pg_core.serial)("id").primaryKey(),
+  teamId: (0, import_pg_core.integer)("team_id").references(() => teams.id, { onDelete: "cascade" }).notNull(),
+  userId: (0, import_pg_core.integer)("user_id").references(() => users.id, { onDelete: "cascade" }).notNull(),
+  role: (0, import_pg_core.varchar)("role", { length: 20 }).default("MEMBER").notNull(),
+  // CAPTAIN, CO_CAPTAIN, MEMBER
+  position: (0, import_pg_core.varchar)("position", { length: 60 }),
+  joinedAt: (0, import_pg_core.timestamp)("joined_at").defaultNow().notNull(),
+  updatedAt: (0, import_pg_core.timestamp)("updated_at").defaultNow().notNull()
+}, (t) => ({
+  uniqueTeamUser: (0, import_pg_core.unique)("team_members_team_user_unique").on(t.teamId, t.userId),
+  teamIdIdx: (0, import_pg_core.index)("team_members_team_id_idx").on(t.teamId),
+  userIdIdx: (0, import_pg_core.index)("team_members_user_id_idx").on(t.userId)
+}));
+var teamJoinRequests = (0, import_pg_core.pgTable)("team_join_requests", {
+  id: (0, import_pg_core.serial)("id").primaryKey(),
+  teamId: (0, import_pg_core.integer)("team_id").references(() => teams.id, { onDelete: "cascade" }).notNull(),
+  userId: (0, import_pg_core.integer)("user_id").references(() => users.id, { onDelete: "cascade" }).notNull(),
+  status: (0, import_pg_core.varchar)("status", { length: 20 }).default("PENDING").notNull(),
+  // PENDING, APPROVED, REJECTED
+  note: (0, import_pg_core.text)("note"),
+  reviewedBy: (0, import_pg_core.integer)("reviewed_by").references(() => users.id, { onDelete: "set null" }),
+  reviewedAt: (0, import_pg_core.timestamp)("reviewed_at"),
+  createdAt: (0, import_pg_core.timestamp)("created_at").defaultNow().notNull(),
+  updatedAt: (0, import_pg_core.timestamp)("updated_at").defaultNow().notNull()
+}, (t) => ({
+  uniqueTeamReqUser: (0, import_pg_core.unique)("team_join_requests_team_user_unique").on(t.teamId, t.userId),
+  teamIdIdx: (0, import_pg_core.index)("team_join_requests_team_id_idx").on(t.teamId),
+  userIdIdx: (0, import_pg_core.index)("team_join_requests_user_id_idx").on(t.userId)
+}));
+var teamInvitations = (0, import_pg_core.pgTable)("team_invitations", {
+  id: (0, import_pg_core.serial)("id").primaryKey(),
+  teamId: (0, import_pg_core.integer)("team_id").references(() => teams.id, { onDelete: "cascade" }).notNull(),
+  inviterId: (0, import_pg_core.integer)("inviter_id").references(() => users.id, { onDelete: "cascade" }).notNull(),
+  inviteeId: (0, import_pg_core.integer)("invitee_id").references(() => users.id, { onDelete: "cascade" }).notNull(),
+  status: (0, import_pg_core.varchar)("status", { length: 20 }).default("PENDING").notNull(),
+  // PENDING, ACCEPTED, DECLINED, REVOKED
+  message: (0, import_pg_core.text)("message"),
+  expiresAt: (0, import_pg_core.timestamp)("expires_at").notNull(),
+  createdAt: (0, import_pg_core.timestamp)("created_at").defaultNow().notNull(),
+  updatedAt: (0, import_pg_core.timestamp)("updated_at").defaultNow().notNull()
+}, (t) => ({
+  teamIdIdx: (0, import_pg_core.index)("team_invitations_team_id_idx").on(t.teamId),
+  inviteeIdIdx: (0, import_pg_core.index)("team_invitations_invitee_id_idx").on(t.inviteeId)
+}));
+var teamBans = (0, import_pg_core.pgTable)("team_bans", {
+  id: (0, import_pg_core.serial)("id").primaryKey(),
+  teamId: (0, import_pg_core.integer)("team_id").references(() => teams.id, { onDelete: "cascade" }).notNull(),
+  userId: (0, import_pg_core.integer)("user_id").references(() => users.id, { onDelete: "cascade" }).notNull(),
+  bannedBy: (0, import_pg_core.integer)("banned_by").references(() => users.id, { onDelete: "set null" }),
+  reason: (0, import_pg_core.text)("reason"),
+  createdAt: (0, import_pg_core.timestamp)("created_at").defaultNow().notNull()
+}, (t) => ({
+  uniqueTeamBanUser: (0, import_pg_core.unique)("team_bans_team_user_unique").on(t.teamId, t.userId),
+  teamIdIdx: (0, import_pg_core.index)("team_bans_team_id_idx").on(t.teamId),
+  userIdIdx: (0, import_pg_core.index)("team_bans_user_id_idx").on(t.userId)
+}));
+var teamAuditLogs = (0, import_pg_core.pgTable)("team_audit_logs", {
+  id: (0, import_pg_core.serial)("id").primaryKey(),
+  teamId: (0, import_pg_core.integer)("team_id").references(() => teams.id, { onDelete: "cascade" }).notNull(),
+  actorId: (0, import_pg_core.integer)("actor_id").references(() => users.id, { onDelete: "set null" }),
+  targetUserId: (0, import_pg_core.integer)("target_user_id").references(() => users.id, { onDelete: "set null" }),
+  action: (0, import_pg_core.varchar)("action", { length: 50 }).notNull(),
+  details: (0, import_pg_core.text)("details"),
+  createdAt: (0, import_pg_core.timestamp)("created_at").defaultNow().notNull()
+}, (t) => ({
+  teamIdIdx: (0, import_pg_core.index)("team_audit_logs_team_id_idx").on(t.teamId),
+  createdAtIdx: (0, import_pg_core.index)("team_audit_logs_created_at_idx").on(t.createdAt)
+}));
+var teamsRelations = (0, import_drizzle_orm.relations)(teams, ({ one, many }) => ({
+  owner: one(users, {
+    fields: [teams.ownerId],
+    references: [users.id]
+  }),
+  members: many(teamMembers),
+  joinRequests: many(teamJoinRequests),
+  invitations: many(teamInvitations),
+  bans: many(teamBans),
+  auditLogs: many(teamAuditLogs)
+}));
+var teamMembersRelations = (0, import_drizzle_orm.relations)(teamMembers, ({ one }) => ({
+  team: one(teams, {
+    fields: [teamMembers.teamId],
+    references: [teams.id]
+  }),
+  user: one(users, {
+    fields: [teamMembers.userId],
+    references: [users.id]
+  })
+}));
+var emergencyAlerts = (0, import_pg_core.pgTable)("emergency_alerts", {
+  id: (0, import_pg_core.serial)("id").primaryKey(),
+  incidentCode: (0, import_pg_core.varchar)("incident_code", { length: 32 }).notNull().unique(),
+  title: (0, import_pg_core.varchar)("title", { length: 160 }).notNull(),
+  message: (0, import_pg_core.text)("message").notNull(),
+  recommendedAction: (0, import_pg_core.text)("recommended_action"),
+  severity: (0, import_pg_core.varchar)("severity", { length: 20 }).default("CRITICAL").notNull(),
+  category: (0, import_pg_core.varchar)("category", { length: 40 }).default("CYBER_ATTACK").notNull(),
+  status: (0, import_pg_core.varchar)("status", { length: 20 }).default("ACTIVE").notNull(),
+  targetAudience: (0, import_pg_core.varchar)("target_audience", { length: 20 }).default("ALL_ACTIVE").notNull(),
+  actionLabel: (0, import_pg_core.varchar)("action_label", { length: 80 }),
+  actionUrl: (0, import_pg_core.text)("action_url"),
+  sendNotification: (0, import_pg_core.boolean)("send_notification").default(true).notNull(),
+  sendEmail: (0, import_pg_core.boolean)("send_email").default(true).notNull(),
+  showBanner: (0, import_pg_core.boolean)("show_banner").default(true).notNull(),
+  recipientCount: (0, import_pg_core.integer)("recipient_count").default(0).notNull(),
+  notificationSentCount: (0, import_pg_core.integer)("notification_sent_count").default(0).notNull(),
+  emailStatus: (0, import_pg_core.varchar)("email_status", { length: 20 }).default("SKIPPED").notNull(),
+  emailAttemptedCount: (0, import_pg_core.integer)("email_attempted_count").default(0).notNull(),
+  emailSentCount: (0, import_pg_core.integer)("email_sent_count").default(0).notNull(),
+  emailFailedCount: (0, import_pg_core.integer)("email_failed_count").default(0).notNull(),
+  createdBy: (0, import_pg_core.integer)("created_by").references(() => users.id, { onDelete: "set null" }),
+  resolvedBy: (0, import_pg_core.integer)("resolved_by").references(() => users.id, { onDelete: "set null" }),
+  resolutionNote: (0, import_pg_core.text)("resolution_note"),
+  resolvedAt: (0, import_pg_core.timestamp)("resolved_at"),
+  createdAt: (0, import_pg_core.timestamp)("created_at").defaultNow().notNull(),
+  updatedAt: (0, import_pg_core.timestamp)("updated_at").defaultNow().notNull()
+}, (t) => ({
+  statusIdx: (0, import_pg_core.index)("emergency_alerts_status_idx").on(t.status),
+  createdAtIdx: (0, import_pg_core.index)("emergency_alerts_created_at_idx").on(t.createdAt)
+}));
+var emergencyAlertAcknowledgments = (0, import_pg_core.pgTable)("emergency_alert_acknowledgments", {
+  alertId: (0, import_pg_core.integer)("alert_id").references(() => emergencyAlerts.id, { onDelete: "cascade" }).notNull(),
+  userId: (0, import_pg_core.integer)("user_id").references(() => users.id, { onDelete: "cascade" }).notNull(),
+  acknowledgedAt: (0, import_pg_core.timestamp)("acknowledged_at").defaultNow().notNull()
+}, (t) => ({
+  pk: (0, import_pg_core.primaryKey)({ columns: [t.alertId, t.userId] }),
+  userIdIdx: (0, import_pg_core.index)("emergency_alert_acks_user_id_idx").on(t.userId)
+}));
 
 // src/db/index.ts
 var import_path = __toESM(require("path"), 1);
@@ -1896,6 +2083,7 @@ async function runMigration(isStandalone = false) {
       ALTER TABLE "profiles" ADD COLUMN IF NOT EXISTS "birth_date" timestamp;
       ALTER TABLE "profiles" ADD COLUMN IF NOT EXISTS "is_screenshot_protected" boolean DEFAULT false NOT NULL;
       ALTER TABLE "profiles" ADD COLUMN IF NOT EXISTS "daily_screen_time_limit_minutes" integer DEFAULT 120;
+      ALTER TABLE "profiles" ADD COLUMN IF NOT EXISTS "profile_customization" jsonb DEFAULT '{}'::jsonb;
 
       ALTER TABLE "follows" ADD COLUMN IF NOT EXISTS "notification_preference" varchar(20) DEFAULT 'standard' NOT NULL;
 
@@ -2425,6 +2613,163 @@ async function runMigration(isStandalone = false) {
     } catch (teknoSeedErr) {
       console.warn("\u26A0\uFE0F TEKNOFEST seed note:", teknoSeedErr);
     }
+    await execSafe(`
+      CREATE TABLE IF NOT EXISTS "teams" (
+        "id" serial PRIMARY KEY,
+        "name" varchar(80) NOT NULL,
+        "slug" varchar(100) NOT NULL UNIQUE,
+        "tag" varchar(12),
+        "description" text NOT NULL,
+        "category" varchar(40) NOT NULL DEFAULT 'GENEL',
+        "visibility" varchar(20) NOT NULL DEFAULT 'PUBLIC',
+        "join_policy" varchar(20) NOT NULL DEFAULT 'APPROVAL',
+        "max_members" integer NOT NULL DEFAULT 15,
+        "avatar_url" text,
+        "banner_color" varchar(20) NOT NULL DEFAULT '#2563EB',
+        "rules" text,
+        "skills_needed" jsonb NOT NULL DEFAULT '[]'::jsonb,
+        "allow_member_invites" boolean NOT NULL DEFAULT false,
+        "require_verified_email_to_join" boolean NOT NULL DEFAULT false,
+        "is_recruiting" boolean NOT NULL DEFAULT true,
+        "is_locked" boolean NOT NULL DEFAULT false,
+        "invite_code" varchar(24),
+        "invite_code_enabled" boolean NOT NULL DEFAULT true,
+        "invite_code_expires_at" timestamp,
+        "owner_id" integer NOT NULL REFERENCES "users"("id") ON DELETE CASCADE,
+        "member_count" integer NOT NULL DEFAULT 1,
+        "deleted_at" timestamp,
+        "created_at" timestamp NOT NULL DEFAULT now(),
+        "updated_at" timestamp NOT NULL DEFAULT now()
+      );
+    `);
+    await execSafe(`CREATE INDEX IF NOT EXISTS "teams_owner_id_idx" ON "teams" ("owner_id");`);
+    await execSafe(`CREATE INDEX IF NOT EXISTS "teams_visibility_idx" ON "teams" ("visibility");`);
+    await execSafe(`CREATE INDEX IF NOT EXISTS "teams_category_idx" ON "teams" ("category");`);
+    await execSafe(`CREATE INDEX IF NOT EXISTS "teams_invite_code_idx" ON "teams" ("invite_code");`);
+    await execSafe(`
+      CREATE TABLE IF NOT EXISTS "team_members" (
+        "id" serial PRIMARY KEY,
+        "team_id" integer NOT NULL REFERENCES "teams"("id") ON DELETE CASCADE,
+        "user_id" integer NOT NULL REFERENCES "users"("id") ON DELETE CASCADE,
+        "role" varchar(20) NOT NULL DEFAULT 'MEMBER',
+        "position" varchar(60),
+        "joined_at" timestamp NOT NULL DEFAULT now(),
+        "updated_at" timestamp NOT NULL DEFAULT now(),
+        CONSTRAINT "team_members_team_user_unique" UNIQUE ("team_id", "user_id")
+      );
+    `);
+    await execSafe(`CREATE INDEX IF NOT EXISTS "team_members_team_id_idx" ON "team_members" ("team_id");`);
+    await execSafe(`CREATE INDEX IF NOT EXISTS "team_members_user_id_idx" ON "team_members" ("user_id");`);
+    await execSafe(`
+      CREATE TABLE IF NOT EXISTS "team_join_requests" (
+        "id" serial PRIMARY KEY,
+        "team_id" integer NOT NULL REFERENCES "teams"("id") ON DELETE CASCADE,
+        "user_id" integer NOT NULL REFERENCES "users"("id") ON DELETE CASCADE,
+        "status" varchar(20) NOT NULL DEFAULT 'PENDING',
+        "note" text,
+        "reviewed_by" integer REFERENCES "users"("id") ON DELETE SET NULL,
+        "reviewed_at" timestamp,
+        "created_at" timestamp NOT NULL DEFAULT now(),
+        "updated_at" timestamp NOT NULL DEFAULT now(),
+        CONSTRAINT "team_join_requests_team_user_unique" UNIQUE ("team_id", "user_id")
+      );
+    `);
+    await execSafe(`CREATE INDEX IF NOT EXISTS "team_join_requests_team_id_idx" ON "team_join_requests" ("team_id");`);
+    await execSafe(`CREATE INDEX IF NOT EXISTS "team_join_requests_user_id_idx" ON "team_join_requests" ("user_id");`);
+    await execSafe(`
+      CREATE TABLE IF NOT EXISTS "team_invitations" (
+        "id" serial PRIMARY KEY,
+        "team_id" integer NOT NULL REFERENCES "teams"("id") ON DELETE CASCADE,
+        "inviter_id" integer NOT NULL REFERENCES "users"("id") ON DELETE CASCADE,
+        "invitee_id" integer NOT NULL REFERENCES "users"("id") ON DELETE CASCADE,
+        "status" varchar(20) NOT NULL DEFAULT 'PENDING',
+        "message" text,
+        "expires_at" timestamp NOT NULL,
+        "created_at" timestamp NOT NULL DEFAULT now(),
+        "updated_at" timestamp NOT NULL DEFAULT now()
+      );
+    `);
+    await execSafe(`CREATE INDEX IF NOT EXISTS "team_invitations_team_id_idx" ON "team_invitations" ("team_id");`);
+    await execSafe(`CREATE INDEX IF NOT EXISTS "team_invitations_invitee_id_idx" ON "team_invitations" ("invitee_id");`);
+    await execSafe(`
+      CREATE TABLE IF NOT EXISTS "team_bans" (
+        "id" serial PRIMARY KEY,
+        "team_id" integer NOT NULL REFERENCES "teams"("id") ON DELETE CASCADE,
+        "user_id" integer NOT NULL REFERENCES "users"("id") ON DELETE CASCADE,
+        "banned_by" integer REFERENCES "users"("id") ON DELETE SET NULL,
+        "reason" text,
+        "created_at" timestamp NOT NULL DEFAULT now(),
+        CONSTRAINT "team_bans_team_user_unique" UNIQUE ("team_id", "user_id")
+      );
+    `);
+    await execSafe(`CREATE INDEX IF NOT EXISTS "team_bans_team_id_idx" ON "team_bans" ("team_id");`);
+    await execSafe(`CREATE INDEX IF NOT EXISTS "team_bans_user_id_idx" ON "team_bans" ("user_id");`);
+    await execSafe(`
+      CREATE TABLE IF NOT EXISTS "team_audit_logs" (
+        "id" serial PRIMARY KEY,
+        "team_id" integer NOT NULL REFERENCES "teams"("id") ON DELETE CASCADE,
+        "actor_id" integer REFERENCES "users"("id") ON DELETE SET NULL,
+        "target_user_id" integer REFERENCES "users"("id") ON DELETE SET NULL,
+        "action" varchar(50) NOT NULL,
+        "details" text,
+        "created_at" timestamp NOT NULL DEFAULT now()
+      );
+    `);
+    await execSafe(`CREATE INDEX IF NOT EXISTS "team_audit_logs_team_id_idx" ON "team_audit_logs" ("team_id");`);
+    await execSafe(`CREATE INDEX IF NOT EXISTS "team_audit_logs_created_at_idx" ON "team_audit_logs" ("created_at");`);
+    await execSafe(`
+      CREATE TABLE IF NOT EXISTS "emergency_alerts" (
+        "id" serial PRIMARY KEY,
+        "incident_code" varchar(32) NOT NULL UNIQUE,
+        "title" varchar(160) NOT NULL,
+        "message" text NOT NULL,
+        "recommended_action" text,
+        "severity" varchar(20) NOT NULL DEFAULT 'CRITICAL',
+        "category" varchar(40) NOT NULL DEFAULT 'CYBER_ATTACK',
+        "status" varchar(20) NOT NULL DEFAULT 'ACTIVE',
+        "target_audience" varchar(20) NOT NULL DEFAULT 'ALL_ACTIVE',
+        "action_label" varchar(80),
+        "action_url" text,
+        "send_notification" boolean NOT NULL DEFAULT true,
+        "send_email" boolean NOT NULL DEFAULT true,
+        "show_banner" boolean NOT NULL DEFAULT true,
+        "recipient_count" integer NOT NULL DEFAULT 0,
+        "notification_sent_count" integer NOT NULL DEFAULT 0,
+        "email_status" varchar(20) NOT NULL DEFAULT 'SKIPPED',
+        "email_attempted_count" integer NOT NULL DEFAULT 0,
+        "email_sent_count" integer NOT NULL DEFAULT 0,
+        "email_failed_count" integer NOT NULL DEFAULT 0,
+        "created_by" integer REFERENCES "users"("id") ON DELETE SET NULL,
+        "resolved_by" integer REFERENCES "users"("id") ON DELETE SET NULL,
+        "resolution_note" text,
+        "resolved_at" timestamp,
+        "created_at" timestamp NOT NULL DEFAULT now(),
+        "updated_at" timestamp NOT NULL DEFAULT now()
+      );
+    `);
+    await execSafe(`CREATE INDEX IF NOT EXISTS "emergency_alerts_status_idx" ON "emergency_alerts" ("status");`);
+    await execSafe(`CREATE INDEX IF NOT EXISTS "emergency_alerts_created_at_idx" ON "emergency_alerts" ("created_at");`);
+    await execSafe(`
+      CREATE TABLE IF NOT EXISTS "emergency_alert_acknowledgments" (
+        "alert_id" integer NOT NULL REFERENCES "emergency_alerts"("id") ON DELETE CASCADE,
+        "user_id" integer NOT NULL REFERENCES "users"("id") ON DELETE CASCADE,
+        "acknowledged_at" timestamp NOT NULL DEFAULT now(),
+        PRIMARY KEY ("alert_id", "user_id")
+      );
+    `);
+    await execSafe(`CREATE INDEX IF NOT EXISTS "emergency_alert_acks_user_id_idx" ON "emergency_alert_acknowledgments" ("user_id");`);
+    await execSafe(`ALTER TABLE "notifications" ADD COLUMN IF NOT EXISTS "emergency_alert_id" integer REFERENCES "emergency_alerts"("id") ON DELETE SET NULL;`);
+    await execSafe(`ALTER TABLE "notifications" ADD COLUMN IF NOT EXISTS "content" text;`);
+    await execSafe(`CREATE INDEX IF NOT EXISTS "notifications_emergency_alert_idx" ON "notifications" ("emergency_alert_id");`);
+    await execSafe(`ALTER TABLE "conversations" ADD COLUMN IF NOT EXISTS "is_group" boolean NOT NULL DEFAULT false;`);
+    await execSafe(`ALTER TABLE "conversations" ADD COLUMN IF NOT EXISTS "name" varchar(100);`);
+    await execSafe(`ALTER TABLE "conversations" ADD COLUMN IF NOT EXISTS "description" text;`);
+    await execSafe(`ALTER TABLE "conversations" ADD COLUMN IF NOT EXISTS "avatar_url" text;`);
+    await execSafe(`ALTER TABLE "conversations" ADD COLUMN IF NOT EXISTS "created_by" integer REFERENCES "users"("id") ON DELETE SET NULL;`);
+    await execSafe(`ALTER TABLE "conversation_members" ADD COLUMN IF NOT EXISTS "role" varchar(20) NOT NULL DEFAULT 'MEMBER';`);
+    await execSafe(`ALTER TABLE "conversation_members" ADD COLUMN IF NOT EXISTS "last_read_at" timestamp;`);
+    await execSafe(`ALTER TABLE "messages" ADD COLUMN IF NOT EXISTS "message_type" varchar(20) NOT NULL DEFAULT 'TEXT';`);
+    await execSafe(`CREATE INDEX IF NOT EXISTS "conversations_is_group_idx" ON "conversations" ("is_group");`);
     console.log("\u2705 Database migrations completed successfully.");
   } catch (error) {
     console.error("\u274C Database migration failed:", error);
