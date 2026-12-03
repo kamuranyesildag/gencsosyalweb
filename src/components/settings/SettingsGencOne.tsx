@@ -80,6 +80,87 @@ const DEFAULT_EXPERIENCE_PREFS: ExperiencePrefs = {
   loginSecurityAlerts: true,
 };
 
+function maskSessionIp(rawIp?: string | null): string | null {
+  if (!rawIp) return null;
+  const firstIp = String(rawIp).split(",")[0].trim().replace(/^::ffff:/, "");
+  if (!firstIp) return null;
+  const ipv4Parts = firstIp.split(".");
+  if (ipv4Parts.length === 4) {
+    return `${ipv4Parts[0]}.${ipv4Parts[1]}.***.***`;
+  }
+  if (firstIp.includes(":")) {
+    const ipv6Parts = firstIp.split(":").filter(Boolean);
+    if (ipv6Parts.length >= 2) {
+      return `${ipv6Parts[0]}:${ipv6Parts[1]}:****:****`;
+    }
+    return "****:****";
+  }
+  return "***.***.***.***";
+}
+
+function parseUserAgentInfo(uaString?: string | null): {
+  browser: string;
+  os: string;
+} {
+  const ua = uaString || "";
+  let browser = "Tarayıcı";
+  if (ua.includes("Edg/") || ua.includes("EdgA/") || ua.includes("EdgiOS/")) {
+    browser = "Edge";
+  } else if (ua.includes("OPR/") || ua.includes("Opera/")) {
+    browser = "Opera";
+  } else if (ua.includes("SamsungBrowser/")) {
+    browser = "Samsung Internet";
+  } else if (ua.includes("Firefox/") || ua.includes("FxiOS/")) {
+    browser = "Firefox";
+  } else if (ua.includes("Chrome/") || ua.includes("CriOS/")) {
+    browser = "Chrome";
+  } else if (ua.includes("Safari/")) {
+    browser = "Safari";
+  }
+
+  let os = "Cihaz";
+  if (ua.includes("Android")) {
+    os = "Android";
+  } else if (
+    ua.includes("iPhone") ||
+    ua.includes("iPad") ||
+    ua.includes("iPod")
+  ) {
+    os = "iOS";
+  } else if (ua.includes("Windows")) {
+    os = "Windows";
+  } else if (ua.includes("Mac OS X") || ua.includes("Macintosh")) {
+    os = "macOS";
+  } else if (ua.includes("CrOS")) {
+    os = "ChromeOS";
+  } else if (ua.includes("Linux")) {
+    os = "Linux";
+  }
+
+  return { browser, os };
+}
+
+function sanitizeSessionRecord(s: any) {
+  const parsed = parseUserAgentInfo(s?.deviceInfo);
+  const browser =
+    s?.browser && s.browser !== "Bilinmeyen Tarayıcı"
+      ? s.browser
+      : parsed.browser;
+  const os =
+    s?.os && s.os !== "Bilinmeyen OS" ? s.os : parsed.os;
+
+  return {
+    id: s?.id,
+    deviceInfo: s?.deviceInfo || null,
+    browser,
+    os,
+    ipAddress: maskSessionIp(s?.ipAddress),
+    createdAt: s?.createdAt || null,
+    lastActiveAt: s?.lastActiveAt || null,
+    isCurrent: Boolean(s?.isCurrent),
+  };
+}
+
 export function SettingsGencOne({
   profileData,
   setProfileData,
@@ -191,7 +272,9 @@ export function SettingsGencOne({
 
       if (sessRes && sessRes.ok) {
         const sessJson = await sessRes.json();
-        if (Array.isArray(sessJson.data)) setSessions(sessJson.data);
+        if (Array.isArray(sessJson.data)) {
+          setSessions(sessJson.data.map(sanitizeSessionRecord));
+        }
       }
 
       if (custRes && custRes.ok) {
@@ -578,6 +661,9 @@ export function SettingsGencOne({
         fetchApi("/verification/me").then((r) => r.json()).catch(() => null),
       ]);
 
+      const meData = meRes?.data || {};
+      const custData = custRes?.data || {};
+
       const archivePayload = {
         exportedAt: new Date().toISOString(),
         platform: "Genç One Hesaplar Merkezi — Genç Sosyal",
@@ -590,8 +676,18 @@ export function SettingsGencOne({
           website: profileData?.website || "",
           isVerified: verificationState.isVerified,
           verificationCategory: verificationState.category,
+          createdAt:
+            stats.createdAt ||
+            custData.createdAt ||
+            meData.createdAt ||
+            null,
         },
-        statistics: stats,
+        statistics: {
+          followersCount: stats.followersCount,
+          followingCount: stats.followingCount,
+          postsCount: stats.postsCount,
+          projectsCount: stats.projectsCount,
+        },
         privacyAndVisibility: {
           isPrivate: Boolean(profileData?.isPrivate),
           allowSearchEngineIndexing: Boolean(
@@ -603,9 +699,23 @@ export function SettingsGencOne({
         },
         connectedExperiencePreferences: expPrefs,
         notificationPreferences: notifRes?.data || {},
-        activeSessions: sessions,
+        activeSessions: sessions.map(sanitizeSessionRecord),
         verificationHistory: verRes?.data || [],
-        accountSnapshot: meRes?.data || custRes?.data || {},
+        securityAndCompliance: {
+          role: meData.role || user?.role || "USER",
+          twoFactorEnabled: Boolean(meData.twoFactorEnabled ?? is2FAEnabled),
+          ageVerificationStatus:
+            safetyData?.ageVerificationStatus ||
+            meData.ageVerificationStatus ||
+            "UNVERIFIED",
+          dailyScreenTimeLimitMinutes:
+            safetyData?.dailyScreenTimeLimitMinutes ??
+            meData.dailyScreenTimeLimitMinutes ??
+            null,
+          isScreenshotProtected: Boolean(
+            safetyData?.isScreenshotProtected ?? meData.isScreenshotProtected
+          ),
+        },
       };
 
       const blob = new Blob([JSON.stringify(archivePayload, null, 2)], {
@@ -673,7 +783,7 @@ export function SettingsGencOne({
     <div className="space-y-5">
       <AnimatePresence mode="wait">
         {/* =========================================================
-            MAIN HUB VIEW (INSTAGRAM ACCOUNTS CENTER ARCHITECTURE)
+            MAIN HUB VIEW (GENÇ ONE ACCOUNTS CENTER ARCHITECTURE)
            ========================================================= */}
         {section === "hub" && (
           <motion.div
@@ -710,7 +820,7 @@ export function SettingsGencOne({
                 </p>
               </div>
 
-              {/* Instagram Accounts Center-Style Profile Stack Card */}
+              {/* Genç One Unified Profile Stack Card */}
               <div className="relative mt-5">
                 <div className="text-[11px] font-bold uppercase tracking-wider text-[var(--md-sys-color-on-surface-variant)] mb-2.5 px-1">
                   Bağlı Profiller ve Kimlik
@@ -852,7 +962,7 @@ export function SettingsGencOne({
               </div>
             </section>
 
-            {/* 3. ACCOUNT SETTINGS (HESAP AYARLARI - INSTAGRAM LIST) */}
+            {/* 3. ACCOUNT SETTINGS (HESAP AYARLARI) */}
             <section className="m3-card rounded-[24px] p-5 sm:p-6 space-y-3">
               <div className="px-1">
                 <h3 className="text-xs font-extrabold uppercase tracking-wider text-[var(--md-sys-color-on-surface-variant)]">
@@ -1203,7 +1313,7 @@ export function SettingsGencOne({
                     Ekosistem Senkronizasyon Ayarları
                   </h4>
                   <p className="text-xs text-[var(--md-sys-color-on-surface-variant)] mt-0.5">
-                    Instagram Hesaplar Merkezi mimarisiyle tüm Genç Sosyal
+                    Genç One Hesaplar Merkezi mimarisiyle tüm Genç Sosyal
                     modüllerinde tek profil deneyimi.
                   </p>
                 </div>
