@@ -1,21 +1,16 @@
 import React, { useState, useEffect } from "react";
-import { 
-  Shield, 
-  Lock, 
-  EyeOff, 
-  CheckCircle2, 
-  AlertCircle, 
-  Users, 
-  Clock, 
-  Moon, 
-  Key, 
-  Send, 
-  FileText, 
+import {
+  Shield,
+  Lock,
+  EyeOff,
+  CheckCircle2,
+  Users,
+  Moon,
+  Key,
+  Send,
+  FileText,
   Loader2,
-  Calendar,
-  Sparkles
 } from "lucide-react";
-import { useAuthStore } from "../../context/useAuth";
 import { fetchApi } from "../../lib/api";
 
 interface SettingsChildSafetyProps {
@@ -23,7 +18,6 @@ interface SettingsChildSafetyProps {
 }
 
 export function SettingsChildSafety({ showMsg }: SettingsChildSafetyProps) {
-  const { user } = useAuthStore();
   const [loading, setLoading] = useState(true);
   const [safetyData, setSafetyData] = useState<any>(null);
 
@@ -73,8 +67,8 @@ export function SettingsChildSafety({ showMsg }: SettingsChildSafetyProps) {
         method: "POST",
         data: {
           parentEmail: parentEmail.trim(),
-          dailyScreenTimeMinutes: dailyScreenTime
-        }
+          dailyScreenTimeMinutes: dailyScreenTime,
+        },
       });
       const json = await res.json();
       if (json.success) {
@@ -107,8 +101,8 @@ export function SettingsChildSafety({ showMsg }: SettingsChildSafetyProps) {
         data: {
           pairingCode: pairingCodeInput.trim().toUpperCase(),
           parentConfirmationEmail: parentEmail.trim().toLowerCase(),
-          dailyScreenTimeMinutes: dailyScreenTime
-        }
+          dailyScreenTimeMinutes: dailyScreenTime,
+        },
       });
       const json = await res.json();
       if (json.success) {
@@ -116,7 +110,10 @@ export function SettingsChildSafety({ showMsg }: SettingsChildSafetyProps) {
         setPairingCodeInput("");
         await loadSafetyStatus();
       } else {
-        showMsg(json.error?.message || "Eşleştirme kodu doğrulanamadı.", "error");
+        showMsg(
+          json.error?.message || "Eşleştirme kodu doğrulanamadı.",
+          "error"
+        );
       }
     } catch (e) {
       showMsg("Bağlantı hatası.", "error");
@@ -137,8 +134,8 @@ export function SettingsChildSafety({ showMsg }: SettingsChildSafetyProps) {
         method: "POST",
         data: {
           reason: appealReason.trim(),
-          declaredBirthDate: appealBirthDate || undefined
-        }
+          declaredBirthDate: appealBirthDate || undefined,
+        },
       });
       const json = await res.json();
       if (json.success) {
@@ -157,9 +154,16 @@ export function SettingsChildSafety({ showMsg }: SettingsChildSafetyProps) {
 
   if (loading) {
     return (
-      <div className="p-8 text-center">
-        <Loader2 className="w-6 h-6 animate-spin mx-auto text-blue-600 mb-2" />
-        <p className="text-xs text-slate-500">Mevzuat ve güvenlik bilgileri yükleniyor...</p>
+      <div className="m3-card rounded-[24px] p-6 space-y-4 animate-pulse">
+        <div className="h-5 w-52 rounded bg-[var(--md-sys-color-surface-container-high)]" />
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          {[1, 2, 3, 4].map((i) => (
+            <div
+              key={i}
+              className="h-20 rounded-2xl bg-[var(--md-sys-color-surface-container)]"
+            />
+          ))}
+        </div>
       </div>
     );
   }
@@ -168,119 +172,136 @@ export function SettingsChildSafety({ showMsg }: SettingsChildSafetyProps) {
   const status = safetyData?.ageVerificationStatus || "UNVERIFIED";
 
   return (
-    <div className="space-y-6">
-      {/* 1. Mevzuat & Yaş Durumu Kartı */}
-      <div className="bg-white dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-3xl p-5 sm:p-7 shadow-xs space-y-6">
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-4 border-b border-slate-100 dark:border-slate-800">
+    <div className="space-y-5">
+      {/* 1. AGE VERIFICATION & PROTECTION STANDARDS */}
+      <section className="m3-card rounded-[24px] p-5 sm:p-6 space-y-5">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-4 border-b border-[var(--lg-border)]">
           <div>
-            <div className="flex items-center gap-2">
-              <Shield className="w-5 h-5 text-blue-600 dark:text-blue-400" />
-              <h2 className="text-lg font-bold text-slate-900 dark:text-slate-100">
-                Sosyal Ağ Çocuk Güvenliği & Yaş Doğrulama
-              </h2>
-            </div>
-            <p className="text-xs text-slate-500 dark:text-slate-400 mt-1">
-              10 Ekim 2026 Resmî Yönetmeliği kapsamında ayrıştırılmış hizmet ve çocuk koruma standartları.
+            <h3 className="text-base font-bold text-[var(--md-sys-color-on-surface)] flex items-center gap-2">
+              <Shield className="w-4 h-4 text-[var(--md-sys-color-primary)]" />
+              Yaş Doğrulama ve Çocuk Koruma Standartları
+            </h3>
+            <p className="text-xs text-[var(--md-sys-color-on-surface-variant)] mt-0.5">
+              10 Ekim 2026 Resmî Yönetmeliği kapsamında ayrıştırılmış hizmet ve
+              dijital güvenlik kalkanı.
             </p>
           </div>
 
-          <div className="flex items-center gap-2">
-            <span className={`px-3 py-1.5 rounded-xl text-xs font-bold flex items-center gap-1.5 ${
+          <span
+            className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold border shrink-0 ${
               status === "VERIFIED_CHILD"
-                ? "bg-blue-100 text-blue-700 dark:bg-blue-950/80 dark:text-blue-300 border border-blue-200 dark:border-blue-800"
+                ? "bg-blue-500/12 text-blue-700 dark:text-blue-300 border-blue-500/30"
                 : status === "VERIFIED_ADULT"
-                ? "bg-emerald-100 text-emerald-700 dark:bg-emerald-950/80 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800"
-                : "bg-amber-100 text-amber-700 dark:bg-amber-950/80 dark:text-amber-300 border border-amber-200 dark:border-amber-800"
-            }`}>
-              <CheckCircle2 className="w-3.5 h-3.5" />
-              {status === "VERIFIED_CHILD" ? "15-18 Genç Hesabı" : status === "VERIFIED_ADULT" ? "18+ Yetişkin Hesabı" : "Doğrulanmamış"}
-            </span>
-          </div>
+                ? "bg-emerald-500/12 text-emerald-700 dark:text-emerald-300 border-emerald-500/30"
+                : "bg-amber-500/12 text-amber-700 dark:text-amber-300 border-amber-500/30"
+            }`}
+          >
+            <CheckCircle2 className="w-3.5 h-3.5" />
+            {status === "VERIFIED_CHILD"
+              ? "15-18 Genç Hesabı"
+              : status === "VERIFIED_ADULT"
+              ? "18+ Yetişkin Hesabı"
+              : "Doğrulanmamış"}
+          </span>
         </div>
 
-        {/* Ayrıştırılmış Hizmet Korumaları Özeti */}
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-          <div className="p-4 rounded-2xl bg-slate-50 dark:bg-slate-900/60 border border-slate-100 dark:border-slate-800 space-y-2">
-            <div className="flex items-center gap-2 text-slate-900 dark:text-slate-100 font-bold text-xs uppercase tracking-wider">
-              <Lock className="w-4 h-4 text-blue-600" />
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div className="p-4 rounded-2xl bg-[var(--md-sys-color-surface-container)] border border-[var(--lg-border)] space-y-1.5">
+            <div className="flex items-center gap-2 text-xs font-bold text-[var(--md-sys-color-on-surface)]">
+              <Lock className="w-4 h-4 text-[var(--md-sys-color-primary)]" />
               <span>Varsayılan Gizli Profil</span>
             </div>
-            <p className="text-xs text-slate-500 dark:text-slate-400 leading-relaxed">
-              {isMinor 
-                ? "Çocuk kullanıcıların profilleri mevzuat gereği varsayılan olarak gizlidir ve harici arama motorlarına kapalıdır."
-                : "Yetişkin kullanıcılar için isteğe bağlı gizlilik ayarları geçerlidir."}
+            <p className="text-[11.5px] text-[var(--md-sys-color-on-surface-variant)] leading-relaxed">
+              {isMinor
+                ? "Genç kullanıcıların profilleri mevzuat gereği varsayılan olarak gizlidir ve harici arama motorlarına kapalıdır."
+                : "Yetişkin hesaplar için isteğe bağlı gizlilik tercihleri uygulanır."}
             </p>
           </div>
 
-          <div className="p-4 rounded-2xl bg-slate-50 dark:bg-slate-900/60 border border-slate-100 dark:border-slate-800 space-y-2">
-            <div className="flex items-center gap-2 text-slate-900 dark:text-slate-100 font-bold text-xs uppercase tracking-wider">
-              <EyeOff className="w-4 h-4 text-purple-600" />
+          <div className="p-4 rounded-2xl bg-[var(--md-sys-color-surface-container)] border border-[var(--lg-border)] space-y-1.5">
+            <div className="flex items-center gap-2 text-xs font-bold text-[var(--md-sys-color-on-surface)]">
+              <EyeOff className="w-4 h-4 text-[var(--md-sys-color-primary)]" />
               <span>Doğrudan Mesajlaşma Koruması</span>
             </div>
-            <p className="text-xs text-slate-500 dark:text-slate-400 leading-relaxed">
-              15-18 yaşındaki kullanıcılar yabancı yetişkinlerden doğrudan mesaj alamaz; yalnızca karşılıklı takipleşilen bağlantılarla sohbet edebilir.
+            <p className="text-[11.5px] text-[var(--md-sys-color-on-surface-variant)] leading-relaxed">
+              15-18 yaş grubundaki kullanıcılar yabancı yetişkinlerden mesaj
+              alamaz; yalnızca karşılıklı bağlantılarla iletişim kurabilir.
             </p>
           </div>
 
-          <div className="p-4 rounded-2xl bg-slate-50 dark:bg-slate-900/60 border border-slate-100 dark:border-slate-800 space-y-2">
-            <div className="flex items-center gap-2 text-slate-900 dark:text-slate-100 font-bold text-xs uppercase tracking-wider">
-              <Moon className="w-4 h-4 text-indigo-600" />
-              <span>Dijital Esenlik (22:00 - 06:00)</span>
+          <div className="p-4 rounded-2xl bg-[var(--md-sys-color-surface-container)] border border-[var(--lg-border)] space-y-1.5">
+            <div className="flex items-center gap-2 text-xs font-bold text-[var(--md-sys-color-on-surface)]">
+              <Moon className="w-4 h-4 text-[var(--md-sys-color-primary)]" />
+              <span>Dijital Esenlik (22:00 – 06:00)</span>
             </div>
-            <p className="text-xs text-slate-500 dark:text-slate-400 leading-relaxed">
-              Gece saatlerinde uyku düzeni ve zihinsel sağlık için otomatik ekran molası bildirimleri aktiftir.
+            <p className="text-[11.5px] text-[var(--md-sys-color-on-surface-variant)] leading-relaxed">
+              Gece saatlerinde uyku düzeni ve odaklanma sağlığı için otomatik
+              ekran molası hatırlatmaları aktiftir.
             </p>
           </div>
 
-          <div className="p-4 rounded-2xl bg-slate-50 dark:bg-slate-900/60 border border-slate-100 dark:border-slate-800 space-y-2">
-            <div className="flex items-center gap-2 text-slate-900 dark:text-slate-100 font-bold text-xs uppercase tracking-wider">
-              <Key className="w-4 h-4 text-emerald-600" />
+          <div className="p-4 rounded-2xl bg-[var(--md-sys-color-surface-container)] border border-[var(--lg-border)] space-y-1.5">
+            <div className="flex items-center gap-2 text-xs font-bold text-[var(--md-sys-color-on-surface)]">
+              <Key className="w-4 h-4 text-emerald-500" />
               <span>Kriptografik Yaş Belirteci</span>
             </div>
-            <p className="text-xs text-slate-500 dark:text-slate-400 leading-relaxed font-mono truncate">
-              {safetyData?.hasVerificationToken ? "GENC-AGE-V1.VERIFIED" : "Belirteç Oluşturulmadı"}
+            <p className="text-xs text-[var(--md-sys-color-on-surface-variant)] font-mono truncate">
+              {safetyData?.hasVerificationToken
+                ? "GENC-AGE-V1.VERIFIED"
+                : "Belirteç Oluşturulmadı"}
             </p>
           </div>
         </div>
-      </div>
+      </section>
 
-      {/* 2. Ebeveyn Kontrolleri (Parental Controls) */}
-      <div className="bg-white dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-3xl p-5 sm:p-7 shadow-xs space-y-6">
-        <div>
-          <h3 className="text-base font-bold text-slate-900 dark:text-slate-100 flex items-center gap-2">
-            <Users className="w-5 h-5 text-blue-600 dark:text-blue-400" />
+      {/* 2. PARENTAL PAIRING & SCREEN TIME */}
+      <section className="m3-card rounded-[24px] p-5 sm:p-6 space-y-5">
+        <div className="pb-3 border-b border-[var(--lg-border)]">
+          <h3 className="text-base font-bold text-[var(--md-sys-color-on-surface)] flex items-center gap-2">
+            <Users className="w-4 h-4 text-[var(--md-sys-color-primary)]" />
             Ebeveyn / Veli Eşleştirmesi
           </h3>
-          <p className="text-xs text-slate-500 dark:text-slate-400 mt-1">
-            Yönetmeliğin 8. Maddesi uyarınca ebeveynler çocuk hesaplarıyla eşleşerek ekran süresi ve güvenlik sınırlarını yönetebilir.
+          <p className="text-xs text-[var(--md-sys-color-on-surface-variant)] mt-0.5">
+            Yönetmeliğin 8. Maddesi uyarınca velinizle eşleşerek günlük ekran
+            süresi ve güvenlik sınırlarını yönetebilirsiniz.
           </p>
         </div>
 
         {safetyData?.parentalControl?.status === "ACTIVE" ? (
-          <div className="p-4 rounded-2xl bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-800 space-y-3">
+          <div className="p-4 rounded-2xl bg-emerald-500/10 border border-emerald-500/30 space-y-2">
             <div className="flex items-center gap-2 text-emerald-700 dark:text-emerald-300 font-bold text-sm">
               <CheckCircle2 className="w-4 h-4" />
               <span>Ebeveyn Eşleşmesi Aktif</span>
             </div>
-            <div className="text-xs text-emerald-800 dark:text-emerald-200 space-y-1">
-              <p>Bağlı Veli E-postası: <strong>{safetyData.parentalControl.parentEmailMasked}</strong></p>
-              <p>Günlük Ekran Limiti: <strong>{safetyData.parentalControl.dailyScreenTimeMinutes} Dakika</strong></p>
-              <p>Mesajlaşma Sınırı: <strong>Aktif (Sadece Karşılıklı Takip)</strong></p>
+            <div className="text-xs text-[var(--md-sys-color-on-surface)] space-y-1">
+              <p>
+                Bağlı Veli E-postası:{" "}
+                <strong>{safetyData.parentalControl.parentEmailMasked}</strong>
+              </p>
+              <p>
+                Günlük Ekran Limiti:{" "}
+                <strong>
+                  {safetyData.parentalControl.dailyScreenTimeMinutes} Dakika
+                </strong>
+              </p>
             </div>
           </div>
         ) : (
           <div className="space-y-4">
             {safetyData?.parentalControl?.status === "PENDING" && (
-              <div className="p-4 rounded-2xl bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-800 text-xs text-amber-800 dark:text-amber-200 space-y-2">
-                <p className="font-bold">Eşleşme Onayı Bekleniyor</p>
-                <p>Velinizle paylaşabileceğiniz eşleşme kodu oluşturulmuştur. Veliniz aşağıya bu kodu girerek onaylayabilir.</p>
+              <div className="p-3.5 rounded-2xl bg-amber-500/10 border border-amber-500/30 text-xs text-amber-800 dark:text-amber-300">
+                <strong className="block mb-0.5">
+                  Eşleşme Onayı Bekleniyor
+                </strong>
+                Velinizle paylaşabileceğiniz eşleşme kodu oluşturuldu. Veliniz
+                aşağıdaki alana kodu girerek eşleşmeyi tamamlayabilir.
               </div>
             )}
 
             <form onSubmit={handleRequestParental} className="space-y-4">
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                <div>
-                  <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 uppercase mb-1">
+                <div className="space-y-1.5">
+                  <label className="block text-xs font-bold text-[var(--md-sys-color-on-surface)]">
                     Veli E-posta Adresi
                   </label>
                   <input
@@ -289,18 +310,18 @@ export function SettingsChildSafety({ showMsg }: SettingsChildSafetyProps) {
                     value={parentEmail}
                     onChange={(e) => setParentEmail(e.target.value)}
                     placeholder="veli@ornek.com"
-                    className="w-full px-4 py-2.5 rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 text-xs sm:text-sm focus:outline-none focus:ring-2 focus:ring-blue-600"
+                    className="liquid-glass-input w-full px-3.5 py-2.5 rounded-xl text-sm text-[var(--md-sys-color-on-surface)]"
                   />
                 </div>
 
-                <div>
-                  <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 uppercase mb-1">
+                <div className="space-y-1.5">
+                  <label className="block text-xs font-bold text-[var(--md-sys-color-on-surface)]">
                     Günlük Ekran Süresi Limiti
                   </label>
                   <select
                     value={dailyScreenTime}
                     onChange={(e) => setDailyScreenTime(Number(e.target.value))}
-                    className="w-full px-4 py-2.5 rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 text-xs sm:text-sm focus:outline-none focus:ring-2 focus:ring-blue-600"
+                    className="liquid-glass-input w-full px-3.5 py-2.5 rounded-xl text-sm text-[var(--md-sys-color-on-surface)]"
                   >
                     <option value={60}>60 Dakika (1 Saat)</option>
                     <option value={90}>90 Dakika (1.5 Saat)</option>
@@ -314,74 +335,85 @@ export function SettingsChildSafety({ showMsg }: SettingsChildSafetyProps) {
               <button
                 type="submit"
                 disabled={parentalLoading}
-                className="px-5 py-2.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-bold text-xs flex items-center gap-2 cursor-pointer transition-all disabled:opacity-50"
+                className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-[var(--md-sys-color-primary)] hover:opacity-95 text-[var(--md-sys-color-on-primary)] text-xs sm:text-sm font-semibold transition-all disabled:opacity-50 cursor-pointer"
               >
-                {parentalLoading ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Send className="w-3.5 h-3.5" />}
-                <span>Eşleştirme Kodu Gönder</span>
+                {parentalLoading ? (
+                  <Loader2 className="w-4 h-4 animate-spin" />
+                ) : (
+                  <Send className="w-4 h-4" />
+                )}
+                Eşleştirme Kodu Gönder
               </button>
             </form>
 
-            <div className="pt-4 border-t border-slate-100 dark:border-slate-800">
-              <form onSubmit={handleVerifyParental} className="flex flex-col sm:flex-row items-end gap-3">
-                <div className="flex-1 w-full">
-                  <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 uppercase mb-1">
-                    Eşleştirme Kodunu Onayla (Veli Tarafı)
+            <div className="pt-4 border-t border-[var(--lg-border)]">
+              <form
+                onSubmit={handleVerifyParental}
+                className="flex flex-col sm:flex-row sm:items-end gap-3"
+              >
+                <div className="flex-1 space-y-1.5">
+                  <label className="block text-xs font-bold text-[var(--md-sys-color-on-surface)]">
+                    Eşleştirme Kodunu Onayla (Veli Doğrulaması)
                   </label>
                   <input
                     type="text"
                     value={pairingCodeInput}
                     onChange={(e) => setPairingCodeInput(e.target.value)}
                     placeholder="Örn: GS-74921"
-                    className="w-full px-4 py-2.5 rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 text-xs sm:text-sm uppercase font-mono tracking-wider focus:outline-none focus:ring-2 focus:ring-emerald-600"
+                    className="liquid-glass-input w-full px-3.5 py-2.5 rounded-xl text-sm uppercase font-mono tracking-wider text-[var(--md-sys-color-on-surface)]"
                   />
                 </div>
                 <button
                   type="submit"
                   disabled={parentalLoading || !pairingCodeInput}
-                  className="px-5 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs flex items-center gap-2 cursor-pointer transition-all disabled:opacity-50"
+                  className="inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs sm:text-sm font-semibold transition-all disabled:opacity-45 cursor-pointer shrink-0"
                 >
-                  <CheckCircle2 className="w-3.5 h-3.5" />
-                  <span>Kodu Onayla</span>
+                  <CheckCircle2 className="w-4 h-4" />
+                  Kodu Onayla
                 </button>
               </form>
             </div>
           </div>
         )}
-      </div>
+      </section>
 
-      {/* 3. İtiraz ve İnsan İncelemesi (Human Review Appeals) */}
-      <div className="bg-white dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-3xl p-5 sm:p-7 shadow-xs space-y-6">
-        <div>
-          <h3 className="text-base font-bold text-slate-900 dark:text-slate-100 flex items-center gap-2">
-            <FileText className="w-5 h-5 text-purple-600 dark:text-purple-400" />
+      {/* 3. HUMAN MODERATOR APPEAL */}
+      <section className="m3-card rounded-[24px] p-5 sm:p-6 space-y-4">
+        <div className="pb-3 border-b border-[var(--lg-border)]">
+          <h3 className="text-base font-bold text-[var(--md-sys-color-on-surface)] flex items-center gap-2">
+            <FileText className="w-4 h-4 text-[var(--md-sys-color-primary)]" />
             Yaş Tespiti ve Kısıtlama İtirazı
           </h3>
-          <p className="text-xs text-slate-500 dark:text-slate-400 mt-1">
-            Yönetmeliğin 9. Maddesi uyarınca, yaş tespiti veya çocuk koruma kısıtlamalarına karşı yapılan itirazlar otomatik algoritmalar yerine yetkili insan moderatörler tarafından incelenir.
+          <p className="text-xs text-[var(--md-sys-color-on-surface-variant)] mt-0.5">
+            Yönetmeliğin 9. Maddesi uyarınca yaş tespiti itirazları otomatik
+            algoritmalar yerine yetkili insan moderatörler tarafından incelenir.
           </p>
         </div>
 
         {appealSubmitted ? (
-          <div className="p-4 rounded-2xl bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-800 text-xs text-emerald-800 dark:text-emerald-200 flex items-center gap-2">
-            <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
-            <span>İtirazınız kaydedildi. Uzman incelemesi tamamlandığında e-posta ve bildirim yoluyla bilgilendirileceksiniz.</span>
+          <div className="p-4 rounded-2xl bg-emerald-500/10 border border-emerald-500/30 text-xs sm:text-sm text-emerald-800 dark:text-emerald-300 flex items-center gap-2.5">
+            <CheckCircle2 className="w-4 h-4 shrink-0" />
+            <span>
+              İtirazınız kaydedildi. Uzman incelemesi tamamlandığında bildirim
+              merkezi üzerinden bilgilendirileceksiniz.
+            </span>
           </div>
         ) : (
           <form onSubmit={handleSubmitAppeal} className="space-y-4">
-            <div>
-              <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 uppercase mb-1">
-                Doğru Doğum Tarihiniz (Opsiyonel)
+            <div className="space-y-1.5">
+              <label className="block text-xs font-bold text-[var(--md-sys-color-on-surface)]">
+                Doğru Doğum Tarihiniz (İsteğe Bağlı)
               </label>
               <input
                 type="date"
                 value={appealBirthDate}
                 onChange={(e) => setAppealBirthDate(e.target.value)}
-                className="w-full sm:w-64 px-4 py-2.5 rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 text-xs sm:text-sm focus:outline-none focus:ring-2 focus:ring-purple-600"
+                className="liquid-glass-input w-full sm:w-64 px-3.5 py-2.5 rounded-xl text-sm text-[var(--md-sys-color-on-surface)]"
               />
             </div>
 
-            <div>
-              <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 uppercase mb-1">
+            <div className="space-y-1.5">
+              <label className="block text-xs font-bold text-[var(--md-sys-color-on-surface)]">
                 İtiraz Gerekçesi (En az 15 karakter)
               </label>
               <textarea
@@ -389,22 +421,28 @@ export function SettingsChildSafety({ showMsg }: SettingsChildSafetyProps) {
                 rows={3}
                 value={appealReason}
                 onChange={(e) => setAppealReason(e.target.value)}
-                placeholder="Yaş bilginizin yanlış tespit edildiğini veya kısıtlamaların hatalı uygulandığını düşünüyorsanız ayrıntılarıyla belirtin..."
-                className="w-full p-4 rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 text-xs sm:text-sm focus:outline-none focus:ring-2 focus:ring-purple-600"
+                placeholder="Yaş bilginizin yanlış tespit edildiğini veya kısıtlamaların hatalı uygulandığını düşünüyorsanız detaylarıyla açıklayın..."
+                className="liquid-glass-input w-full px-3.5 py-2.5 rounded-xl text-sm text-[var(--md-sys-color-on-surface)] resize-none"
               />
             </div>
 
-            <button
-              type="submit"
-              disabled={appealLoading || appealReason.trim().length < 15}
-              className="px-5 py-2.5 rounded-xl bg-purple-600 hover:bg-purple-700 text-white font-bold text-xs flex items-center gap-2 cursor-pointer transition-all disabled:opacity-50"
-            >
-              {appealLoading ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <FileText className="w-3.5 h-3.5" />}
-              <span>İtirazı İnsan İncelemesine Gönder</span>
-            </button>
+            <div className="flex justify-end">
+              <button
+                type="submit"
+                disabled={appealLoading || appealReason.trim().length < 15}
+                className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-[var(--md-sys-color-primary)] hover:opacity-95 text-[var(--md-sys-color-on-primary)] text-xs sm:text-sm font-semibold transition-all disabled:opacity-45 cursor-pointer"
+              >
+                {appealLoading ? (
+                  <Loader2 className="w-4 h-4 animate-spin" />
+                ) : (
+                  <FileText className="w-4 h-4" />
+                )}
+                İtirazı İnsan İncelemesine Gönder
+              </button>
+            </div>
           </form>
         )}
-      </div>
+      </section>
     </div>
   );
 }

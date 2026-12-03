@@ -1,43 +1,37 @@
 import React, { useState, useEffect } from "react";
 import { QRCodeSVG } from "qrcode.react";
-import { 
-  Shield, 
-  Smartphone, 
-  LogOut, 
-  Lock, 
-  Monitor, 
-  Save, 
-  Clock, 
+import {
+  Shield,
+  Smartphone,
+  LogOut,
+  Monitor,
+  Save,
   KeyRound,
   ShieldCheck,
   AlertCircle,
   Copy,
-  Check
+  Check,
+  Loader2,
 } from "lucide-react";
 import { fetchApi } from "../../lib/api";
 import { formatDistanceToNow } from "date-fns";
 import { tr } from "date-fns/locale";
 import { confirmDialog } from "../ui/ConfirmDialog";
-import { Button } from "../ui/Button";
-import { IconButton } from "../ui/IconButton";
-import { Skeleton } from "../ui/Skeleton";
-import { useAuthStore } from "../../context/useAuth";
 
 interface SettingsSecurityProps {
   showMsg: (text: string, type?: "success" | "error") => void;
 }
 
 export function SettingsSecurity({ showMsg }: SettingsSecurityProps) {
-  const { user } = useAuthStore();
   const [sessions, setSessions] = useState<any[]>([]);
   const [loading, setLoading] = useState(false);
   const [sessionsLoading, setSessionsLoading] = useState(true);
-  
+
   // Password states
   const [currentPassword, setCurrentPassword] = useState("");
   const [newPassword, setNewPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
-  
+
   // Session state
   const [revokingId, setRevokingId] = useState<number | null>(null);
 
@@ -49,7 +43,7 @@ export function SettingsSecurity({ showMsg }: SettingsSecurityProps) {
   const [setupCode, setSetupCode] = useState("");
   const [recoveryCodes, setRecoveryCodes] = useState<string[]>([]);
   const [copiedCodes, setCopiedCodes] = useState(false);
-  
+
   // 2FA Disable states
   const [disableMode, setDisableMode] = useState(false);
   const [disablePassword, setDisablePassword] = useState("");
@@ -64,7 +58,7 @@ export function SettingsSecurity({ showMsg }: SettingsSecurityProps) {
     try {
       const res = await fetchApi("/auth/me");
       const json = await res.json();
-      if (json.success && json.data.twoFactorEnabled !== undefined) {
+      if (json.success && json.data?.twoFactorEnabled !== undefined) {
         setIs2FAEnabled(json.data.twoFactorEnabled);
       }
     } catch (e) {
@@ -94,21 +88,21 @@ export function SettingsSecurity({ showMsg }: SettingsSecurityProps) {
   const handleEnable2FA = async (e: React.FormEvent) => {
     e.preventDefault();
     if (setupCode.length !== 6) {
-      return showMsg("Lütfen 6 haneli kodu girin.", "error");
+      return showMsg("Lütfen 6 haneli doğrulama kodunu girin.", "error");
     }
     setLoading(true);
     try {
       const res = await fetchApi("/auth/2fa/enable", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ code: setupCode })
+        body: JSON.stringify({ code: setupCode }),
       });
       const json = await res.json();
       if (json.success) {
         setIs2FAEnabled(true);
         setSetupMode(false);
         setSetupCode("");
-        setRecoveryCodes(json.data.recoveryCodes);
+        setRecoveryCodes(json.data.recoveryCodes || []);
         showMsg("İki faktörlü doğrulama başarıyla etkinleştirildi.");
       } else {
         showMsg(json.error?.message || "Kod doğrulanamadı.", "error");
@@ -123,20 +117,24 @@ export function SettingsSecurity({ showMsg }: SettingsSecurityProps) {
   const copyRecoveryCodes = () => {
     navigator.clipboard.writeText(recoveryCodes.join("\n"));
     setCopiedCodes(true);
+    showMsg("Kurtarma kodları panoya kopyalandı.");
     setTimeout(() => setCopiedCodes(false), 3000);
   };
 
   const handleDisable2FA = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!disablePassword || disableCode.length !== 6) {
-      return showMsg("Lütfen mevcut şifrenizi ve 6 haneli doğrulama kodunu girin.", "error");
+      return showMsg(
+        "Lütfen mevcut şifrenizi ve 6 haneli doğrulama kodunu girin.",
+        "error"
+      );
     }
     setLoading(true);
     try {
       const res = await fetchApi("/auth/2fa/disable", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ password: disablePassword, code: disableCode })
+        body: JSON.stringify({ password: disablePassword, code: disableCode }),
       });
       const json = await res.json();
       if (json.success) {
@@ -174,7 +172,7 @@ export function SettingsSecurity({ showMsg }: SettingsSecurityProps) {
       return showMsg("Lütfen mevcut ve yeni şifrenizi girin.", "error");
     }
     if (newPassword !== confirmPassword) {
-      return showMsg("Yeni şifreler eşleşmiyor.", "error");
+      return showMsg("Yeni şifreler birbiriyle eşleşmiyor.", "error");
     }
     if (newPassword.length < 6) {
       return showMsg("Yeni şifre en az 6 karakter olmalıdır.", "error");
@@ -206,7 +204,7 @@ export function SettingsSecurity({ showMsg }: SettingsSecurityProps) {
   const handleRevokeSession = async (id: number) => {
     const confirmed = await confirmDialog(
       "Oturumu Sonlandır",
-      "Bu oturumu kapatmak istediğinize emin misiniz? Bu cihazdaki giriş geçersiz kılınacaktır."
+      "Bu cihazdaki oturumu kapatmak istediğinize emin misiniz?"
     );
     if (!confirmed) return;
     setRevokingId(id);
@@ -224,7 +222,7 @@ export function SettingsSecurity({ showMsg }: SettingsSecurityProps) {
   const handleRevokeOthers = async () => {
     const confirmed = await confirmDialog(
       "Diğer Tüm Oturumları Kapat",
-      "Bu cihaz haricindeki diğer tüm oturumları kapatmak istediğinize emin misiniz?"
+      "Bu cihaz haricindeki diğer tüm aktif oturumları sonlandırmak istediğinize emin misiniz?"
     );
     if (!confirmed) return;
     try {
@@ -237,357 +235,444 @@ export function SettingsSecurity({ showMsg }: SettingsSecurityProps) {
   };
 
   return (
-    <div className="space-y-6">
-      {/* 1. Şifre Değiştirme Kartı */}
-      <form onSubmit={handleChangePassword} className="bg-white dark:bg-slate-950 border border-slate-200 dark:border-slate-800/80 rounded-3xl p-5 sm:p-7 shadow-xs space-y-6">
-        <div>
-          <h2 className="text-lg font-bold text-slate-900 dark:text-slate-100 tracking-tight flex items-center gap-2">
-            <KeyRound className="w-5 h-5 text-slate-900 dark:text-slate-100" />
-            Şifre Değiştir
-          </h2>
-          <p className="text-xs sm:text-sm text-slate-500 dark:text-slate-400 font-medium mt-1">
-            Hesap güvenliğinizi korumak için güçlü ve benzersiz bir şifre kullanın.
+    <div className="space-y-5">
+      {/* 1. PASSWORD CHANGE */}
+      <form
+        onSubmit={handleChangePassword}
+        className="m3-card rounded-[24px] p-5 sm:p-6 space-y-5"
+      >
+        <div className="pb-4 border-b border-[var(--lg-border)]">
+          <h3 className="text-base font-bold text-[var(--md-sys-color-on-surface)] flex items-center gap-2">
+            <KeyRound className="w-4 h-4 text-[var(--md-sys-color-primary)]" />
+            Şifre Güncelleme
+          </h3>
+          <p className="text-xs text-[var(--md-sys-color-on-surface-variant)] mt-0.5">
+            Hesap güvenliğinizi korumak için düzenli aralıklarla güçlü ve
+            benzersiz bir şifre belirleyin.
           </p>
         </div>
 
         <div className="space-y-4">
           <div className="space-y-1.5">
-            <label className="block text-xs font-bold uppercase tracking-wider text-slate-600 dark:text-slate-400">
+            <label
+              htmlFor="sec-current-password"
+              className="block text-xs font-bold text-[var(--md-sys-color-on-surface)]"
+            >
               Mevcut Şifre
             </label>
             <input
+              id="sec-current-password"
               type="password"
               required
               value={currentPassword}
               onChange={(e) => setCurrentPassword(e.target.value)}
               placeholder="••••••••"
-              className="w-full bg-slate-50 hover:bg-slate-100/60 focus:bg-white dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-2xl px-4 py-3 text-sm text-slate-900 dark:text-slate-100 font-medium focus:ring-2 focus:ring-slate-900/10 focus:border-slate-500 outline-none transition-all placeholder:text-slate-400"
+              className="liquid-glass-input w-full px-3.5 py-2.5 rounded-xl text-sm text-[var(--md-sys-color-on-surface)]"
             />
           </div>
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <div className="space-y-1.5">
-              <label className="block text-xs font-bold uppercase tracking-wider text-slate-600 dark:text-slate-400">
+              <label
+                htmlFor="sec-new-password"
+                className="block text-xs font-bold text-[var(--md-sys-color-on-surface)]"
+              >
                 Yeni Şifre
               </label>
               <input
+                id="sec-new-password"
                 type="password"
                 required
                 value={newPassword}
                 onChange={(e) => setNewPassword(e.target.value)}
                 placeholder="En az 6 karakter"
-                className="w-full bg-slate-50 hover:bg-slate-100/60 focus:bg-white dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-2xl px-4 py-3 text-sm text-slate-900 dark:text-slate-100 font-medium focus:ring-2 focus:ring-slate-900/10 focus:border-slate-500 outline-none transition-all placeholder:text-slate-400"
+                className="liquid-glass-input w-full px-3.5 py-2.5 rounded-xl text-sm text-[var(--md-sys-color-on-surface)]"
               />
             </div>
 
             <div className="space-y-1.5">
-              <label className="block text-xs font-bold uppercase tracking-wider text-slate-600 dark:text-slate-400">
+              <label
+                htmlFor="sec-confirm-password"
+                className="block text-xs font-bold text-[var(--md-sys-color-on-surface)]"
+              >
                 Yeni Şifre (Tekrar)
               </label>
               <input
+                id="sec-confirm-password"
                 type="password"
                 required
                 value={confirmPassword}
                 onChange={(e) => setConfirmPassword(e.target.value)}
-                placeholder="Şifreyi tekrar yazın"
-                className="w-full bg-slate-50 hover:bg-slate-100/60 focus:bg-white dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-2xl px-4 py-3 text-sm text-slate-900 dark:text-slate-100 font-medium focus:ring-2 focus:ring-slate-900/10 focus:border-slate-500 outline-none transition-all placeholder:text-slate-400"
+                placeholder="Yeni şifreyi doğrulayın"
+                className="liquid-glass-input w-full px-3.5 py-2.5 rounded-xl text-sm text-[var(--md-sys-color-on-surface)]"
               />
             </div>
           </div>
+        </div>
 
-          <div className="pt-2">
-            <Button
-              type="submit"
-              variant="primary"
-              size="md"
-              isLoading={loading}
-              leftIcon={<Save className="w-4 h-4" />}
-              className="rounded-2xl font-bold w-full sm:w-auto shadow-xs"
-            >
-              Şifreyi Güncelle
-            </Button>
-          </div>
+        <div className="flex justify-end pt-3 border-t border-[var(--lg-border)]">
+          <button
+            type="submit"
+            disabled={loading}
+            className="inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-xl bg-[var(--md-sys-color-primary)] hover:opacity-95 text-[var(--md-sys-color-on-primary)] text-sm font-semibold transition-all disabled:opacity-50 shadow-sm cursor-pointer"
+          >
+            {loading ? (
+              <Loader2 className="w-4 h-4 animate-spin" />
+            ) : (
+              <Save className="w-4 h-4" />
+            )}
+            Şifreyi Güncelle
+          </button>
         </div>
       </form>
 
-      {/* 2. İki Faktörlü Doğrulama (2FA) */}
-      <div className="bg-white dark:bg-slate-950 border border-slate-200 dark:border-slate-800/80 rounded-3xl p-5 sm:p-7 shadow-xs space-y-6">
-        <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
-          <div>
-            <h2 className="text-lg font-bold text-slate-900 dark:text-slate-100 tracking-tight flex items-center gap-2">
-              <ShieldCheck className={`w-5 h-5 ${is2FAEnabled ? "text-emerald-500" : "text-slate-400"}`} />
-              İki Faktörlü Doğrulama (2FA)
-            </h2>
-            <p className="text-xs sm:text-sm text-slate-500 dark:text-slate-400 font-medium mt-1">
-              Hesabınıza ek bir güvenlik katmanı ekleyin. Giriş yaparken bir doğrulama kodu istenir.
-            </p>
+      {/* 2. TWO-FACTOR AUTHENTICATION (2FA) */}
+      <section className="m3-card rounded-[24px] p-5 sm:p-6 space-y-5">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+          <div className="flex items-start gap-3.5">
+            <div
+              className={`w-10 h-10 rounded-xl flex items-center justify-center shrink-0 border ${
+                is2FAEnabled
+                  ? "bg-emerald-500/15 border-emerald-500/30 text-emerald-600 dark:text-emerald-400"
+                  : "bg-blue-500/10 border-blue-500/20 text-[var(--md-sys-color-primary)]"
+              }`}
+            >
+              <ShieldCheck className="w-5 h-5" />
+            </div>
+            <div>
+              <div className="flex items-center gap-2 flex-wrap">
+                <h3 className="text-base font-bold text-[var(--md-sys-color-on-surface)]">
+                  İki Faktörlü Doğrulama (2FA)
+                </h3>
+                {is2FAEnabled && (
+                  <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 border border-emerald-500/30">
+                    <Check className="w-3 h-3 stroke-[3]" /> Aktif
+                  </span>
+                )}
+              </div>
+              <p className="text-xs text-[var(--md-sys-color-on-surface-variant)] mt-0.5 leading-relaxed">
+                Giriş yaparken şifrenize ek olarak Authenticator uygulamasından
+                6 haneli tek kullanımlık doğrulama kodu istenir.
+              </p>
+            </div>
           </div>
-          <div>
-            {is2FAEnabled ? (
-              <span className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-emerald-50 border border-emerald-200 text-emerald-700 text-xs font-bold uppercase tracking-wider">
-                <Check className="w-3.5 h-3.5" />
-                Aktif
-              </span>
-            ) : (
-              <Button
-                type="button"
-                variant="primary"
-                size="sm"
-                onClick={handleStart2FASetup}
-                isLoading={loading && !setupMode}
-                className="rounded-full font-bold"
-              >
-                2FA'yı Etkinleştir
-              </Button>
-            )}
-          </div>
+
+          {!is2FAEnabled && !setupMode && (
+            <button
+              type="button"
+              disabled={loading}
+              onClick={handleStart2FASetup}
+              className="inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-[var(--md-sys-color-primary)] hover:opacity-95 text-[var(--md-sys-color-on-primary)] text-xs sm:text-sm font-semibold transition-all disabled:opacity-50 shadow-sm shrink-0 cursor-pointer"
+            >
+              {loading && <Loader2 className="w-4 h-4 animate-spin" />}
+              2FA&apos;yı Etkinleştir
+            </button>
+          )}
         </div>
 
-        {/* 2FA Etkinleştirme Modal / Alanı */}
+        {/* 2FA Setup Wizard */}
         {setupMode && !is2FAEnabled && (
-          <form onSubmit={handleEnable2FA} className="bg-slate-50/50 border border-slate-200 dark:border-slate-800/60 rounded-2xl p-5 space-y-6">
-            <div className="flex items-start gap-3">
-              <div className="w-8 h-8 rounded-full bg-slate-100 text-slate-900 dark:text-slate-100 flex items-center justify-center shrink-0 font-bold">1</div>
-              <div>
-                <p className="text-sm font-bold text-slate-900 dark:text-slate-100">Authenticator Uygulamasını İndirin</p>
-                <p className="text-xs text-slate-500 mt-0.5">Google Authenticator, Microsoft Authenticator veya Authy kullanabilirsiniz.</p>
-              </div>
-            </div>
+          <form
+            onSubmit={handleEnable2FA}
+            className="p-4 sm:p-5 rounded-2xl bg-[var(--md-sys-color-surface-container)] border border-[var(--lg-border)] space-y-5"
+          >
+            <div className="grid grid-cols-1 md:grid-cols-12 gap-5 items-center">
+              {setupQrUrl && (
+                <div className="md:col-span-4 flex justify-center">
+                  <div className="p-3 bg-white rounded-2xl border border-[var(--lg-border)] shadow-xs">
+                    <QRCodeSVG value={setupQrUrl} size={140} level="M" />
+                  </div>
+                </div>
+              )}
 
-            <div className="flex items-start gap-3">
-              <div className="w-8 h-8 rounded-full bg-slate-100 text-slate-900 dark:text-slate-100 flex items-center justify-center shrink-0 font-bold">2</div>
-              <div className="w-full">
-                <p className="text-sm font-bold text-slate-900 dark:text-slate-100 mb-3">QR Kodu Taratın</p>
-                <div className="flex flex-col sm:flex-row items-center gap-6 bg-white dark:bg-slate-950 p-4 rounded-xl border border-slate-200 dark:border-slate-800/80">
-                  {setupQrUrl && (
-                    <div className="p-2 bg-white dark:bg-slate-950 rounded-xl shadow-xs border border-slate-200 dark:border-slate-800 shrink-0">
-                      <QRCodeSVG value={setupQrUrl} size={140} level="M" />
-                    </div>
-                  )}
-                  <div className="flex-1 space-y-2 w-full text-center sm:text-left">
-                    <p className="text-xs text-slate-500 font-medium">QR kodu tarayamıyorsanız şu anahtarı manuel olarak girebilirsiniz:</p>
-                    <code className="block bg-slate-100 text-slate-800 dark:text-slate-100 text-sm font-mono p-2.5 rounded-lg break-all select-all font-medium border border-slate-200 dark:border-slate-800">
-                      {setupSecret}
-                    </code>
+              <div className="md:col-span-8 space-y-3">
+                <div className="space-y-1">
+                  <span className="text-[11px] font-bold uppercase tracking-wider text-[var(--md-sys-color-primary)]">
+                    Adım 1 — QR Kodu Taratın
+                  </span>
+                  <p className="text-xs text-[var(--md-sys-color-on-surface-variant)] leading-relaxed">
+                    Google Authenticator, Microsoft Authenticator veya Authy
+                    uygulamasından QR kodu taratın ya da aşağıdaki kurulum
+                    anahtarını manuel girin:
+                  </p>
+                </div>
+
+                <code className="block px-3.5 py-2.5 rounded-xl bg-[var(--md-sys-color-surface-container-low)] border border-[var(--lg-border)] text-xs sm:text-sm font-mono font-bold text-[var(--md-sys-color-on-surface)] break-all select-all">
+                  {setupSecret}
+                </code>
+
+                <div className="pt-2 space-y-1.5">
+                  <label className="block text-[11px] font-bold uppercase tracking-wider text-[var(--md-sys-color-primary)]">
+                    Adım 2 — 6 Haneli Kodu Doğrulayın
+                  </label>
+                  <div className="flex flex-wrap items-center gap-2.5">
+                    <input
+                      type="text"
+                      required
+                      maxLength={6}
+                      value={setupCode}
+                      onChange={(e) =>
+                        setSetupCode(e.target.value.replace(/\D/g, ""))
+                      }
+                      placeholder="000000"
+                      className="liquid-glass-input w-36 px-3.5 py-2.5 rounded-xl text-center text-base tracking-[0.25em] font-mono font-bold text-[var(--md-sys-color-on-surface)]"
+                    />
+                    <button
+                      type="submit"
+                      disabled={loading}
+                      className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-[var(--md-sys-color-primary)] text-[var(--md-sys-color-on-primary)] text-xs sm:text-sm font-semibold transition-all disabled:opacity-50 cursor-pointer"
+                    >
+                      {loading && <Loader2 className="w-4 h-4 animate-spin" />}
+                      Doğrula ve Etkinleştir
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setSetupMode(false)}
+                      className="px-3 py-2 text-xs font-semibold text-[var(--md-sys-color-on-surface-variant)] hover:text-[var(--md-sys-color-on-surface)] cursor-pointer"
+                    >
+                      İptal
+                    </button>
                   </div>
                 </div>
               </div>
             </div>
-
-            <div className="flex items-start gap-3">
-              <div className="w-8 h-8 rounded-full bg-slate-100 text-slate-900 dark:text-slate-100 flex items-center justify-center shrink-0 font-bold">3</div>
-              <div className="w-full">
-                <p className="text-sm font-bold text-slate-900 dark:text-slate-100 mb-3">Doğrulama Kodunu Girin</p>
-                <div className="flex gap-3">
-                  <input
-                    type="text"
-                    required
-                    maxLength={6}
-                    value={setupCode}
-                    onChange={(e) => setSetupCode(e.target.value.replace(/\D/g, ''))}
-                    placeholder="000000"
-                    className="w-32 bg-white dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl px-4 py-2 text-center text-lg tracking-widest font-mono text-slate-900 dark:text-slate-100 focus:ring-2 focus:ring-slate-900/10 focus:border-slate-500 outline-none transition-all placeholder:text-slate-300"
-                  />
-                  <Button type="submit" variant="primary" size="md" isLoading={loading} className="rounded-xl font-bold">
-                    Doğrula & Etkinleştir
-                  </Button>
-                </div>
-              </div>
-            </div>
-            
-            <div className="pt-2 flex justify-end">
-               <button type="button" onClick={() => setSetupMode(false)} className="text-xs font-bold text-slate-400 hover:text-slate-600">İptal Et</button>
-            </div>
           </form>
         )}
 
-        {/* Kurtarma Kodları Gösterimi (Sadece etkinleştirildikten hemen sonra) */}
+        {/* Recovery Codes Display */}
         {recoveryCodes.length > 0 && (
-          <div className="bg-amber-50 border border-amber-200/80 rounded-2xl p-5 space-y-4">
-            <div className="flex gap-3">
-              <AlertCircle className="w-6 h-6 text-amber-600 shrink-0" />
+          <div className="p-4 sm:p-5 rounded-2xl bg-amber-500/10 border border-amber-500/35 space-y-4">
+            <div className="flex items-start gap-3">
+              <AlertCircle className="w-5 h-5 text-amber-600 dark:text-amber-400 shrink-0 mt-0.5" />
               <div>
-                <h3 className="text-sm font-bold text-amber-900">Kurtarma Kodlarınızı Kaydedin</h3>
-                <p className="text-xs text-amber-700/90 font-medium mt-1">
-                  Cihazınızı kaybetmeniz durumunda hesabınıza erişebilmek için bu kodları güvenli bir yerde saklayın. Bu kodlar bir daha gösterilmeyecektir.
+                <h4 className="text-sm font-bold text-amber-900 dark:text-amber-200">
+                  Yedek Kurtarma Kodlarınızı Saklayın
+                </h4>
+                <p className="text-xs text-amber-800/90 dark:text-amber-300/90 mt-0.5 leading-relaxed">
+                  Telefonunuza erişemediğiniz durumlarda bu tek kullanımlık
+                  kodlarla hesabınıza giriş yapabilirsiniz. Bu kodlar yalnızca
+                  bir kez gösterilir.
                 </p>
               </div>
             </div>
-            
+
             <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
               {recoveryCodes.map((code, idx) => (
-                <div key={idx} className="bg-white dark:bg-slate-950/80 border border-amber-200 text-amber-900 font-mono text-sm px-3 py-2 rounded-lg text-center tracking-widest font-bold">
+                <div
+                  key={idx}
+                  className="px-3 py-2 rounded-xl bg-[var(--md-sys-color-surface-container-low)] border border-amber-500/30 text-center font-mono text-xs sm:text-sm font-bold tracking-widest text-[var(--md-sys-color-on-surface)]"
+                >
                   {code}
                 </div>
               ))}
             </div>
-            
-            <div className="flex justify-end pt-2 gap-3">
-              <Button type="button" variant="outline" size="sm" onClick={() => setRecoveryCodes([])} className="rounded-xl font-bold border-amber-200 text-amber-700 hover:bg-amber-100">
+
+            <div className="flex flex-wrap justify-end gap-2.5 pt-1">
+              <button
+                type="button"
+                onClick={() => setRecoveryCodes([])}
+                className="px-3.5 py-2 rounded-xl bg-[var(--md-sys-color-surface-container-low)] border border-[var(--lg-border)] text-xs font-semibold text-[var(--md-sys-color-on-surface)] cursor-pointer"
+              >
                 Kaydettim, Kapat
-              </Button>
-              <Button type="button" variant="primary" size="sm" onClick={copyRecoveryCodes} leftIcon={copiedCodes ? <Check className="w-4 h-4" /> : <Copy className="w-4 h-4" />} className="rounded-xl font-bold bg-amber-600 hover:bg-amber-700 text-white border-transparent">
+              </button>
+              <button
+                type="button"
+                onClick={copyRecoveryCodes}
+                className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-amber-600 hover:bg-amber-500 text-white text-xs font-semibold transition-colors cursor-pointer"
+              >
+                {copiedCodes ? (
+                  <Check className="w-3.5 h-3.5" />
+                ) : (
+                  <Copy className="w-3.5 h-3.5" />
+                )}
                 {copiedCodes ? "Kopyalandı" : "Tümünü Kopyala"}
-              </Button>
+              </button>
             </div>
           </div>
         )}
 
-        {/* 2FA Devre Dışı Bırakma */}
+        {/* Disable 2FA Trigger */}
         {is2FAEnabled && !disableMode && recoveryCodes.length === 0 && (
-          <div className="pt-2 border-t border-slate-200 dark:border-slate-800">
+          <div className="pt-3 border-t border-[var(--lg-border)] flex justify-end">
             <button
               type="button"
               onClick={() => setDisableMode(true)}
-              className="text-sm font-bold text-rose-600 hover:text-rose-700 transition-colors flex items-center gap-2"
+              className="text-xs font-bold text-rose-600 dark:text-rose-400 hover:underline cursor-pointer"
             >
-              İki Faktörlü Doğrulamayı Kapat
+              İki Faktörlü Doğrulamayı Devre Dışı Bırak
             </button>
           </div>
         )}
 
+        {/* Disable 2FA Form */}
         {is2FAEnabled && disableMode && (
-           <form onSubmit={handleDisable2FA} className="bg-rose-50/50 border border-rose-200/60 rounded-2xl p-5 space-y-4">
-             <h3 className="text-sm font-bold text-rose-900">2FA'yı Devre Dışı Bırak</h3>
-             <p className="text-xs text-rose-700/80">Devre dışı bırakmak için mevcut şifrenizi ve doğrulama kodunu girin.</p>
-             
-             <div className="grid sm:grid-cols-2 gap-4">
-               <div className="space-y-1.5">
-                 <label className="block text-xs font-bold uppercase tracking-wider text-rose-800">Şifreniz</label>
-                 <input
-                   type="password"
-                   required
-                   value={disablePassword}
-                   onChange={(e) => setDisablePassword(e.target.value)}
-                   className="w-full bg-white dark:bg-slate-950 border border-rose-200 rounded-xl px-4 py-2 text-sm text-slate-900 dark:text-slate-100 focus:ring-2 focus:ring-rose-500/20 focus:border-rose-500 outline-none"
-                   placeholder="••••••••"
-                 />
-               </div>
-               <div className="space-y-1.5">
-                 <label className="block text-xs font-bold uppercase tracking-wider text-rose-800">Authenticator Kodu</label>
-                 <input
-                   type="text"
-                   required
-                   maxLength={6}
-                   value={disableCode}
-                   onChange={(e) => setDisableCode(e.target.value.replace(/\D/g, ''))}
-                   className="w-full bg-white dark:bg-slate-950 border border-rose-200 rounded-xl px-4 py-2 text-center text-lg tracking-widest font-mono text-slate-900 dark:text-slate-100 focus:ring-2 focus:ring-rose-500/20 focus:border-rose-500 outline-none"
-                   placeholder="000000"
-                 />
-               </div>
-             </div>
+          <form
+            onSubmit={handleDisable2FA}
+            className="p-4 sm:p-5 rounded-2xl bg-rose-500/[0.06] border border-rose-500/30 space-y-4"
+          >
+            <div>
+              <h4 className="text-sm font-bold text-rose-800 dark:text-rose-300">
+                2FA Korumasını Devre Dışı Bırak
+              </h4>
+              <p className="text-xs text-[var(--md-sys-color-on-surface-variant)] mt-0.5">
+                Güvenlik doğrulaması için mevcut şifrenizi ve Authenticator
+                uygulamanızdaki 6 haneli kodu girin.
+              </p>
+            </div>
 
-             <div className="flex gap-3 justify-end pt-2">
-               <Button type="button" variant="ghost" size="sm" onClick={() => setDisableMode(false)} className="rounded-xl font-bold text-slate-500 dark:text-slate-400 hover:text-slate-700">
-                 İptal
-               </Button>
-               <Button type="submit" variant="danger" size="sm" isLoading={loading} className="rounded-xl font-bold">
-                 Devre Dışı Bırak
-               </Button>
-             </div>
-           </form>
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+              <div className="space-y-1">
+                <label className="block text-xs font-bold text-[var(--md-sys-color-on-surface)]">
+                  Mevcut Şifreniz
+                </label>
+                <input
+                  type="password"
+                  required
+                  value={disablePassword}
+                  onChange={(e) => setDisablePassword(e.target.value)}
+                  placeholder="••••••••"
+                  className="liquid-glass-input w-full px-3.5 py-2.5 rounded-xl text-sm text-[var(--md-sys-color-on-surface)]"
+                />
+              </div>
+              <div className="space-y-1">
+                <label className="block text-xs font-bold text-[var(--md-sys-color-on-surface)]">
+                  6 Haneli Authenticator Kodu
+                </label>
+                <input
+                  type="text"
+                  required
+                  maxLength={6}
+                  value={disableCode}
+                  onChange={(e) =>
+                    setDisableCode(e.target.value.replace(/\D/g, ""))
+                  }
+                  placeholder="000000"
+                  className="liquid-glass-input w-full px-3.5 py-2.5 rounded-xl text-center font-mono text-base tracking-widest font-bold text-[var(--md-sys-color-on-surface)]"
+                />
+              </div>
+            </div>
+
+            <div className="flex justify-end gap-2.5">
+              <button
+                type="button"
+                onClick={() => setDisableMode(false)}
+                className="px-3.5 py-2 rounded-xl text-xs font-semibold text-[var(--md-sys-color-on-surface-variant)] hover:text-[var(--md-sys-color-on-surface)] cursor-pointer"
+              >
+                İptal
+              </button>
+              <button
+                type="submit"
+                disabled={loading}
+                className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-rose-600 hover:bg-rose-500 text-white text-xs font-semibold transition-colors disabled:opacity-50 cursor-pointer"
+              >
+                {loading && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
+                2FA&apos;yı Kapat
+              </button>
+            </div>
+          </form>
         )}
-      </div>
+      </section>
 
-      {/* 3. Giriş Yapılan Cihazlar & Oturumlar */}
-      <div className="bg-white dark:bg-slate-950 border border-slate-200 dark:border-slate-800/80 rounded-3xl p-5 sm:p-7 shadow-xs space-y-6">
-        <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-3">
+      {/* 3. ACTIVE SESSIONS & DEVICES */}
+      <section className="m3-card rounded-[24px] p-5 sm:p-6 space-y-4">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3 border-b border-[var(--lg-border)]">
           <div>
-            <h2 className="text-lg font-bold text-slate-900 dark:text-slate-100 tracking-tight flex items-center gap-2">
-              <Shield className="w-5 h-5 text-slate-900 dark:text-slate-100" />
-              Aktif Oturumlar
-            </h2>
-            <p className="text-xs sm:text-sm text-slate-500 dark:text-slate-400 font-medium mt-1">
-              Hesabınıza şu anda bağlı olan cihazları görüntüleyin ve yönetin.
+            <h3 className="text-base font-bold text-[var(--md-sys-color-on-surface)] flex items-center gap-2">
+              <Shield className="w-4 h-4 text-[var(--md-sys-color-primary)]" />
+              Aktif Cihazlar ve Oturumlar
+            </h3>
+            <p className="text-xs text-[var(--md-sys-color-on-surface-variant)] mt-0.5">
+              Hesabınıza şu anda giriş yapılmış olan tüm tarayıcı ve cihazlar.
             </p>
           </div>
 
           {sessions.length > 1 && (
-            <Button
+            <button
               type="button"
-              variant="danger"
-              size="sm"
               onClick={handleRevokeOthers}
-              className="rounded-full font-bold text-xs shrink-0"
+              className="inline-flex items-center justify-center gap-1.5 px-3.5 py-2 rounded-xl bg-rose-500/10 hover:bg-rose-500/20 text-rose-700 dark:text-rose-300 border border-rose-500/25 text-xs font-bold transition-colors shrink-0 cursor-pointer"
             >
+              <LogOut className="w-3.5 h-3.5" />
               Diğer Tümünü Kapat
-            </Button>
+            </button>
           )}
         </div>
 
-        <div className="divide-y divide-slate-100">
+        <div className="divide-y divide-[var(--lg-border)]">
           {sessionsLoading ? (
-            <div className="space-y-3 py-2">
+            <div className="space-y-3 py-2 animate-pulse">
               {[1, 2].map((i) => (
-                <div key={i} className="flex items-center gap-4 py-3">
-                  <Skeleton className="w-11 h-11 rounded-2xl shrink-0" />
-                  <div className="space-y-1.5 flex-1">
-                    <Skeleton className="h-4 w-40 rounded-md" />
-                    <Skeleton className="h-3 w-28 rounded-md" />
+                <div key={i} className="flex items-center gap-3.5 py-2.5">
+                  <div className="w-10 h-10 rounded-xl bg-[var(--md-sys-color-surface-container-high)] shrink-0" />
+                  <div className="space-y-2 flex-1">
+                    <div className="h-3.5 w-36 rounded bg-[var(--md-sys-color-surface-container-high)]" />
+                    <div className="h-3 w-24 rounded bg-[var(--md-sys-color-surface-container)]" />
                   </div>
                 </div>
               ))}
             </div>
           ) : sessions.length === 0 ? (
-            <div className="py-8 text-center text-slate-500 dark:text-slate-400 text-sm font-medium">
-              Aktif oturum bilgisi bulunamadı.
+            <div className="py-6 text-center text-xs sm:text-sm text-[var(--md-sys-color-on-surface-variant)]">
+              Aktif oturum kaydı bulunamadı.
             </div>
           ) : (
             sessions.map((s) => (
               <div
                 key={s.id}
-                className="py-4 flex items-center justify-between gap-4 group"
+                className="py-3.5 flex items-center justify-between gap-4"
               >
                 <div className="flex items-center gap-3.5 min-w-0">
-                  <div className="w-11 h-11 rounded-2xl bg-slate-100 dark:bg-slate-900 border border-slate-200 dark:border-slate-800/60 text-slate-600 dark:text-slate-400 flex items-center justify-center shrink-0">
+                  <div className="w-10 h-10 rounded-xl bg-[var(--md-sys-color-surface-container)] border border-[var(--lg-border)] text-[var(--md-sys-color-on-surface-variant)] flex items-center justify-center shrink-0">
                     {s.os === "Android" || s.os === "iOS" ? (
-                      <Smartphone className="w-5 h-5" />
+                      <Smartphone className="w-4 h-4" />
                     ) : (
-                      <Monitor className="w-5 h-5" />
+                      <Monitor className="w-4 h-4" />
                     )}
                   </div>
                   <div className="min-w-0">
-                    <div className="font-bold text-slate-900 dark:text-slate-100 text-sm flex items-center gap-2 flex-wrap">
+                    <div className="text-sm font-bold text-[var(--md-sys-color-on-surface)] flex items-center gap-2 flex-wrap">
                       <span>
-                        {s.browser || "Tarayıcı"} • {s.os || "İşletim Sistemi"}
+                        {s.browser || "Tarayıcı"} • {s.os || "Cihaz"}
                       </span>
                       {s.isCurrent && (
-                        <span className="bg-emerald-50 text-emerald-700 border border-emerald-200 text-[10px] uppercase font-black px-2 py-0.5 rounded-full tracking-wider">
+                        <span className="px-2 py-0.5 rounded-md text-[10px] font-bold uppercase tracking-wider bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 border border-emerald-500/30">
                           Bu Cihaz
                         </span>
                       )}
                     </div>
-                    <div className="text-xs text-slate-400 font-medium mt-0.5 truncate">
-                      {s.ipAddress ? `IP: ${s.ipAddress} · ` : ""}
-                      Son aktif:{" "}
+                    <div className="text-xs text-[var(--md-sys-color-on-surface-variant)] mt-0.5 truncate tabular-nums">
+                      {s.ipAddress ? `IP: ${s.ipAddress} • ` : ""}
+                      Son etkinlik:{" "}
                       {s.lastActiveAt
                         ? formatDistanceToNow(new Date(s.lastActiveAt), {
                             addSuffix: true,
                             locale: tr,
                           })
-                        : "Bilinmiyor"}
+                        : "Şimdi"}
                     </div>
                   </div>
                 </div>
 
                 {!s.isCurrent && (
-                  <Button
+                  <button
                     type="button"
-                    variant="ghost"
-                    size="sm"
-                    isLoading={revokingId === s.id}
+                    disabled={revokingId === s.id}
                     onClick={() => handleRevokeSession(s.id)}
-                    leftIcon={<LogOut className="w-4 h-4 text-rose-600" />}
-                    className="rounded-full text-rose-600 hover:bg-rose-50 font-bold text-xs shrink-0"
+                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-[var(--md-sys-color-surface-container)] hover:bg-rose-500/10 text-[var(--md-sys-color-on-surface-variant)] hover:text-rose-600 dark:hover:text-rose-400 border border-[var(--lg-border)] text-xs font-semibold transition-colors shrink-0 cursor-pointer"
                   >
-                    Kapat
-                  </Button>
+                    {revokingId === s.id ? (
+                      <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                    ) : (
+                      <LogOut className="w-3.5 h-3.5" />
+                    )}
+                    Sonlandır
+                  </button>
                 )}
               </div>
             ))
           )}
         </div>
-      </div>
+      </section>
     </div>
   );
 }

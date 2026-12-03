@@ -1,7 +1,10 @@
 import { useSEO } from "../hooks/useSEO";
 import React, { useState, useEffect } from "react";
+import { Link } from "react-router";
 import { useAuthStore } from "../context/useAuth";
 import { fetchApi } from "../lib/api";
+import { toast } from "../components/ui/Toast";
+import { VerifiedBadge } from "../components/VerifiedBadge";
 import { SettingsProjects } from "../components/SettingsProjects";
 import { SettingsVerification } from "../components/SettingsVerification";
 import { SettingsInvites } from "../components/SettingsInvites";
@@ -14,90 +17,193 @@ import { SettingsNotifications } from "../components/settings/SettingsNotificati
 import { SettingsAppearance } from "../components/settings/SettingsAppearance";
 import { SettingsChildSafety } from "../components/settings/SettingsChildSafety";
 import { motion, AnimatePresence } from "motion/react";
-import { 
-  User, 
-  Shield, 
-  Lock, 
-  EyeOff, 
-  CheckCircle2, 
-  Bell, 
-  Palette, 
-  LayoutGrid, 
-  UserCheck, 
+import {
+  User,
+  Shield,
+  Lock,
+  EyeOff,
+  BadgeCheck,
+  Bell,
+  Palette,
+  LayoutGrid,
+  UserCheck,
   AlertCircle,
-  CheckCircle,
-  Loader2,
+  CheckCircle2,
   ChevronRight,
-  HelpCircle
+  HelpCircle,
+  ExternalLink,
+  KeyRound,
 } from "lucide-react";
 
-export type SettingsTab = 
-  | "profile" 
-  | "account" 
-  | "privacy" 
+export type SettingsTab =
+  | "profile"
+  | "account"
+  | "privacy"
   | "child-safety"
-  | "notifications" 
-  | "appearance" 
-  | "security" 
-  | "projects" 
-  | "verification" 
+  | "notifications"
+  | "appearance"
+  | "security"
+  | "projects"
+  | "verification"
   | "invites"
   | "support";
 
+interface NavItem {
+  id: SettingsTab;
+  icon: React.ElementType;
+  label: string;
+  description: string;
+}
+
 interface NavGroup {
   title: string;
-  items: {
-    id: SettingsTab;
-    icon: React.ElementType;
-    label: string;
-    description: string;
-  }[];
+  items: NavItem[];
 }
 
 const navGroups: NavGroup[] = [
   {
-    title: "Kişisel",
+    title: "Kişisel & Hesap",
     items: [
-      { id: "profile", icon: User, label: "Profil Bilgileri", description: "İsim, biyografi, avatar ve kapak" },
-      { id: "account", icon: Lock, label: "Hesap & İletişim", description: "E-posta adresi ve hesap yönetimi" },
+      {
+        id: "profile",
+        icon: User,
+        label: "Profil Bilgileri",
+        description: "Görsel kimlik, görünen ad, biyografi, konum ve web sitesi",
+      },
+      {
+        id: "account",
+        icon: Lock,
+        label: "Hesap & İletişim",
+        description: "E-posta adresi, oturum yönetimi ve hesap silme işlemleri",
+      },
+      {
+        id: "verification",
+        icon: BadgeCheck,
+        label: "Mavi Tik Doğrulama",
+        description: "Uygunluk kriterleri, başvuru takibi ve doğrulama rozeti",
+      },
     ],
   },
   {
-    title: "Tercihler & Güvenlik",
+    title: "Gizlilik & Güvenlik",
     items: [
-      { id: "privacy", icon: EyeOff, label: "Gizlilik & Engelleme", description: "Görünürlük ve engellenenler" },
-      { id: "child-safety", icon: Shield, label: "Çocuk Güvenliği & Yaş", description: "10 Ekim Yönetmeliği ve veli kontrolü" },
-      { id: "notifications", icon: Bell, label: "Bildirimler", description: "Push ve e-posta tercihleri" },
-      { id: "appearance", icon: Palette, label: "Görünüm", description: "Tema ve animasyonlar" },
+      {
+        id: "privacy",
+        icon: EyeOff,
+        label: "Gizlilik & Görünürlük",
+        description: "Gizli hesap, mesaj izinleri, engellenenler ve KVKK",
+      },
+      {
+        id: "security",
+        icon: KeyRound,
+        label: "Şifre & 2FA Güvenliği",
+        description: "Şifre güncelleme, iki faktörlü doğrulama ve aktif cihazlar",
+      },
+      {
+        id: "child-safety",
+        icon: Shield,
+        label: "Çocuk Güvenliği & Yaş",
+        description: "10 Ekim Yönetmeliği, veli kontrolü ve yaş doğrulama",
+      },
     ],
   },
   {
-    title: "Gelişmiş",
+    title: "Üretim & Deneyim",
     items: [
-      { id: "security", icon: Lock, label: "Güvenlik & Oturumlar", description: "Şifre ve aktif cihazlar" },
-      { id: "projects", icon: LayoutGrid, label: "Projelerim", description: "Portföy projeleri ve vitrin" },
-      { id: "invites", icon: UserCheck, label: "İş Birliği Davetleri", description: "Ortak üretici davetleri" },
-      { id: "verification", icon: CheckCircle2, label: "Hesap Doğrulama", description: "Mavi tik rozet başvurusu" },
+      {
+        id: "projects",
+        icon: LayoutGrid,
+        label: "Projelerim & Portföy",
+        description: "Profil vitrininde sergilenen yazılım ve teknoloji projeleri",
+      },
+      {
+        id: "invites",
+        icon: UserCheck,
+        label: "İş Birliği Davetleri",
+        description: "Ortak yazar ve proje ekibi davetleri",
+      },
+      {
+        id: "notifications",
+        icon: Bell,
+        label: "Bildirim Tercihleri",
+        description: "Anlık push, e-posta ve sosyal etkileşim bildirimleri",
+      },
+      {
+        id: "appearance",
+        icon: Palette,
+        label: "Görünüm & Tema",
+        description: "Açık, koyu veya sistem teması ve arayüz animasyonları",
+      },
     ],
   },
   {
-    title: "Yardım",
+    title: "Yardım & Destek",
     items: [
-      { id: "support", icon: HelpCircle, label: "Destek & Geri Bildirim", description: "Sorun bildir ve fikir paylaş" },
+      {
+        id: "support",
+        icon: HelpCircle,
+        label: "Destek & Geri Bildirim",
+        description: "Teknik destek talebi oluşturun veya öneri paylaşın",
+      },
     ],
   },
 ];
 
+function SettingsShellSkeleton() {
+  return (
+    <div className="min-h-screen bg-[var(--md-sys-color-surface)] pt-4 sm:pt-6 pb-24">
+      <div className="max-w-6xl mx-auto px-4 sm:px-6 space-y-6 animate-pulse">
+        <div className="m3-card rounded-[24px] p-5 flex items-center justify-between gap-4">
+          <div className="flex items-center gap-4">
+            <div className="w-14 h-14 rounded-full bg-[var(--md-sys-color-surface-container-high)]" />
+            <div className="space-y-2">
+              <div className="h-5 w-44 rounded-lg bg-[var(--md-sys-color-surface-container-high)]" />
+              <div className="h-3.5 w-32 rounded-md bg-[var(--md-sys-color-surface-container)]" />
+            </div>
+          </div>
+          <div className="h-9 w-32 rounded-xl bg-[var(--md-sys-color-surface-container-high)] hidden sm:block" />
+        </div>
+        <div className="grid grid-cols-1 md:grid-cols-12 gap-6">
+          <div className="hidden md:block md:col-span-4 m3-card rounded-[24px] p-4 space-y-3 h-[540px]">
+            {[1, 2, 3, 4, 5, 6, 7, 8].map((i) => (
+              <div
+                key={i}
+                className="h-11 rounded-2xl bg-[var(--md-sys-color-surface-container)]"
+              />
+            ))}
+          </div>
+          <div className="md:col-span-8 m3-card rounded-[24px] p-6 space-y-5 h-[540px]">
+            <div className="h-6 w-48 rounded-lg bg-[var(--md-sys-color-surface-container-high)]" />
+            <div className="h-36 rounded-2xl bg-[var(--md-sys-color-surface-container)]" />
+            <div className="grid grid-cols-2 gap-4">
+              <div className="h-12 rounded-xl bg-[var(--md-sys-color-surface-container)]" />
+              <div className="h-12 rounded-xl bg-[var(--md-sys-color-surface-container)]" />
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}
+
 export function Settings() {
   useSEO({ allowIndexing: false });
-  const { user } = useAuthStore();
   const authUser = useAuthStore((state) => state.user);
   const [activeTab, setActiveTab] = useState<SettingsTab>(() => {
     const params = new URLSearchParams(window.location.search);
     const tab = params.get("tab") as SettingsTab;
     const validTabs: SettingsTab[] = [
-      "profile", "account", "privacy", "child-safety", "notifications", 
-      "appearance", "security", "projects", "verification", "invites", "support"
+      "profile",
+      "account",
+      "privacy",
+      "child-safety",
+      "notifications",
+      "appearance",
+      "security",
+      "projects",
+      "verification",
+      "invites",
+      "support",
     ];
     return validTabs.includes(tab) ? tab : "profile";
   });
@@ -118,7 +224,10 @@ export function Settings() {
     mentionPreference: "ANYONE",
     defaultPostVisibility: "PUBLIC",
   }));
-  const [msg, setMsg] = useState({ text: "", type: "success" as "success" | "error" });
+  const [msg, setMsg] = useState({
+    text: "",
+    type: "success" as "success" | "error",
+  });
 
   useEffect(() => {
     loadProfile();
@@ -126,6 +235,11 @@ export function Settings() {
 
   const showMsg = (text: string, type: "success" | "error" = "success") => {
     setMsg({ text, type });
+    if (type === "error") {
+      toast.error(text);
+    } else {
+      toast.success(text);
+    }
     setTimeout(() => setMsg({ text: "", type: "success" }), 4000);
   };
 
@@ -159,17 +273,46 @@ export function Settings() {
             if (pJson.success && pJson.data) {
               const p = pJson.data.profile || pJson.data;
               currentProfile = {
-                displayName: (p.displayName !== undefined && p.displayName !== null) ? p.displayName : currentProfile.displayName,
-                bio: (p.bio !== undefined && p.bio !== null) ? p.bio : currentProfile.bio,
-                location: (p.location !== undefined && p.location !== null) ? p.location : currentProfile.location,
-                website: (p.website !== undefined && p.website !== null) ? p.website : currentProfile.website,
-                avatarUrl: (p.avatarUrl !== undefined && p.avatarUrl !== null) ? p.avatarUrl : currentProfile.avatarUrl,
-                coverUrl: (p.coverUrl !== undefined && p.coverUrl !== null) ? p.coverUrl : currentProfile.coverUrl,
-                isPrivate: (p.isPrivate !== undefined && p.isPrivate !== null) ? p.isPrivate : currentProfile.isPrivate,
-                allowSearchEngineIndexing: (p.allowSearchEngineIndexing !== undefined && p.allowSearchEngineIndexing !== null) ? p.allowSearchEngineIndexing : currentProfile.allowSearchEngineIndexing,
-                messagePreference: p.messagePreference || currentProfile.messagePreference,
-                mentionPreference: p.mentionPreference || currentProfile.mentionPreference,
-                defaultPostVisibility: p.defaultPostVisibility || currentProfile.defaultPostVisibility,
+                displayName:
+                  p.displayName !== undefined && p.displayName !== null
+                    ? p.displayName
+                    : currentProfile.displayName,
+                bio:
+                  p.bio !== undefined && p.bio !== null
+                    ? p.bio
+                    : currentProfile.bio,
+                location:
+                  p.location !== undefined && p.location !== null
+                    ? p.location
+                    : currentProfile.location,
+                website:
+                  p.website !== undefined && p.website !== null
+                    ? p.website
+                    : currentProfile.website,
+                avatarUrl:
+                  p.avatarUrl !== undefined && p.avatarUrl !== null
+                    ? p.avatarUrl
+                    : currentProfile.avatarUrl,
+                coverUrl:
+                  p.coverUrl !== undefined && p.coverUrl !== null
+                    ? p.coverUrl
+                    : currentProfile.coverUrl,
+                isPrivate:
+                  p.isPrivate !== undefined && p.isPrivate !== null
+                    ? p.isPrivate
+                    : currentProfile.isPrivate,
+                allowSearchEngineIndexing:
+                  p.allowSearchEngineIndexing !== undefined &&
+                  p.allowSearchEngineIndexing !== null
+                    ? p.allowSearchEngineIndexing
+                    : currentProfile.allowSearchEngineIndexing,
+                messagePreference:
+                  p.messagePreference || currentProfile.messagePreference,
+                mentionPreference:
+                  p.mentionPreference || currentProfile.mentionPreference,
+                defaultPostVisibility:
+                  p.defaultPostVisibility ||
+                  currentProfile.defaultPostVisibility,
               };
             }
           } catch (err) {
@@ -183,7 +326,8 @@ export function Settings() {
         if (currentAuthUser) {
           useAuthStore.getState().setUser({
             ...currentAuthUser,
-            displayName: currentProfile.displayName || currentAuthUser.displayName,
+            displayName:
+              currentProfile.displayName || currentAuthUser.displayName,
             avatarUrl: currentProfile.avatarUrl || currentAuthUser.avatarUrl,
             bio: currentProfile.bio,
             location: currentProfile.location,
@@ -205,31 +349,109 @@ export function Settings() {
   };
 
   if (profileLoading) {
-    return (
-      <div className="flex min-h-[60vh] items-center justify-center bg-[var(--md-sys-color-surface)]">
-        <Loader2 className="w-8 h-8 animate-spin text-[var(--md-sys-color-primary)]" />
-      </div>
-    );
+    return <SettingsShellSkeleton />;
   }
 
   const allItems = navGroups.flatMap((g) => g.items);
-  const currentItem = allItems.find((item) => item.id === activeTab) || allItems[0];
+  const currentItem =
+    allItems.find((item) => item.id === activeTab) || allItems[0];
+  const CurrentSectionIcon = currentItem.icon;
+
+  const effectiveUsername = username || authUser?.username || "";
+  const effectiveDisplayName =
+    profileData?.displayName ||
+    authUser?.displayName ||
+    effectiveUsername ||
+    "Kullanıcı";
+  const effectiveAvatar = profileData?.avatarUrl || authUser?.avatarUrl || "";
+
+  // Profile completeness calculation
+  const completionChecks = [
+    Boolean(effectiveDisplayName.trim()),
+    Boolean((profileData?.bio || "").trim()),
+    Boolean(effectiveAvatar),
+    Boolean(profileData?.coverUrl),
+    Boolean((profileData?.location || "").trim() || (profileData?.website || "").trim()),
+  ];
+  const completionPct = Math.round(
+    (completionChecks.filter(Boolean).length / completionChecks.length) * 100
+  );
 
   return (
     <div className="min-h-screen bg-[var(--md-sys-color-surface)] pt-4 sm:pt-6 pb-24 transition-colors">
-      <div className="max-w-6xl mx-auto px-4 sm:px-6">
-        {/* Page Header */}
-        <div className="mb-5 sm:mb-6">
-          <h1 className="text-2xl sm:text-3xl font-black text-[var(--md-sys-color-on-surface)] tracking-tight">
-            Ayarlar
-          </h1>
-          <p className="text-[var(--md-sys-color-on-surface-variant)] font-medium text-xs sm:text-sm mt-1">
-            Hesabınızı özelleştirin, gizlilik tercihlerinizi ve portföyünüzü yönetin.
-          </p>
-        </div>
+      <div className="max-w-6xl mx-auto px-4 sm:px-6 space-y-5">
+        {/* EXECUTIVE PROFILE IDENTITY HEADER */}
+        <header className="m3-card rounded-[24px] p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+          <div className="flex items-center gap-3.5 sm:gap-4 min-w-0">
+            <div className="relative w-12 h-12 sm:w-14 sm:h-14 rounded-full bg-[var(--md-sys-color-surface-container-high)] border border-[var(--lg-border)] overflow-hidden shrink-0">
+              {effectiveAvatar ? (
+                <img
+                  src={effectiveAvatar}
+                  alt={effectiveDisplayName}
+                  className="w-full h-full object-cover"
+                />
+              ) : (
+                <div className="w-full h-full flex items-center justify-center text-[var(--md-sys-color-on-surface-variant)] font-bold text-lg">
+                  {effectiveDisplayName.charAt(0).toUpperCase()}
+                </div>
+              )}
+            </div>
 
-        {/* MOBILE HORIZONTAL TABS */}
-        <div className="md:hidden mb-6 -mx-4 px-4 overflow-x-auto no-scrollbar flex items-center gap-2 border-b border-[var(--md-sys-color-outline-variant)] pb-3">
+            <div className="min-w-0 flex-1">
+              <div className="flex items-center gap-1.5 flex-wrap">
+                <h1 className="text-base sm:text-lg font-bold text-[var(--md-sys-color-on-surface)] tracking-tight truncate">
+                  {effectiveDisplayName}
+                </h1>
+                {authUser?.isVerified && (
+                  <VerifiedBadge
+                    iconClassName="w-4 h-4"
+                    withModal={false}
+                    targetUser={{
+                      username: effectiveUsername,
+                      isVerified: true,
+                      verificationCategory:
+                        (authUser as any)?.verificationCategory || null,
+                    }}
+                  />
+                )}
+                <span className="inline-flex items-center px-2 py-0.5 rounded-md text-[11px] font-semibold bg-[var(--md-sys-color-surface-container)] text-[var(--md-sys-color-on-surface-variant)] border border-[var(--lg-border)]">
+                  Ayarlar &amp; Yönetim
+                </span>
+              </div>
+
+              <div className="flex items-center gap-2.5 mt-0.5 text-xs text-[var(--md-sys-color-on-surface-variant)] flex-wrap">
+                {effectiveUsername && (
+                  <span className="font-medium truncate">@{effectiveUsername}</span>
+                )}
+                {email && (
+                  <>
+                    <span className="opacity-40">•</span>
+                    <span className="truncate hidden sm:inline">{email}</span>
+                  </>
+                )}
+                <span className="opacity-40">•</span>
+                <span className="font-semibold text-[var(--md-sys-color-primary)] tabular-nums">
+                  Profil Doluluğu %{completionPct}
+                </span>
+              </div>
+            </div>
+          </div>
+
+          <div className="flex items-center gap-2 shrink-0">
+            {effectiveUsername && (
+              <Link
+                to={`/u/${effectiveUsername}`}
+                className="inline-flex items-center justify-center gap-1.5 px-3.5 py-2 rounded-xl bg-[var(--md-sys-color-surface-container)] hover:bg-[var(--md-sys-color-surface-container-high)] text-[var(--md-sys-color-on-surface)] border border-[var(--lg-border)] text-xs font-semibold transition-colors"
+              >
+                <span>Profili Gör</span>
+                <ExternalLink className="w-3.5 h-3.5 text-[var(--md-sys-color-on-surface-variant)]" />
+              </Link>
+            )}
+          </div>
+        </header>
+
+        {/* MOBILE HORIZONTAL NAVIGATION PILLS */}
+        <div className="md:hidden -mx-4 px-4 overflow-x-auto no-scrollbar flex items-center gap-2 pb-1">
           {allItems.map((item) => {
             const Icon = item.icon;
             const isActive = activeTab === item.id;
@@ -238,13 +460,13 @@ export function Settings() {
                 key={item.id}
                 type="button"
                 onClick={() => handleTabChange(item.id)}
-                className={`flex items-center gap-2 px-4 py-2 rounded-full text-xs font-bold whitespace-nowrap transition-all shrink-0 ${
+                className={`flex items-center gap-2 px-3.5 py-2 rounded-xl text-xs font-bold whitespace-nowrap transition-all shrink-0 cursor-pointer border ${
                   isActive
-                    ? "bg-[var(--md-sys-color-secondary-container)] text-[var(--md-sys-color-on-secondary-container)]"
-                    : "bg-[var(--md-sys-color-surface-container-low)] text-[var(--md-sys-color-on-surface-variant)] border border-[var(--md-sys-color-outline-variant)] hover:bg-[var(--md-sys-color-surface-container-high)]"
+                    ? "bg-[var(--md-sys-color-primary)] text-[var(--md-sys-color-on-primary)] border-[var(--md-sys-color-primary)] shadow-xs"
+                    : "bg-[var(--md-sys-color-surface-container-low)] text-[var(--md-sys-color-on-surface-variant)] border-[var(--lg-border)] hover:bg-[var(--md-sys-color-surface-container-high)] hover:text-[var(--md-sys-color-on-surface)]"
                 }`}
               >
-                <Icon className="w-4 h-4" />
+                <Icon className="w-3.5 h-3.5" />
                 <span>{item.label}</span>
               </button>
             );
@@ -252,16 +474,23 @@ export function Settings() {
         </div>
 
         {/* MAIN SETTINGS GRID */}
-        <div className="grid grid-cols-1 md:grid-cols-12 gap-6 lg:gap-8 items-start">
+        <div className="grid grid-cols-1 md:grid-cols-12 gap-6 items-start">
           {/* DESKTOP SIDEBAR NAV */}
-          <aside className="hidden md:block md:col-span-4 m3-card rounded-[28px] p-3.5 sticky top-[76px] transition-colors">
+          <aside className="hidden md:block md:col-span-4 lg:col-span-4 m3-card rounded-[24px] p-3.5 sticky top-[72px]">
             <nav className="space-y-4" aria-label="Ayarlar Gezintisi">
               {navGroups.map((group, gIdx) => (
-                <div key={group.title} className={gIdx > 0 ? "pt-3 border-t border-[var(--md-sys-color-outline-variant)]" : ""}>
-                  <div className="px-3.5 py-1 text-[11px] font-bold text-[var(--md-sys-color-on-surface-variant)] uppercase tracking-wider">
+                <div
+                  key={group.title}
+                  className={
+                    gIdx > 0
+                      ? "pt-3.5 border-t border-[var(--lg-border)]"
+                      : ""
+                  }
+                >
+                  <div className="px-3 pb-1.5 text-[11px] font-bold text-[var(--md-sys-color-on-surface-variant)] uppercase tracking-wider">
                     {group.title}
                   </div>
-                  <div className="space-y-1 mt-1">
+                  <div className="space-y-1">
                     {group.items.map((item) => {
                       const Icon = item.icon;
                       const isActive = activeTab === item.id;
@@ -270,27 +499,37 @@ export function Settings() {
                           key={item.id}
                           type="button"
                           onClick={() => handleTabChange(item.id)}
-                          className={`flex items-center gap-3 w-full px-3.5 py-2.5 rounded-full font-bold transition-all text-left group ${
+                          className={`flex items-center gap-3 w-full px-3 py-2.5 rounded-2xl transition-all text-left group cursor-pointer border ${
                             isActive
-                              ? "bg-[var(--md-sys-color-secondary-container)] text-[var(--md-sys-color-on-secondary-container)]"
-                              : "text-[var(--md-sys-color-on-surface-variant)] hover:bg-[var(--md-sys-color-surface-container-high)] hover:text-[var(--md-sys-color-on-surface)]"
+                              ? "bg-blue-500/10 dark:bg-blue-500/15 border-blue-500/25 text-[var(--md-sys-color-on-surface)]"
+                              : "border-transparent text-[var(--md-sys-color-on-surface-variant)] hover:bg-[var(--md-sys-color-surface-container)] hover:text-[var(--md-sys-color-on-surface)]"
                           }`}
                         >
                           <div
-                            className={`w-8 h-8 rounded-full flex items-center justify-center transition-colors shrink-0 ${
+                            className={`w-8 h-8 rounded-xl flex items-center justify-center transition-colors shrink-0 ${
                               isActive
-                                ? "bg-[var(--md-sys-color-primary)] text-[var(--md-sys-color-on-primary)]"
-                                : "bg-[var(--md-sys-color-surface-container)] text-[var(--md-sys-color-on-surface-variant)] group-hover:text-[var(--md-sys-color-on-surface)]"
+                                ? "bg-[var(--md-sys-color-primary)] text-[var(--md-sys-color-on-primary)] shadow-xs"
+                                : "bg-[var(--md-sys-color-surface-container)] border border-[var(--lg-border)] text-[var(--md-sys-color-on-surface-variant)] group-hover:text-[var(--md-sys-color-on-surface)]"
                             }`}
                           >
                             <Icon className="w-4 h-4" />
                           </div>
-                          <span className="flex-1 text-sm font-semibold truncate">{item.label}</span>
+                          <div className="min-w-0 flex-1">
+                            <div
+                              className={`text-[13.5px] truncate ${
+                                isActive
+                                  ? "font-bold text-[var(--md-sys-color-on-surface)]"
+                                  : "font-semibold"
+                              }`}
+                            >
+                              {item.label}
+                            </div>
+                          </div>
                           <ChevronRight
-                            className={`w-4 h-4 transition-transform ${
+                            className={`w-4 h-4 shrink-0 transition-transform ${
                               isActive
-                                ? "text-[var(--md-sys-color-on-secondary-container)] translate-x-0.5"
-                                : "text-[var(--md-sys-color-on-surface-variant)]/50 group-hover:text-[var(--md-sys-color-on-surface-variant)]"
+                                ? "text-[var(--md-sys-color-primary)] translate-x-0.5"
+                                : "opacity-40 group-hover:opacity-80"
                             }`}
                           />
                         </button>
@@ -303,38 +542,57 @@ export function Settings() {
           </aside>
 
           {/* CONTENT AREA */}
-          <main className="md:col-span-8 w-full">
-            {/* Global Notification Banner */}
+          <main className="md:col-span-8 lg:col-span-8 w-full space-y-5">
+            {/* Active Section Context Header (shown for all tabs except verification which has its own hero) */}
+            {activeTab !== "verification" && (
+              <div className="m3-card rounded-[22px] px-5 py-4 flex items-center justify-between gap-4">
+                <div className="flex items-center gap-3.5 min-w-0">
+                  <div className="w-10 h-10 rounded-xl bg-blue-500/10 border border-blue-500/20 flex items-center justify-center shrink-0">
+                    <CurrentSectionIcon className="w-5 h-5 text-[var(--md-sys-color-primary)]" />
+                  </div>
+                  <div className="min-w-0">
+                    <h2 className="text-base sm:text-lg font-bold text-[var(--md-sys-color-on-surface)] tracking-tight truncate">
+                      {currentItem.label}
+                    </h2>
+                    <p className="text-xs text-[var(--md-sys-color-on-surface-variant)] truncate mt-0.5">
+                      {currentItem.description}
+                    </p>
+                  </div>
+                </div>
+              </div>
+            )}
+
+            {/* Inline Notification Banner */}
             <AnimatePresence>
               {msg.text && (
                 <motion.div
-                  initial={{ opacity: 0, y: -8, scale: 0.98 }}
+                  initial={{ opacity: 0, y: -6, scale: 0.99 }}
                   animate={{ opacity: 1, y: 0, scale: 1 }}
-                  exit={{ opacity: 0, y: -8, scale: 0.98 }}
-                  className={`mb-6 p-4 rounded-[24px] text-sm font-bold flex items-center gap-3 border ${
+                  exit={{ opacity: 0, y: -6, scale: 0.99 }}
+                  className={`p-4 rounded-2xl text-xs sm:text-sm font-semibold flex items-center gap-3 border ${
                     msg.type === "success"
-                      ? "bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-300 border-emerald-200 dark:border-emerald-800"
-                      : "bg-rose-50 dark:bg-rose-950/40 text-rose-700 dark:text-rose-300 border-rose-200 dark:border-rose-800"
+                      ? "bg-emerald-500/10 text-emerald-800 dark:text-emerald-300 border-emerald-500/30"
+                      : "bg-rose-500/10 text-rose-800 dark:text-rose-300 border-rose-500/30"
                   }`}
                 >
                   {msg.type === "success" ? (
-                    <CheckCircle className="w-5 h-5 text-emerald-600 dark:text-emerald-400 shrink-0" />
+                    <CheckCircle2 className="w-4 h-4 text-emerald-600 dark:text-emerald-400 shrink-0" />
                   ) : (
-                    <AlertCircle className="w-5 h-5 text-rose-600 dark:text-rose-400 shrink-0" />
+                    <AlertCircle className="w-4 h-4 text-rose-600 dark:text-rose-400 shrink-0" />
                   )}
                   <span>{msg.text}</span>
                 </motion.div>
               )}
             </AnimatePresence>
 
-            {/* TAB CONTENT WITH TRANSITIONS */}
+            {/* TAB CONTENT WITH SMOOTH TRANSITIONS */}
             <AnimatePresence mode="wait">
               <motion.div
                 key={activeTab}
-                initial={{ opacity: 0, y: 10 }}
+                initial={{ opacity: 0, y: 8 }}
                 animate={{ opacity: 1, y: 0 }}
-                exit={{ opacity: 0, y: -10 }}
-                transition={{ duration: 0.18 }}
+                exit={{ opacity: 0, y: -8 }}
+                transition={{ duration: 0.16 }}
               >
                 {activeTab === "profile" && (
                   <SettingsProfile

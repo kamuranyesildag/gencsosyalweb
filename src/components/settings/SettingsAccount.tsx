@@ -1,25 +1,26 @@
 import React, { useState } from "react";
-import { 
-  Mail, 
-  Trash2, 
-  LogOut, 
-  Lock, 
-  AlertTriangle, 
-  ShieldAlert,
+import {
+  Mail,
+  Trash2,
+  LogOut,
   Save,
-  Check
+  Loader2,
+  ShieldAlert,
+  KeyRound,
 } from "lucide-react";
 import { fetchApi } from "../../lib/api";
 import { useAuthStore } from "../../context/useAuth";
 import { confirmDialog } from "../ui/ConfirmDialog";
-import { Button } from "../ui/Button";
 
 interface SettingsAccountProps {
   showMsg: (text: string, type?: "success" | "error") => void;
   email: string;
 }
 
-export function SettingsAccount({ showMsg, email: initialEmail }: SettingsAccountProps) {
+export function SettingsAccount({
+  showMsg,
+  email: initialEmail,
+}: SettingsAccountProps) {
   const { logout } = useAuthStore();
   const [email, setEmail] = useState(initialEmail || "");
   const [currentPassword, setCurrentPassword] = useState("");
@@ -30,7 +31,10 @@ export function SettingsAccount({ showMsg, email: initialEmail }: SettingsAccoun
   const handleChangeEmail = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!currentPassword) {
-      return showMsg("E-posta adresinizi güncellemek için lütfen mevcut şifrenizi girin.", "error");
+      return showMsg(
+        "E-posta adresinizi güncellemek için lütfen mevcut şifrenizi girin.",
+        "error"
+      );
     }
     setLoading(true);
     try {
@@ -54,7 +58,10 @@ export function SettingsAccount({ showMsg, email: initialEmail }: SettingsAccoun
 
   const handleDeleteAccount = async () => {
     if (!deletePassword) {
-      return showMsg("Hesabınızı silmek için şifrenizi girmelisiniz.", "error");
+      return showMsg(
+        "Hesabınızı silmek için mevcut şifrenizi girmelisiniz.",
+        "error"
+      );
     }
     const confirmed = await confirmDialog(
       "Hesabı Kalıcı Olarak Sil",
@@ -92,125 +99,154 @@ export function SettingsAccount({ showMsg, email: initialEmail }: SettingsAccoun
   };
 
   return (
-    <div className="space-y-6">
-      {/* 1. E-posta & İletişim Kartı */}
-      <div className="bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 rounded-3xl p-5 sm:p-7 shadow-xs space-y-6 transition-colors">
-        <div>
-          <h2 className="text-lg font-bold text-slate-900 dark:text-white tracking-tight flex items-center gap-2">
-            <Mail className="w-5 h-5 text-indigo-600 dark:text-indigo-400" />
-            İletişim Bilgileri
-          </h2>
-          <p className="text-xs sm:text-sm text-slate-500 dark:text-slate-400 font-medium mt-1">
-            Giriş yapmak ve sistem bildirimleri almak için kullandığınız e-posta adresini yönetin.
+    <div className="space-y-5">
+      {/* 1. EMAIL & CONTACT MANAGEMENT */}
+      <section className="m3-card rounded-[24px] p-5 sm:p-6 space-y-5">
+        <div className="pb-4 border-b border-[var(--lg-border)]">
+          <h3 className="text-base font-bold text-[var(--md-sys-color-on-surface)] flex items-center gap-2">
+            <Mail className="w-4 h-4 text-[var(--md-sys-color-primary)]" />
+            E-posta ve İletişim Bilgileri
+          </h3>
+          <p className="text-xs text-[var(--md-sys-color-on-surface-variant)] mt-0.5">
+            Giriş yapmak, güvenlik bildirimleri almak ve hesabınızı kurtarmak
+            için kullandığınız birincil e-posta adresi.
           </p>
         </div>
 
         <form onSubmit={handleChangeEmail} className="space-y-4">
-          <div className="space-y-1.5">
-            <label className="block text-xs font-bold uppercase tracking-wider text-slate-600 dark:text-slate-300">
-              E-posta Adresi
-            </label>
-            <input
-              type="email"
-              required
-              value={email}
-              onChange={(e) => setEmail(e.target.value)}
-              placeholder="ornek@gencsosyal.org"
-              className="w-full bg-slate-50 dark:bg-slate-800/60 hover:bg-slate-100/60 dark:hover:bg-slate-800 focus:bg-white dark:focus:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-2xl px-4 py-3 text-sm text-slate-900 dark:text-white font-medium focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500 outline-none transition-all placeholder:text-slate-400 dark:placeholder:text-slate-500"
-            />
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <div className="space-y-1.5">
+              <label
+                htmlFor="account-email"
+                className="block text-xs font-bold text-[var(--md-sys-color-on-surface)]"
+              >
+                E-posta Adresi
+              </label>
+              <input
+                id="account-email"
+                type="email"
+                required
+                value={email}
+                onChange={(e) => setEmail(e.target.value)}
+                placeholder="ornek@gencsosyal.com"
+                className="liquid-glass-input w-full px-3.5 py-2.5 rounded-xl text-sm text-[var(--md-sys-color-on-surface)] placeholder:text-[var(--md-sys-color-on-surface-variant)]/60"
+              />
+            </div>
+
+            <div className="space-y-1.5">
+              <label
+                htmlFor="account-current-password"
+                className="text-xs font-bold text-[var(--md-sys-color-on-surface)] flex items-center gap-1.5"
+              >
+                <KeyRound className="w-3.5 h-3.5 text-[var(--md-sys-color-on-surface-variant)]" />
+                Mevcut Şifreniz (Doğrulama)
+              </label>
+              <input
+                id="account-current-password"
+                type="password"
+                value={currentPassword}
+                onChange={(e) => setCurrentPassword(e.target.value)}
+                placeholder="••••••••"
+                className="liquid-glass-input w-full px-3.5 py-2.5 rounded-xl text-sm text-[var(--md-sys-color-on-surface)] placeholder:text-[var(--md-sys-color-on-surface-variant)]/60"
+              />
+            </div>
           </div>
 
-          <div className="space-y-1.5">
-            <label className="block text-xs font-bold uppercase tracking-wider text-slate-600 dark:text-slate-300">
-              Mevcut Şifreniz (Güvenlik Doğrulaması)
-            </label>
-            <input
-              type="password"
-              value={currentPassword}
-              onChange={(e) => setCurrentPassword(e.target.value)}
-              placeholder="••••••••"
-              className="w-full bg-slate-50 dark:bg-slate-800/60 hover:bg-slate-100/60 dark:hover:bg-slate-800 focus:bg-white dark:focus:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-2xl px-4 py-3 text-sm text-slate-900 dark:text-white font-medium focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500 outline-none transition-all placeholder:text-slate-400 dark:placeholder:text-slate-500"
-            />
-          </div>
-
-          <div className="pt-2">
-            <Button
+          <div className="flex justify-end pt-2 border-t border-[var(--lg-border)]">
+            <button
               type="submit"
-              variant="primary"
-              size="md"
-              isLoading={loading}
-              leftIcon={<Save className="w-4 h-4" />}
-              className="rounded-2xl font-bold w-full sm:w-auto shadow-xs"
+              disabled={loading}
+              className="inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-xl bg-[var(--md-sys-color-primary)] hover:opacity-95 text-[var(--md-sys-color-on-primary)] text-sm font-semibold transition-all disabled:opacity-50 shadow-sm cursor-pointer"
             >
+              {loading ? (
+                <Loader2 className="w-4 h-4 animate-spin" />
+              ) : (
+                <Save className="w-4 h-4" />
+              )}
               E-postayı Güncelle
-            </Button>
+            </button>
           </div>
         </form>
-      </div>
+      </section>
 
-      {/* 2. Oturum Yönetimi Kartı */}
-      <div className="bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 rounded-3xl p-5 sm:p-7 shadow-xs flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 transition-colors">
-        <div>
-          <h3 className="text-base font-bold text-slate-900 dark:text-white">Oturumu Sonlandır</h3>
-          <p className="text-xs sm:text-sm text-slate-500 dark:text-slate-400 font-medium mt-0.5">
-            Bu cihazdaki mevcut aktif oturumunuzdan güvenle çıkış yapın.
-          </p>
-        </div>
-
-        <Button
-          type="button"
-          variant="secondary"
-          size="md"
-          onClick={handleLogout}
-          leftIcon={<LogOut className="w-4 h-4 text-slate-600 dark:text-slate-300" />}
-          className="rounded-2xl font-bold shrink-0 w-full sm:w-auto"
-        >
-          Çıkış Yap
-        </Button>
-      </div>
-
-      {/* 3. Tehlikeli Bölge - Hesap Silme Kartı */}
-      <div className="bg-rose-50/50 dark:bg-rose-950/20 border border-rose-200/70 dark:border-rose-900/50 rounded-3xl p-5 sm:p-7 shadow-xs space-y-4 transition-colors">
-        <div className="flex items-center gap-2.5 text-rose-700 dark:text-rose-400">
-          <div className="w-9 h-9 rounded-xl bg-rose-100 dark:bg-rose-900/40 flex items-center justify-center shrink-0">
-            <Trash2 className="w-5 h-5 text-rose-600 dark:text-rose-400" />
+      {/* 2. CURRENT SESSION LOGOUT */}
+      <section className="m3-card rounded-[24px] p-5 sm:p-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+        <div className="flex items-start gap-3.5">
+          <div className="w-10 h-10 rounded-xl bg-[var(--md-sys-color-surface-container)] border border-[var(--lg-border)] flex items-center justify-center shrink-0">
+            <LogOut className="w-4 h-4 text-[var(--md-sys-color-on-surface-variant)]" />
           </div>
           <div>
-            <h3 className="text-base font-bold text-rose-950 dark:text-rose-200">Hesabı Kalıcı Olarak Sil</h3>
-            <p className="text-xs text-rose-800 dark:text-rose-400 font-medium mt-0.5">
-              Bu işlem geri alınamaz ve tüm verileriniz kalıcı olarak silinir.
+            <h3 className="text-sm sm:text-base font-bold text-[var(--md-sys-color-on-surface)]">
+              Mevcut Oturumu Sonlandır
+            </h3>
+            <p className="text-xs text-[var(--md-sys-color-on-surface-variant)] mt-0.5">
+              Bu cihazdaki aktif Genç Sosyal oturumunuzdan güvenli şekilde çıkış
+              yapın.
             </p>
           </div>
         </div>
 
-        <div className="space-y-1.5 pt-2">
-          <label className="block text-xs font-bold uppercase tracking-wider text-rose-900 dark:text-rose-300">
-            Onaylamak İçin Şifrenizi Girin
-          </label>
-          <input
-            type="password"
-            value={deletePassword}
-            onChange={(e) => setDeletePassword(e.target.value)}
-            placeholder="Mevcut şifreniz"
-            className="w-full bg-white dark:bg-slate-900 border border-rose-200 dark:border-rose-800/80 rounded-2xl px-4 py-3 text-sm text-slate-900 dark:text-white font-medium focus:ring-2 focus:ring-rose-500/20 focus:border-rose-500 outline-none transition-all placeholder:text-slate-400 dark:placeholder:text-slate-500"
-          />
+        <button
+          type="button"
+          onClick={handleLogout}
+          className="inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-[var(--md-sys-color-surface-container-high)] hover:bg-rose-500/10 text-[var(--md-sys-color-on-surface)] hover:text-rose-600 dark:hover:text-rose-400 border border-[var(--lg-border)] text-xs sm:text-sm font-semibold transition-colors shrink-0 cursor-pointer"
+        >
+          <LogOut className="w-4 h-4" />
+          Çıkış Yap
+        </button>
+      </section>
+
+      {/* 3. DANGER ZONE — PERMANENT ACCOUNT DELETION */}
+      <section className="rounded-[24px] p-5 sm:p-6 bg-rose-500/[0.06] dark:bg-rose-500/[0.08] border border-rose-500/30 space-y-4">
+        <div className="flex items-start gap-3.5">
+          <div className="w-10 h-10 rounded-xl bg-rose-500/15 border border-rose-500/30 flex items-center justify-center shrink-0">
+            <ShieldAlert className="w-5 h-5 text-rose-600 dark:text-rose-400" />
+          </div>
+          <div>
+            <h3 className="text-base font-bold text-rose-800 dark:text-rose-300">
+              Tehlikeli Bölge — Hesabı Kalıcı Olarak Sil
+            </h3>
+            <p className="text-xs text-[var(--md-sys-color-on-surface-variant)] mt-0.5 leading-relaxed">
+              Hesabınızı sildiğinizde tüm gönderileriniz, projeleriniz,
+              yorumlarınız ve takipçi bağlantılarınız kalıcı olarak kaldırılır.
+              Bu işlem geri alınamaz.
+            </p>
+          </div>
         </div>
 
-        <div className="pt-2">
-          <Button
+        <div className="flex flex-col sm:flex-row sm:items-end gap-3 pt-2">
+          <div className="flex-1 space-y-1.5">
+            <label
+              htmlFor="delete-account-password"
+              className="block text-xs font-bold text-rose-800 dark:text-rose-300"
+            >
+              Onaylamak İçin Mevcut Şifrenizi Girin
+            </label>
+            <input
+              id="delete-account-password"
+              type="password"
+              value={deletePassword}
+              onChange={(e) => setDeletePassword(e.target.value)}
+              placeholder="Mevcut şifreniz"
+              className="liquid-glass-input w-full px-3.5 py-2.5 rounded-xl text-sm text-[var(--md-sys-color-on-surface)] border-rose-500/30 focus:border-rose-500"
+            />
+          </div>
+
+          <button
             type="button"
-            variant="danger"
-            size="md"
-            isLoading={deleting}
-            disabled={!deletePassword}
+            disabled={deleting || !deletePassword}
             onClick={handleDeleteAccount}
-            leftIcon={<Trash2 className="w-4 h-4" />}
-            className="rounded-2xl font-bold w-full sm:w-auto shadow-xs shadow-rose-500/20"
+            className="inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-xl bg-rose-600 hover:bg-rose-500 text-white text-sm font-semibold transition-all disabled:opacity-45 disabled:cursor-not-allowed shadow-sm cursor-pointer shrink-0"
           >
+            {deleting ? (
+              <Loader2 className="w-4 h-4 animate-spin" />
+            ) : (
+              <Trash2 className="w-4 h-4" />
+            )}
             Hesabımı Kalıcı Olarak Sil
-          </Button>
+          </button>
         </div>
-      </div>
+      </section>
     </div>
   );
 }

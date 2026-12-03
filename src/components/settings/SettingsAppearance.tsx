@@ -1,169 +1,173 @@
 import React, { useState } from "react";
-import { Palette, Save, Moon, Sun, Monitor } from "lucide-react";
-import { Button } from "../ui/Button";
+import { Palette, Moon, Sun, Monitor, Check, Sparkles } from "lucide-react";
 import { useThemeStore, ThemeMode } from "../../context/useTheme";
 
 interface SettingsAppearanceProps {
   showMsg: (text: string, type?: "success" | "error") => void;
 }
 
+const THEME_CARDS: {
+  id: ThemeMode;
+  title: string;
+  subtitle: string;
+  icon: React.ElementType;
+  previewBg: string;
+  previewCard: string;
+  previewLine: string;
+}[] = [
+  {
+    id: "light",
+    title: "Açık Tema",
+    subtitle: "Yüksek okunabilirlikli aydınlık arayüz",
+    icon: Sun,
+    previewBg: "bg-[#f6f7f9] border-slate-200",
+    previewCard: "bg-white border-slate-200/80",
+    previewLine: "bg-slate-300",
+  },
+  {
+    id: "dark",
+    title: "Koyu Tema",
+    subtitle: "Gece kullanımı için derin obsidyen arayüz",
+    icon: Moon,
+    previewBg: "bg-[#090b10] border-slate-800",
+    previewCard: "bg-[#11141c] border-slate-800",
+    previewLine: "bg-slate-700",
+  },
+  {
+    id: "system",
+    title: "Sistem Teması",
+    subtitle: "Cihazınızın işletim sistemi ayarını izler",
+    icon: Monitor,
+    previewBg: "bg-gradient-to-r from-[#f6f7f9] to-[#090b10] border-slate-400/30",
+    previewCard: "bg-white/80 dark:bg-[#11141c]/80 border-slate-400/30",
+    previewLine: "bg-blue-500/60",
+  },
+];
+
 export function SettingsAppearance({ showMsg }: SettingsAppearanceProps) {
-  const [loading, setLoading] = useState(false);
   const { theme, setTheme } = useThemeStore();
   const [animations, setAnimations] = useState(true);
 
   const handleSelectTheme = (mode: ThemeMode) => {
     setTheme(mode);
-    showMsg(`${mode === "dark" ? "Koyu" : mode === "light" ? "Açık" : "Sistem"} tema aktif edildi.`, "success");
-  };
-
-  const handleUpdate = (e: React.FormEvent) => {
-    e.preventDefault();
-    setLoading(true);
-    setTimeout(() => {
-      setLoading(false);
-      showMsg("Görünüm tercihleri başarıyla kaydedildi.", "success");
-    }, 300);
+    const label =
+      mode === "dark" ? "Koyu" : mode === "light" ? "Açık" : "Sistem";
+    showMsg(`${label} tema etkinleştirildi.`, "success");
   };
 
   return (
-    <form onSubmit={handleUpdate} className="space-y-6">
-      <div className="bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 rounded-3xl p-5 sm:p-7 shadow-xs space-y-6 transition-colors">
-        <div>
-          <h2 className="text-lg font-bold text-slate-900 dark:text-slate-100 tracking-tight flex items-center gap-2">
-            <Palette className="w-5 h-5 text-indigo-600 dark:text-indigo-400" />
-            Görünüm & Tema
-          </h2>
-          <p className="text-xs sm:text-sm text-slate-500 dark:text-slate-400 font-medium mt-1">
-            Uygulamanın renk temasını ve arayüz animasyon tercihlerini belirleyin.
+    <div className="space-y-5">
+      <section className="m3-card rounded-[24px] p-5 sm:p-6 space-y-5">
+        <div className="pb-4 border-b border-[var(--lg-border)]">
+          <h3 className="text-base font-bold text-[var(--md-sys-color-on-surface)] flex items-center gap-2">
+            <Palette className="w-4 h-4 text-[var(--md-sys-color-primary)]" />
+            Renk Teması Seçimi
+          </h3>
+          <p className="text-xs text-[var(--md-sys-color-on-surface-variant)] mt-0.5">
+            Seçtiğiniz tema anında uygulanır ve tarayıcınızda otomatik olarak
+            hatırlanır.
           </p>
         </div>
 
-        <div className="space-y-6">
-          {/* Theme Selection */}
-          <div className="space-y-3">
-            <label className="block text-xs font-bold uppercase tracking-wider text-slate-600 dark:text-slate-400">
-              Tema Tercihi
-            </label>
-            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3.5">
-              {/* Light */}
+        <div className="grid grid-cols-1 sm:grid-cols-3 gap-3.5">
+          {THEME_CARDS.map((item) => {
+            const Icon = item.icon;
+            const isSelected = theme === item.id;
+            return (
               <button
+                key={item.id}
                 type="button"
-                onClick={() => handleSelectTheme("light")}
-                className={`p-4 rounded-2xl border-2 flex flex-col items-center gap-3 transition-all text-center group ${
-                  theme === "light"
-                    ? "border-slate-900 dark:border-white bg-slate-100/60 dark:bg-slate-800 shadow-xs ring-4 ring-slate-500/10"
-                    : "border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 hover:border-slate-300 dark:hover:border-slate-600"
+                onClick={() => handleSelectTheme(item.id)}
+                aria-pressed={isSelected}
+                className={`text-left p-4 rounded-2xl border transition-all flex flex-col justify-between gap-3.5 cursor-pointer ${
+                  isSelected
+                    ? "bg-blue-500/8 dark:bg-blue-500/12 border-[var(--md-sys-color-primary)] ring-1 ring-[var(--md-sys-color-primary)]/25 shadow-xs"
+                    : "bg-[var(--md-sys-color-surface-container)] border-[var(--lg-border)] hover:border-[var(--md-sys-color-primary)]/40 hover:bg-[var(--md-sys-color-surface-container-high)]"
                 }`}
               >
+                {/* Mini Theme Surface Preview */}
                 <div
-                  className={`w-12 h-12 rounded-2xl flex items-center justify-center transition-colors ${
-                    theme === "light"
-                      ? "bg-amber-100 text-amber-600"
-                      : "bg-slate-100 dark:bg-slate-800 text-slate-500 dark:text-slate-400 group-hover:text-amber-600 group-hover:bg-amber-50"
-                  }`}
+                  className={`w-full h-20 rounded-xl border p-2.5 flex flex-col justify-between ${item.previewBg}`}
                 >
-                  <Sun className="w-6 h-6" />
-                </div>
-                <div>
-                  <div className="font-bold text-sm text-slate-900 dark:text-slate-100">Açık Tema</div>
-                  <div className="text-xs text-slate-500 dark:text-slate-400 font-medium mt-0.5">
-                    Gündüz kullanımı için
+                  <div className="flex items-center justify-between">
+                    <span className="w-2.5 h-2.5 rounded-full bg-blue-500" />
+                    <span
+                      className={`w-5 h-5 rounded-full border flex items-center justify-center ${
+                        isSelected
+                          ? "bg-[var(--md-sys-color-primary)] border-[var(--md-sys-color-primary)] text-white"
+                          : "border-slate-400/40 bg-transparent"
+                      }`}
+                    >
+                      {isSelected && <Check className="w-3 h-3 stroke-[3]" />}
+                    </span>
+                  </div>
+                  <div
+                    className={`rounded-lg border p-2 space-y-1.5 ${item.previewCard}`}
+                  >
+                    <div className={`h-1.5 w-12 rounded-full ${item.previewLine}`} />
+                    <div className={`h-1.5 w-20 rounded-full opacity-60 ${item.previewLine}`} />
                   </div>
                 </div>
-              </button>
 
-              {/* Dark */}
-              <button
-                type="button"
-                onClick={() => handleSelectTheme("dark")}
-                className={`p-4 rounded-2xl border-2 flex flex-col items-center gap-3 transition-all text-center group ${
-                  theme === "dark"
-                    ? "border-indigo-600 dark:border-indigo-400 bg-slate-100/60 dark:bg-slate-800 shadow-xs ring-4 ring-indigo-500/10"
-                    : "border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 hover:border-slate-300 dark:hover:border-slate-600"
-                }`}
-              >
-                <div
-                  className={`w-12 h-12 rounded-2xl flex items-center justify-center transition-colors ${
-                    theme === "dark"
-                      ? "bg-slate-900 text-slate-100 dark:bg-indigo-600 dark:text-white"
-                      : "bg-slate-100 dark:bg-slate-800 text-slate-500 group-hover:text-slate-900 dark:group-hover:text-white group-hover:bg-slate-200"
-                  }`}
-                >
-                  <Moon className="w-6 h-6" />
-                </div>
-                <div>
-                  <div className="font-bold text-sm text-slate-900 dark:text-slate-100">Koyu Tema</div>
-                  <div className="text-xs text-slate-500 dark:text-slate-400 font-medium mt-0.5">
-                    Gece ve düşük ışık için
+                <div className="flex items-start gap-2.5">
+                  <div
+                    className={`w-8 h-8 rounded-xl flex items-center justify-center shrink-0 mt-0.5 ${
+                      isSelected
+                        ? "bg-[var(--md-sys-color-primary)] text-[var(--md-sys-color-on-primary)]"
+                        : "bg-[var(--md-sys-color-surface-container-low)] border border-[var(--lg-border)] text-[var(--md-sys-color-on-surface-variant)]"
+                    }`}
+                  >
+                    <Icon className="w-4 h-4" />
+                  </div>
+                  <div className="min-w-0">
+                    <div className="text-sm font-bold text-[var(--md-sys-color-on-surface)]">
+                      {item.title}
+                    </div>
+                    <p className="text-[11.5px] text-[var(--md-sys-color-on-surface-variant)] mt-0.5 leading-snug">
+                      {item.subtitle}
+                    </p>
                   </div>
                 </div>
               </button>
+            );
+          })}
+        </div>
 
-              {/* System */}
-              <button
-                type="button"
-                onClick={() => handleSelectTheme("system")}
-                className={`p-4 rounded-2xl border-2 flex flex-col items-center gap-3 transition-all text-center group ${
-                  theme === "system"
-                    ? "border-slate-900 dark:border-white bg-slate-100/60 dark:bg-slate-800 shadow-xs ring-4 ring-slate-500/10"
-                    : "border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 hover:border-slate-300 dark:hover:border-slate-600"
-                }`}
-              >
-                <div
-                  className={`w-12 h-12 rounded-2xl flex items-center justify-center transition-colors ${
-                    theme === "system"
-                      ? "bg-slate-200 dark:bg-slate-700 text-slate-900 dark:text-slate-100"
-                      : "bg-slate-100 dark:bg-slate-800 text-slate-500 group-hover:text-slate-900 dark:group-hover:text-white"
-                  }`}
-                >
-                  <Monitor className="w-6 h-6" />
-                </div>
-                <div>
-                  <div className="font-bold text-sm text-slate-900 dark:text-slate-100">Sistem Teması</div>
-                  <div className="text-xs text-slate-500 dark:text-slate-400 font-medium mt-0.5">
-                    Cihaz ayarlarını izle
-                  </div>
-                </div>
-              </button>
+        {/* Micro-Animations Switch */}
+        <div className="p-4 rounded-2xl bg-[var(--md-sys-color-surface-container)] border border-[var(--lg-border)] flex items-center justify-between gap-4">
+          <div className="flex items-start gap-3">
+            <div className="w-8 h-8 rounded-xl bg-[var(--md-sys-color-surface-container-low)] border border-[var(--lg-border)] flex items-center justify-center shrink-0 mt-0.5">
+              <Sparkles className="w-4 h-4 text-[var(--md-sys-color-primary)]" />
             </div>
-          </div>
-
-          {/* Animation Switch */}
-          <div className="flex items-center justify-between gap-4 pt-4 border-t border-slate-100 dark:border-slate-800">
             <div>
-              <div className="font-bold text-slate-900 dark:text-slate-100 text-sm sm:text-base">
-                Arayüz Animasyonları
+              <div className="text-sm font-bold text-[var(--md-sys-color-on-surface)]">
+                Akıcı Geçiş ve Mikro Animasyonlar
               </div>
-              <div className="text-xs sm:text-sm text-slate-500 dark:text-slate-400 font-medium mt-0.5 leading-relaxed">
-                Menü geçişlerinde, sekme değişimlerinde ve butonlarda akıcı mikro animasyonları etkinleştirin.
-              </div>
+              <p className="text-xs text-[var(--md-sys-color-on-surface-variant)] mt-0.5 leading-relaxed">
+                Sekme geçişlerinde ve kart etkileşimlerinde yumuşak hareket
+                efektlerini etkinleştirin.
+              </p>
             </div>
-            <label className="relative inline-flex items-center cursor-pointer shrink-0">
-              <input
-                type="checkbox"
-                className="sr-only peer"
-                checked={animations}
-                onChange={(e) => setAnimations(e.target.checked)}
-              />
-              <div className="w-12 h-6.5 bg-slate-200 dark:bg-slate-700 peer-focus:outline-none peer-focus:ring-4 peer-focus:ring-slate-900/10 rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[3px] after:left-[3px] after:bg-white after:border-slate-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-slate-900 dark:peer-checked:bg-indigo-600"></div>
-            </label>
           </div>
-        </div>
 
-        <div className="pt-2">
-          <Button
-            type="submit"
-            variant="primary"
-            size="md"
-            isLoading={loading}
-            leftIcon={<Save className="w-4 h-4" />}
-            className="rounded-2xl font-bold w-full sm:w-auto shadow-xs"
-          >
-            Görünüm Ayarlarını Kaydet
-          </Button>
+          <label className="relative inline-flex items-center cursor-pointer shrink-0">
+            <input
+              type="checkbox"
+              className="sr-only peer"
+              checked={animations}
+              onChange={(e) => {
+                setAnimations(e.target.checked);
+                showMsg(
+                  e.target.checked
+                    ? "Arayüz animasyonları etkinleştirildi."
+                    : "Arayüz animasyonları azaltıldı."
+                );
+              }}
+            />
+            <div className="w-11 h-6 bg-[var(--md-sys-color-surface-container-highest)] peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-[var(--md-sys-color-primary)]" />
+          </label>
         </div>
-      </div>
-    </form>
+      </section>
+    </div>
   );
 }
