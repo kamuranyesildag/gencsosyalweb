@@ -469,15 +469,26 @@ export function Profile() {
                   <>
                     <button
                       type="button"
+                      onClick={() => navigate("/settings?tab=genc-one")}
+                      title="Genç One Hesaplar Merkezi"
+                      className="inline-flex items-center gap-1.5 h-9 px-3.5 rounded-full border border-blue-500/30 bg-blue-500/10 hover:bg-blue-500/18 text-xs font-bold text-[var(--md-sys-color-primary)] transition-colors active:scale-95 cursor-pointer"
+                    >
+                      <span className="w-4 h-4 rounded-full bg-gradient-to-tr from-blue-600 to-indigo-500 text-white text-[9px] font-black flex items-center justify-center shrink-0">
+                        1
+                      </span>
+                      <span>Genç One</span>
+                    </button>
+                    <button
+                      type="button"
                       onClick={() => navigate("/bookmarks")}
-                      className="inline-flex items-center gap-1.5 h-9 px-3.5 rounded-full border border-[var(--lg-border)] bg-[var(--md-sys-color-surface-container)] hover:bg-[var(--md-sys-color-surface-container-high)] text-xs font-semibold text-[var(--md-sys-color-on-surface)] transition-colors active:scale-95 cursor-pointer"
+                      className="hidden sm:inline-flex items-center gap-1.5 h-9 px-3.5 rounded-full border border-[var(--lg-border)] bg-[var(--md-sys-color-surface-container)] hover:bg-[var(--md-sys-color-surface-container-high)] text-xs font-semibold text-[var(--md-sys-color-on-surface)] transition-colors active:scale-95 cursor-pointer"
                     >
                       <Bookmark className="w-3.5 h-3.5 text-[var(--md-sys-color-on-surface-variant)]" />
                       <span>Kaydedilenler</span>
                     </button>
                     <button
                       type="button"
-                      onClick={() => navigate("/settings")}
+                      onClick={() => navigate("/settings?tab=profile")}
                       className="inline-flex items-center gap-1.5 h-9 px-4 rounded-full bg-[var(--md-sys-color-on-surface)] text-[var(--md-sys-color-surface)] hover:opacity-90 text-xs font-semibold transition-opacity active:scale-95 cursor-pointer"
                     >
                       <Settings className="w-3.5 h-3.5" />

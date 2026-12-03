@@ -242,25 +242,41 @@ export function DesktopSidebar() {
       {/* BOTTOM USER CARD + BILHOST SPONSOR */}
       <div className="w-full pt-3 mt-4 border-t border-[var(--md-sys-color-outline-variant)]/40 space-y-2.5">
         {isAuthenticated && user && (
-          <Link
-            to={profilePath}
-            className="flex items-center justify-center xl:justify-start gap-3 p-2 xl:px-3 rounded-full hover:bg-white/45 dark:hover:bg-white/[0.08] transition-colors group w-full text-left"
-          >
-            <Avatar
-              url={user.avatarUrl}
-              name={user.displayName || user.username}
-              size="sm"
-              className="w-9 h-9 shrink-0"
-            />
-            <div className="hidden xl:flex flex-col min-w-0 flex-1">
-              <span className="text-[13px] font-semibold text-[var(--md-sys-color-on-surface)] truncate">
-                {user.displayName || user.username}
-              </span>
-              <span className="text-[11px] text-[var(--md-sys-color-on-surface-variant)] truncate">
-                @{user.username}
-              </span>
-            </div>
-          </Link>
+          <div className="space-y-1.5">
+            <Link
+              to={profilePath}
+              className="flex items-center justify-center xl:justify-start gap-3 p-2 xl:px-3 rounded-2xl hover:bg-white/45 dark:hover:bg-white/[0.08] transition-colors group w-full text-left"
+            >
+              <Avatar
+                url={user.avatarUrl}
+                name={user.displayName || user.username}
+                size="sm"
+                className="w-9 h-9 shrink-0"
+              />
+              <div className="hidden xl:flex flex-col min-w-0 flex-1">
+                <span className="text-[13px] font-semibold text-[var(--md-sys-color-on-surface)] truncate">
+                  {user.displayName || user.username}
+                </span>
+                <span className="text-[11px] text-[var(--md-sys-color-on-surface-variant)] truncate">
+                  @{user.username}
+                </span>
+              </div>
+            </Link>
+
+            <Link
+              to="/settings?tab=genc-one"
+              className="hidden xl:flex items-center justify-between gap-2 px-3 py-2 rounded-xl bg-blue-500/8 hover:bg-blue-500/14 border border-blue-500/20 transition-colors group"
+            >
+              <div className="flex items-center gap-2 min-w-0">
+                <span className="w-4 h-4 rounded-full bg-gradient-to-tr from-blue-600 to-indigo-500 text-white text-[9px] font-black flex items-center justify-center shrink-0">
+                  1
+                </span>
+                <span className="text-[11.5px] font-bold text-[var(--md-sys-color-on-surface)] truncate">
+                  Genç One • Hesaplar Merkezi
+                </span>
+              </div>
+            </Link>
+          </div>
         )}
 
         <div className="hidden xl:block px-2 pb-1">
