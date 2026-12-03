@@ -1,18 +1,20 @@
 import React, { useState } from "react";
-import { 
-  User, 
-  Camera, 
-  Loader2, 
-  Save, 
-  Globe, 
-  MapPin, 
+import {
+  User,
+  Camera,
+  Loader2,
+  Save,
+  Globe,
+  MapPin,
   Image as ImageIcon,
+  AtSign,
+  Copy,
+  Check,
   Sparkles,
-  AtSign
 } from "lucide-react";
 import { useAuthStore } from "../../context/useAuth";
 import { fetchApi } from "../../lib/api";
-import { Button } from "../ui/Button";
+import { VerifiedBadge } from "../VerifiedBadge";
 
 interface SettingsProfileProps {
   profileData: any;
@@ -32,14 +34,27 @@ export function SettingsProfile({
   const [loading, setLoading] = useState(false);
   const [uploadingAvatar, setUploadingAvatar] = useState(false);
   const [uploadingCover, setUploadingCover] = useState(false);
+  const [copiedUrl, setCopiedUrl] = useState(false);
 
-  // Resolved values prioritizing loaded profileData then auth state fallback
   const effectiveUsername = username || user?.username || "";
-  const currentDisplayName = profileData?.displayName !== undefined && profileData?.displayName !== null && profileData.displayName !== ""
-    ? profileData.displayName 
-    : (user?.displayName || "");
+  const currentDisplayName =
+    profileData?.displayName !== undefined &&
+    profileData?.displayName !== null &&
+    profileData.displayName !== ""
+      ? profileData.displayName
+      : user?.displayName || "";
   const currentAvatar = profileData?.avatarUrl || user?.avatarUrl || "";
   const currentCover = profileData?.coverUrl || user?.coverUrl || "";
+  const bioLength = (profileData?.bio || "").length;
+
+  const handleCopyProfileLink = () => {
+    if (!effectiveUsername) return;
+    const url = `${window.location.origin}/u/${effectiveUsername}`;
+    navigator.clipboard.writeText(url);
+    setCopiedUrl(true);
+    showMsg("Profil bağlantınız panoya kopyalandı.");
+    setTimeout(() => setCopiedUrl(false), 2500);
+  };
 
   const handleFileUpload = async (
     e: React.ChangeEvent<HTMLInputElement>,
@@ -50,7 +65,10 @@ export function SettingsProfile({
 
     const allowedTypes = ["image/jpeg", "image/png", "image/gif", "image/webp"];
     if (!allowedTypes.includes(file.type)) {
-      showMsg("Sadece JPEG, PNG, GIF veya WEBP formatları desteklenir.", "error");
+      showMsg(
+        "Sadece JPEG, PNG, GIF veya WEBP formatları desteklenir.",
+        "error"
+      );
       return;
     }
     if (file.size > 10 * 1024 * 1024) {
@@ -78,7 +96,6 @@ export function SettingsProfile({
           [isAvatar ? "avatarUrl" : "coverUrl"]: uploadedUrl,
         }));
 
-        // Auto-save to user profile
         const updateRes = await fetchApi("/users/me", {
           method: "PATCH",
           data: {
@@ -143,7 +160,7 @@ export function SettingsProfile({
             website: payload.website,
           });
         }
-        showMsg("Profil bilgileri başarıyla güncellendi.");
+        showMsg("Profil bilgileriniz başarıyla güncellendi.");
       } else {
         showMsg(json.error?.message || "Güncelleme başarısız.", "error");
       }
@@ -155,81 +172,119 @@ export function SettingsProfile({
   };
 
   return (
-    <form onSubmit={handleUpdateProfile} className="space-y-6">
-      {/* 1. Görseller Bölümü */}
-      <div className="bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 rounded-3xl p-5 sm:p-7 shadow-xs space-y-6 transition-colors">
-        <div>
-          <h2 className="text-lg font-bold text-slate-900 dark:text-white tracking-tight flex items-center gap-2">
-            <Sparkles className="w-5 h-5 text-indigo-600 dark:text-indigo-400" />
-            Görsel Kimlik
-          </h2>
-          <p className="text-xs sm:text-sm text-slate-500 dark:text-slate-400 font-medium mt-1">
-            Profilinizi ve kapak görselinizi özelleştirerek kendinizi topluluğa tanıtın.
-          </p>
+    <form onSubmit={handleUpdateProfile} className="space-y-5">
+      {/* 1. INTEGRATED COVER + AVATAR VISUAL IDENTITY CARD */}
+      <section className="m3-card rounded-[24px] overflow-hidden">
+        {/* Cover Banner */}
+        <div className="relative w-full h-36 sm:h-48 bg-[var(--md-sys-color-surface-container-high)] border-b border-[var(--lg-border)] group">
+          {currentCover ? (
+            <img
+              src={currentCover}
+              alt="Kapak Fotoğrafı"
+              className="w-full h-full object-cover"
+            />
+          ) : (
+            <div className="w-full h-full bg-gradient-to-br from-blue-600/15 via-blue-500/5 to-transparent flex flex-col items-center justify-center text-[var(--md-sys-color-on-surface-variant)] gap-1.5">
+              <ImageIcon className="w-7 h-7 opacity-40" />
+              <span className="text-xs font-semibold opacity-75">
+                Kapak görseli henüz eklenmedi
+              </span>
+            </div>
+          )}
+
+          {/* Top-right action button on cover */}
+          <label className="absolute top-3.5 right-3.5 inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-black/55 hover:bg-black/75 text-white text-xs font-semibold backdrop-blur-md border border-white/15 transition-all cursor-pointer shadow-sm">
+            {uploadingCover ? (
+              <Loader2 className="w-3.5 h-3.5 animate-spin" />
+            ) : (
+              <Camera className="w-3.5 h-3.5" />
+            )}
+            <span>{uploadingCover ? "Yükleniyor..." : "Kapağı Değiştir"}</span>
+            <input
+              type="file"
+              accept="image/jpeg,image/png,image/gif,image/webp"
+              className="hidden"
+              onChange={(e) => handleFileUpload(e, "cover")}
+              disabled={uploadingCover}
+            />
+          </label>
         </div>
 
-        <div className="space-y-6">
-          {/* Cover Photo Box */}
-          <div className="space-y-2">
-            <label className="block text-xs font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">
-              Kapak Fotoğrafı
-            </label>
-            <div className="relative w-full h-36 sm:h-48 rounded-2xl bg-slate-100 dark:bg-slate-800 overflow-hidden border border-slate-200/80 dark:border-slate-700/80 group">
-              {currentCover ? (
-                <img
-                  src={currentCover}
-                  alt="Kapak Fotoğrafı"
-                  className="w-full h-full object-cover"
-                />
-              ) : (
-                <div className="w-full h-full flex flex-col items-center justify-center text-slate-400 dark:text-slate-500 gap-2">
-                  <ImageIcon className="w-8 h-8 opacity-50" />
-                  <span className="text-xs font-semibold">Kapak fotoğrafı ekleyin</span>
-                </div>
-              )}
-              <label className="absolute inset-0 bg-slate-950/40  flex flex-col items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity cursor-pointer">
-                {uploadingCover ? (
-                  <Loader2 className="w-6 h-6 text-white animate-spin" />
+        {/* Avatar & Live Identity Preview Strip */}
+        <div className="px-5 sm:px-6 pb-5 pt-0">
+          <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 -mt-10 sm:-mt-12">
+            <div className="flex items-end gap-4">
+              {/* Avatar Upload Circle */}
+              <div className="relative w-20 h-20 sm:w-24 sm:h-24 rounded-full bg-[var(--md-sys-color-surface-container-high)] ring-4 ring-[var(--md-sys-color-surface-container-low)] overflow-hidden shrink-0 group shadow-md">
+                {currentAvatar ? (
+                  <img
+                    src={currentAvatar}
+                    alt="Profil Fotoğrafı"
+                    className="w-full h-full object-cover"
+                  />
                 ) : (
-                  <>
-                    <Camera className="w-6 h-6 text-white mb-1.5" />
-                    <span className="text-xs text-white font-bold">Kapağı Değiştir</span>
-                  </>
+                  <div className="w-full h-full flex items-center justify-center text-[var(--md-sys-color-on-surface-variant)]">
+                    <User className="w-9 h-9" />
+                  </div>
                 )}
-                <input
-                  type="file"
-                  accept="image/jpeg,image/png,image/gif,image/webp"
-                  className="hidden"
-                  onChange={(e) => handleFileUpload(e, "cover")}
-                  disabled={uploadingCover}
-                />
-              </label>
-            </div>
-          </div>
 
-          {/* Avatar Box */}
-          <div className="flex flex-col sm:flex-row items-start sm:items-center gap-5 pt-2">
-            <div className="relative w-20 h-20 sm:w-24 sm:h-24 rounded-full bg-slate-100 dark:bg-slate-800 overflow-hidden ring-4 ring-white dark:ring-slate-900 shadow-md group shrink-0">
-              {currentAvatar ? (
-                <img
-                  src={currentAvatar}
-                  alt="Avatar"
-                  className="w-full h-full object-cover"
-                />
-              ) : (
-                <div className="w-full h-full flex items-center justify-center text-slate-400 dark:text-slate-500">
-                  <User className="w-10 h-10" />
+                <label
+                  title="Profil Fotoğrafını Değiştir"
+                  className="absolute inset-0 bg-black/50 flex flex-col items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity cursor-pointer"
+                >
+                  {uploadingAvatar ? (
+                    <Loader2 className="w-5 h-5 text-white animate-spin" />
+                  ) : (
+                    <>
+                      <Camera className="w-5 h-5 text-white mb-0.5" />
+                      <span className="text-[10px] text-white font-bold">
+                        Değiştir
+                      </span>
+                    </>
+                  )}
+                  <input
+                    type="file"
+                    accept="image/jpeg,image/png,image/gif,image/webp"
+                    className="hidden"
+                    onChange={(e) => handleFileUpload(e, "avatar")}
+                    disabled={uploadingAvatar}
+                  />
+                </label>
+              </div>
+
+              <div className="pb-1 min-w-0">
+                <div className="flex items-center gap-1.5 flex-wrap">
+                  <h3 className="text-base sm:text-lg font-bold text-[var(--md-sys-color-on-surface)] truncate">
+                    {currentDisplayName || effectiveUsername || "İsimsiz Profil"}
+                  </h3>
+                  {user?.isVerified && (
+                    <VerifiedBadge
+                      iconClassName="w-4 h-4"
+                      withModal={false}
+                      targetUser={{
+                        username: effectiveUsername,
+                        isVerified: true,
+                        verificationCategory:
+                          (user as any)?.verificationCategory || null,
+                      }}
+                    />
+                  )}
                 </div>
-              )}
-              <label className="absolute inset-0 bg-slate-950/40  flex flex-col items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity cursor-pointer">
+                <p className="text-xs text-[var(--md-sys-color-on-surface-variant)] truncate">
+                  @{effectiveUsername}
+                </p>
+              </div>
+            </div>
+
+            {/* Secondary Avatar upload trigger + Copy link button */}
+            <div className="flex flex-wrap items-center gap-2">
+              <label className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-[var(--md-sys-color-surface-container)] hover:bg-[var(--md-sys-color-surface-container-high)] text-[var(--md-sys-color-on-surface)] border border-[var(--lg-border)] text-xs font-semibold transition-colors cursor-pointer">
                 {uploadingAvatar ? (
-                  <Loader2 className="w-5 h-5 text-white animate-spin" />
+                  <Loader2 className="w-3.5 h-3.5 animate-spin text-[var(--md-sys-color-primary)]" />
                 ) : (
-                  <>
-                    <Camera className="w-5 h-5 text-white mb-1" />
-                    <span className="text-[10px] text-white font-bold">Değiştir</span>
-                  </>
+                  <Camera className="w-3.5 h-3.5 text-[var(--md-sys-color-primary)]" />
                 )}
+                <span>Fotoğraf Yükle</span>
                 <input
                   type="file"
                   accept="image/jpeg,image/png,image/gif,image/webp"
@@ -238,72 +293,94 @@ export function SettingsProfile({
                   disabled={uploadingAvatar}
                 />
               </label>
-            </div>
 
-            <div className="flex-1 space-y-1">
-              <h3 className="text-sm font-bold text-slate-900 dark:text-white">Profil Fotoğrafı</h3>
-              <p className="text-xs text-slate-500 dark:text-slate-400 font-medium leading-relaxed">
-                Kare veya dairesel, en fazla 10MB boyutunda PNG, JPG veya WEBP formatında görsel yükleyebilirsiniz.
-              </p>
+              {effectiveUsername && (
+                <button
+                  type="button"
+                  onClick={handleCopyProfileLink}
+                  className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-[var(--md-sys-color-surface-container)] hover:bg-[var(--md-sys-color-surface-container-high)] text-[var(--md-sys-color-on-surface-variant)] hover:text-[var(--md-sys-color-on-surface)] border border-[var(--lg-border)] text-xs font-semibold transition-colors cursor-pointer"
+                >
+                  {copiedUrl ? (
+                    <Check className="w-3.5 h-3.5 text-emerald-500" />
+                  ) : (
+                    <Copy className="w-3.5 h-3.5" />
+                  )}
+                  <span>{copiedUrl ? "Kopyalandı" : "Bağlantıyı Kopyala"}</span>
+                </button>
+              )}
             </div>
           </div>
-        </div>
-      </div>
 
-      {/* 2. Temel Bilgiler Bölümü */}
-      <div className="bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 rounded-3xl p-5 sm:p-7 shadow-xs space-y-5 transition-colors">
-        <div>
-          <h2 className="text-lg font-bold text-slate-900 dark:text-white tracking-tight flex items-center gap-2">
-            <User className="w-5 h-5 text-indigo-600 dark:text-indigo-400" />
-            Hakkında & Detaylar
-          </h2>
-          <p className="text-xs sm:text-sm text-slate-500 dark:text-slate-400 font-medium mt-1">
-            Topluluk profilinizde görüntülenecek temel bilgileri düzenleyin.
+          <p className="text-[11.5px] text-[var(--md-sys-color-on-surface-variant)] mt-3 pt-3 border-t border-[var(--lg-border)]">
+            En fazla 10 MB boyutunda JPEG, PNG, WEBP veya GIF görselleri
+            desteklenir. Yüklediğiniz görseller otomatik olarak kaydedilir.
           </p>
+        </div>
+      </section>
+
+      {/* 2. BASIC IDENTITY & BIO DETAILS */}
+      <section className="m3-card rounded-[24px] p-5 sm:p-6 space-y-5">
+        <div className="flex items-start justify-between gap-3 pb-4 border-b border-[var(--lg-border)]">
+          <div>
+            <h3 className="text-base font-bold text-[var(--md-sys-color-on-surface)] flex items-center gap-2">
+              <Sparkles className="w-4 h-4 text-[var(--md-sys-color-primary)]" />
+              Kimlik ve Biyografi Bilgileri
+            </h3>
+            <p className="text-xs text-[var(--md-sys-color-on-surface-variant)] mt-0.5">
+              Profil sayfanızda, gönderilerinizde ve arama sonuçlarında görünen
+              temel bilgileriniz.
+            </p>
+          </div>
         </div>
 
         <div className="space-y-4">
           {/* Display Name & Username Grid */}
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-            {/* Görünen Ad */}
             <div className="space-y-1.5">
-              <label className="block text-xs font-bold uppercase tracking-wider text-slate-600 dark:text-slate-300">
+              <label
+                htmlFor="profile-display-name"
+                className="block text-xs font-bold text-[var(--md-sys-color-on-surface)]"
+              >
                 Görünen Ad <span className="text-rose-500">*</span>
               </label>
               <input
+                id="profile-display-name"
                 type="text"
                 required
+                maxLength={60}
                 value={currentDisplayName}
                 onChange={(e) =>
                   setProfileData({ ...profileData, displayName: e.target.value })
                 }
-                placeholder="Ad Soyad veya Takma Ad"
-                className="w-full bg-slate-50 dark:bg-slate-800/60 hover:bg-slate-100/60 dark:hover:bg-slate-800 focus:bg-white dark:focus:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-2xl px-4 py-3 text-sm text-slate-900 dark:text-white font-medium focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500 outline-none transition-all placeholder:text-slate-400 dark:placeholder:text-slate-500"
+                placeholder="Ad Soyad veya Proje/Takım Adı"
+                className="liquid-glass-input w-full px-3.5 py-2.5 rounded-xl text-sm text-[var(--md-sys-color-on-surface)] placeholder:text-[var(--md-sys-color-on-surface-variant)]/60"
               />
             </div>
 
-            {/* Kullanıcı Adı (Sabit Handle) */}
             <div className="space-y-1.5">
               <div className="flex items-center justify-between">
-                <label className="block text-xs font-bold uppercase tracking-wider text-slate-600 dark:text-slate-300 flex items-center gap-1">
-                  <AtSign className="w-3.5 h-3.5 text-slate-400" />
+                <label
+                  htmlFor="profile-username"
+                  className="text-xs font-bold text-[var(--md-sys-color-on-surface)] flex items-center gap-1"
+                >
+                  <AtSign className="w-3.5 h-3.5 text-[var(--md-sys-color-on-surface-variant)]" />
                   Kullanıcı Adı
                 </label>
-                <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-slate-100 dark:bg-slate-800 text-slate-500 dark:text-slate-400">
+                <span className="text-[10px] font-bold px-2 py-0.5 rounded-md bg-[var(--md-sys-color-surface-container)] text-[var(--md-sys-color-on-surface-variant)] border border-[var(--lg-border)]">
                   Sabit Kimlik
                 </span>
               </div>
               <div className="relative flex items-center">
-                <span className="absolute left-4 text-slate-400 dark:text-slate-500 font-bold text-sm select-none">
+                <span className="absolute left-3.5 text-[var(--md-sys-color-on-surface-variant)] font-bold text-sm select-none">
                   @
                 </span>
                 <input
+                  id="profile-username"
                   type="text"
                   disabled
                   readOnly
                   value={effectiveUsername}
-                  placeholder="kullaniciadi"
-                  className="w-full bg-slate-100/70 dark:bg-slate-800/40 border border-slate-200 dark:border-slate-700/80 rounded-2xl pl-8 pr-4 py-3 text-sm text-slate-700 dark:text-slate-300 font-semibold cursor-not-allowed select-all outline-none"
+                  className="w-full pl-8 pr-3.5 py-2.5 rounded-xl bg-[var(--md-sys-color-surface-container)] border border-[var(--lg-border)] text-sm text-[var(--md-sys-color-on-surface-variant)] font-semibold cursor-not-allowed select-all outline-none"
                 />
               </div>
             </div>
@@ -312,75 +389,100 @@ export function SettingsProfile({
           {/* Bio */}
           <div className="space-y-1.5">
             <div className="flex justify-between items-center">
-              <label className="block text-xs font-bold uppercase tracking-wider text-slate-600 dark:text-slate-300">
+              <label
+                htmlFor="profile-bio"
+                className="block text-xs font-bold text-[var(--md-sys-color-on-surface)]"
+              >
                 Biyografi
               </label>
-              <span className="text-[11px] font-semibold text-slate-400 dark:text-slate-500">
-                {(profileData?.bio || "").length}/160
+              <span
+                className={`text-[11px] font-semibold tabular-nums ${
+                  bioLength >= 150
+                    ? "text-amber-600 dark:text-amber-400"
+                    : "text-[var(--md-sys-color-on-surface-variant)]"
+                }`}
+              >
+                {bioLength} / 160
               </span>
             </div>
             <textarea
+              id="profile-bio"
               rows={3}
               maxLength={160}
               value={profileData?.bio ?? ""}
               onChange={(e) =>
                 setProfileData({ ...profileData, bio: e.target.value })
               }
-              placeholder="Kendiniz, ilgi alanlarınız veya projeleriniz hakkında kısa bir bilgi..."
-              className="w-full bg-slate-50 dark:bg-slate-800/60 hover:bg-slate-100/60 dark:hover:bg-slate-800 focus:bg-white dark:focus:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-2xl px-4 py-3 text-sm text-slate-900 dark:text-white font-medium focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500 outline-none transition-all resize-none placeholder:text-slate-400 dark:placeholder:text-slate-500"
+              placeholder="Kendiniz, uzmanlık alanlarınız, topluluğunuz veya üzerinde çalıştığınız projeler hakkında kısa bir özet..."
+              className="liquid-glass-input w-full px-3.5 py-2.5 rounded-xl text-sm text-[var(--md-sys-color-on-surface)] placeholder:text-[var(--md-sys-color-on-surface-variant)]/60 resize-none leading-relaxed"
             />
           </div>
 
           {/* Location & Website Grid */}
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <div className="space-y-1.5">
-              <label className="block text-xs font-bold uppercase tracking-wider text-slate-600 dark:text-slate-300 flex items-center gap-1.5">
-                <MapPin className="w-3.5 h-3.5 text-slate-400" />
-                Konum
+              <label
+                htmlFor="profile-location"
+                className="text-xs font-bold text-[var(--md-sys-color-on-surface)] flex items-center gap-1.5"
+              >
+                <MapPin className="w-3.5 h-3.5 text-[var(--md-sys-color-primary)]" />
+                Konum / Üniversite / Şehir
               </label>
               <input
+                id="profile-location"
                 type="text"
+                maxLength={80}
                 value={profileData?.location ?? ""}
                 onChange={(e) =>
                   setProfileData({ ...profileData, location: e.target.value })
                 }
                 placeholder="Örn: İstanbul, Türkiye"
-                className="w-full bg-slate-50 dark:bg-slate-800/60 hover:bg-slate-100/60 dark:hover:bg-slate-800 focus:bg-white dark:focus:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-2xl px-4 py-3 text-sm text-slate-900 dark:text-white font-medium focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500 outline-none transition-all placeholder:text-slate-400 dark:placeholder:text-slate-500"
+                className="liquid-glass-input w-full px-3.5 py-2.5 rounded-xl text-sm text-[var(--md-sys-color-on-surface)] placeholder:text-[var(--md-sys-color-on-surface-variant)]/60"
               />
             </div>
 
             <div className="space-y-1.5">
-              <label className="block text-xs font-bold uppercase tracking-wider text-slate-600 dark:text-slate-300 flex items-center gap-1.5">
-                <Globe className="w-3.5 h-3.5 text-slate-400" />
-                Web Sitesi
+              <label
+                htmlFor="profile-website"
+                className="text-xs font-bold text-[var(--md-sys-color-on-surface)] flex items-center gap-1.5"
+              >
+                <Globe className="w-3.5 h-3.5 text-[var(--md-sys-color-primary)]" />
+                Web Sitesi veya Portföy Bağlantısı
               </label>
               <input
+                id="profile-website"
                 type="url"
                 value={profileData?.website ?? ""}
                 onChange={(e) =>
                   setProfileData({ ...profileData, website: e.target.value })
                 }
-                placeholder="https://example.com"
-                className="w-full bg-slate-50 dark:bg-slate-800/60 hover:bg-slate-100/60 dark:hover:bg-slate-800 focus:bg-white dark:focus:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-2xl px-4 py-3 text-sm text-slate-900 dark:text-white font-medium focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500 outline-none transition-all placeholder:text-slate-400 dark:placeholder:text-slate-500"
+                placeholder="https://github.com/kullanici"
+                className="liquid-glass-input w-full px-3.5 py-2.5 rounded-xl text-sm text-[var(--md-sys-color-on-surface)] placeholder:text-[var(--md-sys-color-on-surface-variant)]/60"
               />
             </div>
           </div>
         </div>
 
-        {/* Submit Button */}
-        <div className="pt-2">
-          <Button
+        {/* Footer Submit */}
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pt-4 border-t border-[var(--lg-border)]">
+          <p className="text-[11.5px] text-[var(--md-sys-color-on-surface-variant)]">
+            Eksiksiz doldurulmuş bir profil, Mavi Tik doğrulama kriterlerini
+            doğrudan destekler.
+          </p>
+          <button
             type="submit"
-            variant="primary"
-            size="md"
-            isLoading={loading}
-            leftIcon={<Save className="w-4 h-4" />}
-            className="rounded-2xl font-bold w-full sm:w-auto shadow-xs"
+            disabled={loading}
+            className="inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-xl bg-[var(--md-sys-color-primary)] hover:opacity-95 text-[var(--md-sys-color-on-primary)] text-sm font-semibold transition-all disabled:opacity-50 shadow-sm shadow-blue-600/15 cursor-pointer shrink-0"
           >
+            {loading ? (
+              <Loader2 className="w-4 h-4 animate-spin" />
+            ) : (
+              <Save className="w-4 h-4" />
+            )}
             Değişiklikleri Kaydet
-          </Button>
+          </button>
         </div>
-      </div>
+      </section>
     </form>
   );
 }

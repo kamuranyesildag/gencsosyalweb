@@ -1,9 +1,21 @@
 import React, { useState, useEffect } from "react";
 import { Link } from "react-router";
-import { EyeOff, Save, Shield, UserX, UserCheck, Lock, Globe, FileText, Scale, ArrowUpRight } from "lucide-react";
+import {
+  EyeOff,
+  Save,
+  Shield,
+  UserX,
+  Lock,
+  Globe,
+  FileText,
+  Scale,
+  ArrowUpRight,
+  Loader2,
+  MessageSquare,
+  AtSign,
+} from "lucide-react";
 import { fetchApi } from "../../lib/api";
 import { Avatar } from "../ui/Avatar";
-import { Button } from "../ui/Button";
 
 interface SettingsPrivacyProps {
   profileData: any;
@@ -66,7 +78,7 @@ export function SettingsPrivacy({
       });
       const json = await res.json();
       if (json.success) {
-        showMsg("Gizlilik ayarları başarıyla güncellendi.");
+        showMsg("Gizlilik ve görünürlük tercihleriniz kaydedildi.");
       } else {
         showMsg(json.error?.message || "Güncelleme başarısız.", "error");
       }
@@ -78,110 +90,89 @@ export function SettingsPrivacy({
   };
 
   return (
-    <div className="space-y-6">
-      {/* 1. Gizlilik Tercihleri */}
-      <form onSubmit={handleUpdatePrivacy} className="bg-white dark:bg-slate-950 border border-slate-200 dark:border-slate-800/80 rounded-3xl p-5 sm:p-7 shadow-xs space-y-6">
-        <div>
-          <h2 className="text-lg font-bold text-slate-900 dark:text-slate-100 tracking-tight flex items-center gap-2">
-            <EyeOff className="w-5 h-5 text-slate-900 dark:text-slate-100" />
-            Gizlilik ve Görünürlük
-          </h2>
-          <p className="text-xs sm:text-sm text-slate-500 dark:text-slate-400 font-medium mt-1">
-            Hesabınızın görünürlüğünü ve diğer kullanıcılarla etkileşim sınırlarınızı belirleyin.
+    <div className="space-y-5">
+      {/* 1. PRIVACY & VISIBILITY PREFERENCES */}
+      <form
+        onSubmit={handleUpdatePrivacy}
+        className="m3-card rounded-[24px] p-5 sm:p-6 space-y-5"
+      >
+        <div className="pb-4 border-b border-[var(--lg-border)]">
+          <h3 className="text-base font-bold text-[var(--md-sys-color-on-surface)] flex items-center gap-2">
+            <EyeOff className="w-4 h-4 text-[var(--md-sys-color-primary)]" />
+            Profil Görünürlüğü ve İletişim Sınırları
+          </h3>
+          <p className="text-xs text-[var(--md-sys-color-on-surface-variant)] mt-0.5">
+            Profilinize kimlerin erişebileceğini ve sizinle nasıl etkileşim
+            kurabileceklerini belirleyin.
           </p>
         </div>
 
-        <div className="space-y-5 divide-y divide-slate-100 dark:divide-white/[0.06]">
-          {/* Gizli Hesap Toggle & Status */}
-          <div className="pt-2 space-y-3">
-            <div className="flex items-center justify-between gap-4">
+        <div className="space-y-4">
+          {/* Private Account Toggle Card */}
+          <div
+            className={`p-4 rounded-2xl border transition-colors ${
+              profileData.isPrivate
+                ? "bg-blue-500/[0.06] border-blue-500/30"
+                : "bg-[var(--md-sys-color-surface-container)] border-[var(--lg-border)]"
+            }`}
+          >
+            <div className="flex items-start justify-between gap-4">
               <div className="space-y-1">
-                <div className="flex items-center gap-2">
-                  <span className="font-bold text-slate-900 dark:text-slate-100 text-sm sm:text-base">
-                    Gizli Hesap
+                <div className="flex items-center gap-2 flex-wrap">
+                  <span className="text-sm font-bold text-[var(--md-sys-color-on-surface)]">
+                    Gizli Hesap Modu
                   </span>
                   {profileData.isPrivate ? (
-                    <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-bold bg-blue-50 dark:bg-blue-950/50 text-blue-700 dark:text-blue-300 border border-blue-200/80 dark:border-blue-800/60">
-                      <Lock className="w-3 h-3" /> Açık
+                    <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[11px] font-semibold bg-blue-500/15 text-[var(--md-sys-color-primary)] border border-blue-500/25">
+                      <Lock className="w-3 h-3" /> Gizli
                     </span>
                   ) : (
-                    <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-bold bg-slate-100 dark:bg-slate-900 text-slate-600 dark:text-slate-400 border border-slate-200/80 dark:border-white/[0.08]">
+                    <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[11px] font-semibold bg-[var(--md-sys-color-surface-container-high)] text-[var(--md-sys-color-on-surface-variant)] border border-[var(--lg-border)]">
                       <Globe className="w-3 h-3" /> Herkese Açık
                     </span>
                   )}
                 </div>
-                <div className="text-xs sm:text-sm text-slate-500 dark:text-slate-400 font-medium leading-relaxed">
-                  Hesabınızı gizliye aldığınızda yalnızca onayladığınız takipçileriniz gönderilerinizi, projelerinizi ve profil detaylarınızı görebilir.
-                </div>
+                <p className="text-xs text-[var(--md-sys-color-on-surface-variant)] leading-relaxed">
+                  {profileData.isPrivate
+                    ? "Yalnızca onayladığınız takipçileriniz gönderilerinizi, projelerinizi ve profil detaylarınızı görebilir."
+                    : "Profiliniz, gönderileriniz ve projeleriniz tüm Genç Sosyal topluluğu tarafından görüntülenebilir."}
+                </p>
               </div>
 
-              <label className="relative inline-flex items-center cursor-pointer shrink-0">
+              <label className="relative inline-flex items-center cursor-pointer shrink-0 mt-0.5">
                 <input
                   type="checkbox"
                   className="sr-only peer"
-                  checked={profileData.isPrivate}
+                  checked={Boolean(profileData.isPrivate)}
                   onChange={(e) =>
-                    setProfileData({ ...profileData, isPrivate: e.target.checked })
+                    setProfileData({
+                      ...profileData,
+                      isPrivate: e.target.checked,
+                    })
                   }
                 />
-                <div className="w-12 h-6.5 bg-slate-200 dark:bg-slate-800 peer-focus:outline-none peer-focus:ring-4 peer-focus:ring-blue-500/20 rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[3px] after:left-[3px] after:bg-white dark:bg-slate-950 after:border-slate-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-blue-600"></div>
+                <div className="w-11 h-6 bg-[var(--md-sys-color-surface-container-highest)] peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-[var(--md-sys-color-primary)]" />
               </label>
-            </div>
-
-            {/* Explanatory Soft Status Box */}
-            <div
-              className={`p-3.5 rounded-2xl border text-xs sm:text-sm leading-relaxed transition-all ${
-                profileData.isPrivate
-                  ? "bg-blue-50/60 dark:bg-blue-950/20 border-blue-200/70 dark:border-blue-900/40 text-blue-950 dark:text-blue-200"
-                  : "bg-slate-50/80 dark:bg-slate-900/40 border-slate-200/60 dark:border-white/[0.05] text-slate-600 dark:text-slate-400"
-              }`}
-            >
-              <div className="flex items-start gap-2.5">
-                {profileData.isPrivate ? (
-                  <Lock className="w-4 h-4 text-blue-600 dark:text-blue-400 shrink-0 mt-0.5" />
-                ) : (
-                  <Globe className="w-4 h-4 text-slate-400 shrink-0 mt-0.5" />
-                )}
-                <div>
-                  {profileData.isPrivate ? (
-                    <>
-                      <p className="font-bold text-blue-900 dark:text-blue-300">
-                        🔒 Gizli hesap aktif
-                      </p>
-                      <p className="text-xs mt-0.5 opacity-90">
-                        Seni takip etmeyen kişiler gönderilerini, projelerini ve profilindeki özel içerikleri göremez. Yeni takipçilerin senin onayına sunulur. Profilin arama motorlarında dizine eklenmez.
-                      </p>
-                    </>
-                  ) : (
-                    <>
-                      <p className="font-bold text-slate-800 dark:text-slate-300">
-                        🌐 Herkese açık profil
-                      </p>
-                      <p className="text-xs mt-0.5 opacity-90">
-                        Profilin, gönderilerin ve projelerin platformdaki tüm kullanıcılar tarafından görüntülenebilir ve herkes seni anında takip edebilir.
-                      </p>
-                    </>
-                  )}
-                </div>
-              </div>
             </div>
           </div>
 
-          {/* Arama Motoru İndeksleme Toggle */}
-          <div className="flex items-center justify-between gap-4 pt-4">
-            <div>
-              <div className="font-bold text-slate-900 dark:text-slate-100 text-sm sm:text-base">
-                Arama Motorlarında Görünürlük
+          {/* Search Engine Indexing Toggle Card */}
+          <div className="p-4 rounded-2xl bg-[var(--md-sys-color-surface-container)] border border-[var(--lg-border)] flex items-center justify-between gap-4">
+            <div className="space-y-0.5">
+              <div className="text-sm font-bold text-[var(--md-sys-color-on-surface)]">
+                Arama Motorlarında Görünürlük (Google &amp; Bing)
               </div>
-              <div className="text-xs sm:text-sm text-slate-500 dark:text-slate-400 font-medium mt-0.5 leading-relaxed">
-                Profilinizin Google ve diğer arama motorlarında dizine eklenmesine izin verin.
-              </div>
+              <p className="text-xs text-[var(--md-sys-color-on-surface-variant)] leading-relaxed">
+                Herkese açık profilinizin ve portföy projelerinizin arama
+                motorlarında dizine eklenmesine izin verin.
+              </p>
             </div>
+
             <label className="relative inline-flex items-center cursor-pointer shrink-0">
               <input
                 type="checkbox"
                 className="sr-only peer"
-                checked={profileData.allowSearchEngineIndexing}
+                checked={Boolean(profileData.allowSearchEngineIndexing)}
                 onChange={(e) =>
                   setProfileData({
                     ...profileData,
@@ -189,110 +180,121 @@ export function SettingsPrivacy({
                   })
                 }
               />
-              <div className="w-12 h-6.5 bg-slate-200 peer-focus:outline-none peer-focus:ring-4 peer-focus:ring-slate-900/10 rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[3px] after:left-[3px] after:bg-white dark:bg-slate-950 after:border-slate-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-slate-900"></div>
+              <div className="w-11 h-6 bg-[var(--md-sys-color-surface-container-highest)] peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-[var(--md-sys-color-primary)]" />
             </label>
           </div>
 
-          {/* Varsayılan Gönderi Görünürlüğü */}
-          <div className="space-y-1.5 pt-4">
-            <label className="block text-xs font-bold uppercase tracking-wider text-slate-600 dark:text-slate-400">
-              Varsayılan Gönderi Görünürlüğü
-            </label>
-            <select
-              value={profileData.defaultPostVisibility}
-              onChange={(e) =>
-                setProfileData({
-                  ...profileData,
-                  defaultPostVisibility: e.target.value,
-                })
-              }
-              className="w-full bg-slate-50 hover:bg-slate-100/60 focus:bg-white dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-2xl px-4 py-3 text-sm text-slate-900 dark:text-slate-100 font-medium focus:ring-2 focus:ring-slate-900/10 focus:border-slate-500 outline-none transition-all"
-            >
-              <option value="PUBLIC">Herkese Açık (Tüm Kullanıcılar)</option>
-              <option value="FOLLOWERS">Sadece Takipçiler</option>
-              <option value="PRIVATE">Gizli (Sadece Ben)</option>
-            </select>
-          </div>
+          {/* 3 Permission Dropdowns */}
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3.5 pt-1">
+            <div className="space-y-1.5">
+              <label className="text-xs font-bold text-[var(--md-sys-color-on-surface)] flex items-center gap-1.5">
+                <Globe className="w-3.5 h-3.5 text-[var(--md-sys-color-primary)]" />
+                Varsayılan Gönderi
+              </label>
+              <select
+                value={profileData.defaultPostVisibility}
+                onChange={(e) =>
+                  setProfileData({
+                    ...profileData,
+                    defaultPostVisibility: e.target.value,
+                  })
+                }
+                className="liquid-glass-input w-full px-3.5 py-2.5 rounded-xl text-xs sm:text-sm text-[var(--md-sys-color-on-surface)]"
+              >
+                <option value="PUBLIC">Herkese Açık</option>
+                <option value="FOLLOWERS">Sadece Takipçiler</option>
+                <option value="PRIVATE">Sadece Ben</option>
+              </select>
+            </div>
 
-          {/* Mesaj Alma Tercihi */}
-          <div className="space-y-1.5 pt-4">
-            <label className="block text-xs font-bold uppercase tracking-wider text-slate-600 dark:text-slate-400">
-              Direkt Mesaj İzinleri
-            </label>
-            <select
-              value={profileData.messagePreference}
-              onChange={(e) =>
-                setProfileData({
-                  ...profileData,
-                  messagePreference: e.target.value,
-                })
-              }
-              className="w-full bg-slate-50 hover:bg-slate-100/60 focus:bg-white dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-2xl px-4 py-3 text-sm text-slate-900 dark:text-slate-100 font-medium focus:ring-2 focus:ring-slate-900/10 focus:border-slate-500 outline-none transition-all"
-            >
-              <option value="ANYONE">Herkesten Mesaj Al</option>
-              <option value="FOLLOWERS">Sadece Takip Ettiğim Kişiler</option>
-              <option value="NONE">Hiç Kimse Mesaj Gönderemesin</option>
-            </select>
-          </div>
+            <div className="space-y-1.5">
+              <label className="text-xs font-bold text-[var(--md-sys-color-on-surface)] flex items-center gap-1.5">
+                <MessageSquare className="w-3.5 h-3.5 text-[var(--md-sys-color-primary)]" />
+                Direkt Mesaj İzinleri
+              </label>
+              <select
+                value={profileData.messagePreference}
+                onChange={(e) =>
+                  setProfileData({
+                    ...profileData,
+                    messagePreference: e.target.value,
+                  })
+                }
+                className="liquid-glass-input w-full px-3.5 py-2.5 rounded-xl text-xs sm:text-sm text-[var(--md-sys-color-on-surface)]"
+              >
+                <option value="ANYONE">Herkes Gönderebilir</option>
+                <option value="FOLLOWERS">Takip Ettiklerim</option>
+                <option value="NONE">Hiç Kimse</option>
+              </select>
+            </div>
 
-          {/* Bahsedilme (Mention) Tercihi */}
-          <div className="space-y-1.5 pt-4">
-            <label className="block text-xs font-bold uppercase tracking-wider text-slate-600 dark:text-slate-400">
-              Etiketlenme / Bahsedilme İzinleri
-            </label>
-            <select
-              value={profileData.mentionPreference}
-              onChange={(e) =>
-                setProfileData({
-                  ...profileData,
-                  mentionPreference: e.target.value,
-                })
-              }
-              className="w-full bg-slate-50 hover:bg-slate-100/60 focus:bg-white dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-2xl px-4 py-3 text-sm text-slate-900 dark:text-slate-100 font-medium focus:ring-2 focus:ring-slate-900/10 focus:border-slate-500 outline-none transition-all"
-            >
-              <option value="ANYONE">Herkes Benden Bahsedebilir (@kullaniciadi)</option>
-              <option value="FOLLOWERS">Sadece Takip Ettiğim Kişiler</option>
-              <option value="NONE">Kimse Benden Bahsedemez</option>
-            </select>
+            <div className="space-y-1.5">
+              <label className="text-xs font-bold text-[var(--md-sys-color-on-surface)] flex items-center gap-1.5">
+                <AtSign className="w-3.5 h-3.5 text-[var(--md-sys-color-primary)]" />
+                Bahsedilme (@mention)
+              </label>
+              <select
+                value={profileData.mentionPreference}
+                onChange={(e) =>
+                  setProfileData({
+                    ...profileData,
+                    mentionPreference: e.target.value,
+                  })
+                }
+                className="liquid-glass-input w-full px-3.5 py-2.5 rounded-xl text-xs sm:text-sm text-[var(--md-sys-color-on-surface)]"
+              >
+                <option value="ANYONE">Herkes Bahsedebilir</option>
+                <option value="FOLLOWERS">Takip Ettiklerim</option>
+                <option value="NONE">Hiç Kimse</option>
+              </select>
+            </div>
           </div>
         </div>
 
-        <div className="pt-3">
-          <Button
+        <div className="flex justify-end pt-3 border-t border-[var(--lg-border)]">
+          <button
             type="submit"
-            variant="primary"
-            size="md"
-            isLoading={loading}
-            leftIcon={<Save className="w-4 h-4" />}
-            className="rounded-2xl font-bold w-full sm:w-auto shadow-xs"
+            disabled={loading}
+            className="inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-xl bg-[var(--md-sys-color-primary)] hover:opacity-95 text-[var(--md-sys-color-on-primary)] text-sm font-semibold transition-all disabled:opacity-50 shadow-sm cursor-pointer"
           >
+            {loading ? (
+              <Loader2 className="w-4 h-4 animate-spin" />
+            ) : (
+              <Save className="w-4 h-4" />
+            )}
             Gizlilik Ayarlarını Kaydet
-          </Button>
+          </button>
         </div>
       </form>
 
-      {/* 2. Engellenen Kullanıcılar Listesi */}
-      <div className="bg-white dark:bg-slate-950 border border-slate-200 dark:border-slate-800/80 rounded-3xl p-5 sm:p-7 shadow-xs space-y-4">
-        <div>
-          <h2 className="text-lg font-bold text-slate-900 dark:text-slate-100 tracking-tight flex items-center gap-2">
-            <UserX className="w-5 h-5 text-rose-600" />
-            Engellenen Hesaplar
-          </h2>
-          <p className="text-xs sm:text-sm text-slate-500 dark:text-slate-400 font-medium mt-1">
-            Engellediğiniz hesaplar sizinle iletişim kuramaz ve gönderilerinizi göremez.
-          </p>
+      {/* 2. BLOCKED USERS */}
+      <section className="m3-card rounded-[24px] p-5 sm:p-6 space-y-4">
+        <div className="flex items-center justify-between gap-2 pb-3 border-b border-[var(--lg-border)]">
+          <div>
+            <h3 className="text-base font-bold text-[var(--md-sys-color-on-surface)] flex items-center gap-2">
+              <UserX className="w-4 h-4 text-rose-500" />
+              Engellenen Hesaplar
+            </h3>
+            <p className="text-xs text-[var(--md-sys-color-on-surface-variant)] mt-0.5">
+              Engellediğiniz kullanıcılar sizinle iletişim kuramaz ve
+              içeriklerinizi göremez.
+            </p>
+          </div>
+          <span className="text-xs font-semibold text-[var(--md-sys-color-on-surface-variant)] tabular-nums">
+            {blockedUsers.length} hesap
+          </span>
         </div>
 
         {blockedUsers.length === 0 ? (
-          <div className="p-8 bg-slate-50 dark:bg-slate-900 rounded-2xl border border-slate-100 dark:border-slate-800 text-center text-slate-500 dark:text-slate-400 text-sm font-medium">
-            Engellediğiniz herhangi bir kullanıcı bulunmuyor.
+          <div className="p-6 rounded-2xl bg-[var(--md-sys-color-surface-container)] border border-[var(--lg-border)] text-center text-xs sm:text-sm text-[var(--md-sys-color-on-surface-variant)]">
+            Engellediğiniz herhangi bir hesap bulunmuyor.
           </div>
         ) : (
-          <div className="divide-y divide-slate-100">
+          <div className="divide-y divide-[var(--lg-border)]">
             {blockedUsers.map((u) => (
               <div
                 key={u.id}
-                className="py-3.5 flex items-center justify-between gap-4"
+                className="py-3 flex items-center justify-between gap-4"
               >
                 <div className="flex items-center gap-3 min-w-0">
                   <Avatar
@@ -301,84 +303,86 @@ export function SettingsPrivacy({
                     size="md"
                   />
                   <div className="min-w-0">
-                    <div className="font-bold text-slate-900 dark:text-slate-100 text-sm truncate">
+                    <div className="font-bold text-[var(--md-sys-color-on-surface)] text-sm truncate">
                       {u.displayName || u.username}
                     </div>
-                    <div className="text-xs text-slate-500 dark:text-slate-400 truncate">
+                    <div className="text-xs text-[var(--md-sys-color-on-surface-variant)] truncate">
                       @{u.username}
                     </div>
                   </div>
                 </div>
 
-                <Button
+                <button
                   type="button"
-                  variant="secondary"
-                  size="sm"
-                  isLoading={unblockingId === u.id}
+                  disabled={unblockingId === u.id}
                   onClick={() => handleUnblock(u.id)}
-                  className="rounded-full font-bold text-xs shrink-0 hover:bg-rose-50 hover:text-rose-600 hover:border-rose-200"
+                  className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl bg-[var(--md-sys-color-surface-container)] hover:bg-rose-500/10 text-[var(--md-sys-color-on-surface)] hover:text-rose-600 dark:hover:text-rose-400 border border-[var(--lg-border)] text-xs font-semibold transition-colors shrink-0 cursor-pointer"
                 >
+                  {unblockingId === u.id && (
+                    <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                  )}
                   Engeli Kaldır
-                </Button>
+                </button>
               </div>
             ))}
           </div>
         )}
-      </div>
+      </section>
 
-      {/* 3. Yasal Metinler ve KVKK Aydınlatma */}
-      <div className="bg-white dark:bg-slate-950 border border-slate-200 dark:border-slate-800/80 rounded-3xl p-5 sm:p-7 shadow-xs space-y-4">
+      {/* 3. LEGAL & KVKK LINKS */}
+      <section className="m3-card rounded-[24px] p-5 sm:p-6 space-y-4">
         <div>
-          <h2 className="text-lg font-bold text-slate-900 dark:text-slate-100 tracking-tight flex items-center gap-2">
-            <Scale className="w-5 h-5 text-blue-600 dark:text-blue-400" />
-            Yasal Metinler, Gizlilik ve KVKK Hakları
-          </h2>
-          <p className="text-xs sm:text-sm text-slate-500 dark:text-slate-400 font-medium mt-1">
-            Platformumuzun gizlilik politikası, kullanım şartları ve 6698 sayılı KVKK kapsamındaki aydınlatma metnine aşağıdan ulaşabilirsiniz.
+          <h3 className="text-base font-bold text-[var(--md-sys-color-on-surface)] flex items-center gap-2">
+            <Scale className="w-4 h-4 text-[var(--md-sys-color-primary)]" />
+            Yasal Metinler ve KVKK Aydınlatma
+          </h3>
+          <p className="text-xs text-[var(--md-sys-color-on-surface-variant)] mt-0.5">
+            6698 sayılı KVKK kapsamındaki aydınlatma metni, gizlilik politikası
+            ve kullanım koşulları.
           </p>
         </div>
 
         <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
           <Link
             to="/privacy"
-            className="flex items-center justify-between p-4 rounded-2xl bg-slate-50 dark:bg-slate-900 hover:bg-blue-50/60 dark:hover:bg-blue-950/30 border border-slate-200/80 dark:border-slate-800 transition-colors group"
+            className="flex items-center justify-between p-3.5 rounded-2xl bg-[var(--md-sys-color-surface-container)] hover:bg-[var(--md-sys-color-surface-container-high)] border border-[var(--lg-border)] transition-colors group"
           >
             <div className="flex items-center gap-2.5">
-              <Shield className="w-4 h-4 text-blue-600 dark:text-blue-400 shrink-0" />
-              <span className="text-xs sm:text-sm font-bold text-slate-800 dark:text-slate-200 group-hover:text-blue-600 dark:group-hover:text-blue-400">
+              <Shield className="w-4 h-4 text-[var(--md-sys-color-primary)] shrink-0" />
+              <span className="text-xs sm:text-sm font-bold text-[var(--md-sys-color-on-surface)]">
                 Gizlilik Politikası
               </span>
             </div>
-            <ArrowUpRight className="w-4 h-4 text-slate-400 group-hover:text-blue-500 shrink-0" />
+            <ArrowUpRight className="w-4 h-4 text-[var(--md-sys-color-on-surface-variant)] group-hover:text-[var(--md-sys-color-primary)] shrink-0" />
           </Link>
 
           <Link
             to="/terms"
-            className="flex items-center justify-between p-4 rounded-2xl bg-slate-50 dark:bg-slate-900 hover:bg-blue-50/60 dark:hover:bg-blue-950/30 border border-slate-200/80 dark:border-slate-800 transition-colors group"
+            className="flex items-center justify-between p-3.5 rounded-2xl bg-[var(--md-sys-color-surface-container)] hover:bg-[var(--md-sys-color-surface-container-high)] border border-[var(--lg-border)] transition-colors group"
           >
             <div className="flex items-center gap-2.5">
-              <FileText className="w-4 h-4 text-blue-600 dark:text-blue-400 shrink-0" />
-              <span className="text-xs sm:text-sm font-bold text-slate-800 dark:text-slate-200 group-hover:text-blue-600 dark:group-hover:text-blue-400">
+              <FileText className="w-4 h-4 text-[var(--md-sys-color-primary)] shrink-0" />
+              <span className="text-xs sm:text-sm font-bold text-[var(--md-sys-color-on-surface)]">
                 Kullanım Şartları
               </span>
             </div>
-            <ArrowUpRight className="w-4 h-4 text-slate-400 group-hover:text-blue-500 shrink-0" />
+            <ArrowUpRight className="w-4 h-4 text-[var(--md-sys-color-on-surface-variant)] group-hover:text-[var(--md-sys-color-primary)] shrink-0" />
           </Link>
 
           <Link
             to="/kvkk"
-            className="flex items-center justify-between p-4 rounded-2xl bg-slate-50 dark:bg-slate-900 hover:bg-blue-50/60 dark:hover:bg-blue-950/30 border border-slate-200/80 dark:border-slate-800 transition-colors group"
+            className="flex items-center justify-between p-3.5 rounded-2xl bg-[var(--md-sys-color-surface-container)] hover:bg-[var(--md-sys-color-surface-container-high)] border border-[var(--lg-border)] transition-colors group"
           >
             <div className="flex items-center gap-2.5">
-              <Scale className="w-4 h-4 text-blue-600 dark:text-blue-400 shrink-0" />
-              <span className="text-xs sm:text-sm font-bold text-slate-800 dark:text-slate-200 group-hover:text-blue-600 dark:group-hover:text-blue-400">
-                KVKK Aydınlatma Metni
+              <Scale className="w-4 h-4 text-[var(--md-sys-color-primary)] shrink-0" />
+              <span className="text-xs sm:text-sm font-bold text-[var(--md-sys-color-on-surface)]">
+                KVKK Aydınlatma
               </span>
             </div>
-            <ArrowUpRight className="w-4 h-4 text-slate-400 group-hover:text-blue-500 shrink-0" />
+            <ArrowUpRight className="w-4 h-4 text-[var(--md-sys-color-on-surface-variant)] group-hover:text-[var(--md-sys-color-primary)] shrink-0" />
           </Link>
         </div>
-      </div>
+      </section>
     </div>
   );
 }
