@@ -16,6 +16,7 @@ import { SettingsSecurity } from "../components/settings/SettingsSecurity";
 import { SettingsNotifications } from "../components/settings/SettingsNotifications";
 import { SettingsAppearance } from "../components/settings/SettingsAppearance";
 import { SettingsChildSafety } from "../components/settings/SettingsChildSafety";
+import { SettingsGencOne } from "../components/settings/SettingsGencOne";
 import { motion, AnimatePresence } from "motion/react";
 import {
   User,
@@ -33,9 +34,12 @@ import {
   HelpCircle,
   ExternalLink,
   KeyRound,
+  Sparkles,
+  Download,
 } from "lucide-react";
 
 export type SettingsTab =
+  | "genc-one"
   | "profile"
   | "account"
   | "privacy"
@@ -164,15 +168,16 @@ function SettingsShellSkeleton() {
           <div className="h-9 w-32 rounded-xl bg-[var(--md-sys-color-surface-container-high)] hidden sm:block" />
         </div>
         <div className="grid grid-cols-1 md:grid-cols-12 gap-6">
-          <div className="hidden md:block md:col-span-4 m3-card rounded-[24px] p-4 space-y-3 h-[540px]">
-            {[1, 2, 3, 4, 5, 6, 7, 8].map((i) => (
+          <div className="hidden md:block md:col-span-4 m3-card rounded-[24px] p-4 space-y-3 h-[580px]">
+            <div className="h-36 rounded-2xl bg-[var(--md-sys-color-surface-container-high)]" />
+            {[1, 2, 3, 4, 5, 6, 7].map((i) => (
               <div
                 key={i}
                 className="h-11 rounded-2xl bg-[var(--md-sys-color-surface-container)]"
               />
             ))}
           </div>
-          <div className="md:col-span-8 m3-card rounded-[24px] p-6 space-y-5 h-[540px]">
+          <div className="md:col-span-8 m3-card rounded-[24px] p-6 space-y-5 h-[580px]">
             <div className="h-6 w-48 rounded-lg bg-[var(--md-sys-color-surface-container-high)]" />
             <div className="h-36 rounded-2xl bg-[var(--md-sys-color-surface-container)]" />
             <div className="grid grid-cols-2 gap-4">
@@ -193,6 +198,7 @@ export function Settings() {
     const params = new URLSearchParams(window.location.search);
     const tab = params.get("tab") as SettingsTab;
     const validTabs: SettingsTab[] = [
+      "genc-one",
       "profile",
       "account",
       "privacy",
@@ -205,7 +211,7 @@ export function Settings() {
       "invites",
       "support",
     ];
-    return validTabs.includes(tab) ? tab : "profile";
+    return validTabs.includes(tab) ? tab : "genc-one";
   });
 
   const [profileLoading, setProfileLoading] = useState(true);
@@ -352,7 +358,15 @@ export function Settings() {
     return <SettingsShellSkeleton />;
   }
 
-  const allItems = navGroups.flatMap((g) => g.items);
+  const allItems: NavItem[] = [
+    {
+      id: "genc-one",
+      icon: Sparkles,
+      label: "Genç One",
+      description: "Hesaplar Merkezi, bağlantılı deneyimler ve giriş güvenliği",
+    },
+    ...navGroups.flatMap((g) => g.items),
+  ];
   const currentItem =
     allItems.find((item) => item.id === activeTab) || allItems[0];
   const CurrentSectionIcon = currentItem.icon;
@@ -365,13 +379,15 @@ export function Settings() {
     "Kullanıcı";
   const effectiveAvatar = profileData?.avatarUrl || authUser?.avatarUrl || "";
 
-  // Profile completeness calculation
   const completionChecks = [
     Boolean(effectiveDisplayName.trim()),
     Boolean((profileData?.bio || "").trim()),
     Boolean(effectiveAvatar),
     Boolean(profileData?.coverUrl),
-    Boolean((profileData?.location || "").trim() || (profileData?.website || "").trim()),
+    Boolean(
+      (profileData?.location || "").trim() ||
+        (profileData?.website || "").trim()
+    ),
   ];
   const completionPct = Math.round(
     (completionChecks.filter(Boolean).length / completionChecks.length) * 100
@@ -414,14 +430,16 @@ export function Settings() {
                     }}
                   />
                 )}
-                <span className="inline-flex items-center px-2 py-0.5 rounded-md text-[11px] font-semibold bg-[var(--md-sys-color-surface-container)] text-[var(--md-sys-color-on-surface-variant)] border border-[var(--lg-border)]">
-                  Ayarlar &amp; Yönetim
+                <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[11px] font-bold bg-blue-500/10 text-[var(--md-sys-color-primary)] border border-blue-500/20">
+                  Genç One ID
                 </span>
               </div>
 
               <div className="flex items-center gap-2.5 mt-0.5 text-xs text-[var(--md-sys-color-on-surface-variant)] flex-wrap">
                 {effectiveUsername && (
-                  <span className="font-medium truncate">@{effectiveUsername}</span>
+                  <span className="font-medium truncate">
+                    @{effectiveUsername}
+                  </span>
                 )}
                 {email && (
                   <>
@@ -440,7 +458,7 @@ export function Settings() {
           <div className="flex items-center gap-2 shrink-0">
             {effectiveUsername && (
               <Link
-                to={`/u/${effectiveUsername}`}
+                to={`/profile/${effectiveUsername}`}
                 className="inline-flex items-center justify-center gap-1.5 px-3.5 py-2 rounded-xl bg-[var(--md-sys-color-surface-container)] hover:bg-[var(--md-sys-color-surface-container-high)] text-[var(--md-sys-color-on-surface)] border border-[var(--lg-border)] text-xs font-semibold transition-colors"
               >
                 <span>Profili Gör</span>
@@ -476,8 +494,64 @@ export function Settings() {
         {/* MAIN SETTINGS GRID */}
         <div className="grid grid-cols-1 md:grid-cols-12 gap-6 items-start">
           {/* DESKTOP SIDEBAR NAV */}
-          <aside className="hidden md:block md:col-span-4 lg:col-span-4 m3-card rounded-[24px] p-3.5 sticky top-[72px]">
-            <nav className="space-y-4" aria-label="Ayarlar Gezintisi">
+          <aside className="hidden md:block md:col-span-4 lg:col-span-4 m3-card rounded-[24px] p-3.5 sticky top-[72px] space-y-3.5">
+            {/* INSTAGRAM-STYLE GENÇ ONE ACCOUNTS CENTER CARD AT THE TOP OF SIDEBAR */}
+            <button
+              type="button"
+              onClick={() => handleTabChange("genc-one")}
+              className={`w-full text-left p-4 rounded-2xl border transition-all relative overflow-hidden group cursor-pointer ${
+                activeTab === "genc-one"
+                  ? "bg-gradient-to-br from-blue-600/14 via-indigo-500/8 to-transparent border-[var(--md-sys-color-primary)] ring-1 ring-[var(--md-sys-color-primary)]/20 shadow-xs"
+                  : "bg-[var(--md-sys-color-surface-container)] hover:bg-[var(--md-sys-color-surface-container-high)] border-[var(--lg-border)] hover:border-[var(--md-sys-color-primary)]/40"
+              }`}
+            >
+              <div className="flex items-center justify-between gap-2 mb-2">
+                <div className="inline-flex items-center gap-1.5">
+                  <div className="w-5 h-5 rounded-full bg-gradient-to-tr from-blue-600 to-indigo-500 text-white text-[10px] font-black flex items-center justify-center shadow-xs">
+                    1
+                  </div>
+                  <span className="text-xs font-extrabold tracking-tight text-[var(--md-sys-color-on-surface)]">
+                    Genç One
+                  </span>
+                </div>
+                <ChevronRight
+                  className={`w-4 h-4 transition-transform ${
+                    activeTab === "genc-one"
+                      ? "text-[var(--md-sys-color-primary)] translate-x-0.5"
+                      : "text-[var(--md-sys-color-on-surface-variant)] group-hover:translate-x-0.5"
+                  }`}
+                />
+              </div>
+
+              <div className="text-sm font-bold text-[var(--md-sys-color-on-surface)]">
+                Hesaplar Merkezi
+              </div>
+              <p className="text-[11.5px] text-[var(--md-sys-color-on-surface-variant)] mt-0.5 leading-snug">
+                Bağlantılı deneyimlerini, giriş güvenliğini ve hesap ayarlarını
+                yönet.
+              </p>
+
+              <div className="mt-3 pt-2.5 border-t border-[var(--lg-border)] space-y-1.5 text-[11px] font-semibold text-[var(--md-sys-color-on-surface-variant)]">
+                <div className="flex items-center gap-2">
+                  <User className="w-3.5 h-3.5 text-[var(--md-sys-color-primary)] shrink-0" />
+                  <span className="truncate">Kişisel detaylar</span>
+                </div>
+                <div className="flex items-center gap-2">
+                  <KeyRound className="w-3.5 h-3.5 text-[var(--md-sys-color-primary)] shrink-0" />
+                  <span className="truncate">Şifre ve güvenlik</span>
+                </div>
+                <div className="flex items-center gap-2">
+                  <Download className="w-3.5 h-3.5 text-[var(--md-sys-color-primary)] shrink-0" />
+                  <span className="truncate">Bilgilerin ve izinlerin</span>
+                </div>
+              </div>
+
+              <div className="mt-2.5 text-[11.5px] font-bold text-[var(--md-sys-color-primary)]">
+                Hesaplar Merkezinde daha fazlasını gör
+              </div>
+            </button>
+
+            <nav className="space-y-4 pt-1" aria-label="Ayarlar Gezintisi">
               {navGroups.map((group, gIdx) => (
                 <div
                   key={group.title}
@@ -543,8 +617,8 @@ export function Settings() {
 
           {/* CONTENT AREA */}
           <main className="md:col-span-8 lg:col-span-8 w-full space-y-5">
-            {/* Active Section Context Header (shown for all tabs except verification which has its own hero) */}
-            {activeTab !== "verification" && (
+            {/* Active Section Context Header (shown for tabs other than verification and genc-one which have dedicated hero headers) */}
+            {activeTab !== "verification" && activeTab !== "genc-one" && (
               <div className="m3-card rounded-[22px] px-5 py-4 flex items-center justify-between gap-4">
                 <div className="flex items-center gap-3.5 min-w-0">
                   <div className="w-10 h-10 rounded-xl bg-blue-500/10 border border-blue-500/20 flex items-center justify-center shrink-0">
@@ -594,6 +668,17 @@ export function Settings() {
                 exit={{ opacity: 0, y: -8 }}
                 transition={{ duration: 0.16 }}
               >
+                {activeTab === "genc-one" && (
+                  <SettingsGencOne
+                    profileData={profileData}
+                    setProfileData={setProfileData}
+                    email={email}
+                    username={username}
+                    showMsg={showMsg}
+                    loadProfile={loadProfile}
+                    onNavigateTab={handleTabChange}
+                  />
+                )}
                 {activeTab === "profile" && (
                   <SettingsProfile
                     profileData={profileData}
