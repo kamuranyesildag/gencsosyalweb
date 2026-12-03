@@ -1,4 +1,5 @@
 import React, { useState, useRef } from "react";
+import { useNavigate } from "react-router";
 import { useAuthStore } from "../context/useAuth";
 import { useAuthModalStore } from "../context/useAuthModal";
 import { Avatar } from "./ui/Avatar";
@@ -20,6 +21,8 @@ import {
   Code2,
   Hash,
   Send,
+  Layers,
+  MapPin,
 } from "lucide-react";
 import { motion, AnimatePresence } from "motion/react";
 import { cn } from "../lib/utils";
@@ -61,6 +64,7 @@ const VISIBILITY_OPTIONS: {
 ];
 
 export function HomeCreatePost({ onPostCreated, className }: HomeCreatePostProps) {
+  const navigate = useNavigate();
   const { user, isAuthenticated } = useAuthStore();
   const { openModal } = useAuthModalStore();
 
@@ -314,13 +318,27 @@ export function HomeCreatePost({ onPostCreated, className }: HomeCreatePostProps
               </button>
             </div>
 
-            <button
-              type="button"
-              onClick={() => handleOpenComposer("NORMAL")}
-              className="inline-flex items-center justify-center px-4 min-h-[36px] rounded-full liquid-glass-orb hover:brightness-105 text-xs font-semibold transition-all active:scale-[0.98] cursor-pointer shrink-0"
-            >
-              Paylaş
-            </button>
+            <div className="flex items-center gap-1.5 shrink-0">
+              <button
+                type="button"
+                onClick={() => {
+                  if (!isAuthenticated) openModal();
+                  else navigate("/create");
+                }}
+                className="inline-flex items-center gap-1.5 px-3 min-h-[36px] rounded-full bg-[var(--md-sys-color-surface-container)] hover:bg-[var(--md-sys-color-surface-container-high)] border border-[var(--lg-border)] text-xs font-semibold text-[var(--md-sys-color-on-surface)] transition-colors cursor-pointer"
+              >
+                <Layers className="w-3.5 h-3.5 text-[var(--md-sys-color-primary)]" />
+                <span className="hidden sm:inline">Stüdyo</span>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => handleOpenComposer("NORMAL")}
+                className="inline-flex items-center justify-center px-4 min-h-[36px] rounded-full liquid-glass-orb hover:brightness-105 text-xs font-semibold transition-all active:scale-[0.98] cursor-pointer shrink-0"
+              >
+                Paylaş
+              </button>
+            </div>
           </div>
         </div>
       ) : (

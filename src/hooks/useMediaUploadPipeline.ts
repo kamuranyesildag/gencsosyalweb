@@ -138,6 +138,24 @@ export function useMediaUploadPipeline(maxFiles = 4) {
     setItems([]);
   }, [items]);
 
+  const reorderItems = useCallback((fromIndex: number, toIndex: number) => {
+    setItems((prev) => {
+      if (
+        fromIndex < 0 ||
+        toIndex < 0 ||
+        fromIndex >= prev.length ||
+        toIndex >= prev.length ||
+        fromIndex === toIndex
+      ) {
+        return prev;
+      }
+      const next = [...prev];
+      const [moved] = next.splice(fromIndex, 1);
+      next.splice(toIndex, 0, moved);
+      return next;
+    });
+  }, []);
+
   // Derived state
   const isUploading = items.some(
     (item) => item.phase === "uploading" || item.phase === "processing" || item.phase === "validating"
@@ -163,6 +181,7 @@ export function useMediaUploadPipeline(maxFiles = 4) {
     removeItem,
     retryItem,
     clearAll,
+    reorderItems,
     isUploading,
     hasErrors,
     completedMedia,

@@ -495,7 +495,7 @@ export function Settings() {
         <div className="grid grid-cols-1 md:grid-cols-12 gap-6 items-start">
           {/* DESKTOP SIDEBAR NAV */}
           <aside className="hidden md:block md:col-span-4 lg:col-span-4 m3-card rounded-[24px] p-3.5 sticky top-[72px] space-y-3.5">
-            {/* INSTAGRAM-STYLE GENÇ ONE ACCOUNTS CENTER CARD AT THE TOP OF SIDEBAR */}
+            {/* GENÇ ONE ACCOUNTS CENTER CARD AT THE TOP OF SIDEBAR */}
             <button
               type="button"
               onClick={() => handleTabChange("genc-one")}

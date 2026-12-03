@@ -62,6 +62,71 @@ const getClearCookieOptions = (req: Request) => {
   };
 };
 
+// Helper to extract only the client's first IP from x-forwarded-for / remoteAddress
+const extractFirstIp = (rawIp?: string | string[] | null): string | null => {
+  if (!rawIp) return null;
+  const str = Array.isArray(rawIp) ? rawIp[0] : String(rawIp);
+  const first = str.split(",")[0].trim().replace(/^::ffff:/, "");
+  return first ? first.slice(0, 45) : null;
+};
+
+// Helper to mask IP address for privacy (e.g., "78.173.50.44, 172.71.1.1" -> "78.173.***.***")
+const maskIpAddress = (rawIp?: string | null): string | null => {
+  const firstIp = extractFirstIp(rawIp);
+  if (!firstIp) return null;
+  // IPv4 check
+  const ipv4Parts = firstIp.split(".");
+  if (ipv4Parts.length === 4) {
+    return `${ipv4Parts[0]}.${ipv4Parts[1]}.***.***`;
+  }
+  // IPv6 check
+  if (firstIp.includes(":")) {
+    const ipv6Parts = firstIp.split(":").filter(Boolean);
+    if (ipv6Parts.length >= 2) {
+      return `${ipv6Parts[0]}:${ipv6Parts[1]}:****:****`;
+    }
+    return "****:****";
+  }
+  return "***.***.***.***";
+};
+
+// Helper to parse User-Agent into human-friendly Browser and OS names
+const parseUserAgent = (uaString?: string | null): { browser: string; os: string } => {
+  const ua = uaString || "";
+  let browser = "Tarayıcı";
+  if (ua.includes("Edg/") || ua.includes("EdgA/") || ua.includes("EdgiOS/")) {
+    browser = "Edge";
+  } else if (ua.includes("OPR/") || ua.includes("Opera/")) {
+    browser = "Opera";
+  } else if (ua.includes("SamsungBrowser/")) {
+    browser = "Samsung Internet";
+  } else if (ua.includes("Firefox/") || ua.includes("FxiOS/")) {
+    browser = "Firefox";
+  } else if (ua.includes("Chrome/") || ua.includes("CriOS/")) {
+    browser = "Chrome";
+  } else if (ua.includes("Safari/")) {
+    browser = "Safari";
+  }
+
+  let os = "Cihaz";
+  if (ua.includes("Android")) {
+    os = "Android";
+  } else if (ua.includes("iPhone") || ua.includes("iPad") || ua.includes("iPod")) {
+    os = "iOS";
+  } else if (ua.includes("Windows")) {
+    os = "Windows";
+  } else if (ua.includes("Mac OS X") || ua.includes("Macintosh")) {
+    os = "macOS";
+  } else if (ua.includes("CrOS")) {
+    os = "ChromeOS";
+  } else if (ua.includes("Linux")) {
+    os = "Linux";
+  }
+
+  return { browser, os };
+};
+
+
 
 // Helper to handle OTP generation and dispatch
 async function handleSendOtp(email: string, displayName: string, username: string, password?: string, birthDate?: string | null) {
@@ -517,14 +582,19 @@ async function handleVerifyOtpAndCreateUser(req: Request, res: Response, parsedD
       expiresAt.setDate(expiresAt.getDate() + 30); // 30 days persistence
 
       const rawIp = (req.headers["x-forwarded-for"] as string) || req.socket.remoteAddress || "";
-      const cleanIp = rawIp.split(',')[0].trim().slice(0, 45) || null;
+      const cleanIp = extractFirstIp(rawIp);
+      const uaRaw = ((req.headers["user-agent"] as string) || "").slice(0, 500) || null;
+      const { browser, os } = parseUserAgent(uaRaw);
 
       await tx.insert(refreshTokens).values({
         userId: createdUser.id,
         tokenHash,
         expiresAt,
         ipAddress: cleanIp,
-        deviceInfo: ((req.headers["user-agent"] as string) || "").slice(0, 500) || null,
+        deviceInfo: uaRaw,
+        browser,
+        os,
+        lastActiveAt: new Date(),
       });
 
       return { createdUser, accessToken, refreshToken };
@@ -1264,12 +1334,18 @@ authRouter.post("/refresh", async (req, res) => {
           const freshExpires = new Date();
           freshExpires.setDate(freshExpires.getDate() + 30);
 
+          const uaRaw = ((req.headers["user-agent"] as string) || "").slice(0, 500) || null;
+          const { browser, os } = parseUserAgent(uaRaw);
+
           await db.insert(refreshTokens).values({
             userId: user[0].id,
             tokenHash: freshHash,
             expiresAt: freshExpires,
-            ipAddress: (req.headers["x-forwarded-for"] as string) || req.socket.remoteAddress || null,
-            deviceInfo: (req.headers["user-agent"] as string) || null,
+            ipAddress: extractFirstIp((req.headers["x-forwarded-for"] as string) || req.socket.remoteAddress),
+            deviceInfo: uaRaw,
+            browser,
+            os,
+            lastActiveAt: new Date(),
           });
 
           res.cookie("refreshToken", freshRefreshToken, getRefreshTokenCookieOptions(req));
@@ -1337,12 +1413,18 @@ authRouter.post("/refresh", async (req, res) => {
       const expiresAt = new Date();
       expiresAt.setDate(expiresAt.getDate() + 30); // 30 days persistence
 
+      const uaRaw = ((req.headers["user-agent"] as string) || "").slice(0, 500) || null;
+      const { browser, os } = parseUserAgent(uaRaw);
+
       await tx.insert(refreshTokens).values({
         userId: user[0].id,
         tokenHash: newTokenHash,
         expiresAt,
-        ipAddress: (req.headers["x-forwarded-for"] as string) || req.socket.remoteAddress || null,
-        deviceInfo: (req.headers["user-agent"] as string) || null,
+        ipAddress: extractFirstIp((req.headers["x-forwarded-for"] as string) || req.socket.remoteAddress),
+        deviceInfo: uaRaw,
+        browser,
+        os,
+        lastActiveAt: new Date(),
       });
 
       return { newAccessToken, newRefreshToken };
@@ -1434,9 +1516,9 @@ authRouter.get("/me", requireAuth, async (req, res) => {
       banReason: users.banReason,
       banExpiresAt: users.banExpiresAt,
       isVerified: users.isVerified,
+      twoFactorEnabled: users.twoFactorEnabled,
       isMinor: users.isMinor,
       ageVerificationStatus: users.ageVerificationStatus,
-      ageVerificationToken: users.ageVerificationToken,
       ageVerifiedAt: users.ageVerifiedAt,
       ageVerificationMethod: users.ageVerificationMethod,
       createdAt: users.createdAt,
@@ -1740,37 +1822,50 @@ authRouter.get("/sessions", requireAuth, async (req, res) => {
       )
     ).orderBy(desc(refreshTokens.lastActiveAt));
 
-    // Get current session token hash if possible
+    // Get current session token hash if possible (supports both SHA-256 and legacy Argon2)
     let currentHash = "";
-    const currentToken = req.cookies.refreshToken;
+    const currentToken = req.cookies?.refreshToken || (req.headers["x-refresh-token"] as string);
     if (currentToken) {
-      // Find which token hash matches
+      const shaCandidate = hashRefreshToken(currentToken);
       for (const t of activeTokens) {
         try {
-          const isMatch = await argon2.verify(t.tokenHash, currentToken);
+          const isMatch =
+            t.tokenHash === shaCandidate ||
+            (t.tokenHash.startsWith("$argon2") && (await argon2.verify(t.tokenHash, currentToken)));
           if (isMatch) {
             currentHash = t.tokenHash;
-            // Also update lastActiveAt
             await db.update(refreshTokens)
               .set({ lastActiveAt: new Date() })
               .where(eq(refreshTokens.id, t.id));
-            t.lastActiveAt = new Date(); // update memory
+            t.lastActiveAt = new Date();
             break;
           }
-        } catch(e) {}
+        } catch (e) {}
       }
     }
 
-    const sessions = activeTokens.map((t: any) => ({
-      id: t.id,
-      deviceInfo: t.deviceInfo,
-      browser: t.browser,
-      os: t.os,
-      ipAddress: t.ipAddress?.replace(/\d+\.\d+$/, '***.***'), // mask IP
-      createdAt: t.createdAt,
-      lastActiveAt: t.lastActiveAt,
-      isCurrent: t.tokenHash === currentHash
-    }));
+    const sessions = activeTokens.map((t: any) => {
+      const parsedUa = parseUserAgent(t.deviceInfo);
+      const cleanBrowser =
+        t.browser && t.browser !== "Bilinmeyen Tarayıcı"
+          ? t.browser
+          : parsedUa.browser;
+      const cleanOs =
+        t.os && t.os !== "Bilinmeyen OS"
+          ? t.os
+          : parsedUa.os;
+
+      return {
+        id: t.id,
+        deviceInfo: t.deviceInfo,
+        browser: cleanBrowser,
+        os: cleanOs,
+        ipAddress: maskIpAddress(t.ipAddress),
+        createdAt: t.createdAt,
+        lastActiveAt: t.lastActiveAt,
+        isCurrent: Boolean(currentHash && t.tokenHash === currentHash),
+      };
+    });
 
     res.json({ success: true, data: sessions });
   } catch (error) {
@@ -1781,10 +1876,11 @@ authRouter.get("/sessions", requireAuth, async (req, res) => {
 
 authRouter.delete("/sessions/others", requireAuth, async (req, res) => {
   try {
-    const currentToken = req.cookies.refreshToken;
+    const currentToken = req.cookies?.refreshToken || (req.headers["x-refresh-token"] as string);
     let currentId: number | null = null;
 
     if (currentToken) {
+      const shaCandidate = hashRefreshToken(currentToken);
       const activeTokens = await db.select().from(refreshTokens).where(
         and(
           eq(refreshTokens.userId, requireAuthContext(req)),
@@ -1795,11 +1891,14 @@ authRouter.delete("/sessions/others", requireAuth, async (req, res) => {
 
       for (const t of activeTokens) {
         try {
-          if (await argon2.verify(t.tokenHash, currentToken)) {
+          const isMatch =
+            t.tokenHash === shaCandidate ||
+            (t.tokenHash.startsWith("$argon2") && (await argon2.verify(t.tokenHash, currentToken)));
+          if (isMatch) {
             currentId = t.id;
             break;
           }
-        } catch(e) {}
+        } catch (e) {}
       }
     }
 
