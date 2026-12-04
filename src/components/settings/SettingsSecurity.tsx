@@ -12,17 +12,26 @@ import {
   Copy,
   Check,
   Loader2,
+  RefreshCw,
 } from "lucide-react";
 import { fetchApi } from "../../lib/api";
+import { useAuthStore } from "../../context/useAuth";
 import { formatDistanceToNow } from "date-fns";
 import { tr } from "date-fns/locale";
 import { confirmDialog } from "../ui/ConfirmDialog";
 
 interface SettingsSecurityProps {
   showMsg: (text: string, type?: "success" | "error") => void;
+  is2FAEnabled?: boolean;
+  on2FAChange?: (enabled: boolean) => void;
 }
 
-export function SettingsSecurity({ showMsg }: SettingsSecurityProps) {
+export function SettingsSecurity({
+  showMsg,
+  is2FAEnabled: propIs2FAEnabled,
+  on2FAChange,
+}: SettingsSecurityProps) {
+  const { user, setUser } = useAuthStore();
   const [sessions, setSessions] = useState<any[]>([]);
   const [loading, setLoading] = useState(false);
   const [sessionsLoading, setSessionsLoading] = useState(true);
@@ -35,8 +44,13 @@ export function SettingsSecurity({ showMsg }: SettingsSecurityProps) {
   // Session state
   const [revokingId, setRevokingId] = useState<number | null>(null);
 
-  // 2FA States
-  const [is2FAEnabled, setIs2FAEnabled] = useState(false);
+  // 2FA States — initialized immediately from parent prop or useAuthStore so active users never see "Kapalı"
+  const [is2FAEnabled, setIs2FAEnabled] = useState<boolean>(() =>
+    Boolean(propIs2FAEnabled ?? user?.twoFactorEnabled)
+  );
+  const [recoveryCodesRemaining, setRecoveryCodesRemaining] = useState<
+    number | null
+  >(null);
   const [setupMode, setSetupMode] = useState(false);
   const [setupSecret, setSetupSecret] = useState("");
   const [setupQrUrl, setSetupQrUrl] = useState("");
@@ -44,10 +58,31 @@ export function SettingsSecurity({ showMsg }: SettingsSecurityProps) {
   const [recoveryCodes, setRecoveryCodes] = useState<string[]>([]);
   const [copiedCodes, setCopiedCodes] = useState(false);
 
+  // Regenerate recovery codes states
+  const [regenMode, setRegenMode] = useState(false);
+  const [regenPassword, setRegenPassword] = useState("");
+
   // 2FA Disable states
   const [disableMode, setDisableMode] = useState(false);
   const [disablePassword, setDisablePassword] = useState("");
   const [disableCode, setDisableCode] = useState("");
+
+  useEffect(() => {
+    if (propIs2FAEnabled !== undefined) {
+      setIs2FAEnabled(Boolean(propIs2FAEnabled));
+    } else if (user?.twoFactorEnabled !== undefined) {
+      setIs2FAEnabled(Boolean(user.twoFactorEnabled));
+    }
+  }, [propIs2FAEnabled, user?.twoFactorEnabled]);
+
+  const sync2FAState = (enabled: boolean) => {
+    setIs2FAEnabled(enabled);
+    on2FAChange?.(enabled);
+    const currentUser = useAuthStore.getState().user;
+    if (currentUser && currentUser.twoFactorEnabled !== enabled) {
+      setUser({ ...currentUser, twoFactorEnabled: enabled });
+    }
+  };
 
   useEffect(() => {
     loadSessions();
@@ -56,10 +91,34 @@ export function SettingsSecurity({ showMsg }: SettingsSecurityProps) {
 
   const check2FAStatus = async () => {
     try {
-      const res = await fetchApi("/auth/me");
-      const json = await res.json();
-      if (json.success && json.data?.twoFactorEnabled !== undefined) {
-        setIs2FAEnabled(json.data.twoFactorEnabled);
+      const [statusRes, meRes] = await Promise.all([
+        fetchApi("/auth/2fa/status").catch(() => null),
+        fetchApi("/auth/me").catch(() => null),
+      ]);
+
+      let resolvedEnabled: boolean | undefined;
+
+      if (statusRes && statusRes.ok) {
+        const statusJson = await statusRes.json().catch(() => null);
+        if (statusJson?.success && statusJson.data) {
+          resolvedEnabled = Boolean(statusJson.data.twoFactorEnabled);
+          if (typeof statusJson.data.recoveryCodesRemaining === "number") {
+            setRecoveryCodesRemaining(statusJson.data.recoveryCodesRemaining);
+          }
+        }
+      }
+
+      if (meRes && meRes.ok) {
+        const meJson = await meRes.json().catch(() => null);
+        if (meJson?.success && meJson.data?.twoFactorEnabled !== undefined) {
+          resolvedEnabled = Boolean(
+            resolvedEnabled || meJson.data.twoFactorEnabled
+          );
+        }
+      }
+
+      if (resolvedEnabled !== undefined) {
+        sync2FAState(resolvedEnabled);
       }
     } catch (e) {
       console.error(e);
@@ -76,6 +135,15 @@ export function SettingsSecurity({ showMsg }: SettingsSecurityProps) {
         setSetupQrUrl(json.data.otpauthUrl);
         setSetupMode(true);
       } else {
+        if (
+          json.error?.message?.toLowerCase().includes("zaten aktif")
+        ) {
+          sync2FAState(true);
+          setSetupMode(false);
+          await check2FAStatus();
+          showMsg("İki faktörlü doğrulama hesabınızda zaten aktif.");
+          return;
+        }
         showMsg(json.error?.message || "2FA kurulumu başlatılamadı.", "error");
       }
     } catch (e: any) {
@@ -99,13 +167,47 @@ export function SettingsSecurity({ showMsg }: SettingsSecurityProps) {
       });
       const json = await res.json();
       if (json.success) {
-        setIs2FAEnabled(true);
+        sync2FAState(true);
         setSetupMode(false);
         setSetupCode("");
-        setRecoveryCodes(json.data.recoveryCodes || []);
+        const codes = json.data.recoveryCodes || [];
+        setRecoveryCodes(codes);
+        setRecoveryCodesRemaining(codes.length || 10);
         showMsg("İki faktörlü doğrulama başarıyla etkinleştirildi.");
       } else {
         showMsg(json.error?.message || "Kod doğrulanamadı.", "error");
+      }
+    } catch (e: any) {
+      showMsg(e.message || "Bağlantı hatası.", "error");
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const handleRegenerateRecoveryCodes = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!regenPassword) {
+      return showMsg("Lütfen mevcut şifrenizi girin.", "error");
+    }
+    setLoading(true);
+    try {
+      const res = await fetchApi("/auth/2fa/recovery-codes/regenerate", {
+        method: "POST",
+        data: { password: regenPassword },
+      });
+      const json = await res.json();
+      if (json.success) {
+        const codes = json.data?.recoveryCodes || [];
+        setRecoveryCodes(codes);
+        setRecoveryCodesRemaining(codes.length || 10);
+        setRegenMode(false);
+        setRegenPassword("");
+        showMsg("Yeni yedek kurtarma kodlarınız oluşturuldu.");
+      } else {
+        showMsg(
+          json.error?.message || "Kurtarma kodları yenilenemedi.",
+          "error"
+        );
       }
     } catch (e: any) {
       showMsg(e.message || "Bağlantı hatası.", "error");
@@ -123,9 +225,9 @@ export function SettingsSecurity({ showMsg }: SettingsSecurityProps) {
 
   const handleDisable2FA = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!disablePassword || disableCode.length !== 6) {
+    if (!disablePassword || disableCode.trim().length < 6) {
       return showMsg(
-        "Lütfen mevcut şifrenizi ve 6 haneli doğrulama kodunu girin.",
+        "Lütfen mevcut şifrenizi ve 6 haneli doğrulama kodunu (veya kurtarma kodunu) girin.",
         "error"
       );
     }
@@ -134,11 +236,16 @@ export function SettingsSecurity({ showMsg }: SettingsSecurityProps) {
       const res = await fetchApi("/auth/2fa/disable", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ password: disablePassword, code: disableCode }),
+        body: JSON.stringify({
+          password: disablePassword,
+          code: disableCode.trim(),
+        }),
       });
       const json = await res.json();
       if (json.success) {
-        setIs2FAEnabled(false);
+        sync2FAState(false);
+        setRecoveryCodesRemaining(0);
+        setRecoveryCodes([]);
         setDisableMode(false);
         setDisablePassword("");
         setDisableCode("");
@@ -174,8 +281,18 @@ export function SettingsSecurity({ showMsg }: SettingsSecurityProps) {
     if (newPassword !== confirmPassword) {
       return showMsg("Yeni şifreler birbiriyle eşleşmiyor.", "error");
     }
-    if (newPassword.length < 6) {
-      return showMsg("Yeni şifre en az 6 karakter olmalıdır.", "error");
+    if (newPassword.length < 8) {
+      return showMsg("Yeni şifre en az 8 karakter olmalıdır.", "error");
+    }
+    if (
+      !/[a-z]/.test(newPassword) ||
+      !/[A-Z]/.test(newPassword) ||
+      !/[0-9]/.test(newPassword)
+    ) {
+      return showMsg(
+        "Yeni şifre en az bir büyük harf, bir küçük harf ve bir rakam içermelidir.",
+        "error"
+      );
     }
 
     setLoading(true);
@@ -247,8 +364,8 @@ export function SettingsSecurity({ showMsg }: SettingsSecurityProps) {
             Şifre Güncelleme
           </h3>
           <p className="text-xs text-[var(--md-sys-color-on-surface-variant)] mt-0.5">
-            Hesap güvenliğinizi korumak için düzenli aralıklarla güçlü ve
-            benzersiz bir şifre belirleyin.
+            En az 8 karakter uzunluğunda; büyük harf, küçük harf ve rakam içeren
+            güçlü bir şifre belirleyin.
           </p>
         </div>
 
@@ -285,7 +402,7 @@ export function SettingsSecurity({ showMsg }: SettingsSecurityProps) {
                 required
                 value={newPassword}
                 onChange={(e) => setNewPassword(e.target.value)}
-                placeholder="En az 6 karakter"
+                placeholder="En az 8 karakter (A-z, 0-9)"
                 className="liquid-glass-input w-full px-3.5 py-2.5 rounded-xl text-sm text-[var(--md-sys-color-on-surface)]"
               />
             </div>
@@ -344,16 +461,26 @@ export function SettingsSecurity({ showMsg }: SettingsSecurityProps) {
                 <h3 className="text-base font-bold text-[var(--md-sys-color-on-surface)]">
                   İki Faktörlü Doğrulama (2FA)
                 </h3>
-                {is2FAEnabled && (
+                {is2FAEnabled ? (
                   <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 border border-emerald-500/30">
                     <Check className="w-3 h-3 stroke-[3]" /> Aktif
+                  </span>
+                ) : (
+                  <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-[var(--md-sys-color-surface-container-high)] text-[var(--md-sys-color-on-surface-variant)] border border-[var(--lg-border)]">
+                    Kapalı
                   </span>
                 )}
               </div>
               <p className="text-xs text-[var(--md-sys-color-on-surface-variant)] mt-0.5 leading-relaxed">
-                Giriş yaparken şifrenize ek olarak Authenticator uygulamasından
-                6 haneli tek kullanımlık doğrulama kodu istenir.
+                {is2FAEnabled
+                  ? "İki faktörlü doğrulama hesabınızda aktif. Giriş yaparken şifrenize ek olarak 6 haneli doğrulama kodu korunması uygulanıyor."
+                  : "Giriş yaparken şifrenize ek olarak Authenticator uygulamasından 6 haneli tek kullanımlık doğrulama kodu istenir."}
               </p>
+              {is2FAEnabled && recoveryCodesRemaining !== null && (
+                <p className="text-[11.5px] font-semibold text-emerald-700 dark:text-emerald-300 mt-1">
+                  Kullanılabilir yedek kurtarma kodu: {recoveryCodesRemaining} / 10
+                </p>
+              )}
             </div>
           </div>
 
@@ -491,17 +618,76 @@ export function SettingsSecurity({ showMsg }: SettingsSecurityProps) {
           </div>
         )}
 
-        {/* Disable 2FA Trigger */}
-        {is2FAEnabled && !disableMode && recoveryCodes.length === 0 && (
-          <div className="pt-3 border-t border-[var(--lg-border)] flex justify-end">
-            <button
-              type="button"
-              onClick={() => setDisableMode(true)}
-              className="text-xs font-bold text-rose-600 dark:text-rose-400 hover:underline cursor-pointer"
-            >
-              İki Faktörlü Doğrulamayı Devre Dışı Bırak
-            </button>
-          </div>
+        {/* Active 2FA Actions: Regenerate Recovery Codes & Disable 2FA */}
+        {is2FAEnabled &&
+          !disableMode &&
+          !regenMode &&
+          recoveryCodes.length === 0 && (
+            <div className="pt-3 border-t border-[var(--lg-border)] flex flex-wrap items-center justify-between gap-3">
+              <button
+                type="button"
+                onClick={() => setRegenMode(true)}
+                className="inline-flex items-center gap-1.5 text-xs font-bold text-[var(--md-sys-color-primary)] hover:underline cursor-pointer"
+              >
+                <RefreshCw className="w-3.5 h-3.5" />
+                Yedek Kurtarma Kodlarını Yenile
+              </button>
+              <button
+                type="button"
+                onClick={() => setDisableMode(true)}
+                className="text-xs font-bold text-rose-600 dark:text-rose-400 hover:underline cursor-pointer"
+              >
+                İki Faktörlü Doğrulamayı Devre Dışı Bırak
+              </button>
+            </div>
+          )}
+
+        {/* Regenerate Recovery Codes Form */}
+        {is2FAEnabled && regenMode && (
+          <form
+            onSubmit={handleRegenerateRecoveryCodes}
+            className="p-4 sm:p-5 rounded-2xl bg-[var(--md-sys-color-surface-container)] border border-[var(--lg-border)] space-y-3.5"
+          >
+            <div>
+              <h4 className="text-sm font-bold text-[var(--md-sys-color-on-surface)]">
+                Yeni Yedek Kurtarma Kodları Oluştur
+              </h4>
+              <p className="text-xs text-[var(--md-sys-color-on-surface-variant)] mt-0.5">
+                Yeni 10 adet kurtarma kodu üretildiğinde önceki yedek kodlarınız
+                geçersiz kılınır.
+              </p>
+            </div>
+            <div className="flex flex-col sm:flex-row sm:items-center gap-3">
+              <input
+                type="password"
+                required
+                value={regenPassword}
+                onChange={(e) => setRegenPassword(e.target.value)}
+                placeholder="Onay için mevcut şifreniz"
+                className="liquid-glass-input flex-1 px-3.5 py-2.5 rounded-xl text-sm text-[var(--md-sys-color-on-surface)]"
+              />
+              <div className="flex items-center gap-2 shrink-0">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setRegenMode(false);
+                    setRegenPassword("");
+                  }}
+                  className="px-3.5 py-2 rounded-xl text-xs font-semibold text-[var(--md-sys-color-on-surface-variant)] cursor-pointer"
+                >
+                  İptal
+                </button>
+                <button
+                  type="submit"
+                  disabled={loading}
+                  className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl bg-[var(--md-sys-color-primary)] text-[var(--md-sys-color-on-primary)] text-xs font-semibold cursor-pointer disabled:opacity-50"
+                >
+                  {loading && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
+                  Kodları Yenile
+                </button>
+              </div>
+            </div>
+          </form>
         )}
 
         {/* Disable 2FA Form */}
@@ -516,7 +702,8 @@ export function SettingsSecurity({ showMsg }: SettingsSecurityProps) {
               </h4>
               <p className="text-xs text-[var(--md-sys-color-on-surface-variant)] mt-0.5">
                 Güvenlik doğrulaması için mevcut şifrenizi ve Authenticator
-                uygulamanızdaki 6 haneli kodu girin.
+                uygulamanızdaki 6 haneli kodu (veya 8 haneli kurtarma kodunu)
+                girin.
               </p>
             </div>
 
@@ -536,17 +723,17 @@ export function SettingsSecurity({ showMsg }: SettingsSecurityProps) {
               </div>
               <div className="space-y-1">
                 <label className="block text-xs font-bold text-[var(--md-sys-color-on-surface)]">
-                  6 Haneli Authenticator Kodu
+                  6 Haneli Kod veya Kurtarma Kodu
                 </label>
                 <input
                   type="text"
                   required
-                  maxLength={6}
+                  maxLength={12}
                   value={disableCode}
                   onChange={(e) =>
-                    setDisableCode(e.target.value.replace(/\D/g, ""))
+                    setDisableCode(e.target.value.toUpperCase())
                   }
-                  placeholder="000000"
+                  placeholder="000000 / 8A4B91FA"
                   className="liquid-glass-input w-full px-3.5 py-2.5 rounded-xl text-center font-mono text-base tracking-widest font-bold text-[var(--md-sys-color-on-surface)]"
                 />
               </div>

@@ -1,14 +1,14 @@
 import argon2 from "argon2";
-import { refreshTokens } from "../../src/db/schema.js";
+import { refreshTokens, recoveryCodes } from "../../src/db/schema.js";
 import { changePasswordSchema, changeEmailSchema, deleteAccountSchema } from "../validators/api.js";
 import { sendSecurityAlertEmail, sendVerificationEmail } from "../utils/mailer.js";
-import { generateEmailToken } from "../utils/jwt.js";
+import { generateEmailToken, hashRefreshToken } from "../utils/jwt.js";
 import fs from "fs";
 import path from "path";
 import { Router } from "express";
 import { db } from "../../src/db/index.js";
 import { users, profiles, follows, blocks, postMedia, posts, projects, notificationPreferences } from "../../src/db/schema.js";
-import { eq, and, or, sql, inArray } from "drizzle-orm";
+import { eq, and, or, sql, inArray, ne } from "drizzle-orm";
 import { requireAuth, requireAuthContext, optionalAuthContext, optionalAuth } from "../middleware/auth.js";
 import { getBlockedIds } from "../utils/blocks.js";
 import { authRateLimiter, standardLimiter } from "../middleware/rateLimiter.js";
@@ -18,6 +18,8 @@ import { moderationLogs } from "../../src/db/schema.js";
 import { authenticator } from "otplib";
 import { decryptString } from "../utils/encryption.js";
 import { getFollowSuggestions } from "../services/suggestions.js";
+
+authenticator.options = { window: 1 };
 
 export const usersRouter = Router();
 
@@ -30,6 +32,7 @@ usersRouter.get("/me/customization", requireAuth, async (req, res) => {
         id: users.id,
         username: users.username,
         isVerified: users.isVerified,
+        twoFactorEnabled: users.twoFactorEnabled,
         createdAt: users.createdAt,
         displayName: profiles.displayName,
         bio: profiles.bio,
@@ -60,6 +63,7 @@ usersRouter.get("/me/customization", requireAuth, async (req, res) => {
         location: row?.location || "",
         website: row?.website || "",
         isVerified: Boolean(row?.isVerified),
+        twoFactorEnabled: Boolean(row?.twoFactorEnabled),
         createdAt: row?.createdAt || null,
         followersCount: Number(followerCountRes[0]?.count || 0),
         followingCount: Number(followingCountRes[0]?.count || 0),
@@ -553,7 +557,13 @@ usersRouter.put("/me/password", requireAuth, authRateLimiter, async (req, res) =
     const parsed = changePasswordSchema.safeParse(req.body);
     
     if (!parsed.success) {
-      return res.status(400).json({ success: false, error: { code: "VALIDATION_ERROR", message: "Geçersiz veri." }});
+      return res.status(400).json({
+        success: false,
+        error: {
+          code: "VALIDATION_ERROR",
+          message: parsed.error.issues[0]?.message || "Yeni şifre en az 8 karakter olmalı; büyük harf, küçük harf ve rakam içermelidir."
+        }
+      });
     }
 
     const { currentPassword, newPassword } = parsed.data;
@@ -561,14 +571,25 @@ usersRouter.put("/me/password", requireAuth, authRateLimiter, async (req, res) =
     const userRecord = await db.select().from(users).where(eq(users.id, currentUserId)).limit(1);
     if (userRecord.length === 0) return res.status(404).json({ success: false, error: { code: "NOT_FOUND", message: "Kullanıcı bulunamadı." }});
 
-    const isPasswordValid = await argon2.verify(userRecord[0].passwordHash, currentPassword);
-    if (!isPasswordValid) return res.status(400).json({ success: false, error: { code: "BAD_REQUEST", message: "Mevcut şifre hatalı." }});
+    const isPasswordValid = await argon2.verify(userRecord[0].passwordHash, currentPassword).catch(() => false);
+    if (!isPasswordValid) return res.status(400).json({ success: false, error: { code: "BAD_REQUEST", message: "Mevcut şifreniz hatalı." }});
 
     const newHash = await argon2.hash(newPassword);
     await db.update(users).set({ passwordHash: newHash, updatedAt: new Date() }).where(eq(users.id, currentUserId));
 
-    // Revoke all existing sessions
-    await db.update(refreshTokens).set({ revokedAt: new Date() }).where(eq(refreshTokens.userId, currentUserId));
+    // Revoke all other sessions while keeping current device session active
+    const currentRefreshToken =
+      req.cookies?.refreshToken ||
+      (typeof req.headers["x-refresh-token"] === "string" ? req.headers["x-refresh-token"] : null);
+    if (currentRefreshToken) {
+      const currentTokenHash = hashRefreshToken(currentRefreshToken);
+      await db
+        .update(refreshTokens)
+        .set({ revokedAt: new Date() })
+        .where(and(eq(refreshTokens.userId, currentUserId), ne(refreshTokens.tokenHash, currentTokenHash)));
+    } else {
+      await db.update(refreshTokens).set({ revokedAt: new Date() }).where(eq(refreshTokens.userId, currentUserId));
+    }
 
     sendSecurityAlertEmail(userRecord[0].email, userRecord[0].username, "Şifre Değişikliği", new Date().toLocaleString('tr-TR')).catch(console.error);
 
@@ -585,13 +606,19 @@ usersRouter.put("/me/email", requireAuth, authRateLimiter, async (req, res) => {
     const parsed = changeEmailSchema.safeParse(req.body);
     
     if (!parsed.success) {
-      return res.status(400).json({ success: false, error: { code: "VALIDATION_ERROR", message: "Geçersiz veri." }});
+      return res.status(400).json({
+        success: false,
+        error: {
+          code: "VALIDATION_ERROR",
+          message: parsed.error.issues[0]?.message || "Lütfen geçerli bir e-posta adresi ve mevcut şifrenizi girin."
+        }
+      });
     }
 
     const { email, password } = parsed.data;
 
     const userRecord = await db.select().from(users).where(eq(users.id, currentUserId)).limit(1);
-    const isPasswordValid = await argon2.verify(userRecord[0].passwordHash, password);
+    const isPasswordValid = await argon2.verify(userRecord[0].passwordHash, password).catch(() => false);
     if (!isPasswordValid) return res.status(400).json({ success: false, error: { code: "BAD_REQUEST", message: "Şifre hatalı." }});
 
     const existingEmail = await db.select().from(users).where(eq(users.email, email)).limit(1);
@@ -619,25 +646,60 @@ usersRouter.post("/me/delete", requireAuth, authRateLimiter, async (req, res) =>
     const parsed = deleteAccountSchema.safeParse(req.body);
     
     if (!parsed.success) {
-      return res.status(400).json({ success: false, error: { code: "VALIDATION_ERROR", message: "Geçersiz veri." }});
+      return res.status(400).json({
+        success: false,
+        error: {
+          code: "VALIDATION_ERROR",
+          message: parsed.error.issues[0]?.message || "Hesabınızı silmek için mevcut şifrenizi girin."
+        }
+      });
     }
 
     const { password } = parsed.data;
     const userRecord = await db.select().from(users).where(eq(users.id, currentUserId)).limit(1);
     
-    const isPasswordValid = await argon2.verify(userRecord[0].passwordHash, password);
+    const isPasswordValid = await argon2.verify(userRecord[0].passwordHash, password).catch(() => false);
     if (!isPasswordValid) return res.status(400).json({ success: false, error: { code: "BAD_REQUEST", message: "Şifre hatalı." }});
 
     if (userRecord[0].twoFactorEnabled) {
-      const code = req.body.code as string;
-      if (!code) {
-        return res.status(400).json({ success: false, error: { code: "BAD_REQUEST", message: "İki faktörlü doğrulama kodu gerekli." }});
+      const rawCode = typeof req.body.code === "string" ? req.body.code.trim() : "";
+      if (!rawCode) {
+        return res.status(400).json({
+          success: false,
+          error: {
+            code: "TWO_FACTOR_REQUIRED",
+            message: "Hesabınızda 2FA aktif. Lütfen 6 haneli doğrulama kodunu veya kurtarma kodunu girin."
+          }
+        });
       }
       try {
-        const secret = decryptString(userRecord[0].twoFactorSecret!);
-        const isValid = authenticator.verify({ token: code, secret });
-        if (!isValid) {
-          return res.status(400).json({ success: false, error: { code: "INVALID_CODE", message: "Doğrulama kodu hatalı." }});
+        let verified2FA = false;
+        const cleanDigits = rawCode.replace(/\s+/g, "");
+        if (/^\d{6}$/.test(cleanDigits) && userRecord[0].twoFactorSecret) {
+          const secret = decryptString(userRecord[0].twoFactorSecret);
+          verified2FA = authenticator.verify({ token: cleanDigits, secret });
+        }
+        if (!verified2FA) {
+          const cleanRecovery = rawCode.replace(/[^a-zA-Z0-9]/g, "").toUpperCase();
+          if (cleanRecovery.length >= 6) {
+            const unusedCodes = await db
+              .select()
+              .from(recoveryCodes)
+              .where(and(eq(recoveryCodes.userId, currentUserId), eq(recoveryCodes.used, false)));
+            for (const rc of unusedCodes) {
+              const match = await argon2.verify(rc.codeHash, cleanRecovery).catch(() => false);
+              if (match) {
+                verified2FA = true;
+                break;
+              }
+            }
+          }
+        }
+        if (!verified2FA) {
+          return res.status(400).json({
+            success: false,
+            error: { code: "INVALID_CODE", message: "2FA doğrulama kodu veya kurtarma kodu hatalı." }
+          });
         }
       } catch (e) {
         return res.status(500).json({ success: false, error: { code: "INTERNAL_SERVER_ERROR", message: "Güvenlik ayarları okunamadı." }});

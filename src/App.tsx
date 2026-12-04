@@ -20,6 +20,7 @@ import { HashtagDetail } from "./pages/HashtagDetail";
 import { Settings } from "./pages/Settings";
 import { SupportDetail } from "./pages/SupportDetail";
 import NotFound from "./pages/NotFound";
+import { ServerErrorPage } from "./pages/ServerErrorPage";
 import { Admin } from "./pages/Admin";
 import { Onboarding } from "./pages/Onboarding";
 import { Login } from "./pages/Login";
@@ -60,7 +61,19 @@ const AdminRoute = ({ children }: { children: React.ReactNode }) => {
   const { user, isLoading } = useAuthStore();
   if (isLoading) return null;
   if (!user) return <Navigate to="/login" replace />;
-  if (user.role !== "admin" && user.role !== "superadmin" && user.role !== "ADMIN" && user.role !== "SUPERADMIN") return <Navigate to="/" replace />;
+  if (
+    user.role !== "admin" &&
+    user.role !== "superadmin" &&
+    user.role !== "ADMIN" &&
+    user.role !== "SUPERADMIN"
+  ) {
+    return (
+      <ServerErrorPage
+        code={403}
+        reason="Yönetim Konsolu (/admin) yalnızca ADMIN veya SUPERADMIN yetki düzeyine sahip hesaplar tarafından görüntülenebilir."
+      />
+    );
+  }
   return <>{children}</>;
 };
 
@@ -148,6 +161,13 @@ export default function App() {
               </Route>
               <Route path="/profile/customize" element={<Navigate to="/settings" replace />} />
               <Route path="/onboarding" element={<ProtectedRoute><Onboarding /></ProtectedRoute>} />
+              <Route path="/401" element={<ServerErrorPage code={401} />} />
+              <Route path="/403" element={<ServerErrorPage code={403} />} />
+              <Route path="/404" element={<ServerErrorPage code={404} />} />
+              <Route path="/429" element={<ServerErrorPage code={429} />} />
+              <Route path="/500" element={<ServerErrorPage code={500} />} />
+              <Route path="/503" element={<ServerErrorPage code={503} />} />
+              <Route path="/error/:code" element={<ServerErrorPage />} />
               <Route path="*" element={<NotFound />} />
             </Routes>
           </AuthWrapper>

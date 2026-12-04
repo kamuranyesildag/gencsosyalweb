@@ -49,7 +49,7 @@ export function SettingsProfile({
 
   const handleCopyProfileLink = () => {
     if (!effectiveUsername) return;
-    const url = `${window.location.origin}/u/${effectiveUsername}`;
+    const url = `${window.location.origin}/profile/${effectiveUsername}`;
     navigator.clipboard.writeText(url);
     setCopiedUrl(true);
     showMsg("Profil bağlantınız panoya kopyalandı.");

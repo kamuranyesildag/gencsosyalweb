@@ -12,6 +12,7 @@ export interface User {
   website?: string | null;
   role: string;
   isVerified: boolean;
+  twoFactorEnabled?: boolean;
   isActive?: boolean;
   bannedAt?: string | null;
   banReason?: string | null;

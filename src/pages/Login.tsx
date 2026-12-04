@@ -52,14 +52,23 @@ export function Login() {
     }
   }, [step]);
 
-  const handleFetchMe = async (token: string, refreshToken?: string) => {
+  const handleFetchMe = async (token: string, refreshToken?: string, fallbackUser?: any) => {
     const meRes = await fetch('/api/v1/auth/me', {
+      credentials: 'include',
+      cache: 'no-store',
       headers: { Authorization: `Bearer ${token}` },
     });
     const meData = await meRes.json();
 
     if (meRes.ok && meData.success) {
-      useAuthStore.getState().setAuth(meData.data, token, refreshToken);
+      useAuthStore.getState().setAuth(
+        {
+          ...meData.data,
+          twoFactorEnabled: Boolean(meData.data?.twoFactorEnabled ?? fallbackUser?.twoFactorEnabled),
+        },
+        token,
+        refreshToken
+      );
       if (isFromRegister || !meData.data.onboardingCompleted) {
         navigate('/onboarding', { replace: true });
       } else {
@@ -118,18 +127,18 @@ export function Login() {
       }
 
       setAccessToken(data.data.accessToken, data.data.refreshToken);
-      await handleFetchMe(data.data.accessToken, data.data.refreshToken);
+      await handleFetchMe(data.data.accessToken, data.data.refreshToken, data.data.user);
     } catch (err: any) {
       setError(err.message || 'Giriş yapılırken bir sorun oluştu.');
       setLoading(false);
     }
   };
 
-  const handle2FASubmit = async (e?: React.FormEvent) => {
+  const handle2FASubmit = async (e?: React.FormEvent, overrideCode?: string) => {
     if (e) e.preventDefault();
     if (loading) return;
 
-    const code = step === 2 ? otpDigits.join('') : undefined;
+    const code = step === 2 ? (overrideCode ?? otpDigits.join('')) : undefined;
     const rCode = step === 3 ? recoveryCode.trim() : undefined;
 
     if (step === 2 && code?.length !== 6) {
@@ -160,7 +169,10 @@ export function Login() {
       }
 
       setAccessToken(data.data.accessToken, data.data.refreshToken);
-      await handleFetchMe(data.data.accessToken, data.data.refreshToken);
+      await handleFetchMe(data.data.accessToken, data.data.refreshToken, {
+        ...data.data.user,
+        twoFactorEnabled: true,
+      });
     } catch (err: any) {
       setError(err.message || 'Doğrulama işlemi başarısız.');
       setLoading(false);
@@ -180,7 +192,8 @@ export function Login() {
       otpInputRefs.current[index + 1]?.focus();
     }
     if (next.every((d) => d !== '') && next.length === 6) {
-      setTimeout(() => handle2FASubmit(), 50);
+      const fullCode = next.join('');
+      setTimeout(() => handle2FASubmit(undefined, fullCode), 50);
     }
   };
 
@@ -200,7 +213,7 @@ export function Login() {
       const split = paste.split('');
       setOtpDigits(split);
       otpInputRefs.current[5]?.focus();
-      setTimeout(() => handle2FASubmit(), 50);
+      setTimeout(() => handle2FASubmit(undefined, paste), 50);
     }
   };
 

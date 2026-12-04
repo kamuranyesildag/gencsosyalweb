@@ -158,6 +158,7 @@ export async function fetchApi(endpoint: string, options: FetchOptions = {}) {
   try {
     response = await fetch(`${API_BASE}${endpoint}`, {
       credentials: "include",
+      cache: "no-store",
       ...rest,
       headers,
       body: finalBody,
@@ -185,6 +186,7 @@ export async function fetchApi(endpoint: string, options: FetchOptions = {}) {
       }
       response = await fetch(`${API_BASE}${endpoint}`, {
         credentials: "include",
+        cache: "no-store",
         ...rest,
         headers,
         body: finalBody,

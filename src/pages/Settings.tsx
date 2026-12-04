@@ -217,6 +217,9 @@ export function Settings() {
   const [profileLoading, setProfileLoading] = useState(true);
   const [username, setUsername] = useState(() => authUser?.username || "");
   const [email, setEmail] = useState(() => authUser?.email || "");
+  const [is2FAEnabled, setIs2FAEnabled] = useState<boolean>(() =>
+    Boolean(authUser?.twoFactorEnabled)
+  );
   const [profileData, setProfileData] = useState<any>(() => ({
     displayName: authUser?.displayName || "",
     bio: authUser?.bio || "",
@@ -236,8 +239,25 @@ export function Settings() {
   });
 
   useEffect(() => {
+    if (authUser?.twoFactorEnabled !== undefined) {
+      setIs2FAEnabled(Boolean(authUser.twoFactorEnabled));
+    }
+  }, [authUser?.twoFactorEnabled]);
+
+  useEffect(() => {
     loadProfile();
   }, []);
+
+  const handle2FAChange = (enabled: boolean) => {
+    setIs2FAEnabled(enabled);
+    const currentAuthUser = useAuthStore.getState().user;
+    if (currentAuthUser) {
+      useAuthStore.getState().setUser({
+        ...currentAuthUser,
+        twoFactorEnabled: enabled,
+      });
+    }
+  };
 
   const showMsg = (text: string, type: "success" | "error" = "success") => {
     setMsg({ text, type });
@@ -251,12 +271,22 @@ export function Settings() {
 
   const loadProfile = async () => {
     try {
-      const res = await fetchApi("/auth/me");
+      const [res, twoFARes] = await Promise.all([
+        fetchApi("/auth/me"),
+        fetchApi("/auth/2fa/status").catch(() => null),
+      ]);
       const json = await res.json();
+      const twoFAJson =
+        twoFARes && twoFARes.ok ? await twoFARes.json().catch(() => null) : null;
+
       if (json.success && json.data) {
         const u = json.data;
+        const resolved2FA = Boolean(
+          u.twoFactorEnabled || twoFAJson?.data?.twoFactorEnabled
+        );
         setEmail(u.email || "");
         setUsername(u.username || "");
+        setIs2FAEnabled(resolved2FA);
 
         let currentProfile: any = {
           displayName: u.displayName || "",
@@ -332,6 +362,8 @@ export function Settings() {
         if (currentAuthUser) {
           useAuthStore.getState().setUser({
             ...currentAuthUser,
+            email: u.email || currentAuthUser.email,
+            twoFactorEnabled: resolved2FA,
             displayName:
               currentProfile.displayName || currentAuthUser.displayName,
             avatarUrl: currentProfile.avatarUrl || currentAuthUser.avatarUrl,
@@ -677,6 +709,9 @@ export function Settings() {
                     showMsg={showMsg}
                     loadProfile={loadProfile}
                     onNavigateTab={handleTabChange}
+                    is2FAEnabled={is2FAEnabled}
+                    on2FAChange={handle2FAChange}
+                    onEmailChange={setEmail}
                   />
                 )}
                 {activeTab === "profile" && (
@@ -689,7 +724,12 @@ export function Settings() {
                   />
                 )}
                 {activeTab === "account" && (
-                  <SettingsAccount email={email} showMsg={showMsg} />
+                  <SettingsAccount
+                    email={email}
+                    showMsg={showMsg}
+                    is2FAEnabled={is2FAEnabled}
+                    onEmailChange={setEmail}
+                  />
                 )}
                 {activeTab === "privacy" && (
                   <SettingsPrivacy
@@ -708,7 +748,11 @@ export function Settings() {
                   <SettingsAppearance showMsg={showMsg} />
                 )}
                 {activeTab === "security" && (
-                  <SettingsSecurity showMsg={showMsg} />
+                  <SettingsSecurity
+                    showMsg={showMsg}
+                    is2FAEnabled={is2FAEnabled}
+                    on2FAChange={handle2FAChange}
+                  />
                 )}
                 {activeTab === "projects" && <SettingsProjects />}
                 {activeTab === "verification" && <SettingsVerification />}

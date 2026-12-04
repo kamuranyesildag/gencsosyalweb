@@ -78,18 +78,19 @@ export const resendOtpSchema = z.object({
 
 export const verifyTwoFactorSchema = z.object({
   token: z.string().min(1, "2FA token gereklidir."),
-  code: z.string().min(6, "Doğrulama kodu gereklidir.").optional(),
-  recoveryCode: z.string().optional()
+  code: z.string().trim().min(6, "Doğrulama kodu gereklidir.").optional(),
+  recoveryCode: z.string().trim().optional()
 }).refine(data => data.code || data.recoveryCode, {
   message: "Doğrulama kodu veya kurtarma kodu gereklidir."
 });
 
 export const enableTwoFactorSchema = z.object({
-  code: z.string().length(6, "Doğrulama kodu 6 haneli olmalıdır.").regex(/^[0-9]{6}$/, "Doğrulama kodu sadece rakamlardan oluşmalıdır.")
+  code: z.string().trim().length(6, "Doğrulama kodu 6 haneli olmalıdır.").regex(/^[0-9]{6}$/, "Doğrulama kodu sadece rakamlardan oluşmalıdır.")
 });
 
 export const disableTwoFactorSchema = z.object({
   password: z.string().min(1, "Şifre gereklidir."),
-  code: z.string().length(6, "Doğrulama kodu 6 haneli olmalıdır.").regex(/^[0-9]{6}$/, "Doğrulama kodu sadece rakamlardan oluşmalıdır.")
+  code: z.string().trim().min(6, "6 haneli doğrulama kodu veya 8 haneli kurtarma kodu gereklidir.").max(24, "Geçersiz doğrulama kodu.")
 });
+
 

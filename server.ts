@@ -226,6 +226,7 @@ async function startServer() {
 
     const { blocksRouter } = await import("./server/routes/blocks.js");
     app.use("/api/v1/users", blocksRouter);
+    app.use("/api/v1/blocks", blocksRouter);
     const { mediaRouter } = await import("./server/routes/media.js");
     app.use("/api/v1/media", mediaRouter);
 
