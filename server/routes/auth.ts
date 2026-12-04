@@ -26,6 +26,8 @@ import { sendVerificationEmail, sendPasswordResetEmail, sendSecurityAlertEmail, 
 import { authRateLimiter, loginRateLimiter, registerRateLimiter, otpSendRateLimiter, otpVerifyRateLimiter } from "../middleware/rateLimiter.js";
 import { requireAuth, requireAuthContext, optionalAuthContext } from "../middleware/auth.js";
 
+authenticator.options = { window: 1 };
+
 export const authRouter = Router();
 
 // Helper to determine secure cookie options dynamically based on environment and request protocol
@@ -871,7 +873,8 @@ authRouter.post("/login", loginRateLimiter, async (req, res) => {
           username: user.username,
           email: user.email,
           role: user.role,
-          isVerified: user.isVerified
+          isVerified: Boolean(user.isVerified),
+          twoFactorEnabled: Boolean(user.twoFactorEnabled)
         }
       }
     });
@@ -925,13 +928,14 @@ authRouter.post("/login/verify-2fa", loginRateLimiter, async (req, res) => {
     let usedRecoveryCodeId: number | null = null;
 
     if (recoveryCode) {
-      // Check recovery code
+      // Check recovery code (normalize hyphens/spaces/case)
+      const cleanRecovery = recoveryCode.replace(/[^a-zA-Z0-9]/g, "").toUpperCase();
       const codes = await db.select().from(recoveryCodes).where(
         and(eq(recoveryCodes.userId, user.id), eq(recoveryCodes.used, false))
       );
       
       for (const rc of codes) {
-        const isValid = await argon2.verify(rc.codeHash, recoveryCode).catch(() => false);
+        const isValid = await argon2.verify(rc.codeHash, cleanRecovery).catch(() => false);
         if (isValid) {
           verified = true;
           usedRecoveryCodeId = rc.id;
@@ -947,12 +951,31 @@ authRouter.post("/login/verify-2fa", loginRateLimiter, async (req, res) => {
         return;
       }
     } else if (code) {
-      // Check TOTP
+      const cleanCode = code.replace(/\s+/g, "");
+      // Check TOTP first
       try {
         const secret = decryptString(user.twoFactorSecret);
-        verified = authenticator.verify({ token: code, secret });
+        verified = authenticator.verify({ token: cleanCode, secret });
       } catch (e) {
         verified = false;
+      }
+
+      // Fallback: if user entered an 8-char recovery code into the code field
+      if (!verified) {
+        const cleanRecovery = code.replace(/[^a-zA-Z0-9]/g, "").toUpperCase();
+        if (cleanRecovery.length >= 8) {
+          const codes = await db.select().from(recoveryCodes).where(
+            and(eq(recoveryCodes.userId, user.id), eq(recoveryCodes.used, false))
+          );
+          for (const rc of codes) {
+            const isValid = await argon2.verify(rc.codeHash, cleanRecovery).catch(() => false);
+            if (isValid) {
+              verified = true;
+              usedRecoveryCodeId = rc.id;
+              break;
+            }
+          }
+        }
       }
 
       if (!verified) {
@@ -1048,7 +1071,8 @@ authRouter.post("/login/verify-2fa", loginRateLimiter, async (req, res) => {
           username: user.username,
           email: user.email,
           role: user.role,
-          isVerified: user.isVerified
+          isVerified: Boolean(user.isVerified),
+          twoFactorEnabled: Boolean(user.twoFactorEnabled)
         }
       }
     });
@@ -1058,6 +1082,128 @@ authRouter.post("/login/verify-2fa", loginRateLimiter, async (req, res) => {
     res.status(500).json({
       success: false,
       error: { code: "INTERNAL_SERVER_ERROR", message: "Doğrulama işlemi sırasında bir hata oluştu." }
+    });
+  }
+});
+
+authRouter.get("/2fa/status", requireAuth, async (req, res) => {
+  try {
+    const userId = requireAuthContext(req);
+    const userRecord = await db
+      .select({
+        id: users.id,
+        twoFactorEnabled: users.twoFactorEnabled,
+        twoFactorSecret: users.twoFactorSecret,
+      })
+      .from(users)
+      .where(eq(users.id, userId))
+      .limit(1);
+
+    if (userRecord.length === 0) {
+      res.status(404).json({
+        success: false,
+        error: { code: "NOT_FOUND", message: "Kullanıcı bulunamadı." },
+      });
+      return;
+    }
+
+    const { recoveryCodes } = await import("../../src/db/schema.js");
+    const [unusedCountRow] = await db
+      .select({ count: sql<number>`cast(count(*) as integer)` })
+      .from(recoveryCodes)
+      .where(and(eq(recoveryCodes.userId, userId), eq(recoveryCodes.used, false)));
+
+    const isEnabled = Boolean(userRecord[0].twoFactorEnabled);
+
+    res.json({
+      success: true,
+      data: {
+        twoFactorEnabled: isEnabled,
+        hasSecret: Boolean(userRecord[0].twoFactorSecret),
+        recoveryCodesRemaining: isEnabled ? Number(unusedCountRow?.count || 0) : 0,
+      },
+    });
+  } catch (error) {
+    console.error("2FA status check error:", error);
+    res.status(500).json({
+      success: false,
+      error: { code: "INTERNAL_SERVER_ERROR", message: "2FA durumu alınamadı." },
+    });
+  }
+});
+
+authRouter.post("/2fa/recovery-codes/regenerate", requireAuth, async (req, res) => {
+  try {
+    const userId = requireAuthContext(req);
+    const password = typeof req.body?.password === "string" ? req.body.password : "";
+    if (!password) {
+      res.status(400).json({
+        success: false,
+        error: { code: "VALIDATION_ERROR", message: "Yeni kurtarma kodları oluşturmak için mevcut şifrenizi girin." },
+      });
+      return;
+    }
+
+    const userRecord = await db.select().from(users).where(eq(users.id, userId)).limit(1);
+    if (userRecord.length === 0 || !userRecord[0].twoFactorEnabled) {
+      res.status(400).json({
+        success: false,
+        error: { code: "BAD_REQUEST", message: "İki faktörlü doğrulama aktif değil." },
+      });
+      return;
+    }
+
+    const isPasswordValid = await argon2.verify(userRecord[0].passwordHash, password).catch(() => false);
+    if (!isPasswordValid) {
+      res.status(400).json({
+        success: false,
+        error: { code: "INVALID_PASSWORD", message: "Mevcut şifreniz hatalı." },
+      });
+      return;
+    }
+
+    const { securityAuditLogs, recoveryCodes } = await import("../../src/db/schema.js");
+    const newCodes: Array<{ userId: number; codeHash: string }> = [];
+    const plainCodes: string[] = [];
+    for (let i = 0; i < 10; i++) {
+      const code = crypto.randomBytes(4).toString("hex").toUpperCase();
+      plainCodes.push(code);
+      const hash = await argon2.hash(code);
+      newCodes.push({ userId, codeHash: hash });
+    }
+
+    await db.transaction(async (tx: DbTransaction) => {
+      await tx.delete(recoveryCodes).where(eq(recoveryCodes.userId, userId));
+      await tx.insert(recoveryCodes).values(newCodes);
+      await tx
+        .insert(securityAuditLogs)
+        .values({
+          userId,
+          action: "2fa_recovery_regenerated",
+          metadata: {
+            details: "2FA yedek kurtarma kodları yenilendi.",
+            ipAddress: (req.headers["x-forwarded-for"] || req.socket.remoteAddress || "")
+              .toString()
+              .split(",")[0]
+              .trim()
+              .substring(0, 45),
+          },
+        })
+        .catch(console.error);
+    });
+
+    res.json({
+      success: true,
+      data: {
+        message: "Yeni kurtarma kodlarınız oluşturuldu. Eski kodlar geçersiz kılındı.",
+        recoveryCodes: plainCodes,
+      },
+    });
+  } catch (error) {
+    console.error("2FA regenerate recovery codes error:", error);
+    res.status(500).json({
+      success: false,
+      error: { code: "INTERNAL_SERVER_ERROR", message: "Kurtarma kodları yenilenirken hata oluştu." },
     });
   }
 });
@@ -1192,21 +1338,45 @@ authRouter.post("/2fa/disable", requireAuth, async (req, res) => {
       return;
     }
 
-    let secret;
-    try {
-      secret = decryptString(userRecord[0].twoFactorSecret!);
-    } catch (e) {
-      res.status(500).json({ success: false, error: { code: "INTERNAL_SERVER_ERROR", message: "Güvenlik ayarları okunamadı." } });
-      return;
-    }
-
-    const isValid = authenticator.verify({ token: parsed.data.code, secret });
-    if (!isValid) {
-      res.status(400).json({ success: false, error: { code: "INVALID_CODE", message: "Doğrulama kodu hatalı." } });
-      return;
-    }
-
     const { securityAuditLogs, recoveryCodes } = await import("../../src/db/schema.js");
+
+    let isCodeValid = false;
+    const rawCode = parsed.data.code.trim();
+    const cleanDigits = rawCode.replace(/\s+/g, "");
+
+    if (/^\d{6}$/.test(cleanDigits) && userRecord[0].twoFactorSecret) {
+      try {
+        const secret = decryptString(userRecord[0].twoFactorSecret);
+        isCodeValid = authenticator.verify({ token: cleanDigits, secret });
+      } catch (e) {
+        isCodeValid = false;
+      }
+    }
+
+    if (!isCodeValid) {
+      const cleanRecovery = rawCode.replace(/[^a-zA-Z0-9]/g, "").toUpperCase();
+      if (cleanRecovery.length >= 6) {
+        const unusedCodes = await db
+          .select()
+          .from(recoveryCodes)
+          .where(and(eq(recoveryCodes.userId, userId), eq(recoveryCodes.used, false)));
+        for (const rc of unusedCodes) {
+          const match = await argon2.verify(rc.codeHash, cleanRecovery).catch(() => false);
+          if (match) {
+            isCodeValid = true;
+            break;
+          }
+        }
+      }
+    }
+
+    if (!isCodeValid) {
+      res.status(400).json({
+        success: false,
+        error: { code: "INVALID_CODE", message: "Doğrulama kodu veya kurtarma kodu hatalı." }
+      });
+      return;
+    }
 
     await db.transaction(async (tx: DbTransaction) => {
       await tx.update(users).set({ twoFactorEnabled: false, twoFactorSecret: null }).where(eq(users.id, userId));
@@ -1594,7 +1764,11 @@ authRouter.get("/me", requireAuth, async (req, res) => {
 
     res.json({
       success: true,
-      data: u
+      data: {
+        ...u,
+        isVerified: Boolean(u.isVerified),
+        twoFactorEnabled: Boolean(u.twoFactorEnabled),
+      }
     });
   } catch (error) {
     console.error("Me error:", error);

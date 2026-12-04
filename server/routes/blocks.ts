@@ -37,7 +37,8 @@ blocksRouter.get("/me/blocked", requireAuth, async (req, res) => {
     const list = await db.select({
       id: users.id,
       username: users.username,
-      displayName: profiles.displayName
+      displayName: profiles.displayName,
+      avatarUrl: profiles.avatarUrl
     })
     .from(blocks)
     .innerJoin(users, eq(blocks.blockedId, users.id))

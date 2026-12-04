@@ -325,9 +325,17 @@ export const securityPolicyMiddleware = async (
   // Defense-in-depth security headers for API responses
   res.setHeader("X-Content-Type-Options", "nosniff");
   res.setHeader("Referrer-Policy", "strict-origin-when-cross-origin");
-  if (req.originalUrl.startsWith("/api/v1/admin")) {
+  if (
+    req.originalUrl.startsWith("/api/v1/admin") ||
+    req.originalUrl.startsWith("/api/v1/auth") ||
+    req.originalUrl.startsWith("/api/v1/users/me") ||
+    req.originalUrl.startsWith("/api/v1/blocks") ||
+    req.originalUrl.startsWith("/api/v1/verification") ||
+    req.originalUrl.startsWith("/api/v1/child-safety")
+  ) {
     res.setHeader("Cache-Control", "no-store, no-cache, must-revalidate, private");
     res.setHeader("Pragma", "no-cache");
+    res.setHeader("Expires", "0");
   }
 
   // Always allow health checks
