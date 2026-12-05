@@ -259,6 +259,89 @@ export function CreatePostPage() {
     } catch {}
   }, []);
 
+  const validateAndAddMedia = useCallback(
+    (incoming: File[]) => {
+      const MAX_IMAGE_BYTES = 15 * 1024 * 1024;
+      const MAX_VIDEO_BYTES = 100 * 1024 * 1024;
+      const accepted: File[] = [];
+
+      for (const file of incoming) {
+        const isImg = file.type.startsWith("image/");
+        const isVid = file.type.startsWith("video/");
+        if (!isImg && !isVid) {
+          toast.error(`Desteklenmeyen dosya türü: ${file.name}`);
+          continue;
+        }
+        if (isImg && file.size > MAX_IMAGE_BYTES) {
+          toast.error(`${file.name} 15 MB görsel sınırını aşıyor.`);
+          continue;
+        }
+        if (isVid && file.size > MAX_VIDEO_BYTES) {
+          toast.error(`${file.name} 100 MB video sınırını aşıyor.`);
+          continue;
+        }
+        accepted.push(file);
+      }
+
+      if (accepted.length > 0) {
+        addMediaFiles(accepted);
+      }
+      return accepted.length;
+    },
+    [addMediaFiles]
+  );
+
+  // Silent auto-draft backup so accidental navigation never loses text
+  useEffect(() => {
+    const hasMeaningfulDraft =
+      content.trim().length > 0 ||
+      tags.length > 0 ||
+      locationText.trim().length > 0 ||
+      pollOptions.some((o) => o.trim().length > 0);
+    if (!hasMeaningfulDraft) return;
+
+    const timer = setTimeout(() => {
+      try {
+        localStorage.setItem(
+          "gencsosyal_studio_post_draft",
+          JSON.stringify({
+            content,
+            postType,
+            visibility,
+            contentWarning,
+            pollOptions,
+            tags,
+            locationText,
+            selectedCommunityId,
+            projectTitle,
+            projectTechStack,
+            projectLink,
+            showProjectCard,
+            aspectRatio,
+            savedAt: new Date().toISOString(),
+          })
+        );
+        setHasSavedDraft(true);
+      } catch {}
+    }, 900);
+
+    return () => clearTimeout(timer);
+  }, [
+    content,
+    postType,
+    visibility,
+    contentWarning,
+    pollOptions,
+    tags,
+    locationText,
+    selectedCommunityId,
+    projectTitle,
+    projectTechStack,
+    projectLink,
+    showProjectCard,
+    aspectRatio,
+  ]);
+
   // Clipboard image paste support
   useEffect(() => {
     const handlePaste = (e: ClipboardEvent) => {
@@ -267,14 +350,16 @@ export function CreatePostPage() {
         (f) => f.type.startsWith("image/") || f.type.startsWith("video/")
       );
       if (pastedFiles.length > 0) {
-        addMediaFiles(pastedFiles);
-        setStep(1);
-        toast.success(`${pastedFiles.length} medya panodan eklendi.`);
+        const added = validateAndAddMedia(pastedFiles);
+        if (added > 0) {
+          setStep(1);
+          toast.success(`${added} medya panodan eklendi.`);
+        }
       }
     };
     window.addEventListener("paste", handlePaste);
     return () => window.removeEventListener("paste", handlePaste);
-  }, [addMediaFiles]);
+  }, [validateAndAddMedia]);
 
   // Collaborator live search
   useEffect(() => {
@@ -405,7 +490,7 @@ export function CreatePostPage() {
 
   const handleFileInputChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     if (e.target.files && e.target.files.length > 0) {
-      addMediaFiles(Array.from(e.target.files));
+      validateAndAddMedia(Array.from(e.target.files));
       e.target.value = "";
     }
   };
@@ -418,7 +503,7 @@ export function CreatePostPage() {
         (f) => f.type.startsWith("image/") || f.type.startsWith("video/")
       );
       if (validFiles.length > 0) {
-        addMediaFiles(validFiles);
+        validateAndAddMedia(validFiles);
       } else {
         toast.error("Lütfen geçerli bir fotoğraf veya video dosyası sürükleyin.");
       }

@@ -331,7 +331,9 @@ export const securityPolicyMiddleware = async (
     req.originalUrl.startsWith("/api/v1/users/me") ||
     req.originalUrl.startsWith("/api/v1/blocks") ||
     req.originalUrl.startsWith("/api/v1/verification") ||
-    req.originalUrl.startsWith("/api/v1/child-safety")
+    req.originalUrl.startsWith("/api/v1/child-safety") ||
+    req.originalUrl.startsWith("/api/v1/genai") ||
+    req.originalUrl.startsWith("/api/genai")
   ) {
     res.setHeader("Cache-Control", "no-store, no-cache, must-revalidate, private");
     res.setHeader("Pragma", "no-cache");

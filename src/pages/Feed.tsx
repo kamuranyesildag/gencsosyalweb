@@ -19,20 +19,20 @@ import {
   Keyboard,
   X,
   Command,
-  Brain,
   ArrowRight,
-  Trophy,
-  Camera,
   FolderGit2,
   Compass,
   Plus,
   Layers,
-  Search,
   List,
   LayoutGrid,
   Heart,
   MessageCircle,
   Play,
+  Search,
+  Brain,
+  Camera,
+  Trophy,
 } from "lucide-react";
 import { Avatar } from "../components/ui/Avatar";
 import { VerifiedBadge } from "../components/VerifiedBadge";
@@ -120,7 +120,7 @@ const FEED_TABS: { id: PrimaryFeedTab; label: string }[] = [
   { id: "communities", label: "Topluluklar" },
 ];
 
-const QUICK_HUBS = [
+const PLATFORM_MODULES = [
   {
     to: "/teams",
     label: "Takımlar",
@@ -150,7 +150,8 @@ const QUICK_HUBS = [
     label: "Gençlik Ligi",
     subtitle: "Haftalık mücadele",
     icon: Trophy,
-    containerClass: "bg-amber-100 dark:bg-amber-950/70 text-amber-900 dark:text-amber-200",
+    containerClass:
+      "bg-amber-100 dark:bg-amber-950/70 text-amber-900 dark:text-amber-200",
   },
 ];
 
@@ -192,7 +193,7 @@ export function Feed() {
     }
   });
 
-  const { user, isAuthenticated } = useAuthStore();
+  const { isAuthenticated } = useAuthStore();
   const { openModal } = useAuthModalStore();
 
   const loadMoreRef = useRef<HTMLDivElement | null>(null);
@@ -210,12 +211,8 @@ export function Feed() {
 
   const handleFeedSearchSubmit = (e: React.FormEvent) => {
     e.preventDefault();
-    const trimmed = feedSearchQuery.trim();
-    if (trimmed) {
-      navigate(`/explore?q=${encodeURIComponent(trimmed)}`);
-    } else {
-      navigate("/explore");
-    }
+    const q = feedSearchQuery.trim();
+    navigate(q ? `/explore?q=${encodeURIComponent(q)}` : "/explore");
   };
 
   useEffect(() => {
@@ -552,17 +549,13 @@ export function Feed() {
 
       {/* MAIN CENTER STREAM */}
       <div className="w-full max-w-2xl mx-auto px-3 sm:px-4 pt-3 sm:pt-4 pb-10 sm:pb-16 flex flex-col gap-3.5 sm:gap-4">
-        {/* 1. FRAMELESS STORIES STRIP + INLINE LIQUID GLASS SEARCH + DISCOVERY CAROUSEL */}
+        {/* 1. STORIES + SEARCH + SUGGESTED USERS + PLATFORM MODULES + DESKTOP COMPOSER */}
         {(activePrimaryTab === "for_you" || activePrimaryTab === "following") && (
           <>
             <StoriesBar />
 
-            {/* Inline Liquid Glass Pill Search Bar */}
-            <form
-              onSubmit={handleFeedSearchSubmit}
-              role="search"
-              className="relative w-full group"
-            >
+            {/* Search Input Bar */}
+            <form onSubmit={handleFeedSearchSubmit} role="search" className="relative w-full group">
               <Search className="w-[17px] h-[17px] text-[var(--md-sys-color-on-surface-variant)] group-focus-within:text-[var(--md-sys-color-primary)] absolute left-4 top-1/2 -translate-y-1/2 pointer-events-none transition-colors" />
               <input
                 type="search"
@@ -584,36 +577,36 @@ export function Feed() {
               )}
             </form>
 
-            {/* Dismissible Liquid Glass Discovery Carousel */}
+            {/* Akışını Canlandır — Suggested Users */}
             <FeedSuggestedUsers />
 
-            {/* Compact Platform Hubs Strip (Lean horizontal pills on mobile, grid on desktop) */}
+            {/* Platform Modules Strip (Takımlar, Genç Quiz, TEKNOFEST, Gençlik Ligi) */}
             <nav
               aria-label="Platform Modülleri"
               className="flex gap-2 overflow-x-auto no-scrollbar sm:grid sm:grid-cols-4 sm:gap-2.5 py-0.5"
             >
-              {QUICK_HUBS.map((hub) => {
-                const Icon = hub.icon;
+              {PLATFORM_MODULES.map((mod) => {
+                const Icon = mod.icon;
                 return (
                   <Link
-                    key={hub.to}
-                    to={hub.to}
+                    key={mod.to}
+                    to={mod.to}
                     className="group liquid-glass rounded-full sm:rounded-[20px] flex items-center gap-2 px-3 py-1.5 sm:px-3 sm:py-2.5 hover:border-[var(--md-sys-color-primary)]/40 transition-all shrink-0 sm:min-w-0"
                   >
                     <span
                       className={cn(
                         "w-6 h-6 sm:w-8 sm:h-8 rounded-full sm:rounded-xl flex items-center justify-center shrink-0 transition-transform duration-150 group-hover:scale-105",
-                        hub.containerClass
+                        mod.containerClass
                       )}
                     >
                       <Icon className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
                     </span>
                     <div className="min-w-0">
                       <p className="text-[12px] font-semibold text-[var(--md-sys-color-on-surface)] group-hover:text-[var(--md-sys-color-primary)] truncate transition-colors">
-                        {hub.label}
+                        {mod.label}
                       </p>
                       <p className="hidden sm:block text-[10.5px] text-[var(--md-sys-color-on-surface-variant)] truncate leading-tight">
-                        {hub.subtitle}
+                        {mod.subtitle}
                       </p>
                     </div>
                   </Link>
@@ -621,14 +614,14 @@ export function Feed() {
               })}
             </nav>
 
-            {/* Desktop Inline Composer (Mobile uses Floating Liquid Glass + FAB) */}
+            {/* Desktop Inline Composer */}
             <div className="hidden sm:block">
               <HomeCreatePost onPostCreated={handlePostCreated} />
             </div>
           </>
         )}
 
-        {/* 2. STREAM CONTROL BAR: LIQUID GLASS CATEGORY PILLS + LIST / GRID VIEW SWITCHER */}
+        {/* 2. STREAM TABS & VIEW CONTROLS */}
         <div className="flex items-center justify-between gap-2 pt-0.5">
           <div
             role="tablist"
@@ -1284,7 +1277,7 @@ export function Feed() {
             }}
             aria-label="Başa dön"
             title="Başa dön"
-            className="m3-fab fixed bottom-[calc(140px+env(safe-area-inset-bottom,0px))] md:bottom-6 right-4 md:right-6 z-30 w-11 h-11 md:w-12 md:h-12 flex items-center justify-center active:scale-95 cursor-pointer"
+            className="m3-fab fixed bottom-[calc(140px+env(safe-area-inset-bottom,0px))] md:bottom-6 right-4 md:right-6 z-30 w-10 h-10 md:w-11 md:h-11 flex items-center justify-center active:scale-95 cursor-pointer"
           >
             <ArrowUp className="w-5 h-5" />
           </motion.button>

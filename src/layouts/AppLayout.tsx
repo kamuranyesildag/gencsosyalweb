@@ -42,18 +42,23 @@ export function AppLayout() {
 
   return (
     <div className="min-h-screen bg-transparent text-[var(--md-sys-color-on-surface)] font-sans flex flex-col transition-colors relative">
-      {/* 1. Liquid Glass Top App Bar */}
-      {!hideGlobalHeader && <AppHeader onMenuClick={() => setIsMobileMenuOpen(true)} />}
+      {/* 1. Sticky Top Header (Hidden on Profile, Messages, Explore, Create) */}
+      {!hideGlobalHeader && (
+        <AppHeader onMenuClick={() => setIsMobileMenuOpen(true)} />
+      )}
 
       {/* 1.5 Active Emergency Security Alert Banner */}
       <EmergencyAlertBanner />
 
-      {/* 2. Liquid Glass Navigation Drawer (Mobile) */}
-      <MobileSidebarDrawer isOpen={isMobileMenuOpen} onClose={() => setIsMobileMenuOpen(false)} />
+      {/* 2. Mobile Navigation Drawer */}
+      <MobileSidebarDrawer
+        isOpen={isMobileMenuOpen}
+        onClose={() => setIsMobileMenuOpen(false)}
+      />
 
-      {/* 3. Adaptive Liquid Glass Layout */}
+      {/* 3. Responsive 3-Column Genç Sosyal Shell */}
       <div className="w-full max-w-[1360px] mx-auto flex flex-1 relative z-10">
-        {/* Left Architectural Navigation Rail (md-lg) / Sidebar (xl+) */}
+        {/* Left Navigation Rail (84px md-lg) / Sidebar (260px xl+) */}
         <aside
           aria-label="Sol Gezinme Menüsü"
           className={`hidden md:flex flex-col w-[84px] xl:w-[260px] sticky ${
@@ -83,7 +88,7 @@ export function AppLayout() {
           </PageTransition>
         </main>
 
-        {/* Supporting Pane (Right Sidebar) */}
+        {/* Right Discovery Column (Desktop Feed & Standard Views) */}
         {!isWidePage && (
           <aside
             aria-label="Sağ Bilgi ve Keşif Paneli"
@@ -95,7 +100,7 @@ export function AppLayout() {
           </aside>
         )}
 
-        {/* Rounded Floating Liquid Glass Bottom Navigation Dock (Mobile) */}
+        {/* Floating Liquid Glass Mobile Bottom Navigation */}
         <MobileBottomNav />
       </div>
 
