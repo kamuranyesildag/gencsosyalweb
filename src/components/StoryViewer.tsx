@@ -31,7 +31,7 @@ import { useAuthModalStore } from "../context/useAuthModal";
 import { useStoryCreateModalStore } from "../context/useStoryCreateModal";
 import { useStoryViewerStore } from "../context/useStoryViewerStore";
 import { toast } from "./ui/Toast";
-import { confirmDialog } from "./ui/ConfirmDialog";
+import { confirmDialog, useConfirmStore } from "./ui/ConfirmDialog";
 import { formatTimeAgo, cn } from "../lib/utils";
 import { StoryOwnerDrawer, type StoryViewerUser } from "./stories/StoryOwnerDrawer";
 
@@ -92,6 +92,7 @@ export function StoryViewer({
   const { user: currentUser, isAuthenticated } = useAuthStore();
   const { openModal } = useAuthModalStore();
   const { openStoryCreate } = useStoryCreateModalStore();
+  const isConfirmOpen = useConfirmStore((s) => s.isOpen);
 
   const [currentUserIndex, setCurrentUserIndex] = useState(initialUserIndex);
   const [currentStoryIndex, setCurrentStoryIndex] = useState(initialStoryIndex);
@@ -237,9 +238,10 @@ export function StoryViewer({
     }
   }, [currentStoryIndex, currentUserIndex, usersWithStories, stopAndCleanVideo]);
 
-  // Keyboard navigation (disabled when typing in reply input)
+  // Keyboard navigation (disabled when typing in reply input or confirm dialog is open)
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
+      if (useConfirmStore.getState().isOpen) return;
       if (isReplyFocused) {
         if (e.key === "Escape") {
           (document.activeElement as HTMLElement)?.blur?.();
@@ -345,7 +347,8 @@ export function StoryViewer({
     showMoreMenu ||
     isReplyFocused ||
     isSendingReply ||
-    isDeleting;
+    isDeleting ||
+    isConfirmOpen;
 
   // Sync HTML5 video playback with effectivePaused and mute state
   useEffect(() => {

@@ -1,4 +1,5 @@
 import React, { useEffect } from 'react';
+import { createPortal } from 'react-dom';
 import { create } from 'zustand';
 import { motion, AnimatePresence } from 'motion/react';
 import { AlertTriangle, AlertCircle, Info } from 'lucide-react';
@@ -32,7 +33,7 @@ interface ConfirmDialogState {
   close: () => void;
 }
 
-export const useConfirmStore = create<ConfirmDialogState>((set) => ({
+export const useConfirmStore = create<ConfirmDialogState>((set, get) => ({
   isOpen: false,
   title: '',
   message: '',
@@ -42,6 +43,12 @@ export const useConfirmStore = create<ConfirmDialogState>((set) => ({
   onConfirm: () => {},
   onCancel: () => {},
   showConfirm: (titleOrOptions, message = '', onConfirm = () => {}, onCancel = () => {}) => {
+    const current = get();
+    if (current.isOpen && current.onCancel) {
+      try {
+        current.onCancel();
+      } catch {}
+    }
     if (typeof titleOrOptions === 'object') {
       set({
         isOpen: true,
@@ -74,14 +81,19 @@ export const confirmDialog = (
   message?: string
 ): Promise<boolean> => {
   return new Promise<boolean>((resolve) => {
+    let settled = false;
     useConfirmStore.getState().showConfirm(
       titleOrOptions,
       message,
       () => {
+        if (settled) return;
+        settled = true;
         useConfirmStore.getState().close();
         resolve(true);
       },
       () => {
+        if (settled) return;
+        settled = true;
         useConfirmStore.getState().close();
         resolve(false);
       }
@@ -113,28 +125,38 @@ export function ConfirmDialog({
   isLoading = false,
 }: DeclarativeConfirmDialogProps) {
   useEffect(() => {
+    if (!isOpen) return;
+    const prevOverflow = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+
     const handleKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape' && isOpen && !isLoading) {
+      if (e.key === 'Escape' && !isLoading) {
+        e.preventDefault();
+        e.stopPropagation();
+        e.stopImmediatePropagation();
         onClose();
       }
     };
-    if (isOpen) {
-      document.body.style.overflow = 'hidden';
-      window.addEventListener('keydown', handleKeyDown);
-    }
+    window.addEventListener('keydown', handleKeyDown, true);
     return () => {
-      document.body.style.overflow = '';
-      window.removeEventListener('keydown', handleKeyDown);
+      document.body.style.overflow = prevOverflow;
+      window.removeEventListener('keydown', handleKeyDown, true);
     };
   }, [isOpen, isLoading, onClose]);
 
   const buttonVariant: ButtonVariant =
     variant === 'danger' ? 'danger' : variant === 'warning' ? 'secondary' : 'primary';
 
-  return (
+  if (typeof document === 'undefined') return null;
+
+  return createPortal(
     <AnimatePresence>
       {isOpen && (
-        <div className="fixed inset-0 z-[9999] flex items-end justify-center sm:items-center p-0 sm:p-4 overflow-hidden">
+        <div
+          className="fixed inset-0 z-[100050] flex items-end justify-center sm:items-center p-0 sm:p-4 overflow-hidden"
+          onClick={(e) => e.stopPropagation()}
+          onPointerDown={(e) => e.stopPropagation()}
+        >
           <motion.div
             variants={backdropVariants}
             initial="hidden"
@@ -143,7 +165,7 @@ export function ConfirmDialog({
             onClick={() => {
               if (!isLoading) onClose();
             }}
-            className="fixed inset-0 bg-black/45 dark:bg-black/65"
+            className="fixed inset-0 bg-black/60 dark:bg-black/75 backdrop-blur-[2px] z-[100050]"
           />
 
           <motion.div
@@ -155,7 +177,7 @@ export function ConfirmDialog({
             aria-modal="true"
             aria-labelledby="confirm-title"
             aria-describedby="confirm-desc"
-            className="relative w-full sm:max-w-md liquid-glass-strong will-change-transform text-[var(--md-sys-color-on-surface)] rounded-t-[32px] sm:rounded-[32px] overflow-hidden z-10 p-5 sm:p-6"
+            className="relative w-full sm:max-w-md liquid-glass-strong will-change-transform text-[var(--md-sys-color-on-surface)] rounded-t-[32px] sm:rounded-[32px] overflow-hidden z-[100055] p-5 sm:p-6 shadow-2xl"
           >
             {/* Grab Handle */}
             <div className="pt-1 pb-3 flex justify-center items-center sm:hidden">
@@ -212,7 +234,8 @@ export function ConfirmDialog({
           </motion.div>
         </div>
       )}
-    </AnimatePresence>
+    </AnimatePresence>,
+    document.body
   );
 }
 
@@ -221,29 +244,39 @@ export function ConfirmDialogContainer() {
     useConfirmStore();
 
   useEffect(() => {
+    if (!isOpen) return;
+    const prevOverflow = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+
     const handleKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape' && isOpen) {
+      if (e.key === 'Escape') {
+        e.preventDefault();
+        e.stopPropagation();
+        e.stopImmediatePropagation();
         onCancel();
         close();
       }
     };
-    if (isOpen) {
-      document.body.style.overflow = 'hidden';
-      window.addEventListener('keydown', handleKeyDown);
-    }
+    window.addEventListener('keydown', handleKeyDown, true);
     return () => {
-      document.body.style.overflow = '';
-      window.removeEventListener('keydown', handleKeyDown);
+      document.body.style.overflow = prevOverflow;
+      window.removeEventListener('keydown', handleKeyDown, true);
     };
   }, [isOpen, onCancel, close]);
 
   const buttonVariant: ButtonVariant =
     variant === 'danger' ? 'danger' : variant === 'warning' ? 'secondary' : 'primary';
 
-  return (
+  if (typeof document === 'undefined') return null;
+
+  return createPortal(
     <AnimatePresence>
       {isOpen && (
-        <div className="fixed inset-0 z-[9999] flex items-end justify-center sm:items-center p-0 sm:p-4 overflow-hidden">
+        <div
+          className="fixed inset-0 z-[100050] flex items-end justify-center sm:items-center p-0 sm:p-4 overflow-hidden"
+          onClick={(e) => e.stopPropagation()}
+          onPointerDown={(e) => e.stopPropagation()}
+        >
           <motion.div
             variants={backdropVariants}
             initial="hidden"
@@ -253,7 +286,7 @@ export function ConfirmDialogContainer() {
               onCancel();
               close();
             }}
-            className="fixed inset-0 bg-black/45 dark:bg-black/65"
+            className="fixed inset-0 bg-black/60 dark:bg-black/75 backdrop-blur-[2px] z-[100050]"
           />
 
           <motion.div
@@ -265,7 +298,7 @@ export function ConfirmDialogContainer() {
             aria-modal="true"
             aria-labelledby="confirm-title"
             aria-describedby="confirm-desc"
-            className="relative w-full sm:max-w-md liquid-glass-strong will-change-transform text-[var(--md-sys-color-on-surface)] rounded-t-[32px] sm:rounded-[32px] overflow-hidden z-10 p-5 sm:p-6"
+            className="relative w-full sm:max-w-md liquid-glass-strong will-change-transform text-[var(--md-sys-color-on-surface)] rounded-t-[32px] sm:rounded-[32px] overflow-hidden z-[100055] p-5 sm:p-6 shadow-2xl"
           >
             {/* Grab Handle */}
             <div className="pt-1 pb-3 flex justify-center items-center sm:hidden">
@@ -326,6 +359,7 @@ export function ConfirmDialogContainer() {
           </motion.div>
         </div>
       )}
-    </AnimatePresence>
+    </AnimatePresence>,
+    document.body
   );
 }

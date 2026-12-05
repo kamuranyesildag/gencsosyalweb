@@ -47,7 +47,7 @@ import {
 } from "../context/useStoryCreateModal";
 import { fetchApi } from "../lib/api";
 import { toast } from "./ui/Toast";
-import { confirmDialog } from "./ui/ConfirmDialog";
+import { confirmDialog, useConfirmStore } from "./ui/ConfirmDialog";
 import { Avatar } from "./ui/Avatar";
 import { backdropVariants, modalVariants } from "../lib/motion";
 
@@ -585,6 +585,7 @@ export function StoryCreateModal() {
 
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
+      if (useConfirmStore.getState().isOpen) return;
       if (e.key === "Escape" && isOpen && !isSubmitting) {
         if (step === "preview") {
           setStep("design");
@@ -599,7 +600,17 @@ export function StoryCreateModal() {
     return () => window.removeEventListener("keydown", handleKeyDown);
   }, [isOpen, isSubmitting, step, handleClose]);
 
-  const handleResetEdits = () => {
+  const handleResetEdits = async () => {
+    const confirmed = await confirmDialog({
+      title: "Düzenlemeler Sıfırlansın mı?",
+      message:
+        "Bu hikâyede yaptığınız filtre, yazı, renk ve şablon ayarları varsayılan değerlere döndürülecek.",
+      confirmLabel: "Sıfırla",
+      cancelLabel: "Vazgeç",
+      variant: "warning",
+    });
+    if (!confirmed) return;
+
     if (kind === "text") {
       setSelectedGradient(GRADIENTS[1]);
       setSelectedFont(FONT_STYLES[0]);
