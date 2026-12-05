@@ -17,6 +17,7 @@ import { SettingsNotifications } from "../components/settings/SettingsNotificati
 import { SettingsAppearance } from "../components/settings/SettingsAppearance";
 import { SettingsChildSafety } from "../components/settings/SettingsChildSafety";
 import { SettingsGencOne } from "../components/settings/SettingsGencOne";
+import { SettingsGencAi } from "../components/settings/SettingsGencAi";
 import { motion, AnimatePresence } from "motion/react";
 import {
   User,
@@ -36,10 +37,12 @@ import {
   KeyRound,
   Sparkles,
   Download,
+  Bot,
 } from "lucide-react";
 
 export type SettingsTab =
   | "genc-one"
+  | "genc-ai"
   | "profile"
   | "account"
   | "privacy"
@@ -114,6 +117,12 @@ const navGroups: NavGroup[] = [
   {
     title: "Üretim & Deneyim",
     items: [
+      {
+        id: "genc-ai",
+        icon: Bot,
+        label: "Genç AI Asistanı",
+        description: "Varsayılan yanıt modu, günlük kullanım ve ilk kullanım rehberi",
+      },
       {
         id: "projects",
         icon: LayoutGrid,
@@ -199,6 +208,7 @@ export function Settings() {
     const tab = params.get("tab") as SettingsTab;
     const validTabs: SettingsTab[] = [
       "genc-one",
+      "genc-ai",
       "profile",
       "account",
       "privacy",
@@ -754,6 +764,7 @@ export function Settings() {
                     on2FAChange={handle2FAChange}
                   />
                 )}
+                {activeTab === "genc-ai" && <SettingsGencAi showMsg={showMsg} />}
                 {activeTab === "projects" && <SettingsProjects />}
                 {activeTab === "verification" && <SettingsVerification />}
                 {activeTab === "invites" && <SettingsInvites />}

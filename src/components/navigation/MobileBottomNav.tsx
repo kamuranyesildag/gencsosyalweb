@@ -1,10 +1,9 @@
-import React, { useEffect } from 'react';
-import { Link, useLocation, useNavigate } from 'react-router';
-import { motion } from 'motion/react';
+import React from 'react';
+import { Link, useLocation } from 'react-router';
 import { useAuthStore } from '../../context/useAuth';
 import { useAuthModalStore } from '../../context/useAuthModal';
 import { useUnreadStore } from '../../context/useUnreadStore';
-import { Home, Search, Users, MessageCircle, Plus, User } from 'lucide-react';
+import { Home, Search, PlusSquare, MessageCircle, User } from 'lucide-react';
 import { Avatar } from '../ui/Avatar';
 import { triggerHaptic } from '../../utils/haptics';
 import { cn } from '../../lib/utils';
@@ -12,18 +11,11 @@ import { cn } from '../../lib/utils';
 export function MobileBottomNav() {
   const { user, isAuthenticated } = useAuthStore();
   const { openModal } = useAuthModalStore();
-  const { unreadMessages, fetchUnread } = useUnreadStore();
+  const { unreadMessages } = useUnreadStore();
   const location = useLocation();
-  const navigate = useNavigate();
 
-  useEffect(() => {
-    if (isAuthenticated) {
-      fetchUnread();
-    }
-  }, [isAuthenticated, fetchUnread]);
-
-  // Hide on active chat room to give full keyboard space
-  if (/^\/messages\/\d+/.test(location.pathname)) {
+  // Hide on active chat room and full-screen composer
+  if (/^\/messages\/\d+/.test(location.pathname) || location.pathname.startsWith('/create')) {
     return null;
   }
 
@@ -48,195 +40,128 @@ export function MobileBottomNav() {
 
   const homeActive = isActive('/');
   const exploreActive = isActive('/explore');
-  const communitiesActive = isActive('/communities') || isActive('/teams');
-  const messagesActive = isActive('/messages');
   const createActive = isActive('/create');
+  const messagesActive = isActive('/messages');
   const profilePath = user ? `/profile/${user.username}` : '/login';
   const profileActive = user ? isActive(`/profile/${user.username}`) : false;
 
-  const hideFab =
-    createActive ||
-    location.pathname.startsWith('/messages') ||
-    location.pathname.startsWith('/admin') ||
-    location.pathname.startsWith('/settings');
-
   return (
-    <>
-      {/* Floating Liquid Glass Quick-Compose FAB */}
-      {!hideFab && (
-        <button
-          type="button"
-          onClick={(e) => {
-            triggerHaptic('medium');
-            if (!isAuthenticated) {
-              e.preventDefault();
-              openModal();
-              return;
-            }
-            navigate('/create');
-          }}
-          aria-label="Yeni Gönderi Oluştur"
-          className="md:hidden fixed bottom-[calc(76px+env(safe-area-inset-bottom,0px))] right-4 z-40 w-[52px] h-[52px] rounded-full liquid-glass-orb flex items-center justify-center active:scale-90 transition-transform cursor-pointer ring-1 ring-white/45 dark:ring-sky-300/35"
+    <nav
+      aria-label="Mobil Alt Gezinme Çubuğu"
+      className="md:hidden fixed bottom-0 inset-x-0 z-40 bg-[var(--md-sys-color-surface)] border-t border-[var(--lg-border)] pb-safe select-none"
+    >
+      <div className="grid grid-cols-5 items-center h-[52px] max-w-lg mx-auto">
+        {/* 1. Ana Sayfa */}
+        <Link
+          to="/"
+          onClick={(e) => handleNavClick('/', false, e)}
+          aria-label="Ana Sayfa"
+          aria-current={homeActive ? 'page' : undefined}
+          className="flex items-center justify-center h-full min-h-[44px] active:scale-90 transition-transform"
         >
-          <Plus className="w-6 h-6 stroke-[2.5]" />
-        </button>
-      )}
+          <Home
+            className={cn(
+              'w-[24px] h-[24px] transition-colors',
+              homeActive
+                ? 'text-[var(--md-sys-color-on-surface)] stroke-[2.5]'
+                : 'text-[var(--md-sys-color-on-surface-variant)] stroke-[1.8]'
+            )}
+          />
+        </Link>
 
-      {/* Floating Rounded Liquid Glass Bottom Dock */}
-      <nav
-        aria-label="Mobil Alt Gezinme Çubuğu"
-        className="md:hidden fixed bottom-[calc(10px+env(safe-area-inset-bottom,0px))] inset-x-3 z-40 pointer-events-none select-none"
-      >
-        <div className="pointer-events-auto max-w-[392px] mx-auto w-full rounded-full liquid-glass-dock px-2 py-1.5">
-          <div className="grid grid-cols-5 items-center h-[48px]">
-            {/* 1. Ana Sayfa */}
-            <Link
-              to="/"
-              onClick={(e) => handleNavClick('/', false, e)}
-              aria-label="Ana Sayfa"
-              aria-current={homeActive ? 'page' : undefined}
-              className="relative flex items-center justify-center h-full rounded-full group active:scale-95 transition-transform"
-            >
-              {homeActive && (
-                <motion.span
-                  layoutId="liquid-bottom-nav-lens"
-                  transition={{ type: 'spring', stiffness: 420, damping: 32 }}
-                  className="absolute w-11 h-11 rounded-full liquid-glass-pill ring-1 ring-[var(--md-sys-color-primary)]/40 -z-10"
-                />
-              )}
-              <Home
-                className={cn(
-                  'w-[21px] h-[21px] transition-colors duration-200',
-                  homeActive
-                    ? 'text-[var(--md-sys-color-primary)] stroke-[2.3] fill-[var(--md-sys-color-primary)]/18'
-                    : 'text-[var(--md-sys-color-on-surface-variant)] stroke-[1.9]'
-                )}
-              />
-            </Link>
+        {/* 2. Keşfet */}
+        <Link
+          to="/explore"
+          onClick={(e) => handleNavClick('/explore', false, e)}
+          aria-label="Keşfet"
+          aria-current={exploreActive ? 'page' : undefined}
+          className="flex items-center justify-center h-full min-h-[44px] active:scale-90 transition-transform"
+        >
+          <Search
+            className={cn(
+              'w-[24px] h-[24px] transition-colors',
+              exploreActive
+                ? 'text-[var(--md-sys-color-on-surface)] stroke-[2.6]'
+                : 'text-[var(--md-sys-color-on-surface-variant)] stroke-[1.8]'
+            )}
+          />
+        </Link>
 
-            {/* 2. Keşfet & Arama */}
-            <Link
-              to="/explore"
-              onClick={(e) => handleNavClick('/explore', false, e)}
-              aria-label="Keşfet"
-              aria-current={exploreActive ? 'page' : undefined}
-              className="relative flex items-center justify-center h-full rounded-full group active:scale-95 transition-transform"
-            >
-              {exploreActive && (
-                <motion.span
-                  layoutId="liquid-bottom-nav-lens"
-                  transition={{ type: 'spring', stiffness: 420, damping: 32 }}
-                  className="absolute w-11 h-11 rounded-full liquid-glass-pill ring-1 ring-[var(--md-sys-color-primary)]/40 -z-10"
-                />
-              )}
-              <Search
-                className={cn(
-                  'w-[21px] h-[21px] transition-colors duration-200',
-                  exploreActive
-                    ? 'text-[var(--md-sys-color-primary)] stroke-[2.4]'
-                    : 'text-[var(--md-sys-color-on-surface-variant)] stroke-[1.9]'
-                )}
-              />
-            </Link>
+        {/* 3. Oluştur */}
+        <Link
+          to="/create"
+          onClick={(e) => handleNavClick('/create', true, e)}
+          aria-label="Gönderi Oluştur"
+          aria-current={createActive ? 'page' : undefined}
+          className="flex items-center justify-center h-full min-h-[44px] active:scale-90 transition-transform"
+        >
+          <PlusSquare
+            className={cn(
+              'w-[24px] h-[24px] transition-colors',
+              createActive
+                ? 'text-[var(--md-sys-color-on-surface)] stroke-[2.5]'
+                : 'text-[var(--md-sys-color-on-surface-variant)] stroke-[1.8]'
+            )}
+          />
+        </Link>
 
-            {/* 3. Topluluklar */}
-            <Link
-              to="/communities"
-              onClick={(e) => handleNavClick('/communities', false, e)}
-              aria-label="Topluluklar"
-              aria-current={communitiesActive ? 'page' : undefined}
-              className="relative flex items-center justify-center h-full rounded-full group active:scale-95 transition-transform"
-            >
-              {communitiesActive && (
-                <motion.span
-                  layoutId="liquid-bottom-nav-lens"
-                  transition={{ type: 'spring', stiffness: 420, damping: 32 }}
-                  className="absolute w-11 h-11 rounded-full liquid-glass-pill ring-1 ring-[var(--md-sys-color-primary)]/40 -z-10"
-                />
+        {/* 4. Mesajlar */}
+        <Link
+          to="/messages"
+          onClick={(e) => handleNavClick('/messages', true, e)}
+          aria-label="Mesajlar"
+          aria-current={messagesActive ? 'page' : undefined}
+          className="flex items-center justify-center h-full min-h-[44px] active:scale-90 transition-transform"
+        >
+          <span className="relative flex items-center justify-center">
+            <MessageCircle
+              className={cn(
+                'w-[24px] h-[24px] transition-colors',
+                messagesActive
+                  ? 'text-[var(--md-sys-color-on-surface)] stroke-[2.5]'
+                  : 'text-[var(--md-sys-color-on-surface-variant)] stroke-[1.8]'
               )}
-              <Users
-                className={cn(
-                  'w-[21px] h-[21px] transition-colors duration-200',
-                  communitiesActive
-                    ? 'text-[var(--md-sys-color-primary)] stroke-[2.3]'
-                    : 'text-[var(--md-sys-color-on-surface-variant)] stroke-[1.9]'
-                )}
-              />
-            </Link>
-
-            {/* 4. Mesajlar */}
-            <Link
-              to="/messages"
-              onClick={(e) => handleNavClick('/messages', true, e)}
-              aria-label="Mesajlar"
-              aria-current={messagesActive ? 'page' : undefined}
-              className="relative flex items-center justify-center h-full rounded-full group active:scale-95 transition-transform"
-            >
-              {messagesActive && (
-                <motion.span
-                  layoutId="liquid-bottom-nav-lens"
-                  transition={{ type: 'spring', stiffness: 420, damping: 32 }}
-                  className="absolute w-11 h-11 rounded-full liquid-glass-pill ring-1 ring-[var(--md-sys-color-primary)]/40 -z-10"
-                />
-              )}
-              <span className="relative flex items-center justify-center">
-                <MessageCircle
-                  className={cn(
-                    'w-[21px] h-[21px] transition-colors duration-200',
-                    messagesActive
-                      ? 'text-[var(--md-sys-color-primary)] stroke-[2.3]'
-                      : 'text-[var(--md-sys-color-on-surface-variant)] stroke-[1.9]'
-                  )}
-                />
-                {unreadMessages > 0 && (
-                  <span className="absolute -top-1.5 -right-2 min-w-[16px] h-[16px] px-1 rounded-full bg-[var(--md-sys-color-error)] text-[9px] font-bold text-[var(--md-sys-color-on-error)] flex items-center justify-center shadow-sm">
-                    {unreadMessages > 99 ? '99+' : unreadMessages}
-                  </span>
-                )}
+            />
+            {unreadMessages > 0 && (
+              <span className="absolute -top-1.5 -right-2 min-w-[16px] h-[16px] px-1 rounded-full bg-[#ed4956] text-[9px] font-bold text-white flex items-center justify-center">
+                {unreadMessages > 99 ? '99+' : unreadMessages}
               </span>
-            </Link>
+            )}
+          </span>
+        </Link>
 
-            {/* 5. Profil */}
-            <Link
-              to={profilePath}
-              onClick={(e) => handleNavClick(profilePath, true, e)}
-              aria-label="Profil"
-              aria-current={profileActive ? 'page' : undefined}
-              className="relative flex items-center justify-center h-full rounded-full group active:scale-95 transition-transform"
-            >
-              {profileActive && (
-                <motion.span
-                  layoutId="liquid-bottom-nav-lens"
-                  transition={{ type: 'spring', stiffness: 420, damping: 32 }}
-                  className="absolute w-11 h-11 rounded-full liquid-glass-pill ring-1 ring-[var(--md-sys-color-primary)]/40 -z-10"
-                />
+        {/* 5. Profil */}
+        <Link
+          to={profilePath}
+          onClick={(e) => handleNavClick(profilePath, true, e)}
+          aria-label="Profil"
+          aria-current={profileActive ? 'page' : undefined}
+          className="flex items-center justify-center h-full min-h-[44px] active:scale-90 transition-transform"
+        >
+          {isAuthenticated && user ? (
+            <Avatar
+              url={user.avatarUrl}
+              name={user.displayName || user.username}
+              size="xs"
+              className={cn(
+                'w-7 h-7 rounded-full transition-all',
+                profileActive
+                  ? 'ring-2 ring-[var(--md-sys-color-on-surface)] ring-offset-1 ring-offset-[var(--md-sys-color-surface)]'
+                  : 'ring-1 ring-[var(--lg-border)]'
               )}
-              {isAuthenticated && user ? (
-                <Avatar
-                  url={user.avatarUrl}
-                  name={user.displayName || user.username}
-                  size="xs"
-                  className={cn(
-                    'w-7 h-7 rounded-full ring-2 transition-all',
-                    profileActive
-                      ? 'ring-[var(--md-sys-color-primary)]'
-                      : 'ring-white/40 dark:ring-white/15'
-                  )}
-                />
-              ) : (
-                <User
-                  className={cn(
-                    'w-[21px] h-[21px] transition-colors duration-200',
-                    profileActive
-                      ? 'text-[var(--md-sys-color-primary)] stroke-[2.3]'
-                      : 'text-[var(--md-sys-color-on-surface-variant)] stroke-[1.9]'
-                  )}
-                />
+            />
+          ) : (
+            <User
+              className={cn(
+                'w-[24px] h-[24px] transition-colors',
+                profileActive
+                  ? 'text-[var(--md-sys-color-on-surface)] stroke-[2.5]'
+                  : 'text-[var(--md-sys-color-on-surface-variant)] stroke-[1.8]'
               )}
-            </Link>
-          </div>
-        </div>
-      </nav>
-    </>
+            />
+          )}
+        </Link>
+      </div>
+    </nav>
   );
 }

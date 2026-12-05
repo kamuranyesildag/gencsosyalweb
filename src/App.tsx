@@ -43,6 +43,7 @@ import { QuizRoom } from "./pages/QuizRoom";
 import Teknofest from "./pages/Teknofest";
 import { Teams } from "./pages/Teams";
 import { TeamDetail } from "./pages/TeamDetail";
+import { GencAiPage } from "./pages/GencAiPage";
 import { AuthWrapper } from "./components/AuthWrapper";
 import { useAuthStore } from "./context/useAuth";
 import { BaseLayout } from "./layouts/BaseLayout";
@@ -160,6 +161,8 @@ export default function App() {
                 <Route path="/admin" element={<AdminRoute><Admin /></AdminRoute>} />
               </Route>
               <Route path="/profile/customize" element={<Navigate to="/settings" replace />} />
+              <Route path="/genc-ai" element={<ProtectedRoute><GencAiPage /></ProtectedRoute>} />
+              <Route path="/ai" element={<Navigate to="/genc-ai" replace />} />
               <Route path="/onboarding" element={<ProtectedRoute><Onboarding /></ProtectedRoute>} />
               <Route path="/401" element={<ServerErrorPage code={401} />} />
               <Route path="/403" element={<ServerErrorPage code={403} />} />

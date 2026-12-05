@@ -558,31 +558,31 @@ export function Notifications() {
   }, [notifications, filter]);
 
   return (
-    <div className="flex flex-col h-full w-full max-w-2xl mx-auto min-h-screen bg-[var(--md-sys-color-surface)] transition-colors pb-24">
-      {/* 1. STICKY M3 TOP APP BAR */}
-      <header className="sticky top-0 md:top-[64px] z-20 bg-[var(--md-sys-color-surface)]/92 backdrop-blur-xl border-b border-[var(--md-sys-color-outline-variant)] px-4 pt-3.5 pb-3 space-y-3 transition-colors">
-        <div className="flex items-start justify-between gap-3">
+    <div className="flex flex-col h-full w-full max-w-[600px] mx-auto min-h-screen bg-[var(--md-sys-color-surface)] pb-24">
+      {/* 1. CRISP FLAT STICKY HEADER */}
+      <header className="sticky top-[52px] md:top-0 z-20 bg-[var(--lg-header-bg)] backdrop-blur-md border-b border-[var(--lg-border)] px-4 pt-3.5 pb-3 space-y-3">
+        <div className="flex items-center justify-between gap-3">
           <div>
-            <h1 className="text-xl sm:text-[22px] font-extrabold text-[var(--md-sys-color-on-surface)] tracking-tight">
+            <h1 className="text-[19px] font-bold text-[var(--md-sys-color-on-surface)] tracking-tight leading-tight">
               Bildirimler
             </h1>
-            <p className="text-xs font-medium text-[var(--md-sys-color-on-surface-variant)] mt-0.5">
+            <p className="text-[12px] text-[var(--md-sys-color-on-surface-variant)] mt-0.5">
               {unreadCount > 0
-                ? `${unreadCount} okunmamış bildirimin var`
+                ? `${unreadCount} okunmamış bildirim`
                 : "Tüm bildirimlerin güncel"}
             </p>
           </div>
 
-          <div className="flex items-center gap-2 shrink-0">
+          <div className="flex items-center gap-1.5 shrink-0">
             <button
               type="button"
               onClick={handleMarkAllAsRead}
               disabled={isMarkingRead || unreadCount === 0}
               title="Tümünü Okundu İşaretle"
               aria-label="Tümünü okundu işaretle"
-              className="w-10 h-10 rounded-full bg-[var(--md-sys-color-primary-container)] text-[var(--md-sys-color-on-primary-container)] hover:brightness-95 dark:hover:brightness-110 disabled:opacity-40 flex items-center justify-center transition-all active:scale-95 cursor-pointer disabled:cursor-not-allowed"
+              className="w-9 h-9 rounded-full hover:bg-[var(--glass-tint-hover)] text-[var(--md-sys-color-primary)] disabled:opacity-35 flex items-center justify-center transition-colors cursor-pointer disabled:cursor-not-allowed"
             >
-              <CheckCheck className="w-4.5 h-4.5" />
+              <CheckCheck className="w-[19px] h-[19px]" />
             </button>
 
             <button
@@ -590,16 +590,16 @@ export function Notifications() {
               onClick={() => navigate("/settings")}
               title="Bildirim Ayarları"
               aria-label="Bildirim ayarları"
-              className="w-10 h-10 rounded-full bg-[var(--md-sys-color-surface-container-high)] text-[var(--md-sys-color-on-surface-variant)] hover:text-[var(--md-sys-color-on-surface)] hover:bg-[var(--md-sys-color-surface-container-highest)] flex items-center justify-center transition-all active:scale-95 cursor-pointer"
+              className="w-9 h-9 rounded-full hover:bg-[var(--glass-tint-hover)] text-[var(--md-sys-color-on-surface)] flex items-center justify-center transition-colors cursor-pointer"
             >
-              <Settings className="w-4.5 h-4.5" />
+              <Settings className="w-[19px] h-[19px]" />
             </button>
           </div>
         </div>
 
-        {/* M3 Filter Chips */}
+        {/* Clean Flat Filter Chips */}
         <div
-          className="flex items-center gap-2 overflow-x-auto no-scrollbar"
+          className="flex items-center gap-1.5 overflow-x-auto no-scrollbar"
           role="tablist"
           aria-label="Bildirim Filtresi"
         >
@@ -620,20 +620,20 @@ export function Notifications() {
                 aria-selected={isSelected}
                 onClick={() => setFilter(tab.id)}
                 className={cn(
-                  "inline-flex items-center gap-1.5 px-4 py-1.5 rounded-full text-xs font-semibold whitespace-nowrap transition-all cursor-pointer border",
+                  "inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg text-[12.5px] font-semibold whitespace-nowrap transition-colors cursor-pointer",
                   isSelected
-                    ? "bg-[var(--md-sys-color-secondary-container)] text-[var(--md-sys-color-on-secondary-container)] border-transparent"
-                    : "bg-[var(--md-sys-color-surface-container-low)] text-[var(--md-sys-color-on-surface-variant)] border-[var(--md-sys-color-outline-variant)] hover:bg-[var(--md-sys-color-surface-container-high)]"
+                    ? "bg-[var(--md-sys-color-on-surface)] text-[var(--md-sys-color-surface)]"
+                    : "bg-[var(--md-sys-color-surface-container-high)] text-[var(--md-sys-color-on-surface)] hover:opacity-85"
                 )}
               >
                 <span>{tab.label}</span>
                 {tab.count !== undefined && tab.count > 0 && (
                   <span
                     className={cn(
-                      "px-1.5 py-0.5 rounded-full text-[10px] font-extrabold leading-none tabular-nums",
+                      "px-1.5 py-0.5 rounded-full text-[10px] font-bold leading-none tabular-nums",
                       isSelected
-                        ? "bg-[var(--md-sys-color-primary)] text-[var(--md-sys-color-on-primary)]"
-                        : "bg-[var(--md-sys-color-primary-container)] text-[var(--md-sys-color-on-primary-container)]"
+                        ? "bg-[var(--md-sys-color-surface)] text-[var(--md-sys-color-on-surface)]"
+                        : "bg-[#ed4956] text-white"
                     )}
                   >
                     {tab.count}
@@ -645,52 +645,47 @@ export function Notifications() {
         </div>
       </header>
 
-      {/* 2. NOTIFICATIONS STREAM */}
-      <div className="flex flex-col flex-1 px-4 pt-4 space-y-5">
+      {/* 2. FLAT ACTIVITY STREAM */}
+      <div className="flex flex-col flex-1">
         {loading ? (
-          <div className="m3-card rounded-[24px] divide-y divide-[var(--md-sys-color-outline-variant)] overflow-hidden">
+          <div className="divide-y divide-[var(--lg-border)]">
             {[1, 2, 3, 4, 5].map((i) => (
-              <div key={i} className="flex gap-3.5 p-4 items-start">
+              <div key={i} className="flex gap-3 px-4 py-3.5 items-center">
                 <SkeletonCircle size="md" />
                 <div className="flex-1 space-y-2">
-                  <Skeleton className="h-4 w-48 rounded-full" />
-                  <Skeleton className="h-3 w-24 rounded-full" />
+                  <Skeleton className="h-3.5 w-48 rounded-md" />
+                  <Skeleton className="h-3 w-24 rounded-md" />
                 </div>
               </div>
             ))}
           </div>
         ) : filteredNotifications.length > 0 ? (
-          <div className="space-y-2.5">
-            <div className="text-[11px] font-bold uppercase tracking-wider text-[var(--md-sys-color-on-surface-variant)] px-1">
-              BUGÜN &amp; SON ETKİLEŞİMLER
-            </div>
+          <div className="divide-y divide-[var(--lg-border)]">
+            <InfiniteScroll
+              items={filteredNotifications}
+              hasMore={hasMore && filter === "all"}
+              isLoading={loadingMore}
+              onLoadMore={loadMore}
+              renderItem={(notif) => {
+                const details = getNotificationDetails(notif);
+                const isUnread = !notif.isRead;
+                const isFollowedBack = followedBackIds.has(Number(notif.actor?.id));
+                const emergency = notif.type === "emergency_alert" ? notif.emergencyAlert : null;
 
-            <div className="m3-card rounded-[24px] divide-y divide-[var(--md-sys-color-outline-variant)] overflow-hidden">
-              <InfiniteScroll
-                items={filteredNotifications}
-                hasMore={hasMore && filter === "all"}
-                isLoading={loadingMore}
-                onLoadMore={loadMore}
-                renderItem={(notif) => {
-                  const details = getNotificationDetails(notif);
-                  const isUnread = !notif.isRead;
-                  const isFollowedBack = followedBackIds.has(Number(notif.actor?.id));
-                  const emergency = notif.type === "emergency_alert" ? notif.emergencyAlert : null;
-
-                  if (emergency) {
-                    const isCritical = emergency.severity === "CRITICAL";
-                    const isHigh = emergency.severity === "HIGH";
-                    return (
-                      <div
-                        key={notif.id}
-                        onClick={() => handleNotificationClick(notif)}
-                        className={cn(
-                          "p-4 transition-colors cursor-pointer",
-                          isUnread
-                            ? "bg-rose-50/55 dark:bg-rose-950/20 hover:bg-rose-50/80 dark:hover:bg-rose-950/30"
-                            : "hover:bg-[var(--md-sys-color-surface-container-high)]/60"
-                        )}
-                      >
+                if (emergency) {
+                  const isCritical = emergency.severity === "CRITICAL";
+                  const isHigh = emergency.severity === "HIGH";
+                  return (
+                    <div
+                      key={notif.id}
+                      onClick={() => handleNotificationClick(notif)}
+                      className={cn(
+                        "p-4 transition-colors cursor-pointer",
+                        isUnread
+                          ? "bg-rose-50/55 dark:bg-rose-950/20 hover:bg-rose-50/80 dark:hover:bg-rose-950/30"
+                          : "hover:bg-[var(--glass-tint-hover)]"
+                      )}
+                    >
                         <div className="flex items-start gap-3.5">
                           <div
                             className={cn(
@@ -864,7 +859,6 @@ export function Notifications() {
                   );
                 }}
               />
-            </div>
           </div>
         ) : (
           <EmptyState
