@@ -1,225 +1,357 @@
 import React, { useEffect, useState } from "react";
-import { useNavigate } from "react-router";
+import { Link, useNavigate } from "react-router";
 import {
-  Zap,
-  Sparkles,
-  HelpCircle,
-  ExternalLink,
-  ShieldCheck,
+  ArrowRight,
+  Compass,
+  Layers,
   Loader2,
-  CheckCircle2,
+  ShieldCheck,
+  Trash2,
+  Zap,
 } from "lucide-react";
 import {
-  genaiApi,
+  deleteAllGenAiChats,
+  getGenAiConfig,
+  getGenAiOnboarding,
+  getGenAiUsage,
+  updateGenAiOnboarding,
   type GenAiOnboardingState,
   type GenAiProfile,
   type GenAiPublicConfig,
-  type GenAiUsage,
+  type GenAiUsageSummary,
 } from "../../lib/genaiApi";
 import { GencAiBrandMark } from "../genai/GencAiBrandMark";
 
-export function SettingsGencAi({
-  showMsg,
-}: {
+interface SettingsGencAiProps {
   showMsg: (text: string, type?: "success" | "error") => void;
-}) {
+}
+
+export function SettingsGencAi({ showMsg }: SettingsGencAiProps) {
   const navigate = useNavigate();
   const [loading, setLoading] = useState(true);
-  const [saving, setSaving] = useState(false);
   const [config, setConfig] = useState<GenAiPublicConfig | null>(null);
   const [onboarding, setOnboarding] = useState<GenAiOnboardingState | null>(null);
-  const [usage, setUsage] = useState<GenAiUsage | null>(null);
+  const [usage, setUsage] = useState<GenAiUsageSummary | null>(null);
+  const [savingProfile, setSavingProfile] = useState(false);
+  const [restartingTour, setRestartingTour] = useState(false);
+  const [confirmDeleteOpen, setConfirmDeleteOpen] = useState(false);
+  const [deletingAll, setDeletingAll] = useState(false);
 
   useEffect(() => {
-    let mounted = true;
+    let active = true;
     (async () => {
       try {
         const [cfg, onb, usg] = await Promise.all([
-          genaiApi.getConfig(),
-          genaiApi.getOnboarding(),
-          genaiApi.getUsage(),
+          getGenAiConfig(),
+          getGenAiOnboarding(),
+          getGenAiUsage().catch(() => null),
         ]);
-        if (!mounted) return;
+        if (!active) return;
         setConfig(cfg);
         setOnboarding(onb);
         setUsage(usg);
-      } catch {
-        if (mounted) showMsg("Genç AI tercihleri yüklenemedi.", "error");
+      } catch (err: any) {
+        if (active) showMsg(err?.message || "Genç AI ayarları yüklenemedi.", "error");
       } finally {
-        if (mounted) setLoading(false);
+        if (active) setLoading(false);
       }
     })();
     return () => {
-      mounted = false;
+      active = false;
     };
-  }, [showMsg]);
+  }, []);
 
-  const handleDefaultProfileChange = async (profile: GenAiProfile) => {
-    setSaving(true);
+  const handleDefaultProfileChange = async (next: GenAiProfile | null) => {
+    setSavingProfile(true);
     try {
-      const updated = await genaiApi.updateOnboarding({ defaultProfile: profile });
+      const updated = await updateGenAiOnboarding({ defaultProfile: next });
       setOnboarding(updated);
-      showMsg("Varsayılan Genç AI yanıt modu güncellendi.", "success");
-    } catch {
-      showMsg("Tercih kaydedilemedi.", "error");
+      showMsg("Varsayılan yanıt modu kaydedildi.");
+    } catch (err: any) {
+      showMsg(err?.message || "Varsayılan mod kaydedilemedi.", "error");
     } finally {
-      setSaving(false);
+      setSavingProfile(false);
     }
   };
 
   const handleRestartTour = async () => {
+    setRestartingTour(true);
     try {
-      await genaiApi.updateOnboarding({
-        onboardingStatus: "skipped",
-        hideTourForever: false,
-      });
-    } catch {
-      // Proceed to tour anyway
+      await updateGenAiOnboarding({ restartTour: true });
+      showMsg("İlk kullanım tanıtımı sıfırlandı. Genç AI açılıyor...");
+      navigate("/genc-ai");
+    } catch (err: any) {
+      showMsg(err?.message || "Tanıtım sıfırlanamadı.", "error");
+    } finally {
+      setRestartingTour(false);
     }
-    navigate("/genc-ai?tour=1");
+  };
+
+  const handleDeleteAllChats = async () => {
+    setDeletingAll(true);
+    try {
+      await deleteAllGenAiChats();
+      setConfirmDeleteOpen(false);
+      showMsg("Tüm Genç AI sohbet geçmişin kalıcı olarak silindi.");
+    } catch (err: any) {
+      showMsg(err?.message || "Sohbet geçmişi silinemedi.", "error");
+    } finally {
+      setDeletingAll(false);
+    }
   };
 
   if (loading) {
     return (
-      <div className="m3-card rounded-[24px] p-6 flex items-center justify-center gap-2 text-sm text-[var(--md-sys-color-on-surface-variant)]">
-        <Loader2 className="w-4 h-4 animate-spin text-[var(--md-sys-color-primary)]" />
-        <span>Genç AI ayarları yükleniyor...</span>
+      <div className="m3-card rounded-[24px] p-6 space-y-4 animate-pulse">
+        <div className="h-16 rounded-2xl bg-[var(--md-sys-color-surface-container)]" />
+        <div className="h-28 rounded-2xl bg-[var(--md-sys-color-surface-container)]" />
+        <div className="h-24 rounded-2xl bg-[var(--md-sys-color-surface-container)]" />
       </div>
     );
   }
 
+  const selectedPref = onboarding?.defaultProfile ?? null;
+
   return (
-    <div className="space-y-4">
-      {/* Hero Launch Card */}
+    <div className="space-y-5">
+      {/* Header Card */}
       <div className="m3-card rounded-[24px] p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div className="flex items-center gap-3.5">
-          <GencAiBrandMark size="lg" />
+          <GencAiBrandMark size="md" />
           <div>
-            <h3 className="text-base font-bold text-[var(--md-sys-color-on-surface)]">Genç AI</h3>
+            <h3 className="text-base font-bold text-[var(--md-sys-color-on-surface)]">
+              Genç AI Tercihleri
+            </h3>
             <p className="text-xs text-[var(--md-sys-color-on-surface-variant)] mt-0.5">
-              Fikirlerini geliştir, öğren, üret ve keşfet.
+              Fikirlerini geliştir, öğren, üret ve keşfet. Varsayılan modunu, tanıtımı ve sohbet verilerini yönet.
             </p>
           </div>
         </div>
-        <button
-          type="button"
-          onClick={() => navigate("/genc-ai")}
-          className="inline-flex items-center justify-center gap-1.5 px-4 h-10 rounded-xl bg-[var(--md-sys-color-primary)] text-[var(--md-sys-color-on-primary)] text-xs font-semibold hover:opacity-95 transition-opacity cursor-pointer shrink-0"
+        <Link
+          to="/genc-ai"
+          className="inline-flex items-center justify-center gap-1.5 px-4 h-10 rounded-xl bg-[var(--md-sys-color-primary)] text-[var(--md-sys-color-on-primary)] text-xs font-semibold hover:opacity-95 transition-opacity shrink-0"
         >
           <span>Genç AI&apos;ı Aç</span>
-          <ExternalLink className="w-3.5 h-3.5" />
-        </button>
+          <ArrowRight className="w-3.5 h-3.5" />
+        </Link>
       </div>
 
       {/* Default Response Profile */}
-      <div className="m3-card rounded-[24px] p-5 space-y-3.5">
+      <div className="m3-card rounded-[24px] p-5 space-y-4">
         <div>
           <h4 className="text-sm font-bold text-[var(--md-sys-color-on-surface)]">
             Varsayılan Yanıt Modu
           </h4>
           <p className="text-xs text-[var(--md-sys-color-on-surface-variant)] mt-0.5">
-            Yeni sohbet açtığında otomatik seçilecek deneyim profilini belirle.
+            Yeni bir sohbet başlattığında otomatik olarak seçilecek modu belirle.
           </p>
         </div>
 
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-          {(config?.profiles || []).map((prof) => {
-            const isSelected = onboarding?.defaultProfile === prof.id;
-            const Icon = prof.id === "fast" ? Zap : Sparkles;
-            return (
-              <button
-                key={prof.id}
-                type="button"
-                disabled={saving || !prof.enabled}
-                onClick={() => handleDefaultProfileChange(prof.id)}
-                className={`text-left p-4 rounded-2xl border transition-all cursor-pointer disabled:opacity-50 ${
-                  isSelected
-                    ? "border-[var(--md-sys-color-primary)] bg-[var(--md-sys-color-primary-container)]/50"
-                    : "border-[var(--md-sys-color-outline-variant)] hover:border-[var(--md-sys-color-primary)]/40"
-                }`}
-              >
-                <div className="flex items-center justify-between gap-2">
-                  <div className="flex items-center gap-2 font-bold text-sm text-[var(--md-sys-color-on-surface)]">
-                    <Icon className="w-4 h-4 text-[var(--md-sys-color-primary)]" />
-                    <span>{prof.label}</span>
-                  </div>
-                  {isSelected && (
-                    <CheckCircle2 className="w-4 h-4 text-[var(--md-sys-color-primary)] shrink-0" />
-                  )}
-                </div>
-                <p className="text-xs text-[var(--md-sys-color-on-surface-variant)] mt-1.5 leading-relaxed">
-                  {prof.description}
-                </p>
-              </button>
-            );
-          })}
-        </div>
-      </div>
-
-      {/* Usage Quota & Interactive Tour */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-        {usage && (
-          <div className="m3-card rounded-[24px] p-5 space-y-2.5">
-            <h4 className="text-sm font-bold text-[var(--md-sys-color-on-surface)]">
-              Günlük Kullanım Durumu
-            </h4>
-            <div className="flex items-baseline justify-between">
-              <span className="text-2xl font-extrabold tabular-nums text-[var(--md-sys-color-on-surface)]">
-                {usage.dailyUsedPoints}
-                <span className="text-sm font-medium text-[var(--md-sys-color-on-surface-variant)]">
-                  {" "}
-                  / {usage.dailyLimitPoints}
-                </span>
-              </span>
-              <span className="text-xs font-semibold text-[var(--md-sys-color-primary)]">
-                {usage.dailyRemainingPoints} kaldı
-              </span>
-            </div>
-            <p className="text-[11px] text-[var(--md-sys-color-on-surface-variant)] leading-relaxed">
-              Yenilenme:{" "}
-              {new Date(usage.dailyResetAt).toLocaleString("tr-TR", {
-                day: "numeric",
-                month: "short",
-                hour: "2-digit",
-                minute: "2-digit",
-              })}
-            </p>
-          </div>
-        )}
-
-        <div className="m3-card rounded-[24px] p-5 flex flex-col justify-between gap-3">
-          <div>
-            <h4 className="text-sm font-bold text-[var(--md-sys-color-on-surface)]">
-              İlk Kullanım Rehberi
-            </h4>
-            <p className="text-xs text-[var(--md-sys-color-on-surface-variant)] mt-1 leading-relaxed">
-              Genç AI arayüzünü adım adım gösteren etkileşimli tanıtımı istediğin zaman yeniden başlatabilirsin.
-            </p>
-          </div>
+        <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
           <button
             type="button"
-            onClick={handleRestartTour}
-            className="inline-flex items-center justify-center gap-2 px-4 h-9 rounded-xl border border-[var(--md-sys-color-outline-variant)] hover:bg-[var(--glass-tint-hover)] text-xs font-semibold text-[var(--md-sys-color-on-surface)] transition-colors cursor-pointer"
+            disabled={savingProfile}
+            onClick={() => handleDefaultProfileChange(null)}
+            className={`p-3.5 rounded-2xl border text-left transition-all cursor-pointer ${
+              selectedPref === null
+                ? "bg-blue-500/10 border-[var(--md-sys-color-primary)]"
+                : "bg-[var(--md-sys-color-surface-container-low)] border-[var(--lg-border)] hover:bg-[var(--md-sys-color-surface-container)]"
+            }`}
           >
-            <HelpCircle className="w-3.5 h-3.5 text-[var(--md-sys-color-primary)]" />
-            <span>Tanıtımı yeniden göster</span>
+            <div className="text-xs font-bold text-[var(--md-sys-color-on-surface)]">
+              Sistem Varsayılanı
+            </div>
+            <p className="text-[11px] text-[var(--md-sys-color-on-surface-variant)] mt-1">
+              Platformun önerdiği aktif varsayılan modu kullan.
+            </p>
+          </button>
+
+          <button
+            type="button"
+            disabled={savingProfile}
+            onClick={() => handleDefaultProfileChange("fast")}
+            className={`p-3.5 rounded-2xl border text-left transition-all cursor-pointer ${
+              selectedPref === "fast"
+                ? "bg-blue-500/10 border-[var(--md-sys-color-primary)]"
+                : "bg-[var(--md-sys-color-surface-container-low)] border-[var(--lg-border)] hover:bg-[var(--md-sys-color-surface-container)]"
+            }`}
+          >
+            <div className="flex items-center gap-1.5 text-xs font-bold text-[var(--md-sys-color-on-surface)]">
+              <Zap className="w-3.5 h-3.5 text-[var(--md-sys-color-primary)]" />
+              <span>Hızlı Yanıt</span>
+            </div>
+            <p className="text-[11px] text-[var(--md-sys-color-on-surface-variant)] mt-1">
+              Günlük sorular, kısa açıklamalar ve hızlı fikirler.
+            </p>
+          </button>
+
+          <button
+            type="button"
+            disabled={savingProfile}
+            onClick={() => handleDefaultProfileChange("advanced")}
+            className={`p-3.5 rounded-2xl border text-left transition-all cursor-pointer ${
+              selectedPref === "advanced"
+                ? "bg-blue-500/10 border-[var(--md-sys-color-primary)]"
+                : "bg-[var(--md-sys-color-surface-container-low)] border-[var(--lg-border)] hover:bg-[var(--md-sys-color-surface-container)]"
+            }`}
+          >
+            <div className="flex items-center gap-1.5 text-xs font-bold text-[var(--md-sys-color-on-surface)]">
+              <Layers className="w-3.5 h-3.5 text-indigo-500" />
+              <span>Derin Yanıt</span>
+            </div>
+            <p className="text-[11px] text-[var(--md-sys-color-on-surface-variant)] mt-1">
+              Kapsamlı açıklamalar, çok aşamalı planlama ve kod analizi.
+            </p>
           </button>
         </div>
       </div>
 
-      {/* Privacy & Data Handling Disclosure */}
-      <div className="m3-card rounded-[24px] p-5 flex items-start gap-3">
-        <ShieldCheck className="w-5 h-5 text-emerald-500 shrink-0 mt-0.5" />
-        <div className="space-y-1">
+      {/* Tour & Usage */}
+      <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+        <div className="m3-card rounded-[24px] p-5 flex flex-col justify-between gap-4">
+          <div className="space-y-1">
+            <h4 className="text-sm font-bold text-[var(--md-sys-color-on-surface)]">
+              İlk Kullanım Tanıtımı
+            </h4>
+            <p className="text-xs text-[var(--md-sys-color-on-surface-variant)] leading-relaxed">
+              Karşılama ekranını ve etkileşimli ekran içi rehberi istediğin zaman yeniden başlatabilirsin.
+            </p>
+          </div>
+          <button
+            type="button"
+            disabled={restartingTour}
+            onClick={handleRestartTour}
+            className="w-full h-10 rounded-xl bg-[var(--md-sys-color-surface-container)] hover:bg-[var(--md-sys-color-surface-container-high)] border border-[var(--lg-border)] text-xs font-semibold text-[var(--md-sys-color-on-surface)] inline-flex items-center justify-center gap-2 transition-colors cursor-pointer"
+          >
+            {restartingTour ? (
+              <Loader2 className="w-4 h-4 animate-spin" />
+            ) : (
+              <Compass className="w-4 h-4 text-[var(--md-sys-color-primary)]" />
+            )}
+            <span>Tanıtımı Yeniden Göster</span>
+          </button>
+        </div>
+
+        <div className="m3-card rounded-[24px] p-5 space-y-2.5">
           <h4 className="text-sm font-bold text-[var(--md-sys-color-on-surface)]">
-            Gizlilik ve Veri Kullanımı
+            Günlük Kullanım Durumu
           </h4>
-          <p className="text-xs text-[var(--md-sys-color-on-surface-variant)] leading-relaxed">
-            {config?.privacyNotice ||
-              "Genç AI yanıtları üretilirken mesajların güvenli sunucular üzerinden üçüncü taraf yapay zekâ işleme servisine iletilir. Sohbetlerin reklam veya ilgisiz profil çıkarma amacıyla kullanılmaz ve dilediğin zaman kalıcı olarak silebilirsin."}
-          </p>
+          {usage ? (
+            <div className="space-y-2">
+              <div className="flex items-baseline justify-between text-xs">
+                <span className="text-[var(--md-sys-color-on-surface-variant)]">
+                  Bugün kullanılan
+                </span>
+                <span className="font-bold text-[var(--md-sys-color-on-surface)] tabular-nums">
+                  {usage.usedUnitsToday} / {usage.dailyLimit} birim
+                </span>
+              </div>
+              <div className="h-2 rounded-full bg-[var(--md-sys-color-surface-container-high)] overflow-hidden">
+                <div
+                  className="h-full bg-[var(--md-sys-color-primary)] rounded-full transition-all"
+                  style={{
+                    width: `${Math.min(
+                      100,
+                      Math.round((usage.usedUnitsToday / Math.max(1, usage.dailyLimit)) * 100)
+                    )}%`,
+                  }}
+                />
+              </div>
+              <p className="text-[11px] text-[var(--md-sys-color-on-surface-variant)]">
+                Hızlı Yanıt: {usage.profileWeights.fast} birim · Derin Yanıt: {usage.profileWeights.advanced} birim
+              </p>
+            </div>
+          ) : (
+            <p className="text-xs text-[var(--md-sys-color-on-surface-variant)]">
+              Kullanım özeti şu anda alınamadı.
+            </p>
+          )}
+          {config && (
+            <p className="text-[11px] text-[var(--md-sys-color-on-surface-variant)]">
+              Maksimum mesaj uzunluğu: {config.limits.maxInputChars.toLocaleString("tr-TR")} karakter
+            </p>
+          )}
         </div>
       </div>
+
+      {/* Privacy & Data Management */}
+      <div className="m3-card rounded-[24px] p-5 space-y-4">
+        <div className="flex items-start gap-3">
+          <div className="w-9 h-9 rounded-xl bg-emerald-500/12 text-emerald-600 dark:text-emerald-400 flex items-center justify-center shrink-0">
+            <ShieldCheck className="w-4 h-4" />
+          </div>
+          <div className="space-y-1.5">
+            <h4 className="text-sm font-bold text-[var(--md-sys-color-on-surface)]">
+              Gizlilik ve Veri Saklama
+            </h4>
+            <p className="text-xs text-[var(--md-sys-color-on-surface-variant)] leading-relaxed">
+              Genç AI konuşmaların yalnızca sohbet geçmişini sana gösterebilmek için Genç Sosyal hesabına bağlı olarak saklanır; reklam veya profil çıkarma amacıyla kullanılmaz. Yanıt üretmek için gönderdiğin mesajlar güvenli sunucu bağlantısı üzerinden üçüncü taraf yapay zekâ hizmetine iletilir. Şifre, doğrulama kodu veya hassas kişisel bilgilerini paylaşmamanı öneririz.
+            </p>
+          </div>
+        </div>
+
+        <div className="pt-3 border-t border-[var(--lg-border)] flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div>
+            <div className="text-xs font-bold text-[var(--md-sys-color-on-surface)]">
+              Tüm Sohbet Geçmişini Temizle
+            </div>
+            <p className="text-[11.5px] text-[var(--md-sys-color-on-surface-variant)] mt-0.5">
+              Tüm sohbetlerin ve mesajların kalıcı olarak silinir; tanıtım ve varsayılan mod tercihlerin korunur.
+            </p>
+          </div>
+          <button
+            type="button"
+            onClick={() => setConfirmDeleteOpen(true)}
+            className="px-4 h-9 rounded-xl bg-rose-500/12 hover:bg-rose-500/20 text-rose-700 dark:text-rose-300 border border-rose-500/25 text-xs font-semibold inline-flex items-center justify-center gap-1.5 cursor-pointer shrink-0"
+          >
+            <Trash2 className="w-3.5 h-3.5" />
+            <span>Tüm Sohbetleri Sil</span>
+          </button>
+        </div>
+      </div>
+
+      {/* Confirmation Modal */}
+      {confirmDeleteOpen && (
+        <div
+          className="fixed inset-0 z-50 bg-black/55 backdrop-blur-[2px] flex items-center justify-center p-4"
+          role="alertdialog"
+          aria-modal="true"
+          onClick={() => !deletingAll && setConfirmDeleteOpen(false)}
+        >
+          <div
+            onClick={(e) => e.stopPropagation()}
+            className="w-full max-w-sm rounded-2xl bg-[var(--md-sys-color-surface)] border border-[var(--lg-border)] shadow-2xl p-5 space-y-4"
+          >
+            <div className="space-y-1.5">
+              <h4 className="text-base font-bold text-[var(--md-sys-color-on-surface)]">
+                Tüm Genç AI sohbetlerini sil?
+              </h4>
+              <p className="text-xs text-[var(--md-sys-color-on-surface-variant)] leading-relaxed">
+                Bu işlem tüm sohbet geçmişini ve mesajlarını kalıcı olarak kaldırır. Geri alınamaz.
+              </p>
+            </div>
+            <div className="flex items-center justify-end gap-2">
+              <button
+                type="button"
+                disabled={deletingAll}
+                onClick={() => setConfirmDeleteOpen(false)}
+                className="px-3.5 h-9 rounded-xl border border-[var(--lg-border)] text-xs font-semibold text-[var(--md-sys-color-on-surface)] cursor-pointer"
+              >
+                Vazgeç
+              </button>
+              <button
+                type="button"
+                disabled={deletingAll}
+                onClick={handleDeleteAllChats}
+                className="px-4 h-9 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
+              >
+                {deletingAll && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
+                <span>Kalıcı Olarak Sil</span>
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

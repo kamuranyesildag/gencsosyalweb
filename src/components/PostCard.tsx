@@ -90,27 +90,10 @@ export function PostCard({
   const [isSubmittingEdit, setIsSubmittingEdit] = useState(false);
   const [showReportDialog, setShowReportDialog] = useState(false);
   const [captionExpanded, setCaptionExpanded] = useState(false);
-  const [showHeartBurst, setShowHeartBurst] = useState(false);
-  const lastMediaTapRef = useRef<number>(0);
 
   const isOwner = currentUser?.id === post.userId;
   const hasMedia = Array.isArray(post.media) && post.media.length > 0;
   const isLongCaption = typeof currentContent === "string" && currentContent.length > 220;
-
-  const handleMediaDoubleTap = (e: React.MouseEvent) => {
-    const now = Date.now();
-    if (now - lastMediaTapRef.current < 300) {
-      e.stopPropagation();
-      setShowHeartBurst(true);
-      setTimeout(() => setShowHeartBurst(false), 650);
-      if (!reactionType) {
-        handleReaction(e, "love");
-      } else {
-        triggerHaptic("light");
-      }
-    }
-    lastMediaTapRef.current = now;
-  };
 
   // Filter out any collaborator that matches author id or username to be 100% immune to duplicates
   const validCollaborators = (post.collaborators || []).filter((c: any) => {
@@ -436,21 +419,6 @@ export function PostCard({
 
   return (
     <div className="w-full">
-      {/* 1. CONTEXT BANNER: Repost, Quote, or Collaboration */}
-      {post.repostedBy && (
-        <div className="flex items-center gap-1.5 px-3 sm:px-0 pt-2.5 text-[12px] font-medium text-[var(--md-sys-color-on-surface-variant)]">
-          <Repeat2 className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400" />
-          <Link
-            to={`/profile/${post.repostedBy?.username}`}
-            onClick={(e) => e.stopPropagation()}
-            className="hover:underline font-semibold text-[var(--md-sys-color-on-surface)]"
-          >
-            {post.repostedBy?.displayName || post.repostedBy?.username}
-          </Link>
-          <span>yeniden paylaştı</span>
-        </div>
-      )}
-
       <article
         ref={articleRef}
         id={index !== undefined ? `post-index-${index}` : `post-${post.id}`}
@@ -461,19 +429,34 @@ export function PostCard({
           }
         }}
         className={cn(
-          "group relative flex flex-col w-full bg-[var(--md-sys-color-surface)] border-b border-[var(--lg-border)] py-3.5 cursor-pointer transition-colors",
-          isKeyboardFocused && "ring-2 ring-[var(--md-sys-color-primary)] rounded-lg",
+          "group relative flex flex-col w-full m3-card rounded-[24px] p-4 sm:p-5 cursor-pointer transition-all hover:border-[var(--md-sys-color-primary)]/30",
+          isKeyboardFocused && "ring-2 ring-[var(--md-sys-color-primary)]",
           post.postType === "SENSITIVE" && !isRevealed && "opacity-95",
           className
         )}
       >
-        {/* 2. AUTHOR HEADER BAR (Instagram-standard compact top strip) */}
-        <div className="flex items-center justify-between gap-2.5 px-3 sm:px-0 pb-2.5">
-          <div className="flex items-center gap-2.5 min-w-0 flex-1">
+        {/* 1. CONTEXT BANNER: Repost */}
+        {post.repostedBy && (
+          <div className="flex items-center gap-1.5 pb-2.5 mb-2.5 border-b border-[var(--lg-border)]/70 text-[12px] font-medium text-[var(--md-sys-color-on-surface-variant)]">
+            <Repeat2 className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400" />
+            <Link
+              to={`/profile/${post.repostedBy?.username}`}
+              onClick={(e) => e.stopPropagation()}
+              className="hover:underline font-semibold text-[var(--md-sys-color-on-surface)]"
+            >
+              {post.repostedBy?.displayName || post.repostedBy?.username}
+            </Link>
+            <span>yeniden paylaştı</span>
+          </div>
+        )}
+
+        {/* 2. AUTHOR HEADER BAR */}
+        <div className="flex items-start justify-between gap-2.5 pb-3">
+          <div className="flex items-center gap-3 min-w-0 flex-1">
             {/* Avatar(s) */}
             <div className="shrink-0 relative">
               {hasCollab && firstCollab ? (
-                <div className="relative w-9 h-9">
+                <div className="relative w-10 h-10">
                   <Link
                     to={`/profile/${post.user?.username}`}
                     onClick={(e) => e.stopPropagation()}
@@ -484,7 +467,7 @@ export function PostCard({
                       url={post.user?.avatarUrl}
                       name={post.user?.displayName || post.user?.username}
                       size="xs"
-                      className="w-6 h-6 rounded-full ring-2 ring-[var(--md-sys-color-surface)]"
+                      className="w-7 h-7 rounded-full ring-2 ring-[var(--md-sys-color-surface-container-lowest)]"
                     />
                   </Link>
                   <Link
@@ -497,7 +480,7 @@ export function PostCard({
                       url={firstCollab.avatarUrl}
                       name={firstCollab.displayName || firstCollab.username}
                       size="xs"
-                      className="w-6 h-6 rounded-full ring-2 ring-[var(--md-sys-color-surface)]"
+                      className="w-7 h-7 rounded-full ring-2 ring-[var(--md-sys-color-surface-container-lowest)]"
                     />
                   </Link>
                 </div>
@@ -511,14 +494,14 @@ export function PostCard({
                   <Avatar
                     url={post.user?.avatarUrl}
                     name={post.user?.displayName || post.user?.username}
-                    size="sm"
-                    className="w-8 h-8 ring-1 ring-[var(--lg-border)]"
+                    size="md"
+                    className="w-10 h-10 ring-1 ring-[var(--lg-border)]"
                   />
                 </Link>
               )}
             </div>
 
-            {/* Username + Verified + Time + Inline Follow */}
+            {/* Display Name + @username + Time + Follow */}
             <div className="min-w-0 flex-1">
               <div className="flex items-center gap-1.5 flex-wrap leading-tight">
                 <Link
@@ -526,8 +509,8 @@ export function PostCard({
                   onClick={(e) => e.stopPropagation()}
                   className="inline-flex items-center gap-1 min-w-0 group/author"
                 >
-                  <span className="font-semibold text-[14px] text-[var(--md-sys-color-on-surface)] group-hover/author:opacity-75 truncate">
-                    {post.user?.username || post.user?.displayName}
+                  <span className="font-bold text-[14.5px] text-[var(--md-sys-color-on-surface)] group-hover/author:text-[var(--md-sys-color-primary)] transition-colors truncate">
+                    {post.user?.displayName || post.user?.username}
                   </span>
                   {post.user?.isVerified && (
                     <VerifiedBadge
@@ -547,49 +530,52 @@ export function PostCard({
                     <Link
                       to={`/profile/${firstCollab.username}`}
                       onClick={(e) => e.stopPropagation()}
-                      className="font-semibold hover:opacity-75 truncate"
+                      className="font-semibold hover:text-[var(--md-sys-color-primary)] truncate"
                     >
-                      {firstCollab.username}
+                      {firstCollab.displayName || firstCollab.username}
                     </Link>
                   </span>
                 )}
 
-                <span className="text-[var(--md-sys-color-on-surface-variant)] text-xs">·</span>
-                <time
-                  dateTime={post.createdAt}
-                  className="text-[12.5px] text-[var(--md-sys-color-on-surface-variant)] shrink-0"
-                >
-                  {formatTimeAgo(post.createdAt)}
-                </time>
-
                 {currentUser?.id !== post.user?.id && !isFollowingUser && !hasCollab && (
-                  <>
-                    <span className="text-[var(--md-sys-color-on-surface-variant)] text-xs">·</span>
-                    <button
-                      type="button"
-                      onClick={handleFollow}
-                      disabled={isFollowLoading}
-                      className="text-[13px] font-semibold text-[var(--md-sys-color-primary)] hover:opacity-75 transition-opacity cursor-pointer disabled:opacity-50"
-                    >
-                      {post.user?.followsMe ? "Sen de Takip Et" : "Takip Et"}
-                    </button>
-                  </>
+                  <button
+                    type="button"
+                    onClick={handleFollow}
+                    disabled={isFollowLoading}
+                    className="ml-1 px-2.5 py-0.5 rounded-full text-[11.5px] font-semibold bg-[var(--md-sys-color-primary-container)] text-[var(--md-sys-color-on-primary-container)] hover:brightness-95 transition-all cursor-pointer disabled:opacity-50"
+                  >
+                    {post.user?.followsMe ? "Geri Takip Et" : "Takip Et"}
+                  </button>
                 )}
               </div>
 
-              {/* Optional Subtle Subline: Community or Visibility */}
-              {(post.community?.name || (post.visibility && post.visibility !== "PUBLIC")) && (
-                <div className="flex items-center gap-1.5 text-[11.5px] text-[var(--md-sys-color-on-surface-variant)] mt-0.5 leading-none">
-                  {post.community?.name && (
+              <div className="flex items-center gap-1.5 flex-wrap text-[12px] text-[var(--md-sys-color-on-surface-variant)] mt-0.5 leading-tight">
+                <Link
+                  to={`/profile/${post.user?.username}`}
+                  onClick={(e) => e.stopPropagation()}
+                  className="hover:underline truncate"
+                >
+                  @{post.user?.username}
+                </Link>
+                <span aria-hidden="true">·</span>
+                <time dateTime={post.createdAt} className="shrink-0">
+                  {formatTimeAgo(post.createdAt)}
+                </time>
+                {post.community?.name && (
+                  <>
+                    <span aria-hidden="true">·</span>
                     <Link
                       to={`/communities/${post.community.slug}`}
                       onClick={(e) => e.stopPropagation()}
-                      className="hover:underline truncate"
+                      className="text-[var(--md-sys-color-primary)] font-medium hover:underline truncate"
                     >
                       {post.community.name}
                     </Link>
-                  )}
-                  {post.visibility && post.visibility !== "PUBLIC" && (
+                  </>
+                )}
+                {post.visibility && post.visibility !== "PUBLIC" && (
+                  <>
+                    <span aria-hidden="true">·</span>
                     <span className="inline-flex items-center gap-0.5">
                       {post.visibility === "FOLLOWERS" ? (
                         <>
@@ -603,9 +589,9 @@ export function PostCard({
                         </>
                       )}
                     </span>
-                  )}
-                </div>
-              )}
+                  </>
+                )}
+              </div>
             </div>
           </div>
 
@@ -616,7 +602,7 @@ export function PostCard({
                 <button
                   type="button"
                   aria-label="Gönderi seçenekleri"
-                  className="w-9 h-9 flex items-center justify-center rounded-full text-[var(--md-sys-color-on-surface)] hover:bg-[var(--glass-tint-hover)] transition-colors cursor-pointer"
+                  className="w-9 h-9 flex items-center justify-center rounded-full text-[var(--md-sys-color-on-surface-variant)] hover:text-[var(--md-sys-color-on-surface)] hover:bg-[var(--glass-tint-hover)] transition-colors cursor-pointer"
                 >
                   <MoreHorizontal className="w-5 h-5" />
                 </button>
@@ -638,7 +624,7 @@ export function PostCard({
                     <DropdownDivider />
                     <DropdownItem
                       onClick={handleDelete}
-                      className="text-[#ed4956] hover:bg-rose-50 dark:hover:bg-rose-950/30"
+                      className="text-rose-600 dark:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/30"
                     >
                       <Trash2 className="w-4 h-4 mr-2" /> Sil
                     </DropdownItem>
@@ -646,7 +632,7 @@ export function PostCard({
                 ) : (
                   <DropdownItem
                     onClick={() => setShowReportDialog(true)}
-                    className="text-[#ed4956] hover:bg-rose-50 dark:hover:bg-rose-950/30"
+                    className="text-rose-600 dark:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/30"
                   >
                     <AlertTriangle className="w-4 h-4 mr-2" /> Bildir
                   </DropdownItem>
@@ -656,16 +642,16 @@ export function PostCard({
           </div>
         </div>
 
-        {/* 3. MAIN CONTENT / MEDIA STAGE */}
+        {/* 3. MAIN CONTENT & MEDIA */}
         {isEditing ? (
-          <div className="px-3 sm:px-0 my-2" onClick={(e) => e.stopPropagation()}>
+          <div className="my-1" onClick={(e) => e.stopPropagation()}>
             <textarea
               autoFocus
-              className="w-full bg-[var(--md-sys-color-surface-container-low)] border border-[var(--lg-border)] rounded-lg p-3 text-[14.5px] text-[var(--md-sys-color-on-surface)] focus:outline-none focus:border-[var(--md-sys-color-primary)] resize-none min-h-[96px] leading-relaxed"
+              className="w-full bg-[var(--md-sys-color-surface-container-low)] border border-[var(--lg-border)] rounded-2xl p-3.5 text-[14.5px] text-[var(--md-sys-color-on-surface)] focus:outline-none focus:border-[var(--md-sys-color-primary)] resize-none min-h-[96px] leading-relaxed"
               value={editContent}
               onChange={(e) => setEditContent(e.target.value)}
             />
-            <div className="flex justify-end gap-2 mt-2">
+            <div className="flex justify-end gap-2 mt-2.5">
               <Button
                 size="sm"
                 variant="ghost"
@@ -687,7 +673,7 @@ export function PostCard({
             </div>
           </div>
         ) : post.postType === "SENSITIVE" && !isRevealed ? (
-          <div className="mx-3 sm:mx-0 my-1 p-6 bg-[var(--md-sys-color-surface-container-low)] border border-[var(--lg-border)] rounded-lg text-center">
+          <div className="my-1 p-6 bg-[var(--md-sys-color-surface-container-low)] border border-[var(--lg-border)] rounded-2xl text-center">
             <ShieldAlert className="w-6 h-6 text-amber-500 mx-auto mb-2" />
             <p className="text-sm font-semibold text-[var(--md-sys-color-on-surface)] mb-1">
               {post.contentWarning || "Hassas İçerik"}
@@ -702,52 +688,53 @@ export function PostCard({
                 e.stopPropagation();
                 setIsRevealed(true);
               }}
-              className="rounded-lg"
+              className="rounded-full"
             >
               Yine de Göster
             </Button>
           </div>
         ) : (
           <>
-            {/* Text-Only Post Body (renders prominently above actions when there is no media) */}
-            {!hasMedia && currentContent && (
-              <div className="px-3 sm:px-0 pb-2 text-[15px] text-[var(--md-sys-color-on-surface)] leading-[1.55] break-words [overflow-wrap:anywhere] select-text">
-                <RichText text={currentContent} />
+            {/* Post Body Text (Always above media in Genç Sosyal card style) */}
+            {currentContent && (
+              <div className="pb-3 text-[15px] text-[var(--md-sys-color-on-surface)] leading-[1.6] break-words [overflow-wrap:anywhere] select-text">
+                <RichText
+                  text={
+                    isLongCaption && !captionExpanded
+                      ? `${currentContent.slice(0, 320).trim()}…`
+                      : currentContent
+                  }
+                />
+                {isLongCaption && (
+                  <button
+                    type="button"
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      setCaptionExpanded((prev) => !prev);
+                    }}
+                    className="ml-1.5 text-[13px] font-semibold text-[var(--md-sys-color-primary)] hover:underline cursor-pointer"
+                  >
+                    {captionExpanded ? "Daha az göster" : "Devamını gör"}
+                  </button>
+                )}
               </div>
             )}
 
-            {/* Visual-First Media Stage (with Double-Tap Like Heart Burst) */}
+            {/* Media Gallery */}
             {hasMedia && (
-              <div
-                onClick={handleMediaDoubleTap}
-                className="relative w-full overflow-hidden sm:rounded-md border-y sm:border border-[var(--lg-border)] bg-black/[0.03] dark:bg-white/[0.02]"
-              >
+              <div className="relative w-full overflow-hidden rounded-2xl border border-[var(--lg-border)] bg-black/[0.03] dark:bg-white/[0.03]">
                 <PostMediaGallery
                   media={post.media}
                   user={post.user}
                   createdAt={post.createdAt}
                 />
-
-                <AnimatePresence>
-                  {showHeartBurst && (
-                    <motion.div
-                      initial={{ scale: 0.4, opacity: 0 }}
-                      animate={{ scale: 1.15, opacity: 1 }}
-                      exit={{ scale: 1.35, opacity: 0 }}
-                      transition={{ duration: 0.35 }}
-                      className="pointer-events-none absolute inset-0 flex items-center justify-center z-20"
-                    >
-                      <Heart className="w-20 h-20 fill-white text-white drop-shadow-[0_6px_20px_rgba(0,0,0,0.45)]" />
-                    </motion.div>
-                  )}
-                </AnimatePresence>
               </div>
             )}
 
             {/* Poll Block */}
             {pollData && (
               <div
-                className="mx-3 sm:mx-0 mt-2.5 border border-[var(--lg-border)] rounded-lg overflow-hidden bg-[var(--md-sys-color-surface-container-low)]"
+                className="mt-3 border border-[var(--lg-border)] rounded-2xl overflow-hidden bg-[var(--md-sys-color-surface-container-low)]"
                 onClick={(e) => e.stopPropagation()}
               >
                 {pollData.options.map((opt: any, i: number) => {
@@ -768,7 +755,7 @@ export function PostCard({
                       disabled={isVoting || pollData.userVotedIndex !== undefined || !!pollData.userVotedOptionId}
                       onClick={(e) => handleVote(e, opt.id || i)}
                       className={cn(
-                        "relative w-full flex items-center justify-between px-3.5 py-2.5 border-b border-[var(--lg-border)] last:border-0 transition-colors text-left",
+                        "relative w-full flex items-center justify-between px-4 py-2.5 border-b border-[var(--lg-border)] last:border-0 transition-colors text-left",
                         pollData.userVotedIndex === undefined && !pollData.userVotedOptionId
                           ? "hover:bg-[var(--glass-tint-hover)] cursor-pointer"
                           : "cursor-default"
@@ -807,7 +794,7 @@ export function PostCard({
                     </button>
                   );
                 })}
-                <div className="px-3.5 py-2 text-[11.5px] text-[var(--md-sys-color-on-surface-variant)] border-t border-[var(--lg-border)] font-medium tabular-nums">
+                <div className="px-4 py-2 text-[11.5px] text-[var(--md-sys-color-on-surface-variant)] border-t border-[var(--lg-border)] font-medium tabular-nums">
                   Toplam{" "}
                   {pollData.options.reduce(
                     (acc: number, curr: any) => acc + (curr.votes || curr.voteCount || 0),
@@ -825,7 +812,7 @@ export function PostCard({
                   e.stopPropagation();
                   navigate(`/post/${post.quotedPost.id}`);
                 }}
-                className="mx-3 sm:mx-0 mt-2.5 border border-[var(--lg-border)] rounded-lg p-3 bg-[var(--md-sys-color-surface-container-low)] hover:bg-[var(--glass-tint-hover)] cursor-pointer transition-colors"
+                className="mt-3 border border-[var(--lg-border)] rounded-2xl p-3.5 bg-[var(--md-sys-color-surface-container-low)] hover:bg-[var(--glass-tint-hover)] cursor-pointer transition-colors"
               >
                 <div className="flex items-center gap-2 mb-1.5">
                   <Avatar
@@ -835,7 +822,7 @@ export function PostCard({
                     className="w-5 h-5"
                   />
                   <span className="font-semibold text-[13px] text-[var(--md-sys-color-on-surface)] truncate">
-                    {post.quotedPost.user?.username || post.quotedPost.user?.displayName}
+                    {post.quotedPost.user?.displayName || post.quotedPost.user?.username}
                   </span>
                   <span className="text-xs text-[var(--md-sys-color-on-surface-variant)] shrink-0">
                     · {formatTimeAgo(post.quotedPost.createdAt)}
@@ -854,12 +841,12 @@ export function PostCard({
           </>
         )}
 
-        {/* 4. INSTAGRAM-STYLE ACTION ROW */}
+        {/* 4. CARD ACTION BAR WITH INLINE COUNTS */}
         <div
-          className="flex items-center justify-between px-3 sm:px-0 pt-2.5 select-none"
+          className="flex items-center justify-between pt-3 mt-3 border-t border-[var(--lg-border)]/70 select-none"
           onClick={(e) => e.stopPropagation()}
         >
-          <div className="flex items-center gap-3.5">
+          <div className="flex items-center gap-1 sm:gap-2">
             {/* Heart / Reaction */}
             <div
               className="relative flex items-center"
@@ -871,7 +858,7 @@ export function PostCard({
                   initial={{ opacity: 0, y: 8, scale: 0.92 }}
                   animate={{ opacity: 1, y: 0, scale: 1 }}
                   exit={{ opacity: 0, y: 8, scale: 0.92 }}
-                  className="absolute bottom-full left-0 mb-2 flex items-center gap-1 px-1.5 py-1 bg-[var(--lg-bg-strong)] border border-[var(--lg-border)] shadow-lg rounded-full z-50"
+                  className="absolute bottom-full left-0 mb-2 flex items-center gap-1 px-1.5 py-1 liquid-glass-strong rounded-full z-50"
                 >
                   {[
                     { type: "love", icon: "❤️" },
@@ -897,22 +884,28 @@ export function PostCard({
               <button
                 type="button"
                 onClick={(e) => handleReaction(e, reactionType || "love")}
-                aria-label={`${likeCount} beğeni.`}
-                className="flex items-center gap-1.5 text-[var(--md-sys-color-on-surface)] hover:opacity-70 active:scale-90 transition-all cursor-pointer py-1"
+                aria-label={`${likeCount} beğeni, tepki ver.`}
+                className={cn(
+                  "inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-full text-xs font-semibold transition-all active:scale-95 cursor-pointer",
+                  reactionType
+                    ? "bg-rose-500/12 text-rose-600 dark:text-rose-400"
+                    : "text-[var(--md-sys-color-on-surface-variant)] hover:bg-[var(--glass-tint-hover)] hover:text-rose-600 dark:hover:text-rose-400"
+                )}
               >
                 {reactionType === "love" || reactionType === "like" ? (
-                  <Heart className="w-[22px] h-[22px] fill-[#ed4956] stroke-[#ed4956]" />
+                  <Heart className="w-[18px] h-[18px] fill-current" />
                 ) : reactionType === "haha" ? (
-                  <span className="text-[19px] leading-none">😂</span>
+                  <span className="text-[16px] leading-none">😂</span>
                 ) : reactionType === "wow" ? (
-                  <span className="text-[19px] leading-none">😮</span>
+                  <span className="text-[16px] leading-none">😮</span>
                 ) : reactionType === "sad" ? (
-                  <span className="text-[19px] leading-none">😢</span>
+                  <span className="text-[16px] leading-none">😢</span>
                 ) : reactionType === "angry" ? (
-                  <span className="text-[19px] leading-none">😡</span>
+                  <span className="text-[16px] leading-none">😡</span>
                 ) : (
-                  <Heart className="w-[22px] h-[22px] stroke-[1.9]" />
+                  <Heart className="w-[18px] h-[18px] stroke-[1.9]" />
                 )}
+                {likeCount > 0 && <span className="tabular-nums">{likeCount}</span>}
               </button>
             </div>
 
@@ -921,9 +914,12 @@ export function PostCard({
               type="button"
               onClick={() => navigate(`/post/${post.id}`)}
               aria-label={`${post.commentCount || 0} yorum. Yorum yap.`}
-              className="flex items-center gap-1.5 text-[var(--md-sys-color-on-surface)] hover:opacity-70 active:scale-90 transition-all cursor-pointer py-1"
+              className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-full text-xs font-semibold text-[var(--md-sys-color-on-surface-variant)] hover:bg-[var(--glass-tint-hover)] hover:text-[var(--md-sys-color-primary)] active:scale-95 transition-all cursor-pointer"
             >
-              <MessageCircle className="w-[22px] h-[22px] stroke-[1.9]" />
+              <MessageCircle className="w-[18px] h-[18px] stroke-[1.9]" />
+              {Number(post.commentCount) > 0 && (
+                <span className="tabular-nums">{post.commentCount}</span>
+              )}
             </button>
 
             {/* Repost / Quote */}
@@ -933,19 +929,17 @@ export function PostCard({
                   type="button"
                   aria-label={`${repostCount} yeniden paylaşım.`}
                   className={cn(
-                    "flex items-center gap-1 hover:opacity-70 active:scale-90 transition-all cursor-pointer py-1",
+                    "inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-full text-xs font-semibold active:scale-95 transition-all cursor-pointer",
                     reposted
-                      ? "text-emerald-600 dark:text-emerald-400"
-                      : "text-[var(--md-sys-color-on-surface)]"
+                      ? "bg-emerald-500/12 text-emerald-600 dark:text-emerald-400"
+                      : "text-[var(--md-sys-color-on-surface-variant)] hover:bg-[var(--glass-tint-hover)] hover:text-emerald-600 dark:hover:text-emerald-400"
                   )}
                 >
-                  <Repeat2 className={cn("w-[22px] h-[22px]", reposted ? "stroke-[2.3]" : "stroke-[1.9]")} />
-                  {repostCount > 0 && (
-                    <span className="text-[12.5px] font-semibold tabular-nums">{repostCount}</span>
-                  )}
+                  <Repeat2 className={cn("w-[18px] h-[18px]", reposted ? "stroke-[2.3]" : "stroke-[1.9]")} />
+                  {repostCount > 0 && <span className="tabular-nums">{repostCount}</span>}
                 </button>
               </DropdownTrigger>
-              <DropdownContent align="left" className="w-44 rounded-xl p-1">
+              <DropdownContent align="left" className="w-44 rounded-2xl p-1">
                 <DropdownItem onClick={(e) => { e.stopPropagation(); handleRepost(e); }}>
                   <div className="flex items-center gap-2">
                     <Repeat2 className="w-4 h-4" />
@@ -966,14 +960,14 @@ export function PostCard({
               type="button"
               onClick={handleShare}
               aria-label="Paylaş"
-              className="flex items-center text-[var(--md-sys-color-on-surface)] hover:opacity-70 active:scale-90 transition-all cursor-pointer py-1"
+              className="inline-flex items-center justify-center px-2.5 py-1.5 rounded-full text-[var(--md-sys-color-on-surface-variant)] hover:bg-[var(--glass-tint-hover)] hover:text-[var(--md-sys-color-primary)] active:scale-95 transition-all cursor-pointer"
             >
-              <Share2 className="w-[20px] h-[20px] stroke-[1.9]" />
+              <Share2 className="w-[17px] h-[17px] stroke-[1.9]" />
             </button>
           </div>
 
-          {/* Right: View Count (subtle) + Bookmark */}
-          <div className="flex items-center gap-3">
+          {/* Right: View Count + Bookmark */}
+          <div className="flex items-center gap-2">
             {Number(post.viewCount) > 0 && (
               <span
                 className="hidden sm:inline-flex items-center gap-1 text-[11.5px] text-[var(--md-sys-color-on-surface-variant)] tabular-nums"
@@ -987,73 +981,21 @@ export function PostCard({
               type="button"
               onClick={handleBookmark}
               aria-label={saved ? "Kaydedilenlerden kaldır" : "Kaydet"}
-              className="flex items-center text-[var(--md-sys-color-on-surface)] hover:opacity-70 active:scale-90 transition-all cursor-pointer py-1"
+              className={cn(
+                "inline-flex items-center justify-center w-8 h-8 rounded-full active:scale-90 transition-all cursor-pointer",
+                saved
+                  ? "bg-[var(--md-sys-color-primary-container)] text-[var(--md-sys-color-primary)]"
+                  : "text-[var(--md-sys-color-on-surface-variant)] hover:bg-[var(--glass-tint-hover)] hover:text-[var(--md-sys-color-on-surface)]"
+              )}
             >
               <Bookmark
                 className={cn(
-                  "w-[22px] h-[22px]",
+                  "w-[18px] h-[18px]",
                   saved ? "fill-current stroke-[2]" : "stroke-[1.9]"
                 )}
               />
             </button>
           </div>
-        </div>
-
-        {/* 5. LIKES COUNT + CAPTION + VIEW COMMENTS */}
-        <div className="px-3 sm:px-0 mt-1.5 space-y-1">
-          {likeCount > 0 && (
-            <div className="text-[13.5px] font-semibold text-[var(--md-sys-color-on-surface)] tabular-nums">
-              {likeCount.toLocaleString("tr-TR")} beğeni
-            </div>
-          )}
-
-          {/* Media Post Caption (Instagram inline username + caption with "devamını gör") */}
-          {hasMedia && currentContent && !isEditing && !(post.postType === "SENSITIVE" && !isRevealed) && (
-            <div className="text-[14px] leading-[1.45] text-[var(--md-sys-color-on-surface)] break-words [overflow-wrap:anywhere] select-text">
-              <Link
-                to={`/profile/${post.user?.username}`}
-                onClick={(e) => e.stopPropagation()}
-                className="font-semibold mr-1.5 hover:opacity-75"
-              >
-                {post.user?.username || post.user?.displayName}
-              </Link>
-              <span className="inline">
-                <RichText
-                  text={
-                    isLongCaption && !captionExpanded
-                      ? `${currentContent.slice(0, 200).trim()}…`
-                      : currentContent
-                  }
-                />
-              </span>
-              {isLongCaption && (
-                <button
-                  type="button"
-                  onClick={(e) => {
-                    e.stopPropagation();
-                    setCaptionExpanded((prev) => !prev);
-                  }}
-                  className="ml-1 text-[13px] font-medium text-[var(--md-sys-color-on-surface-variant)] hover:text-[var(--md-sys-color-on-surface)] cursor-pointer"
-                >
-                  {captionExpanded ? "daha az" : "devamını gör"}
-                </button>
-              )}
-            </div>
-          )}
-
-          {/* View Comments Link */}
-          {Number(post.commentCount) > 0 && (
-            <button
-              type="button"
-              onClick={(e) => {
-                e.stopPropagation();
-                navigate(`/post/${post.id}`);
-              }}
-              className="block text-[13.5px] text-[var(--md-sys-color-on-surface-variant)] hover:text-[var(--md-sys-color-on-surface)] transition-colors cursor-pointer pt-0.5"
-            >
-              {post.commentCount} yorumun tümünü gör
-            </button>
-          )}
         </div>
 
         <ReportDialog
@@ -1066,3 +1008,4 @@ export function PostCard({
     </div>
   );
 }
+

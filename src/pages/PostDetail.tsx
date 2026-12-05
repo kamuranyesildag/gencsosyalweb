@@ -421,9 +421,9 @@ export function PostDetail() {
   }
 
   return (
-    <div className="flex flex-col w-full max-w-[600px] mx-auto min-h-screen bg-[var(--md-sys-color-surface)] pb-24 md:pb-12">
-      {/* Crisp Flat Header */}
-      <header className="sticky top-[52px] md:top-0 z-20 h-12 bg-[var(--lg-header-bg)] backdrop-blur-md border-b border-[var(--lg-border)] px-3 sm:px-4 flex items-center gap-3">
+    <div className="flex flex-col w-full max-w-[660px] mx-auto px-3 sm:px-2 pt-3 sm:pt-4 pb-24 md:pb-12 gap-4">
+      {/* Liquid Glass Header Card */}
+      <header className="m3-card rounded-[22px] h-13 px-3 sm:px-4 flex items-center gap-3">
         <button
           type="button"
           onClick={() => navigate(-1)}
@@ -433,18 +433,16 @@ export function PostDetail() {
           <ArrowLeft className="w-5 h-5 stroke-[2]" />
         </button>
         <h1 className="text-[16px] font-bold text-[var(--md-sys-color-on-surface)] tracking-tight">
-          Gönderi
+          Gönderi Detayı
         </h1>
       </header>
 
       {/* Main Post */}
-      <div className="sm:px-2">
-        <PostCard post={post} onPostDeleted={() => navigate("/")} />
-      </div>
+      <PostCard post={post} onPostDeleted={() => navigate("/")} />
 
       {/* Collaborators Management */}
       {(collaborators.length > 0 || user?.id === post.userId) && (
-        <div className="border-b border-[var(--lg-border)] px-4 py-3.5">
+        <div className="m3-card rounded-[24px] px-4 sm:px-5 py-4">
           <h3 className="text-[13px] font-semibold text-[var(--md-sys-color-on-surface)] flex items-center gap-2 mb-2.5">
             <Users className="w-4 h-4 text-[var(--md-sys-color-primary)]" />
             Ortak Üreticiler
@@ -471,7 +469,7 @@ export function PostDetail() {
                   <button
                     type="button"
                     onClick={() => handleRemoveCollaborator(collab.userId)}
-                    className="p-1.5 text-[var(--md-sys-color-on-surface-variant)] hover:text-[#ed4956] rounded-full transition-colors cursor-pointer"
+                    className="p-1.5 text-[var(--md-sys-color-on-surface-variant)] hover:text-rose-500 rounded-full transition-colors cursor-pointer"
                     title="Kaldır"
                   >
                     <X className="w-4 h-4" />
@@ -488,7 +486,7 @@ export function PostDetail() {
                 placeholder="Kullanıcı adı ile davet et..."
                 value={collabUserId}
                 onChange={(e) => setCollabUserId(e.target.value)}
-                className="flex-1 text-xs sm:text-sm rounded-lg px-3.5 py-2 bg-[var(--md-sys-color-surface-container-high)] outline-none focus:ring-1 focus:ring-[var(--md-sys-color-primary)] text-[var(--md-sys-color-on-surface)] placeholder:text-[var(--md-sys-color-on-surface-variant)]"
+                className="flex-1 text-xs sm:text-sm rounded-full px-4 py-2 bg-[var(--md-sys-color-surface-container-low)] border border-[var(--lg-border)] outline-none focus:ring-2 focus:ring-[var(--md-sys-color-primary)]/25 text-[var(--md-sys-color-on-surface)] placeholder:text-[var(--md-sys-color-on-surface-variant)]"
               />
               <Button
                 type="submit"
@@ -504,8 +502,8 @@ export function PostDetail() {
         </div>
       )}
 
-      {/* Flat Instagram-style Comment Input */}
-      <div className="border-b border-[var(--lg-border)] px-4 py-3 bg-[var(--md-sys-color-surface)]">
+      {/* Liquid Glass Comment Input Card */}
+      <div className="m3-card rounded-[24px] px-4 py-3.5">
         {replyTo && (
           <div className="flex items-center justify-between pb-2 mb-2 text-xs text-[var(--md-sys-color-on-surface-variant)]">
             <span>
@@ -534,8 +532,8 @@ export function PostDetail() {
             <input
               ref={inputRef as any}
               type="text"
-              placeholder="Yorum ekle..."
-              className="w-full bg-[var(--md-sys-color-surface-container-high)] rounded-full px-4 py-2 text-[14px] text-[var(--md-sys-color-on-surface)] placeholder:text-[var(--md-sys-color-on-surface-variant)] outline-none focus:ring-1 focus:ring-[var(--md-sys-color-primary)] min-h-[40px]"
+              placeholder="Yorumunu yaz..."
+              className="w-full liquid-glass-input rounded-full px-4 py-2 text-[14px] text-[var(--md-sys-color-on-surface)] placeholder:text-[var(--md-sys-color-on-surface-variant)] outline-none focus:ring-2 focus:ring-[var(--md-sys-color-primary)]/25 min-h-[42px]"
               value={commentText}
               onClick={() => {
                 if (!isAuthenticated) openModal();
@@ -560,16 +558,16 @@ export function PostDetail() {
             type="button"
             disabled={!commentText.trim() || isSubmitting}
             onClick={handleComment}
-            className="px-3.5 py-2 rounded-full text-[13.5px] font-semibold text-[var(--md-sys-color-primary)] disabled:opacity-40 hover:opacity-80 transition-opacity cursor-pointer inline-flex items-center gap-1"
+            className="px-4 py-2 rounded-full liquid-glass-orb text-xs font-semibold disabled:opacity-40 transition-all cursor-pointer inline-flex items-center gap-1.5"
           >
-            <span>Paylaş</span>
+            <span>Yanıtla</span>
             <Send className="w-3.5 h-3.5" />
           </button>
         </div>
       </div>
 
-      {/* Comments Thread */}
-      <div className="flex-1">
+      {/* Comments Thread Card */}
+      <div className="m3-card rounded-[24px] overflow-hidden">
         {comments.length > 0 ? (
           <InfiniteScroll
             items={(() => {

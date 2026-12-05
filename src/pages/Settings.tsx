@@ -121,7 +121,7 @@ const navGroups: NavGroup[] = [
         id: "genc-ai",
         icon: Bot,
         label: "Genç AI Asistanı",
-        description: "Varsayılan yanıt modu, günlük kullanım ve ilk kullanım rehberi",
+        description: "Varsayılan yanıt modu, ilk kullanım rehberi ve sohbet geçmişi",
       },
       {
         id: "projects",
@@ -724,6 +724,9 @@ export function Settings() {
                     onEmailChange={setEmail}
                   />
                 )}
+                {activeTab === "genc-ai" && (
+                  <SettingsGencAi showMsg={showMsg} />
+                )}
                 {activeTab === "profile" && (
                   <SettingsProfile
                     profileData={profileData}
@@ -764,7 +767,6 @@ export function Settings() {
                     on2FAChange={handle2FAChange}
                   />
                 )}
-                {activeTab === "genc-ai" && <SettingsGencAi showMsg={showMsg} />}
                 {activeTab === "projects" && <SettingsProjects />}
                 {activeTab === "verification" && <SettingsVerification />}
                 {activeTab === "invites" && <SettingsInvites />}

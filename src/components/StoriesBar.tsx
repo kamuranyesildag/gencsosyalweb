@@ -123,7 +123,7 @@ export function StoriesBar() {
 
   if (loading) {
     return (
-      <div className="w-full py-3.5 px-3 sm:px-0 border-b border-[var(--lg-border)] overflow-hidden">
+      <div className="w-full m3-card rounded-[24px] p-3.5 sm:p-4 overflow-hidden">
         <div className="flex gap-4 items-center">
           {[1, 2, 3, 4, 5, 6].map((i) => (
             <div key={i} className="flex flex-col items-center gap-1.5 shrink-0 animate-pulse">
@@ -139,10 +139,10 @@ export function StoriesBar() {
   return (
     <>
       <section
-        className="w-full py-3.5 px-3 sm:px-0 border-b border-[var(--lg-border)] overflow-hidden select-none"
+        className="w-full m3-card rounded-[24px] p-3.5 sm:p-4 overflow-hidden select-none"
         aria-label="Hikayeler"
       >
-        <div className="flex gap-4 items-center overflow-x-auto no-scrollbar overscroll-x-contain touch-pan-x snap-x">
+        <div className="flex gap-3.5 sm:gap-4 items-center overflow-x-auto no-scrollbar overscroll-x-contain touch-pan-x snap-x">
           {/* 1. Current User Story */}
           <div className="flex flex-col items-center gap-1.5 shrink-0 snap-start">
             <div className="relative">
@@ -161,11 +161,11 @@ export function StoriesBar() {
                 className={cn(
                   "relative rounded-full p-[2.5px] transition-transform duration-150 cursor-pointer active:scale-95",
                   currentUserHasStory
-                    ? "bg-gradient-to-tr from-[#2563eb] via-[#3b82f6] to-[#38bdf8]"
+                    ? "bg-gradient-to-tr from-blue-600 via-indigo-500 to-sky-400"
                     : "border border-[var(--lg-border)] p-[2px]"
                 )}
               >
-                <div className="rounded-full p-[2px] bg-[var(--md-sys-color-surface)]">
+                <div className="rounded-full p-[2px] bg-[var(--md-sys-color-surface-container-lowest)]">
                   <Avatar
                     url={currentUser?.avatarUrl}
                     name={currentUser?.displayName || currentUser?.username || "Sen"}
@@ -183,12 +183,12 @@ export function StoriesBar() {
                 }}
                 aria-label="Yeni hikâye ekle"
                 title={currentUserHasStory ? "Başka hikâye ekle" : "Hikâye oluştur"}
-                className="absolute bottom-0 right-0 w-[20px] h-[20px] rounded-full bg-[var(--md-sys-color-primary)] text-white flex items-center justify-center ring-2 ring-[var(--md-sys-color-surface)] active:scale-90 transition-transform cursor-pointer z-10"
+                className="absolute bottom-0 right-0 w-[21px] h-[21px] rounded-full liquid-glass-orb flex items-center justify-center ring-2 ring-[var(--md-sys-color-surface-container-lowest)] active:scale-90 transition-transform cursor-pointer z-10"
               >
                 <Plus className="w-3 h-3 stroke-[3]" />
               </button>
             </div>
-            <span className="text-[11.5px] font-normal text-[var(--md-sys-color-on-surface-variant)] truncate w-[66px] text-center leading-tight">
+            <span className="text-[11.5px] font-medium text-[var(--md-sys-color-on-surface-variant)] truncate w-[66px] text-center leading-tight">
               Hikâyen
             </span>
           </div>
@@ -196,7 +196,7 @@ export function StoriesBar() {
           {/* 2. Other Users' Stories */}
           {otherStories.map((u) => {
             const viewerIdx = usersWithStories.findIndex((us) => us.userId === u.userId);
-            const shortName = u.user.username || (u.user.displayName || "").split(" ")[0];
+            const shortName = (u.user.displayName || u.user.username || "").split(" ")[0];
             const isSeen = seenUserIds.has(u.userId);
 
             return (
@@ -215,10 +215,10 @@ export function StoriesBar() {
                     "rounded-full p-[2.5px] transition-transform duration-150 active:scale-95",
                     isSeen
                       ? "bg-[var(--lg-border)]"
-                      : "bg-gradient-to-tr from-[#2563eb] via-[#3b82f6] to-[#38bdf8]"
+                      : "bg-gradient-to-tr from-blue-600 via-indigo-500 to-sky-400"
                   )}
                 >
-                  <div className="rounded-full p-[2px] bg-[var(--md-sys-color-surface)]">
+                  <div className="rounded-full p-[2px] bg-[var(--md-sys-color-surface-container-lowest)]">
                     <Avatar
                       url={u.user.avatarUrl}
                       name={u.user.displayName || u.user.username}
@@ -232,7 +232,7 @@ export function StoriesBar() {
                     "text-[11.5px] truncate w-[66px] text-center leading-tight",
                     isSeen
                       ? "text-[var(--md-sys-color-on-surface-variant)]"
-                      : "text-[var(--md-sys-color-on-surface)] font-medium"
+                      : "text-[var(--md-sys-color-on-surface)] font-semibold"
                   )}
                 >
                   {shortName}

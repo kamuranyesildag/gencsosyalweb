@@ -49,7 +49,6 @@ export type AdminTab =
   | 'stats'
   | 'security'
   | 'emergency'
-  | 'genai'
   | 'teknofest'
   | 'league'
   | 'users'
@@ -60,6 +59,7 @@ export type AdminTab =
   | 'reports'
   | 'appeals'
   | 'moderation'
+  | 'genai'
   | 'smtp'
   | 'audit';
 
@@ -244,7 +244,7 @@ export function Admin() {
         label: 'Genç AI Yönetimi',
         shortLabel: 'Genç AI',
         group: 'system',
-        keywords: 'genc ai yapay zeka asistan limit profil saglik kontrolu',
+        keywords: 'genc ai yapay zeka asistan limit profil saglik',
         icon: <Bot className="w-4 h-4 text-blue-500" />,
       },
       {

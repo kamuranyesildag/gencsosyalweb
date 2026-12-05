@@ -1,28 +1,26 @@
-import React, { useState, useMemo } from "react";
+import React, { useMemo, useState } from "react";
 import { Link } from "react-router";
 import {
-  Plus,
-  Search,
-  Pin,
-  PinOff,
   Archive,
   ArchiveRestore,
-  Trash2,
-  Pencil,
-  Check,
-  X,
-  MessageSquare,
   ArrowLeft,
-  HelpCircle,
-  PanelLeftClose,
-  MoreHorizontal,
-  Moon,
-  Sun,
+  Check,
+  Compass,
   Loader2,
+  MessageSquarePlus,
+  MoreHorizontal,
+  PanelLeftClose,
+  Pencil,
+  Pin,
+  PinOff,
+  Search,
+  Settings,
+  Trash2,
+  X,
 } from "lucide-react";
+import type { GenAiChat } from "../../lib/genaiApi";
 import { GencAiBrandMark } from "./GencAiBrandMark";
-import type { GenAiChat, GenAiUsage } from "../../lib/genaiApi";
-import { useThemeStore } from "../../context/useTheme";
+import { Avatar } from "../ui/Avatar";
 import { cn } from "../../lib/utils";
 
 interface GencAiSidebarProps {
@@ -33,50 +31,53 @@ interface GencAiSidebarProps {
   loadingMore: boolean;
   searchQuery: string;
   showArchived: boolean;
-  usage: GenAiUsage | null;
+  userDisplayName: string;
+  userAvatarUrl?: string | null;
+  userHandle?: string;
+  isMobileDrawer?: boolean;
   onSearchChange: (q: string) => void;
-  onToggleArchived: (show: boolean) => void;
-  onNewChat: () => void;
+  onToggleArchived: (archived: boolean) => void;
   onSelectChat: (chatId: number) => void;
+  onNewChat: () => void;
   onRenameChat: (chatId: number, title: string) => Promise<void>;
-  onPinChat: (chatId: number, isPinned: boolean) => Promise<void>;
-  onArchiveChat: (chatId: number, isArchived: boolean) => Promise<void>;
+  onTogglePin: (chat: GenAiChat) => Promise<void>;
+  onToggleArchive: (chat: GenAiChat) => Promise<void>;
   onDeleteChat: (chatId: number) => Promise<void>;
   onLoadMore: () => void;
+  onCollapseOrClose: () => void;
   onRestartTour: () => void;
-  onCollapseDesktop?: () => void;
-  onCloseMobile?: () => void;
-  isMobile?: boolean;
 }
 
-function getDateGroupLabel(isoDate: string): string {
-  const d = new Date(isoDate);
-  const now = new Date();
-  const startOfToday = new Date(now.getFullYear(), now.getMonth(), now.getDate());
-  const startOfYesterday = new Date(startOfToday.getTime() - 24 * 60 * 60 * 1000);
-  const sevenDaysAgo = new Date(startOfToday.getTime() - 7 * 24 * 60 * 60 * 1000);
-
-  if (d >= startOfToday) return "Bugün";
-  if (d >= startOfYesterday) return "Dün";
-  if (d >= sevenDaysAgo) return "Son 7 gün";
-  return "Daha eski";
-}
-
-function formatLocalTime(isoDate: string): string {
+function formatChatTime(iso: string): string {
   try {
-    const d = new Date(isoDate);
+    const date = new Date(iso);
     const now = new Date();
-    const isSameDay =
-      d.getFullYear() === now.getFullYear() &&
-      d.getMonth() === now.getMonth() &&
-      d.getDate() === now.getDate();
-    if (isSameDay) {
-      return d.toLocaleTimeString("tr-TR", { hour: "2-digit", minute: "2-digit" });
+    const sameDay =
+      date.getFullYear() === now.getFullYear() &&
+      date.getMonth() === now.getMonth() &&
+      date.getDate() === now.getDate();
+
+    if (sameDay) {
+      return date.toLocaleTimeString("tr-TR", { hour: "2-digit", minute: "2-digit" });
     }
-    return d.toLocaleDateString("tr-TR", { day: "numeric", month: "short" });
+    return date.toLocaleDateString("tr-TR", { day: "numeric", month: "short" });
   } catch {
     return "";
   }
+}
+
+function getDateBucket(iso: string): "Bugün" | "Dün" | "Son 7 gün" | "Daha eski" {
+  const date = new Date(iso);
+  const now = new Date();
+  const startToday = new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime();
+  const startYesterday = startToday - 24 * 60 * 60 * 1000;
+  const startWeek = startToday - 7 * 24 * 60 * 60 * 1000;
+  const ts = date.getTime();
+
+  if (ts >= startToday) return "Bugün";
+  if (ts >= startYesterday) return "Dün";
+  if (ts >= startWeek) return "Son 7 gün";
+  return "Daha eski";
 }
 
 export function GencAiSidebar({
@@ -87,29 +88,31 @@ export function GencAiSidebar({
   loadingMore,
   searchQuery,
   showArchived,
-  usage,
+  userDisplayName,
+  userAvatarUrl,
+  userHandle,
+  isMobileDrawer = false,
   onSearchChange,
   onToggleArchived,
-  onNewChat,
   onSelectChat,
+  onNewChat,
   onRenameChat,
-  onPinChat,
-  onArchiveChat,
+  onTogglePin,
+  onToggleArchive,
   onDeleteChat,
   onLoadMore,
+  onCollapseOrClose,
   onRestartTour,
-  onCollapseDesktop,
-  onCloseMobile,
-  isMobile = false,
 }: GencAiSidebarProps) {
-  const { actualTheme, toggleTheme } = useThemeStore();
-  const [editingChatId, setEditingChatId] = useState<number | null>(null);
-  const [editTitle, setEditTitle] = useState("");
-  const [menuOpenChatId, setMenuOpenChatId] = useState<number | null>(null);
+  const [menuOpenId, setMenuOpenId] = useState<number | null>(null);
+  const [editingId, setEditingId] = useState<number | null>(null);
+  const [editDraft, setEditDraft] = useState("");
+  const [deleteTarget, setDeleteTarget] = useState<GenAiChat | null>(null);
+  const [deleting, setDeleting] = useState(false);
 
-  const groupedChats = useMemo(() => {
+  const grouped = useMemo(() => {
     const pinned: GenAiChat[] = [];
-    const groups: Record<string, GenAiChat[]> = {
+    const buckets: Record<"Bugün" | "Dün" | "Son 7 gün" | "Daha eski", GenAiChat[]> = {
       Bugün: [],
       Dün: [],
       "Son 7 gün": [],
@@ -120,100 +123,87 @@ export function GencAiSidebar({
       if (chat.isPinned && !showArchived) {
         pinned.push(chat);
       } else {
-        const label = getDateGroupLabel(chat.lastMessageAt || chat.updatedAt || chat.createdAt);
-        groups[label].push(chat);
+        buckets[getDateBucket(chat.lastMessageAt)].push(chat);
       }
     }
 
-    const result: Array<{ label: string; items: GenAiChat[] }> = [];
-    if (pinned.length > 0) result.push({ label: "Sabitlenenler", items: pinned });
-    for (const key of ["Bugün", "Dün", "Son 7 gün", "Daha eski"]) {
-      if (groups[key].length > 0) result.push({ label: key, items: groups[key] });
-    }
-    return result;
+    const sections: Array<{ label: string; items: GenAiChat[] }> = [];
+    if (pinned.length > 0) sections.push({ label: "Sabitlenenler", items: pinned });
+    (["Bugün", "Dün", "Son 7 gün", "Daha eski"] as const).forEach((bucket) => {
+      if (buckets[bucket].length > 0) {
+        sections.push({ label: bucket, items: buckets[bucket] });
+      }
+    });
+    return sections;
   }, [chats, showArchived]);
 
-  const startRename = (chat: GenAiChat) => {
-    setEditingChatId(chat.id);
-    setEditTitle(chat.title);
-    setMenuOpenChatId(null);
-  };
-
-  const commitRename = async () => {
-    if (editingChatId === null) return;
-    const trimmed = editTitle.trim();
-    if (trimmed) {
-      await onRenameChat(editingChatId, trimmed);
+  const handleSaveRename = async (chatId: number) => {
+    const trimmed = editDraft.trim();
+    if (!trimmed) {
+      setEditingId(null);
+      return;
     }
-    setEditingChatId(null);
+    await onRenameChat(chatId, trimmed);
+    setEditingId(null);
   };
 
-  const usagePercent =
-    usage && usage.dailyLimitPoints > 0
-      ? Math.min(100, Math.round((usage.dailyUsedPoints / usage.dailyLimitPoints) * 100))
-      : 0;
+  const handleConfirmDelete = async () => {
+    if (!deleteTarget) return;
+    setDeleting(true);
+    try {
+      await onDeleteChat(deleteTarget.id);
+      setDeleteTarget(null);
+    } finally {
+      setDeleting(false);
+    }
+  };
 
   return (
     <aside
-      data-tour={isMobile ? undefined : "genai-history"}
-      aria-label="Genç AI Sohbet Geçmişi"
-      className="flex flex-col h-full w-full bg-[var(--md-sys-color-surface-container-lowest)] border-r border-[var(--md-sys-color-outline-variant)] select-none"
+      className="flex flex-col h-full w-full bg-[var(--md-sys-color-surface-container-low)] border-r border-[var(--lg-border)] select-none"
+      aria-label="Genç AI sohbet geçmişi"
     >
-      {/* Top Brand + Collapse */}
+      {/* Top Brand & Collapse */}
       <div className="px-3.5 pt-3.5 pb-2.5 flex items-center justify-between gap-2 shrink-0">
-        <div className="flex items-center gap-2.5 min-w-0">
+        <div
+          data-tour={isMobileDrawer ? undefined : "genai-brand"}
+          className="flex items-center gap-2.5 min-w-0"
+        >
           <GencAiBrandMark size="sm" />
           <div className="min-w-0">
-            <div className="text-[15px] font-extrabold tracking-tight text-[var(--md-sys-color-on-surface)] leading-none">
+            <div className="text-sm font-bold tracking-tight text-[var(--md-sys-color-on-surface)] truncate">
               Genç AI
             </div>
-            <div className="text-[10.5px] font-medium text-[var(--md-sys-color-on-surface-variant)] mt-0.5 truncate">
+            <div className="text-[11px] text-[var(--md-sys-color-on-surface-variant)] truncate">
               Genç Sosyal Asistanı
             </div>
           </div>
         </div>
 
-        {isMobile ? (
-          <button
-            type="button"
-            onClick={onCloseMobile}
-            aria-label="Geçmiş panelini kapat"
-            className="w-8 h-8 rounded-xl flex items-center justify-center text-[var(--md-sys-color-on-surface-variant)] hover:bg-[var(--glass-tint-hover)] cursor-pointer"
-          >
-            <X className="w-4 h-4" />
-          </button>
-        ) : (
-          onCollapseDesktop && (
-            <button
-              type="button"
-              onClick={onCollapseDesktop}
-              aria-label="Kenar çubuğunu daralt"
-              title="Kenar çubuğunu daralt"
-              className="w-8 h-8 rounded-xl flex items-center justify-center text-[var(--md-sys-color-on-surface-variant)] hover:text-[var(--md-sys-color-on-surface)] hover:bg-[var(--glass-tint-hover)] cursor-pointer"
-            >
-              <PanelLeftClose className="w-4 h-4" />
-            </button>
-          )
-        )}
-      </div>
-
-      {/* New Chat Button */}
-      <div className="px-3 pb-2.5 shrink-0">
         <button
           type="button"
-          onClick={() => {
-            onNewChat();
-            onCloseMobile?.();
-          }}
-          className="w-full h-10 px-3.5 rounded-xl bg-[var(--md-sys-color-primary)] text-[var(--md-sys-color-on-primary)] text-xs sm:text-[13px] font-semibold flex items-center justify-center gap-2 hover:opacity-95 active:scale-[0.99] transition-all cursor-pointer shadow-sm"
+          onClick={onCollapseOrClose}
+          aria-label={isMobileDrawer ? "Menüyü kapat" : "Kenar çubuğunu daralt"}
+          className="p-2 rounded-xl text-[var(--md-sys-color-on-surface-variant)] hover:text-[var(--md-sys-color-on-surface)] hover:bg-[var(--md-sys-color-surface-container)] transition-colors cursor-pointer"
         >
-          <Plus className="w-4 h-4 stroke-[2.4]" />
-          <span>Yeni Sohbet</span>
+          {isMobileDrawer ? <X className="w-4 h-4" /> : <PanelLeftClose className="w-4 h-4" />}
         </button>
       </div>
 
-      {/* Search + Active/Archived Filter */}
-      <div className="px-3 pb-2.5 space-y-2 shrink-0 border-b border-[var(--md-sys-color-outline-variant)]">
+      {/* New Chat + Search + Archive Switch */}
+      <div
+        data-tour={isMobileDrawer ? undefined : "genai-history"}
+        className="px-3 pb-2.5 space-y-2 shrink-0"
+      >
+        <button
+          type="button"
+          onClick={onNewChat}
+          className="w-full h-10 px-3.5 rounded-xl bg-[var(--md-sys-color-primary)] text-[var(--md-sys-color-on-primary)] font-semibold text-xs sm:text-[13px] flex items-center justify-center gap-2 hover:opacity-95 active:scale-[0.99] transition-all shadow-xs cursor-pointer"
+        >
+          <MessageSquarePlus className="w-4 h-4" />
+          <span>Yeni Sohbet</span>
+        </button>
+
         <div className="relative">
           <Search className="w-3.5 h-3.5 text-[var(--md-sys-color-on-surface-variant)] absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
           <input
@@ -221,29 +211,29 @@ export function GencAiSidebar({
             value={searchQuery}
             onChange={(e) => onSearchChange(e.target.value)}
             placeholder="Sohbetlerde ara..."
-            aria-label="Sohbetlerde ara"
-            className="w-full h-9 pl-8 pr-7 rounded-xl text-xs bg-[var(--md-sys-color-surface-container)] border border-[var(--md-sys-color-outline-variant)] text-[var(--md-sys-color-on-surface)] placeholder:text-[var(--md-sys-color-on-surface-variant)] focus:outline-none focus:ring-2 focus:ring-[var(--md-sys-color-primary)]/40"
+            aria-label="Sohbet geçmişinde ara"
+            className="w-full h-9 pl-8 pr-8 rounded-xl bg-[var(--md-sys-color-surface)] border border-[var(--lg-border)] text-xs text-[var(--md-sys-color-on-surface)] placeholder:text-[var(--md-sys-color-on-surface-variant)] focus:outline-none focus:ring-2 focus:ring-[var(--md-sys-color-primary)]/40"
           />
           {searchQuery && (
             <button
               type="button"
               onClick={() => onSearchChange("")}
               aria-label="Aramayı temizle"
-              className="absolute right-2 top-1/2 -translate-y-1/2 text-[var(--md-sys-color-on-surface-variant)] hover:text-[var(--md-sys-color-on-surface)] cursor-pointer"
+              className="absolute right-2.5 top-1/2 -translate-y-1/2 text-[var(--md-sys-color-on-surface-variant)] hover:text-[var(--md-sys-color-on-surface)] cursor-pointer"
             >
               <X className="w-3.5 h-3.5" />
             </button>
           )}
         </div>
 
-        <div className="grid grid-cols-2 gap-1 p-0.5 rounded-xl bg-[var(--md-sys-color-surface-container)]">
+        <div className="grid grid-cols-2 gap-1 p-1 rounded-xl bg-[var(--md-sys-color-surface-container)] border border-[var(--lg-border)]/70">
           <button
             type="button"
             onClick={() => onToggleArchived(false)}
             className={cn(
               "h-7 rounded-lg text-[11.5px] font-semibold transition-colors cursor-pointer",
               !showArchived
-                ? "bg-[var(--md-sys-color-surface-container-lowest)] text-[var(--md-sys-color-on-surface)] shadow-xs"
+                ? "bg-[var(--md-sys-color-surface)] text-[var(--md-sys-color-on-surface)] shadow-2xs"
                 : "text-[var(--md-sys-color-on-surface-variant)] hover:text-[var(--md-sys-color-on-surface)]"
             )}
           >
@@ -255,7 +245,7 @@ export function GencAiSidebar({
             className={cn(
               "h-7 rounded-lg text-[11.5px] font-semibold transition-colors cursor-pointer",
               showArchived
-                ? "bg-[var(--md-sys-color-surface-container-lowest)] text-[var(--md-sys-color-on-surface)] shadow-xs"
+                ? "bg-[var(--md-sys-color-surface)] text-[var(--md-sys-color-on-surface)] shadow-2xs"
                 : "text-[var(--md-sys-color-on-surface-variant)] hover:text-[var(--md-sys-color-on-surface)]"
             )}
           >
@@ -264,22 +254,19 @@ export function GencAiSidebar({
         </div>
       </div>
 
-      {/* Scrollable Chat History List */}
-      <div className="flex-1 overflow-y-auto px-2 py-2.5 space-y-4">
+      {/* Chat List */}
+      <div className="flex-1 overflow-y-auto px-2.5 pb-3 space-y-4">
         {loading ? (
-          <div className="space-y-2 px-1.5">
-            {[1, 2, 3, 4, 5].map((i) => (
+          <div className="space-y-2 px-1 pt-2">
+            {[1, 2, 3, 4, 5].map((n) => (
               <div
-                key={i}
+                key={n}
                 className="h-12 rounded-xl bg-[var(--md-sys-color-surface-container)] animate-pulse"
               />
             ))}
           </div>
-        ) : groupedChats.length === 0 ? (
-          <div className="px-4 py-10 text-center">
-            <div className="w-10 h-10 rounded-2xl bg-[var(--md-sys-color-surface-container)] text-[var(--md-sys-color-on-surface-variant)] flex items-center justify-center mx-auto mb-2.5">
-              <MessageSquare className="w-4 h-4" />
-            </div>
+        ) : grouped.length === 0 ? (
+          <div className="px-3 py-8 text-center space-y-1.5">
             <p className="text-xs font-semibold text-[var(--md-sys-color-on-surface)]">
               {searchQuery
                 ? "Aramanla eşleşen sohbet bulunamadı"
@@ -287,255 +274,316 @@ export function GencAiSidebar({
                 ? "Arşivlenmiş sohbetin yok"
                 : "Henüz sohbet geçmişin yok"}
             </p>
-            <p className="text-[11px] text-[var(--md-sys-color-on-surface-variant)] mt-1 leading-relaxed">
+            <p className="text-[11.5px] text-[var(--md-sys-color-on-surface-variant)] leading-relaxed">
               {searchQuery
-                ? "Farklı bir anahtar kelime deneyebilirsin."
+                ? "Farklı bir kelimeyle tekrar aramayı dene."
                 : showArchived
-                ? "Arşivlediğin konuşmalar burada listelenir."
-                : "Yeni Sohbet başlatarak ilk sorunu sorabilirsin."}
+                ? "Arşivlediğin konuşmalar burada saklanır."
+                : "Yeni Sohbet başlatarak ilk sorunu Genç AI'a sorabilirsin."}
             </p>
           </div>
         ) : (
-          groupedChats.map((group) => (
-            <div key={group.label} className="space-y-1">
-              <div className="px-2.5 pb-0.5 text-[10.5px] font-bold uppercase tracking-wider text-[var(--md-sys-color-on-surface-variant)]">
-                {group.label}
+          grouped.map((section) => (
+            <div key={section.label} className="space-y-1">
+              <div className="px-2.5 text-[11px] font-semibold text-[var(--md-sys-color-on-surface-variant)] tracking-wide">
+                {section.label}
               </div>
-              {group.items.map((chat) => {
-                const isActive = chat.id === activeChatId;
-                const isEditing = editingChatId === chat.id;
-                const isMenuOpen = menuOpenChatId === chat.id;
+              <div className="space-y-0.5">
+                {section.items.map((chat) => {
+                  const isActive = chat.id === activeChatId;
+                  const isEditing = editingId === chat.id;
+                  const isMenuOpen = menuOpenId === chat.id;
 
-                return (
-                  <div key={chat.id} className="relative group">
-                    {isEditing ? (
-                      <div className="flex items-center gap-1 px-2 py-1.5 rounded-xl bg-[var(--md-sys-color-surface-container)] border border-[var(--md-sys-color-primary)]/40">
-                        <input
-                          type="text"
-                          value={editTitle}
-                          onChange={(e) => setEditTitle(e.target.value)}
-                          onKeyDown={(e) => {
-                            if (e.key === "Enter") commitRename();
-                            if (e.key === "Escape") setEditingChatId(null);
-                          }}
-                          maxLength={120}
-                          autoFocus
-                          className="flex-1 min-w-0 bg-transparent text-xs font-medium text-[var(--md-sys-color-on-surface)] focus:outline-none"
-                        />
-                        <button
-                          type="button"
-                          onClick={commitRename}
-                          aria-label="Başlığı kaydet"
-                          className="p-1 text-emerald-600 hover:bg-emerald-500/10 rounded-lg cursor-pointer"
-                        >
-                          <Check className="w-3.5 h-3.5" />
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => setEditingChatId(null)}
-                          aria-label="İptal"
-                          className="p-1 text-[var(--md-sys-color-on-surface-variant)] hover:bg-black/5 rounded-lg cursor-pointer"
-                        >
-                          <X className="w-3.5 h-3.5" />
-                        </button>
-                      </div>
-                    ) : (
-                      <div
-                        className={cn(
-                          "flex items-start gap-2 px-2.5 py-2 rounded-xl transition-colors cursor-pointer",
-                          isActive
-                            ? "bg-[var(--md-sys-color-primary-container)] text-[var(--md-sys-color-on-primary-container)]"
-                            : "hover:bg-[var(--glass-tint-hover)] text-[var(--md-sys-color-on-surface)]"
-                        )}
-                        onClick={() => {
-                          onSelectChat(chat.id);
-                          onCloseMobile?.();
-                        }}
-                      >
-                        <div className="min-w-0 flex-1">
-                          <div className="flex items-center gap-1.5">
-                            {chat.isPinned && (
-                              <Pin className="w-3 h-3 text-[var(--md-sys-color-primary)] shrink-0" />
-                            )}
-                            <span className="text-[12.5px] font-semibold truncate flex-1">
-                              {chat.title}
-                            </span>
-                          </div>
-                          <div className="flex items-center justify-between gap-1.5 mt-0.5">
-                            <span className="text-[11px] text-[var(--md-sys-color-on-surface-variant)] truncate">
-                              {chat.lastMessagePreview ||
-                                (chat.profile === "advanced" ? "Derin Yanıt" : "Hızlı Yanıt")}
-                            </span>
-                            <span className="text-[10px] text-[var(--md-sys-color-on-surface-variant)] shrink-0 tabular-nums">
-                              {formatLocalTime(chat.lastMessageAt || chat.updatedAt)}
-                            </span>
-                          </div>
+                  return (
+                    <div
+                      key={chat.id}
+                      className={cn(
+                        "relative group rounded-xl transition-colors",
+                        isActive
+                          ? "bg-[var(--md-sys-color-primary-container)]/65 text-[var(--md-sys-color-on-surface)]"
+                          : "hover:bg-[var(--md-sys-color-surface-container)] text-[var(--md-sys-color-on-surface-variant)]"
+                      )}
+                    >
+                      {isEditing ? (
+                        <div className="flex items-center gap-1.5 p-2">
+                          <input
+                            type="text"
+                            value={editDraft}
+                            onChange={(e) => setEditDraft(e.target.value)}
+                            onKeyDown={(e) => {
+                              if (e.key === "Enter") handleSaveRename(chat.id);
+                              if (e.key === "Escape") setEditingId(null);
+                            }}
+                            autoFocus
+                            maxLength={160}
+                            aria-label="Sohbet başlığını düzenle"
+                            className="flex-1 min-w-0 h-7 px-2 rounded-lg bg-[var(--md-sys-color-surface)] border border-[var(--md-sys-color-primary)] text-xs text-[var(--md-sys-color-on-surface)] focus:outline-none"
+                          />
+                          <button
+                            type="button"
+                            onClick={() => handleSaveRename(chat.id)}
+                            aria-label="Kaydet"
+                            className="p-1 rounded-lg bg-[var(--md-sys-color-primary)] text-[var(--md-sys-color-on-primary)] cursor-pointer"
+                          >
+                            <Check className="w-3.5 h-3.5" />
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => setEditingId(null)}
+                            aria-label="İptal"
+                            className="p-1 rounded-lg hover:bg-[var(--md-sys-color-surface-container-high)] cursor-pointer"
+                          >
+                            <X className="w-3.5 h-3.5" />
+                          </button>
                         </div>
-
-                        <button
-                          type="button"
-                          onClick={(e) => {
-                            e.stopPropagation();
-                            setMenuOpenChatId(isMenuOpen ? null : chat.id);
-                          }}
-                          aria-label="Sohbet seçenekleri"
-                          className={cn(
-                            "w-7 h-7 rounded-lg flex items-center justify-center shrink-0 transition-opacity cursor-pointer",
-                            isMenuOpen
-                              ? "opacity-100 bg-black/10 dark:bg-white/10"
-                              : "opacity-100 sm:opacity-0 sm:group-hover:opacity-100 hover:bg-black/5 dark:hover:bg-white/10"
-                          )}
-                        >
-                          <MoreHorizontal className="w-3.5 h-3.5" />
-                        </button>
-                      </div>
-                    )}
-
-                    {/* Context action menu */}
-                    {isMenuOpen && !isEditing && (
-                      <div
-                        className="absolute right-2 top-10 z-30 w-44 rounded-xl bg-[var(--md-sys-color-surface-container-lowest)] border border-[var(--md-sys-color-outline-variant)] shadow-[var(--md-elevation-3)] py-1 text-xs"
-                        onClick={(e) => e.stopPropagation()}
-                      >
-                        <button
-                          type="button"
-                          onClick={() => startRename(chat)}
-                          className="w-full px-3 py-2 text-left flex items-center gap-2 hover:bg-[var(--glass-tint-hover)] cursor-pointer"
-                        >
-                          <Pencil className="w-3.5 h-3.5" />
-                          <span>Yeniden Adlandır</span>
-                        </button>
-                        {!chat.isArchived && (
+                      ) : (
+                        <div className="flex items-center gap-1 pr-1">
                           <button
                             type="button"
                             onClick={() => {
-                              setMenuOpenChatId(null);
-                              onPinChat(chat.id, !chat.isPinned);
+                              setMenuOpenId(null);
+                              onSelectChat(chat.id);
                             }}
-                            className="w-full px-3 py-2 text-left flex items-center gap-2 hover:bg-[var(--glass-tint-hover)] cursor-pointer"
+                            className="flex-1 min-w-0 text-left px-2.5 py-2 cursor-pointer"
                           >
-                            {chat.isPinned ? (
+                            <div className="flex items-center justify-between gap-2">
+                              <span
+                                className={cn(
+                                  "text-[13px] truncate",
+                                  isActive
+                                    ? "font-semibold text-[var(--md-sys-color-on-surface)]"
+                                    : "font-medium text-[var(--md-sys-color-on-surface)]"
+                                )}
+                              >
+                                {chat.title}
+                              </span>
+                              <span className="text-[10.5px] text-[var(--md-sys-color-on-surface-variant)] shrink-0 tabular-nums">
+                                {formatChatTime(chat.lastMessageAt)}
+                              </span>
+                            </div>
+                            <div className="flex items-center gap-1.5 mt-0.5">
+                              {chat.isPinned && (
+                                <Pin className="w-2.5 h-2.5 text-[var(--md-sys-color-primary)] shrink-0" />
+                              )}
+                              <span className="text-[11px] text-[var(--md-sys-color-on-surface-variant)] truncate flex-1">
+                                {chat.lastMessagePreview ||
+                                  (chat.profile === "advanced" ? "Derin Yanıt" : "Hızlı Yanıt")}
+                              </span>
+                            </div>
+                          </button>
+
+                          <button
+                            type="button"
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              setMenuOpenId(isMenuOpen ? null : chat.id);
+                            }}
+                            aria-label="Sohbet işlemleri"
+                            className={cn(
+                              "p-1.5 rounded-lg text-[var(--md-sys-color-on-surface-variant)] hover:text-[var(--md-sys-color-on-surface)] hover:bg-[var(--md-sys-color-surface)]/80 transition-opacity cursor-pointer shrink-0",
+                              isMenuOpen ? "opacity-100" : "opacity-70 sm:opacity-0 sm:group-hover:opacity-100 focus:opacity-100"
+                            )}
+                          >
+                            <MoreHorizontal className="w-4 h-4" />
+                          </button>
+                        </div>
+                      )}
+
+                      {/* Action dropdown */}
+                      {isMenuOpen && !isEditing && (
+                        <div className="absolute right-2 top-10 z-30 w-44 rounded-xl bg-[var(--md-sys-color-surface)] border border-[var(--lg-border)] shadow-xl py-1 text-xs">
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setMenuOpenId(null);
+                              setEditDraft(chat.title);
+                              setEditingId(chat.id);
+                            }}
+                            className="w-full px-3 py-2 flex items-center gap-2 text-left text-[var(--md-sys-color-on-surface)] hover:bg-[var(--md-sys-color-surface-container)] cursor-pointer"
+                          >
+                            <Pencil className="w-3.5 h-3.5" />
+                            <span>Adını Değiştir</span>
+                          </button>
+
+                          {!chat.isArchived && (
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setMenuOpenId(null);
+                                onTogglePin(chat);
+                              }}
+                              className="w-full px-3 py-2 flex items-center gap-2 text-left text-[var(--md-sys-color-on-surface)] hover:bg-[var(--md-sys-color-surface-container)] cursor-pointer"
+                            >
+                              {chat.isPinned ? (
+                                <>
+                                  <PinOff className="w-3.5 h-3.5" />
+                                  <span>Sabitlemeyi Kaldır</span>
+                                </>
+                              ) : (
+                                <>
+                                  <Pin className="w-3.5 h-3.5" />
+                                  <span>Sabitle</span>
+                                </>
+                              )}
+                            </button>
+                          )}
+
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setMenuOpenId(null);
+                              onToggleArchive(chat);
+                            }}
+                            className="w-full px-3 py-2 flex items-center gap-2 text-left text-[var(--md-sys-color-on-surface)] hover:bg-[var(--md-sys-color-surface-container)] cursor-pointer"
+                          >
+                            {chat.isArchived ? (
                               <>
-                                <PinOff className="w-3.5 h-3.5" />
-                                <span>Sabitlemeyi Kaldır</span>
+                                <ArchiveRestore className="w-3.5 h-3.5" />
+                                <span>Arşivden Çıkar</span>
                               </>
                             ) : (
                               <>
-                                <Pin className="w-3.5 h-3.5" />
-                                <span>Sabitle</span>
+                                <Archive className="w-3.5 h-3.5" />
+                                <span>Arşivle</span>
                               </>
                             )}
                           </button>
-                        )}
-                        <button
-                          type="button"
-                          onClick={() => {
-                            setMenuOpenChatId(null);
-                            onArchiveChat(chat.id, !chat.isArchived);
-                          }}
-                          className="w-full px-3 py-2 text-left flex items-center gap-2 hover:bg-[var(--glass-tint-hover)] cursor-pointer"
-                        >
-                          {chat.isArchived ? (
-                            <>
-                              <ArchiveRestore className="w-3.5 h-3.5" />
-                              <span>Arşivden Çıkar</span>
-                            </>
-                          ) : (
-                            <>
-                              <Archive className="w-3.5 h-3.5" />
-                              <span>Arşivle</span>
-                            </>
-                          )}
-                        </button>
-                        <div className="my-1 border-t border-[var(--md-sys-color-outline-variant)]" />
-                        <button
-                          type="button"
-                          onClick={() => {
-                            setMenuOpenChatId(null);
-                            onDeleteChat(chat.id);
-                          }}
-                          className="w-full px-3 py-2 text-left flex items-center gap-2 text-rose-600 dark:text-rose-400 hover:bg-rose-500/10 cursor-pointer"
-                        >
-                          <Trash2 className="w-3.5 h-3.5" />
-                          <span>Kalıcı Olarak Sil</span>
-                        </button>
-                      </div>
-                    )}
-                  </div>
-                );
-              })}
+
+                          <div className="my-1 border-t border-[var(--lg-border)]" />
+
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setMenuOpenId(null);
+                              setDeleteTarget(chat);
+                            }}
+                            className="w-full px-3 py-2 flex items-center gap-2 text-left text-rose-600 dark:text-rose-400 hover:bg-rose-500/10 cursor-pointer font-medium"
+                          >
+                            <Trash2 className="w-3.5 h-3.5" />
+                            <span>Kalıcı Olarak Sil</span>
+                          </button>
+                        </div>
+                      )}
+                    </div>
+                  );
+                })}
+              </div>
             </div>
           ))
         )}
 
-        {hasMore && (
+        {hasMore && !loading && (
           <div className="px-2 pt-1">
             <button
               type="button"
-              onClick={onLoadMore}
               disabled={loadingMore}
-              className="w-full h-8 rounded-xl text-xs font-semibold text-[var(--md-sys-color-primary)] bg-[var(--md-sys-color-primary-container)] hover:opacity-90 flex items-center justify-center gap-1.5 cursor-pointer disabled:opacity-50"
+              onClick={onLoadMore}
+              className="w-full h-9 rounded-xl border border-[var(--lg-border)] bg-[var(--md-sys-color-surface)] hover:bg-[var(--md-sys-color-surface-container)] text-xs font-semibold text-[var(--md-sys-color-on-surface)] flex items-center justify-center gap-1.5 cursor-pointer disabled:opacity-50"
             >
               {loadingMore && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
-              <span>Daha Fazla Yükle</span>
+              <span>Daha fazla yükle</span>
             </button>
           </div>
         )}
       </div>
 
-      {/* Footer: Quota Meter + Tour Restart + Theme + Back to Genç Sosyal */}
-      <div className="p-3 border-t border-[var(--md-sys-color-outline-variant)] space-y-2 shrink-0 pb-safe">
-        {usage && (
-          <div className="px-2.5 py-2 rounded-xl bg-[var(--md-sys-color-surface-container)]/80 border border-[var(--md-sys-color-outline-variant)]">
-            <div className="flex items-center justify-between text-[11px] font-semibold">
-              <span className="text-[var(--md-sys-color-on-surface-variant)]">Günlük Kullanım</span>
-              <span className="tabular-nums text-[var(--md-sys-color-on-surface)]">
-                {usage.dailyUsedPoints} / {usage.dailyLimitPoints}
-              </span>
-            </div>
-            <div className="mt-1.5 h-1.5 rounded-full bg-[var(--md-sys-color-surface-container-highest)] overflow-hidden">
-              <div
-                className={cn(
-                  "h-full rounded-full transition-all duration-300",
-                  usagePercent >= 90 ? "bg-rose-500" : "bg-[var(--md-sys-color-primary)]"
-                )}
-                style={{ width: `${usagePercent}%` }}
-              />
-            </div>
-          </div>
-        )}
-
-        <div className="flex items-center gap-1.5">
+      {/* Bottom Utilities & Back to Genç Sosyal */}
+      <div className="p-3 border-t border-[var(--lg-border)] space-y-1.5 shrink-0">
+        <div className="grid grid-cols-2 gap-1.5">
           <button
             type="button"
-            onClick={() => {
-              onCloseMobile?.();
-              onRestartTour();
-            }}
-            className="flex-1 h-8 px-2.5 rounded-xl text-[11.5px] font-semibold text-[var(--md-sys-color-on-surface-variant)] hover:text-[var(--md-sys-color-on-surface)] hover:bg-[var(--glass-tint-hover)] flex items-center justify-center gap-1.5 cursor-pointer transition-colors"
+            onClick={onRestartTour}
+            className="h-9 px-2.5 rounded-xl bg-[var(--md-sys-color-surface)] hover:bg-[var(--md-sys-color-surface-container)] border border-[var(--lg-border)] text-[11.5px] font-semibold text-[var(--md-sys-color-on-surface)] flex items-center justify-center gap-1.5 transition-colors cursor-pointer"
           >
-            <HelpCircle className="w-3.5 h-3.5" />
-            <span>Tanıtımı Göster</span>
+            <Compass className="w-3.5 h-3.5 text-[var(--md-sys-color-primary)]" />
+            <span>Rehber</span>
           </button>
-
-          <button
-            type="button"
-            onClick={toggleTheme}
-            aria-label={actualTheme === "dark" ? "Açık temaya geç" : "Koyu temaya geç"}
-            className="w-8 h-8 rounded-xl border border-[var(--md-sys-color-outline-variant)] flex items-center justify-center text-[var(--md-sys-color-on-surface-variant)] hover:text-[var(--md-sys-color-on-surface)] hover:bg-[var(--glass-tint-hover)] cursor-pointer transition-colors"
+          <Link
+            to="/settings?tab=genc-ai"
+            className="h-9 px-2.5 rounded-xl bg-[var(--md-sys-color-surface)] hover:bg-[var(--md-sys-color-surface-container)] border border-[var(--lg-border)] text-[11.5px] font-semibold text-[var(--md-sys-color-on-surface)] flex items-center justify-center gap-1.5 transition-colors"
           >
-            {actualTheme === "dark" ? <Sun className="w-3.5 h-3.5 text-amber-400" /> : <Moon className="w-3.5 h-3.5" />}
-          </button>
+            <Settings className="w-3.5 h-3.5 text-[var(--md-sys-color-on-surface-variant)]" />
+            <span>Ayarlar</span>
+          </Link>
         </div>
 
         <Link
           to="/"
-          className="w-full h-9 px-3 rounded-xl border border-[var(--md-sys-color-outline-variant)] text-xs font-semibold text-[var(--md-sys-color-on-surface)] hover:bg-[var(--glass-tint-hover)] flex items-center justify-center gap-2 transition-colors"
+          className="w-full h-9 px-3 rounded-xl hover:bg-[var(--md-sys-color-surface-container)] text-xs font-semibold text-[var(--md-sys-color-on-surface-variant)] hover:text-[var(--md-sys-color-on-surface)] flex items-center gap-2 transition-colors"
         >
           <ArrowLeft className="w-3.5 h-3.5" />
           <span>Genç Sosyal&apos;e Dön</span>
         </Link>
+
+        <div className="flex items-center gap-2.5 px-2 pt-1">
+          <Avatar
+            url={userAvatarUrl || undefined}
+            name={userDisplayName}
+            size="xs"
+            className="w-7 h-7 shrink-0"
+          />
+          <div className="min-w-0 flex-1">
+            <div className="text-xs font-semibold text-[var(--md-sys-color-on-surface)] truncate">
+              {userDisplayName}
+            </div>
+            {userHandle && (
+              <div className="text-[10.5px] text-[var(--md-sys-color-on-surface-variant)] truncate">
+                @{userHandle}
+              </div>
+            )}
+          </div>
+        </div>
       </div>
+
+      {/* Permanent Delete Confirmation Modal */}
+      {deleteTarget && (
+        <div
+          className="fixed inset-0 z-[100] bg-black/55 backdrop-blur-[2px] flex items-center justify-center p-4"
+          role="alertdialog"
+          aria-modal="true"
+          aria-labelledby="genai-delete-chat-title"
+          onClick={() => !deleting && setDeleteTarget(null)}
+        >
+          <div
+            onClick={(e) => e.stopPropagation()}
+            className="w-full max-w-sm rounded-2xl bg-[var(--md-sys-color-surface)] border border-[var(--lg-border)] shadow-2xl p-5 space-y-4"
+          >
+            <div className="space-y-1.5">
+              <h3
+                id="genai-delete-chat-title"
+                className="text-base font-bold text-[var(--md-sys-color-on-surface)]"
+              >
+                Sohbeti kalıcı olarak sil?
+              </h3>
+              <p className="text-xs sm:text-[13px] text-[var(--md-sys-color-on-surface-variant)] leading-relaxed">
+                <strong className="text-[var(--md-sys-color-on-surface)]">
+                  {deleteTarget.title}
+                </strong>{" "}
+                ve içindeki tüm mesajlar kalıcı olarak silinecek. Bu işlem geri alınamaz.
+              </p>
+            </div>
+            <div className="flex items-center justify-end gap-2">
+              <button
+                type="button"
+                disabled={deleting}
+                onClick={() => setDeleteTarget(null)}
+                className="px-3.5 h-9 rounded-xl border border-[var(--lg-border)] text-xs font-semibold text-[var(--md-sys-color-on-surface)] hover:bg-[var(--md-sys-color-surface-container)] cursor-pointer"
+              >
+                Vazgeç
+              </button>
+              <button
+                type="button"
+                disabled={deleting}
+                onClick={handleConfirmDelete}
+                className="px-4 h-9 rounded-xl bg-rose-600 text-white text-xs font-semibold hover:bg-rose-700 disabled:opacity-50 inline-flex items-center gap-1.5 cursor-pointer"
+              >
+                {deleting && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
+                <span>Kalıcı Olarak Sil</span>
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </aside>
   );
 }

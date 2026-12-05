@@ -1,391 +1,508 @@
-import { eq, sql, and, gte } from "drizzle-orm";
+import { eq } from "drizzle-orm";
 import { db } from "../../src/db/index.js";
-import { genaiSettings, genaiUsageEvents } from "../../src/db/schema.js";
+import { systemSettings } from "../../src/db/schema.js";
 
 export type GenAiProfile = "fast" | "advanced";
-export type GenAiServiceStatus = "active" | "maintenance" | "disabled";
+export type GenAiServiceStatus = "enabled" | "maintenance" | "disabled";
 
-export interface GenAiRuntimeSettings {
-  serviceStatus: GenAiServiceStatus;
+export const CURRENT_GENAI_TOUR_VERSION = 1;
+export const GENAI_ADMIN_CONFIG_KEY = "genai_admin_config";
+
+/**
+ * Internal server-only alias registry.
+ * Maps public user-facing profile enums ("fast" | "advanced") to internal
+ * alias names and server environment variables.
+ * NEVER expose internal alias names or provider model IDs to clients.
+ */
+const INTERNAL_PROFILE_ENV_MAP: Record<
+  GenAiProfile,
+  { internalAlias: string; envVarName: string }
+> = {
+  fast: {
+    internalAlias: "Huwen 1.1",
+    envVarName: "GENAI_HUWEN_11_MODEL_ID",
+  },
+  advanced: {
+    internalAlias: "Huwen 1.9",
+    envVarName: "GENAI_HUWEN_19_MODEL_ID",
+  },
+};
+
+const FORBIDDEN_PLACEHOLDER_PATTERNS = [
+  /^huwen[\s_-]*1\.?1$/i,
+  /^huwen[\s_-]*1\.?9$/i,
+  /^<.*>$/,
+  /^change_me/i,
+  /^placeholder/i,
+  /^your[_-]?model/i,
+  /^none$/i,
+  /^null$/i,
+  /^undefined$/i,
+];
+
+export interface GenAiAdminRuntimeConfig {
+  status: GenAiServiceStatus;
   fastEnabled: boolean;
   advancedEnabled: boolean;
   defaultProfile: GenAiProfile;
-  dailyLimitPerUser: number;
-  minuteLimitPerUser: number;
-  advancedWeight: number;
-  maxMessageChars: number;
+  dailyLimit: number;
+  perMinuteLimit: number;
+  fastCostWeight: number;
+  advancedCostWeight: number;
+  maxInputChars: number;
   maxOutputTokens: number;
   requestTimeoutMs: number;
-  maxConcurrentRequests: number;
+  maxConcurrentPerUser: number;
   maintenanceMessage: string;
   customErrorMessage: string;
-  updatedAt: string;
 }
 
-const DEFAULT_SETTINGS: GenAiRuntimeSettings = {
-  serviceStatus: "active",
-  fastEnabled: true,
-  advancedEnabled: true,
-  defaultProfile: process.env.GENAI_DEFAULT_PROFILE === "advanced" ? "advanced" : "fast",
-  dailyLimitPerUser: 60,
-  minuteLimitPerUser: 8,
-  advancedWeight: 2,
-  maxMessageChars: 4000,
-  maxOutputTokens: Math.min(8192, Math.max(256, Number(process.env.GENAI_MAX_OUTPUT_TOKENS) || 2048)),
-  requestTimeoutMs: Math.min(120000, Math.max(5000, Number(process.env.GENAI_REQUEST_TIMEOUT_MS) || 45000)),
-  maxConcurrentRequests: 15,
-  maintenanceMessage: "Genç AI şu anda kısa bir bakım çalışmasından geçiyor. Lütfen biraz sonra tekrar dene.",
-  customErrorMessage: "Şu anda yanıt üretilirken bir sorun oluştu. Lütfen tekrar dene.",
-  updatedAt: new Date().toISOString(),
-};
-
-let cachedSettings: GenAiRuntimeSettings | null = null;
-let cacheLoadedAt = 0;
-const SETTINGS_CACHE_TTL_MS = 10_000;
-
-export function invalidateGenAiSettingsCache(): void {
-  cachedSettings = null;
-  cacheLoadedAt = 0;
+export interface GenAiEnvSnapshot {
+  apiKey: string;
+  apiKeyConfigured: boolean;
+  baseUrl: string;
+  fastModelId: string;
+  advancedModelId: string;
+  fastModelValid: boolean;
+  advancedModelValid: boolean;
+  fastModelPlaceholderError: boolean;
+  advancedModelPlaceholderError: boolean;
+  defaultProfile: GenAiProfile;
+  requestTimeoutMs: number;
+  maxOutputTokens: number;
 }
 
-export async function getGenAiSettings(): Promise<GenAiRuntimeSettings> {
-  const now = Date.now();
-  if (cachedSettings && now - cacheLoadedAt < SETTINGS_CACHE_TTL_MS) {
-    return { ...cachedSettings };
+export interface PublicProfileInfo {
+  id: GenAiProfile;
+  label: string;
+  shortDescription: string;
+  description: string;
+  available: boolean;
+  enabledByAdmin: boolean;
+  configured: boolean;
+  costWeight: number;
+}
+
+export interface PublicGenAiConfig {
+  productName: string;
+  tagline: string;
+  status: GenAiServiceStatus;
+  isConfigured: boolean;
+  isOperational: boolean;
+  maintenanceMessage: string | null;
+  defaultProfile: GenAiProfile;
+  profiles: PublicProfileInfo[];
+  limits: {
+    maxInputChars: number;
+    dailyLimit: number;
+    perMinuteLimit: number;
+    maxOutputTokens: number;
+  };
+  capabilities: {
+    streaming: boolean;
+    attachments: boolean;
+    imageAnalysis: boolean;
+    documentParsing: boolean;
+    attachmentsNote: string;
+  };
+  tourVersion: number;
+}
+
+function clampInt(raw: string | number | undefined, fallback: number, min: number, max: number): number {
+  const n = typeof raw === "number" ? raw : Number(raw);
+  if (!Number.isFinite(n)) return fallback;
+  return Math.max(min, Math.min(max, Math.round(n)));
+}
+
+export function isPlaceholderOrAliasModelId(value: string): boolean {
+  const trimmed = value.trim();
+  if (!trimmed) return false;
+  return FORBIDDEN_PLACEHOLDER_PATTERNS.some((rx) => rx.test(trimmed));
+}
+
+export function isValidProviderModelId(value: string | undefined): boolean {
+  if (!value) return false;
+  const trimmed = value.trim();
+  if (trimmed.length < 3 || trimmed.length > 160) return false;
+  if (isPlaceholderOrAliasModelId(trimmed)) return false;
+  // Valid NVIDIA NIM model identifiers use letters, digits, /, ., _, -, :
+  return /^[a-zA-Z0-9._:/-]+$/.test(trimmed);
+}
+
+export function getGenAiEnvSnapshot(): GenAiEnvSnapshot {
+  const apiKey = (process.env.NVIDIA_API_KEY || "").trim();
+  const apiKeyConfigured = apiKey.length >= 8 && !/^change_me|^placeholder|^<.*>$/i.test(apiKey);
+
+  const rawBaseUrl = (process.env.NVIDIA_BASE_URL || "https://integrate.api.nvidia.com/v1").trim();
+  const baseUrl = rawBaseUrl.replace(/\/+$/, "");
+
+  const fastModelId = (process.env[INTERNAL_PROFILE_ENV_MAP.fast.envVarName] || "").trim();
+  const advancedModelId = (process.env[INTERNAL_PROFILE_ENV_MAP.advanced.envVarName] || "").trim();
+
+  const fastModelPlaceholderError = Boolean(fastModelId) && isPlaceholderOrAliasModelId(fastModelId);
+  const advancedModelPlaceholderError = Boolean(advancedModelId) && isPlaceholderOrAliasModelId(advancedModelId);
+
+  const fastModelValid = isValidProviderModelId(fastModelId);
+  const advancedModelValid = isValidProviderModelId(advancedModelId);
+
+  const defaultProfile: GenAiProfile =
+    (process.env.GENAI_DEFAULT_PROFILE || "").trim().toLowerCase() === "advanced"
+      ? "advanced"
+      : "fast";
+
+  const requestTimeoutMs = clampInt(process.env.GENAI_REQUEST_TIMEOUT_MS, 45000, 5000, 120000);
+  const maxOutputTokens = clampInt(process.env.GENAI_MAX_OUTPUT_TOKENS, 2048, 128, 8192);
+
+  return {
+    apiKey,
+    apiKeyConfigured,
+    baseUrl,
+    fastModelId: fastModelValid ? fastModelId : "",
+    advancedModelId: advancedModelValid ? advancedModelId : "",
+    fastModelValid,
+    advancedModelValid,
+    fastModelPlaceholderError,
+    advancedModelPlaceholderError,
+    defaultProfile,
+    requestTimeoutMs,
+    maxOutputTokens,
+  };
+}
+
+function buildDefaultAdminConfig(env: GenAiEnvSnapshot): GenAiAdminRuntimeConfig {
+  return {
+    status: "enabled",
+    fastEnabled: true,
+    advancedEnabled: true,
+    defaultProfile: env.defaultProfile,
+    dailyLimit: 60,
+    perMinuteLimit: 12,
+    fastCostWeight: 1,
+    advancedCostWeight: 2,
+    maxInputChars: 6000,
+    maxOutputTokens: env.maxOutputTokens,
+    requestTimeoutMs: env.requestTimeoutMs,
+    maxConcurrentPerUser: 2,
+    maintenanceMessage:
+      "Genç AI şu anda bakım çalışması nedeniyle geçici olarak kullanılamıyor. Kısa süre içinde tekrar dene.",
+    customErrorMessage: "",
+  };
+}
+
+let cachedAdminConfig: { value: GenAiAdminRuntimeConfig; loadedAt: number } | null = null;
+const CACHE_TTL_MS = 10_000;
+
+export function invalidateGenAiAdminConfigCache(): void {
+  cachedAdminConfig = null;
+}
+
+export async function getGenAiAdminRuntimeConfig(): Promise<GenAiAdminRuntimeConfig> {
+  const env = getGenAiEnvSnapshot();
+  const defaults = buildDefaultAdminConfig(env);
+
+  if (cachedAdminConfig && Date.now() - cachedAdminConfig.loadedAt < CACHE_TTL_MS) {
+    return cachedAdminConfig.value;
   }
 
   try {
     const rows = await db
-      .select()
-      .from(genaiSettings)
-      .where(eq(genaiSettings.id, 1))
+      .select({ value: systemSettings.value })
+      .from(systemSettings)
+      .where(eq(systemSettings.key, GENAI_ADMIN_CONFIG_KEY))
       .limit(1);
 
     if (rows.length === 0) {
-      try {
-        await db.insert(genaiSettings).values({ id: 1 }).onConflictDoNothing();
-      } catch {
-        // Ignore race condition on initial insert
-      }
-      cachedSettings = { ...DEFAULT_SETTINGS };
-      cacheLoadedAt = now;
-      return { ...cachedSettings };
+      cachedAdminConfig = { value: defaults, loadedAt: Date.now() };
+      return defaults;
     }
 
-    const row = rows[0];
-    const parsed: GenAiRuntimeSettings = {
-      serviceStatus:
-        row.serviceStatus === "maintenance" || row.serviceStatus === "disabled"
-          ? row.serviceStatus
-          : "active",
-      fastEnabled: Boolean(row.fastEnabled),
-      advancedEnabled: Boolean(row.advancedEnabled),
-      defaultProfile: row.defaultProfile === "advanced" ? "advanced" : "fast",
-      dailyLimitPerUser: Math.max(1, Math.min(5000, Number(row.dailyLimitPerUser) || 60)),
-      minuteLimitPerUser: Math.max(1, Math.min(120, Number(row.minuteLimitPerUser) || 8)),
-      advancedWeight: Math.max(1, Math.min(10, Number(row.advancedWeight) || 2)),
-      maxMessageChars: Math.max(200, Math.min(20000, Number(row.maxMessageChars) || 4000)),
-      maxOutputTokens: Math.max(128, Math.min(8192, Number(row.maxOutputTokens) || 2048)),
-      requestTimeoutMs: Math.max(5000, Math.min(120000, Number(row.requestTimeoutMs) || 45000)),
-      maxConcurrentRequests: Math.max(1, Math.min(200, Number(row.maxConcurrentRequests) || 15)),
-      maintenanceMessage: row.maintenanceMessage || DEFAULT_SETTINGS.maintenanceMessage,
-      customErrorMessage: row.customErrorMessage || DEFAULT_SETTINGS.customErrorMessage,
-      updatedAt: row.updatedAt ? new Date(row.updatedAt).toISOString() : new Date().toISOString(),
+    const parsed = JSON.parse(rows[0].value) as Partial<GenAiAdminRuntimeConfig>;
+    const merged: GenAiAdminRuntimeConfig = {
+      status:
+        parsed.status === "maintenance" || parsed.status === "disabled"
+          ? parsed.status
+          : "enabled",
+      fastEnabled: typeof parsed.fastEnabled === "boolean" ? parsed.fastEnabled : defaults.fastEnabled,
+      advancedEnabled:
+        typeof parsed.advancedEnabled === "boolean" ? parsed.advancedEnabled : defaults.advancedEnabled,
+      defaultProfile:
+        parsed.defaultProfile === "advanced" || parsed.defaultProfile === "fast"
+          ? parsed.defaultProfile
+          : defaults.defaultProfile,
+      dailyLimit: clampInt(parsed.dailyLimit, defaults.dailyLimit, 1, 5000),
+      perMinuteLimit: clampInt(parsed.perMinuteLimit, defaults.perMinuteLimit, 1, 120),
+      fastCostWeight: clampInt(parsed.fastCostWeight, defaults.fastCostWeight, 1, 10),
+      advancedCostWeight: clampInt(parsed.advancedCostWeight, defaults.advancedCostWeight, 1, 10),
+      maxInputChars: clampInt(parsed.maxInputChars, defaults.maxInputChars, 200, 20000),
+      maxOutputTokens: clampInt(parsed.maxOutputTokens, defaults.maxOutputTokens, 128, 8192),
+      requestTimeoutMs: clampInt(parsed.requestTimeoutMs, defaults.requestTimeoutMs, 5000, 120000),
+      maxConcurrentPerUser: clampInt(parsed.maxConcurrentPerUser, defaults.maxConcurrentPerUser, 1, 10),
+      maintenanceMessage:
+        typeof parsed.maintenanceMessage === "string" && parsed.maintenanceMessage.trim().length > 0
+          ? parsed.maintenanceMessage.trim().slice(0, 400)
+          : defaults.maintenanceMessage,
+      customErrorMessage:
+        typeof parsed.customErrorMessage === "string"
+          ? parsed.customErrorMessage.trim().slice(0, 400)
+          : "",
     };
 
-    cachedSettings = parsed;
-    cacheLoadedAt = now;
-    return { ...parsed };
-  } catch (err) {
-    console.error("[GenAI] Failed to load settings from DB, using defaults:", (err as Error)?.message);
-    return { ...DEFAULT_SETTINGS };
+    cachedAdminConfig = { value: merged, loadedAt: Date.now() };
+    return merged;
+  } catch {
+    return defaults;
   }
 }
 
-export async function updateGenAiSettings(
-  updates: Partial<Omit<GenAiRuntimeSettings, "updatedAt">>,
+export async function saveGenAiAdminRuntimeConfig(
+  patch: Partial<GenAiAdminRuntimeConfig>,
   adminUserId: number
-): Promise<GenAiRuntimeSettings> {
-  const current = await getGenAiSettings();
-  const next: GenAiRuntimeSettings = {
-    ...current,
-    ...updates,
-    updatedAt: new Date().toISOString(),
+): Promise<GenAiAdminRuntimeConfig> {
+  const current = await getGenAiAdminRuntimeConfig();
+  const next: GenAiAdminRuntimeConfig = {
+    status:
+      patch.status === "enabled" || patch.status === "maintenance" || patch.status === "disabled"
+        ? patch.status
+        : current.status,
+    fastEnabled: typeof patch.fastEnabled === "boolean" ? patch.fastEnabled : current.fastEnabled,
+    advancedEnabled:
+      typeof patch.advancedEnabled === "boolean" ? patch.advancedEnabled : current.advancedEnabled,
+    defaultProfile:
+      patch.defaultProfile === "fast" || patch.defaultProfile === "advanced"
+        ? patch.defaultProfile
+        : current.defaultProfile,
+    dailyLimit: clampInt(patch.dailyLimit, current.dailyLimit, 1, 5000),
+    perMinuteLimit: clampInt(patch.perMinuteLimit, current.perMinuteLimit, 1, 120),
+    fastCostWeight: clampInt(patch.fastCostWeight, current.fastCostWeight, 1, 10),
+    advancedCostWeight: clampInt(patch.advancedCostWeight, current.advancedCostWeight, 1, 10),
+    maxInputChars: clampInt(patch.maxInputChars, current.maxInputChars, 200, 20000),
+    maxOutputTokens: clampInt(patch.maxOutputTokens, current.maxOutputTokens, 128, 8192),
+    requestTimeoutMs: clampInt(patch.requestTimeoutMs, current.requestTimeoutMs, 5000, 120000),
+    maxConcurrentPerUser: clampInt(patch.maxConcurrentPerUser, current.maxConcurrentPerUser, 1, 10),
+    maintenanceMessage:
+      typeof patch.maintenanceMessage === "string" && patch.maintenanceMessage.trim().length > 0
+        ? patch.maintenanceMessage.trim().slice(0, 400)
+        : current.maintenanceMessage,
+    customErrorMessage:
+      typeof patch.customErrorMessage === "string"
+        ? patch.customErrorMessage.trim().slice(0, 400)
+        : current.customErrorMessage,
   };
 
-  await db
-    .insert(genaiSettings)
-    .values({
-      id: 1,
-      serviceStatus: next.serviceStatus,
-      fastEnabled: next.fastEnabled,
-      advancedEnabled: next.advancedEnabled,
-      defaultProfile: next.defaultProfile,
-      dailyLimitPerUser: next.dailyLimitPerUser,
-      minuteLimitPerUser: next.minuteLimitPerUser,
-      advancedWeight: next.advancedWeight,
-      maxMessageChars: next.maxMessageChars,
-      maxOutputTokens: next.maxOutputTokens,
-      requestTimeoutMs: next.requestTimeoutMs,
-      maxConcurrentRequests: next.maxConcurrentRequests,
-      maintenanceMessage: next.maintenanceMessage,
-      customErrorMessage: next.customErrorMessage,
-      updatedBy: adminUserId,
-      updatedAt: new Date(),
-    })
-    .onConflictDoUpdate({
-      target: genaiSettings.id,
-      set: {
-        serviceStatus: next.serviceStatus,
-        fastEnabled: next.fastEnabled,
-        advancedEnabled: next.advancedEnabled,
-        defaultProfile: next.defaultProfile,
-        dailyLimitPerUser: next.dailyLimitPerUser,
-        minuteLimitPerUser: next.minuteLimitPerUser,
-        advancedWeight: next.advancedWeight,
-        maxMessageChars: next.maxMessageChars,
-        maxOutputTokens: next.maxOutputTokens,
-        requestTimeoutMs: next.requestTimeoutMs,
-        maxConcurrentRequests: next.maxConcurrentRequests,
-        maintenanceMessage: next.maintenanceMessage,
-        customErrorMessage: next.customErrorMessage,
-        updatedBy: adminUserId,
+  const serialized = JSON.stringify(next);
+  const existing = await db
+    .select({ key: systemSettings.key })
+    .from(systemSettings)
+    .where(eq(systemSettings.key, GENAI_ADMIN_CONFIG_KEY))
+    .limit(1);
+
+  if (existing.length > 0) {
+    await db
+      .update(systemSettings)
+      .set({
+        value: serialized,
         updatedAt: new Date(),
-      },
+        updatedBy: adminUserId,
+      })
+      .where(eq(systemSettings.key, GENAI_ADMIN_CONFIG_KEY));
+  } else {
+    await db.insert(systemSettings).values({
+      key: GENAI_ADMIN_CONFIG_KEY,
+      value: serialized,
+      updatedAt: new Date(),
+      updatedBy: adminUserId,
     });
-
-  invalidateGenAiSettingsCache();
-  return getGenAiSettings();
-}
-
-// --- CONCURRENCY & USAGE QUOTA GUARD (NO RACE CONDITIONS) ---
-
-let activeGlobalRequests = 0;
-const activeUserChats = new Set<string>(); // `${userId}:${chatId}`
-const inFlightUserReservations = new Map<number, { count: number; points: number }>();
-
-export interface UsageSnapshot {
-  dailyUsedPoints: number;
-  dailyLimitPoints: number;
-  dailyRemainingPoints: number;
-  minuteUsedRequests: number;
-  minuteLimitRequests: number;
-  minuteRemainingRequests: number;
-  advancedWeight: number;
-  dailyResetAt: string;
-  minuteResetAt: string | null;
-}
-
-export function getStartOfTodayUtc(): Date {
-  const now = new Date();
-  return new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate(), 0, 0, 0, 0));
-}
-
-export function getNextDailyResetUtc(): Date {
-  const start = getStartOfTodayUtc();
-  return new Date(start.getTime() + 24 * 60 * 60 * 1000);
-}
-
-export async function getUserUsageSnapshot(
-  userId: number,
-  settings?: GenAiRuntimeSettings
-): Promise<UsageSnapshot> {
-  const cfg = settings || (await getGenAiSettings());
-  const now = Date.now();
-  const oneMinuteAgo = new Date(now - 60_000);
-  const startOfDay = getStartOfTodayUtc();
-
-  const todayEvents = await db
-    .select({
-      profile: genaiUsageEvents.profile,
-      status: genaiUsageEvents.status,
-      createdAt: genaiUsageEvents.createdAt,
-    })
-    .from(genaiUsageEvents)
-    .where(
-      and(
-        eq(genaiUsageEvents.userId, userId),
-        gte(genaiUsageEvents.createdAt, startOfDay)
-      )
-    );
-
-  // Only completed or cancelled (that consumed provider generation) count toward quota;
-  // config errors or rate-limit rejections do not double-charge users.
-  let dailyPoints = 0;
-  let minuteCount = 0;
-  let oldestMinuteTs: number | null = null;
-
-  for (const ev of todayEvents) {
-    if (ev.status !== "completed" && ev.status !== "cancelled") continue;
-    const weight = ev.profile === "advanced" ? cfg.advancedWeight : 1;
-    dailyPoints += weight;
-
-    const ts = new Date(ev.createdAt).getTime();
-    if (ts >= oneMinuteAgo.getTime()) {
-      minuteCount += 1;
-      if (oldestMinuteTs === null || ts < oldestMinuteTs) {
-        oldestMinuteTs = ts;
-      }
-    }
   }
 
-  const pending = inFlightUserReservations.get(userId);
-  if (pending) {
-    dailyPoints += pending.points;
-    minuteCount += pending.count;
+  invalidateGenAiAdminConfigCache();
+  return next;
+}
+
+/**
+ * Resolves a public profile enum to its server-side verified provider model ID.
+ * Returns null if the profile is unconfigured, disabled by admin, or invalid.
+ */
+export async function resolveServerModelForProfile(profile: GenAiProfile): Promise<{
+  ok: true;
+  modelId: string;
+  apiKey: string;
+  baseUrl: string;
+  adminConfig: GenAiAdminRuntimeConfig;
+} | {
+  ok: false;
+  code:
+    | "SERVICE_DISABLED"
+    | "SERVICE_MAINTENANCE"
+    | "CONFIG_MISSING"
+    | "PROFILE_DISABLED"
+    | "PROFILE_UNCONFIGURED";
+  statusCode: number;
+  userMessage: string;
+}> {
+  const [env, adminConfig] = await Promise.all([
+    Promise.resolve(getGenAiEnvSnapshot()),
+    getGenAiAdminRuntimeConfig(),
+  ]);
+
+  if (adminConfig.status === "disabled") {
+    return {
+      ok: false,
+      code: "SERVICE_DISABLED",
+      statusCode: 503,
+      userMessage:
+        adminConfig.customErrorMessage ||
+        "Genç AI şu anda yönetici tarafından devre dışı bırakıldı.",
+    };
+  }
+
+  if (adminConfig.status === "maintenance") {
+    return {
+      ok: false,
+      code: "SERVICE_MAINTENANCE",
+      statusCode: 503,
+      userMessage: adminConfig.maintenanceMessage,
+    };
+  }
+
+  if (!env.apiKeyConfigured) {
+    return {
+      ok: false,
+      code: "CONFIG_MISSING",
+      statusCode: 503,
+      userMessage: "Genç AI şu anda kullanılamıyor; yönetici yapılandırmayı kontrol etmeli.",
+    };
+  }
+
+  const enabledByAdmin = profile === "fast" ? adminConfig.fastEnabled : adminConfig.advancedEnabled;
+  if (!enabledByAdmin) {
+    return {
+      ok: false,
+      code: "PROFILE_DISABLED",
+      statusCode: 503,
+      userMessage:
+        profile === "fast"
+          ? "Hızlı Yanıt modu şu anda kapalı. Derin Yanıt modunu seçerek devam edebilirsin."
+          : "Derin Yanıt modu şu anda kapalı. Hızlı Yanıt modunu seçerek devam edebilirsin.",
+    };
+  }
+
+  const modelId = profile === "fast" ? env.fastModelId : env.advancedModelId;
+  if (!modelId) {
+    return {
+      ok: false,
+      code: "PROFILE_UNCONFIGURED",
+      statusCode: 503,
+      userMessage:
+        "Seçilen yanıt modu şu anda yapılandırılmamış. Yönetici yapılandırmayı kontrol etmeli.",
+    };
   }
 
   return {
-    dailyUsedPoints: dailyPoints,
-    dailyLimitPoints: cfg.dailyLimitPerUser,
-    dailyRemainingPoints: Math.max(0, cfg.dailyLimitPerUser - dailyPoints),
-    minuteUsedRequests: minuteCount,
-    minuteLimitRequests: cfg.minuteLimitPerUser,
-    minuteRemainingRequests: Math.max(0, cfg.minuteLimitPerUser - minuteCount),
-    advancedWeight: cfg.advancedWeight,
-    dailyResetAt: getNextDailyResetUtc().toISOString(),
-    minuteResetAt: oldestMinuteTs ? new Date(oldestMinuteTs + 60_000).toISOString() : null,
+    ok: true,
+    modelId,
+    apiKey: env.apiKey,
+    baseUrl: env.baseUrl,
+    adminConfig,
   };
 }
 
-export type ReservationResult =
-  | { ok: true; release: () => void }
-  | {
-      ok: false;
-      code:
-        | "CHAT_BUSY"
-        | "SERVER_BUSY"
-        | "MINUTE_LIMIT_EXCEEDED"
-        | "DAILY_LIMIT_EXCEEDED";
-      message: string;
-      resetAt?: string | null;
-      status: number;
-    };
+export async function getPublicGenAiConfig(): Promise<PublicGenAiConfig> {
+  const [env, adminConfig] = await Promise.all([
+    Promise.resolve(getGenAiEnvSnapshot()),
+    getGenAiAdminRuntimeConfig(),
+  ]);
 
-export async function acquireGenerationSlot(
-  userId: number,
-  chatId: number,
-  profile: GenAiProfile,
-  settings: GenAiRuntimeSettings
-): Promise<ReservationResult> {
-  const lockKey = `${userId}:${chatId}`;
-  if (activeUserChats.has(lockKey)) {
-    return {
-      ok: false,
-      code: "CHAT_BUSY",
-      status: 409,
-      message: "Bu sohbette zaten devam eden bir yanıt var. Lütfen bitmesini bekle veya durdur.",
-    };
+  const fastConfigured = env.apiKeyConfigured && env.fastModelValid;
+  const advancedConfigured = env.apiKeyConfigured && env.advancedModelValid;
+
+  const fastAvailable =
+    adminConfig.status === "enabled" && adminConfig.fastEnabled && fastConfigured;
+  const advancedAvailable =
+    adminConfig.status === "enabled" && adminConfig.advancedEnabled && advancedConfigured;
+
+  const isConfigured = fastConfigured || advancedConfigured;
+  const isOperational = adminConfig.status === "enabled" && (fastAvailable || advancedAvailable);
+
+  let defaultProfile: GenAiProfile = adminConfig.defaultProfile;
+  if (defaultProfile === "fast" && !fastAvailable && advancedAvailable) {
+    defaultProfile = "advanced";
+  } else if (defaultProfile === "advanced" && !advancedAvailable && fastAvailable) {
+    defaultProfile = "fast";
   }
 
-  if (activeGlobalRequests >= settings.maxConcurrentRequests) {
-    return {
-      ok: false,
-      code: "SERVER_BUSY",
-      status: 503,
-      message: "Genç AI şu anda yoğun. Lütfen birkaç saniye sonra tekrar dene.",
-    };
-  }
+  const profiles: PublicProfileInfo[] = [
+    {
+      id: "fast",
+      label: "Hızlı Yanıt",
+      shortDescription: "Günlük sorular, kısa açıklamalar ve hızlı fikirler",
+      description:
+        "Günlük sorular, kavram özetleri, hızlı beyin fırtınası ve kısa metin düzenlemeleri için idealdir.",
+      available: fastAvailable,
+      enabledByAdmin: adminConfig.fastEnabled,
+      configured: fastConfigured,
+      costWeight: adminConfig.fastCostWeight,
+    },
+    {
+      id: "advanced",
+      label: "Derin Yanıt",
+      shortDescription: "Kapsamlı açıklama, çok aşamalı planlama ve kod analizi",
+      description:
+        "Çok aşamalı proje planları, detaylı teknik açıklamalar, uzun metinler ve karmaşık problemler için tasarlandı.",
+      available: advancedAvailable,
+      enabledByAdmin: adminConfig.advancedEnabled,
+      configured: advancedConfigured,
+      costWeight: adminConfig.advancedCostWeight,
+    },
+  ];
 
-  const weight = profile === "advanced" ? settings.advancedWeight : 1;
-
-  // Reserve atomically before awaiting DB check to prevent concurrent double-submit race conditions
-  activeUserChats.add(lockKey);
-  activeGlobalRequests += 1;
-  const prev = inFlightUserReservations.get(userId) || { count: 0, points: 0 };
-  inFlightUserReservations.set(userId, {
-    count: prev.count + 1,
-    points: prev.points + weight,
-  });
-
-  let released = false;
-  const release = () => {
-    if (released) return;
-    released = true;
-    activeUserChats.delete(lockKey);
-    activeGlobalRequests = Math.max(0, activeGlobalRequests - 1);
-    const cur = inFlightUserReservations.get(userId);
-    if (cur) {
-      const nextCount = cur.count - 1;
-      const nextPoints = cur.points - weight;
-      if (nextCount <= 0) {
-        inFlightUserReservations.delete(userId);
-      } else {
-        inFlightUserReservations.set(userId, {
-          count: nextCount,
-          points: Math.max(0, nextPoints),
-        });
-      }
-    }
-  };
-
-  try {
-    // Check usage snapshot (snapshot includes our current reservation, so check > limit)
-    const snapshot = await getUserUsageSnapshot(userId, settings);
-    if (snapshot.minuteUsedRequests > settings.minuteLimitPerUser) {
-      release();
-      return {
-        ok: false,
-        code: "MINUTE_LIMIT_EXCEEDED",
-        status: 429,
-        message: "Dakikalık kullanım sınırına ulaştın. Kısa bir süre sonra tekrar deneyebilirsin.",
-        resetAt: snapshot.minuteResetAt || new Date(Date.now() + 60_000).toISOString(),
-      };
-    }
-
-    if (snapshot.dailyUsedPoints > settings.dailyLimitPerUser) {
-      release();
-      return {
-        ok: false,
-        code: "DAILY_LIMIT_EXCEEDED",
-        status: 429,
-        message: "Günlük Genç AI kullanım sınırına ulaştın. Hakların yeni gün başladığında yenilenecek.",
-        resetAt: snapshot.dailyResetAt,
-      };
-    }
-
-    return { ok: true, release };
-  } catch (err) {
-    release();
-    throw err;
-  }
-}
-
-export async function recordUsageEvent(input: {
-  userId: number;
-  chatId: number | null;
-  profile: GenAiProfile;
-  status: "completed" | "failed" | "cancelled" | "rate_limited";
-  promptTokens?: number | null;
-  completionTokens?: number | null;
-  totalTokens?: number | null;
-  latencyMs?: number | null;
-  errorClass?: string | null;
-}): Promise<void> {
-  try {
-    await db.insert(genaiUsageEvents).values({
-      userId: input.userId,
-      chatId: input.chatId,
-      profile: input.profile,
-      status: input.status,
-      promptTokens: typeof input.promptTokens === "number" ? input.promptTokens : null,
-      completionTokens: typeof input.completionTokens === "number" ? input.completionTokens : null,
-      totalTokens: typeof input.totalTokens === "number" ? input.totalTokens : null,
-      latencyMs: typeof input.latencyMs === "number" ? Math.max(0, Math.round(input.latencyMs)) : null,
-      errorClass: input.errorClass ? input.errorClass.slice(0, 40) : null,
-      createdAt: new Date(),
-    });
-  } catch (err) {
-    // Never fail user request if telemetry write fails, and never log chat content
-    console.warn("[GenAI] Usage event insert failed:", (err as Error)?.message);
-  }
-}
-
-export function getActiveConcurrencyStats() {
   return {
-    activeGlobalRequests,
-    activeChatLocks: activeUserChats.size,
+    productName: "Genç AI",
+    tagline: "Fikirlerini geliştir, öğren, üret ve keşfet.",
+    status: adminConfig.status,
+    isConfigured,
+    isOperational,
+    maintenanceMessage:
+      adminConfig.status === "maintenance"
+        ? adminConfig.maintenanceMessage
+        : adminConfig.status === "disabled"
+        ? adminConfig.customErrorMessage ||
+          "Genç AI şu anda yönetici tarafından devre dışı bırakıldı."
+        : null,
+    defaultProfile,
+    profiles,
+    limits: {
+      maxInputChars: adminConfig.maxInputChars,
+      dailyLimit: adminConfig.dailyLimit,
+      perMinuteLimit: adminConfig.perMinuteLimit,
+      maxOutputTokens: adminConfig.maxOutputTokens,
+    },
+    capabilities: {
+      streaming: true,
+      attachments: false,
+      imageAnalysis: false,
+      documentParsing: false,
+      attachmentsNote:
+        "Bu modda dosya ve görsel analizi henüz desteklenmiyor. Sorularını, kod parçalarını veya metinlerini doğrudan yazabilirsin.",
+    },
+    tourVersion: CURRENT_GENAI_TOUR_VERSION,
   };
 }
 
-export { sql };
+export async function getAdminGenAiConfigView() {
+  const [env, adminConfig] = await Promise.all([
+    Promise.resolve(getGenAiEnvSnapshot()),
+    getGenAiAdminRuntimeConfig(),
+  ]);
+
+  return {
+    settings: adminConfig,
+    serverStatus: {
+      apiKeyConfigured: env.apiKeyConfigured,
+      baseUrlConfigured: Boolean(env.baseUrl),
+      fastProfileConfigured: env.fastModelValid,
+      advancedProfileConfigured: env.advancedModelValid,
+      fastProfilePlaceholderWarning: env.fastModelPlaceholderError,
+      advancedProfilePlaceholderWarning: env.advancedModelPlaceholderError,
+    },
+  };
+}

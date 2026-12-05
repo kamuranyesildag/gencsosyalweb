@@ -243,9 +243,9 @@ export function createSeoMiddleware(vite?: ViteDevServer) {
           title = "Ayarlar | Genç Sosyal";
         } else if (cleanPath.startsWith("/notifications")) {
           title = "Bildirimler | Genç Sosyal";
-        } else if (cleanPath.startsWith("/genc-ai") || cleanPath.startsWith("/ai")) {
+        } else if (cleanPath.startsWith("/genc-ai") || cleanPath === "/ai") {
           title = "Genç AI | Genç Sosyal";
-          description = "Fikirlerini geliştir, öğren, üret ve keşfet.";
+          description = "Genç AI — Fikirlerini geliştir, öğren, üret ve keşfet.";
         }
       } else if (postMatch) {
         routeMatched = true;

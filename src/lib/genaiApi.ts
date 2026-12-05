@@ -1,86 +1,80 @@
 import { fetchApi } from "./api";
 
 export type GenAiProfile = "fast" | "advanced";
-export type GenAiServiceStatus = "active" | "maintenance" | "disabled";
-export type OnboardingStatus = "not_started" | "skipped" | "completed";
+export type GenAiServiceStatus = "enabled" | "maintenance" | "disabled";
 
-export interface GenAiProfileOption {
+export interface GenAiProfileInfo {
   id: GenAiProfile;
   label: string;
-  shortLabel: string;
+  shortDescription: string;
   description: string;
-  enabled: boolean;
   available: boolean;
-  quotaWeight: number;
+  enabledByAdmin: boolean;
+  configured: boolean;
+  costWeight: number;
 }
 
 export interface GenAiPublicConfig {
   productName: string;
   tagline: string;
-  serviceStatus: GenAiServiceStatus;
-  configured: boolean;
-  available: boolean;
-  maintenanceMessage: string;
+  status: GenAiServiceStatus;
+  isConfigured: boolean;
+  isOperational: boolean;
+  maintenanceMessage: string | null;
   defaultProfile: GenAiProfile;
-  currentTourVersion: number;
+  effectiveDefaultProfile: GenAiProfile;
+  userDefaultProfile: GenAiProfile | null;
+  profiles: GenAiProfileInfo[];
   limits: {
-    maxMessageChars: number;
-    dailyLimitPerUser: number;
-    minuteLimitPerUser: number;
-    advancedWeight: number;
+    maxInputChars: number;
+    dailyLimit: number;
+    perMinuteLimit: number;
+    maxOutputTokens: number;
   };
-  profiles: GenAiProfileOption[];
   capabilities: {
     streaming: boolean;
     attachments: boolean;
-    imageInput: boolean;
+    imageAnalysis: boolean;
+    documentParsing: boolean;
     attachmentsNote: string;
   };
-  privacyNotice: string;
+  tourVersion: number;
 }
 
 export interface GenAiOnboardingState {
-  onboardingStatus: OnboardingStatus;
-  onboardingTourVersion: number;
+  status: "not_started" | "skipped" | "completed";
+  tourVersion: number;
   currentTourVersion: number;
   hideTourForever: boolean;
-  defaultProfile: GenAiProfile;
+  defaultProfile: GenAiProfile | null;
   shouldShowWelcome: boolean;
-  shouldShowTour: boolean;
+  updatedAt: string;
 }
 
-export interface GenAiUsage {
-  dailyUsedPoints: number;
-  dailyLimitPoints: number;
-  dailyRemainingPoints: number;
-  minuteUsedRequests: number;
-  minuteLimitRequests: number;
-  minuteRemainingRequests: number;
-  advancedWeight: number;
-  dailyResetAt: string;
-  minuteResetAt: string | null;
+export interface GenAiUsageSummary {
+  usedUnitsToday: number;
+  requestsToday: number;
+  dailyLimit: number;
+  remainingUnits: number;
+  resetAt: string;
+  perMinuteUsed: number;
+  perMinuteLimit: number;
+  profileWeights: {
+    fast: number;
+    advanced: number;
+  };
 }
 
 export interface GenAiChat {
   id: number;
-  userId: number;
   title: string;
   profile: GenAiProfile;
   isPinned: boolean;
   isArchived: boolean;
+  lastMessagePreview: string;
   createdAt: string;
   updatedAt: string;
   lastMessageAt: string;
-  lastMessagePreview?: string | null;
-}
-
-export interface GenAiMessageVersion {
-  id: number;
-  versionIndex: number;
-  content: string;
-  status: string;
-  profile: GenAiProfile;
-  createdAt: string;
 }
 
 export interface GenAiMessage {
@@ -90,51 +84,46 @@ export interface GenAiMessage {
   content: string;
   status: "pending" | "streaming" | "completed" | "failed" | "cancelled";
   profile: GenAiProfile;
-  parentMessageId?: number | null;
+  parentMessageId: number | null;
+  versionGroupId: string | null;
   versionIndex: number;
-  isActiveVersion?: boolean;
-  errorCode?: string | null;
-  errorMessage?: string | null;
-  feedback?: "up" | "down" | null;
-  versionCount?: number;
-  versions?: GenAiMessageVersion[];
+  totalVersions: number;
+  isActiveVersion: boolean;
+  errorCode: string | null;
+  feedback: "like" | "dislike" | null;
   createdAt: string;
-  updatedAt?: string;
-}
-
-export interface GenAiAdminSettings {
-  serviceStatus: GenAiServiceStatus;
-  fastEnabled: boolean;
-  advancedEnabled: boolean;
-  defaultProfile: GenAiProfile;
-  dailyLimitPerUser: number;
-  minuteLimitPerUser: number;
-  advancedWeight: number;
-  maxMessageChars: number;
-  maxOutputTokens: number;
-  requestTimeoutMs: number;
-  maxConcurrentRequests: number;
-  maintenanceMessage: string;
-  customErrorMessage: string;
   updatedAt: string;
 }
 
-export interface GenAiAdminSettingsResponse {
-  settings: GenAiAdminSettings;
-  environmentReadiness: {
+export interface GenAiAdminConfigView {
+  settings: {
+    status: GenAiServiceStatus;
+    fastEnabled: boolean;
+    advancedEnabled: boolean;
+    defaultProfile: GenAiProfile;
+    dailyLimit: number;
+    perMinuteLimit: number;
+    fastCostWeight: number;
+    advancedCostWeight: number;
+    maxInputChars: number;
+    maxOutputTokens: number;
+    requestTimeoutMs: number;
+    maxConcurrentPerUser: number;
+    maintenanceMessage: string;
+    customErrorMessage: string;
+  };
+  serverStatus: {
     apiKeyConfigured: boolean;
     baseUrlConfigured: boolean;
     fastProfileConfigured: boolean;
     advancedProfileConfigured: boolean;
-  };
-  concurrency: {
-    activeGlobalRequests: number;
-    activeChatLocks: number;
+    fastProfilePlaceholderWarning: boolean;
+    advancedProfilePlaceholderWarning: boolean;
   };
 }
 
 export interface GenAiAdminStats {
-  window: string;
+  windowDays: number;
   totalChats: number;
   totalRequests7d: number;
   totalRequests24h: number;
@@ -142,348 +131,345 @@ export interface GenAiAdminStats {
   failedCount: number;
   cancelledCount: number;
   rateLimitedCount: number;
-  errorRatePercent: number;
+  errorRatePct: number;
   avgLatencyMs: number | null;
   profileUsage: {
     fast: number;
     advanced: number;
   };
   tokens: {
+    reportedEvents: number;
     promptTokens: number;
     completionTokens: number;
     totalTokens: number;
-  } | null;
-  topUsers: Array<{
+  };
+  abuseIndicators24h: Array<{
     userId: number;
     username: string;
-    requests: number;
-    errors: number;
-    rateLimited: number;
+    requests24h: number;
+    rateLimited24h: number;
+    failed24h: number;
   }>;
-  concurrency: {
-    activeGlobalRequests: number;
-    activeChatLocks: number;
+}
+
+export interface GenAiHealthCheckResult {
+  checkedAt: string;
+  apiKeyConfigured: boolean;
+  reachable: boolean;
+  latencyMs: number | null;
+  statusMessage: string;
+  profiles: {
+    fast: { configured: boolean; available: boolean; note: string };
+    advanced: { configured: boolean; available: boolean; note: string };
   };
 }
 
-export interface GenAiHealthCheckReport {
-  checkedAt: string;
-  apiKeyConfigured: boolean;
-  overallStatus: "healthy" | "degraded" | "not_configured" | "unreachable";
-  profiles: Record<
-    GenAiProfile,
-    {
-      configured: boolean;
-      reachable: boolean;
-      latencyMs: number | null;
-      status: string;
-      message: string;
-    }
-  >;
+export interface GenAiApiError extends Error {
+  code?: string;
+  status?: number;
+  retryAfterSec?: number;
+  resetAt?: string;
 }
 
-export interface StreamEventHandlers {
-  onMeta?: (meta: {
-    chatId: number;
-    chatTitle?: string;
-    profile: GenAiProfile;
-    userMessage: GenAiMessage;
-    assistantMessage: GenAiMessage;
-  }) => void;
-  onDelta?: (delta: string, messageId: number) => void;
-  onDone?: (payload: { message: GenAiMessage; usage?: GenAiUsage }) => void;
-  onCancelled?: (payload: { messageId: number; partialContent?: string; message: string }) => void;
-  onError?: (payload: { code: string; message: string; resetAt?: string | null; messageId?: number }) => void;
-}
-
-async function parseJsonOrThrow<T>(res: Response): Promise<T> {
+async function parseJsonResponse<T>(res: Response): Promise<T> {
   const json = await res.json().catch(() => null);
   if (!res.ok || !json?.success) {
-    const err = new Error(json?.error?.message || "İşlem tamamlanamadı.");
-    (err as any).code = json?.error?.code || "REQUEST_FAILED";
-    (err as any).status = res.status;
-    (err as any).resetAt = json?.error?.resetAt || null;
+    const err: GenAiApiError = new Error(
+      json?.error?.message || "İstek tamamlanamadı. Lütfen tekrar dene."
+    );
+    err.code = json?.error?.code || "REQUEST_FAILED";
+    err.status = res.status;
+    err.retryAfterSec = json?.error?.retryAfterSec;
+    err.resetAt = json?.error?.resetAt;
     throw err;
   }
   return json.data as T;
 }
 
-export const genaiApi = {
-  getConfig: async (): Promise<GenAiPublicConfig> => {
-    const res = await fetchApi("/genai/config");
-    return parseJsonOrThrow<GenAiPublicConfig>(res);
-  },
+export async function getGenAiConfig(): Promise<GenAiPublicConfig> {
+  const res = await fetchApi("/genai/config");
+  return parseJsonResponse<GenAiPublicConfig>(res);
+}
 
-  getOnboarding: async (): Promise<GenAiOnboardingState> => {
-    const res = await fetchApi("/genai/onboarding");
-    return parseJsonOrThrow<GenAiOnboardingState>(res);
-  },
+export async function getGenAiOnboarding(): Promise<GenAiOnboardingState> {
+  const res = await fetchApi("/genai/onboarding");
+  return parseJsonResponse<GenAiOnboardingState>(res);
+}
 
-  updateOnboarding: async (payload: {
-    onboardingStatus?: OnboardingStatus;
-    onboardingTourVersion?: number;
-    hideTourForever?: boolean;
-    defaultProfile?: GenAiProfile;
-  }): Promise<GenAiOnboardingState> => {
-    const res = await fetchApi("/genai/onboarding", {
-      method: "PATCH",
-      data: payload,
-    });
-    return parseJsonOrThrow<GenAiOnboardingState>(res);
-  },
+export async function updateGenAiOnboarding(patch: {
+  status?: "not_started" | "skipped" | "completed";
+  tourVersion?: number;
+  hideTourForever?: boolean;
+  defaultProfile?: GenAiProfile | null;
+  restartTour?: boolean;
+}): Promise<GenAiOnboardingState> {
+  const res = await fetchApi("/genai/onboarding", {
+    method: "PATCH",
+    body: JSON.stringify(patch),
+  });
+  return parseJsonResponse<GenAiOnboardingState>(res);
+}
 
-  getUsage: async (): Promise<GenAiUsage> => {
-    const res = await fetchApi("/genai/usage");
-    return parseJsonOrThrow<GenAiUsage>(res);
-  },
+export async function getGenAiUsage(): Promise<GenAiUsageSummary> {
+  const res = await fetchApi("/genai/usage");
+  return parseJsonResponse<GenAiUsageSummary>(res);
+}
 
-  listChats: async (params?: {
-    limit?: number;
-    offset?: number;
-    search?: string;
-    archived?: "false" | "true" | "all";
-  }): Promise<{ items: GenAiChat[]; pagination: { limit: number; offset: number; hasMore: boolean } }> => {
-    const q = new URLSearchParams();
-    if (params?.limit) q.set("limit", String(params.limit));
-    if (params?.offset) q.set("offset", String(params.offset));
-    if (params?.search) q.set("search", params.search);
-    if (params?.archived) q.set("archived", params.archived);
-    const qs = q.toString() ? `?${q.toString()}` : "";
-    const res = await fetchApi(`/genai/chats${qs}`);
-    return parseJsonOrThrow(res);
-  },
+export async function listGenAiChats(params?: {
+  page?: number;
+  limit?: number;
+  q?: string;
+  archived?: boolean;
+}): Promise<{
+  items: GenAiChat[];
+  pagination: { page: number; limit: number; total: number; hasMore: boolean };
+}> {
+  const qs = new URLSearchParams();
+  if (params?.page) qs.set("page", String(params.page));
+  if (params?.limit) qs.set("limit", String(params.limit));
+  if (params?.q) qs.set("q", params.q);
+  if (params?.archived) qs.set("archived", "true");
+  const query = qs.toString();
+  const res = await fetchApi(`/genai/chats${query ? `?${query}` : ""}`);
+  return parseJsonResponse(res);
+}
 
-  createChat: async (payload?: { title?: string; profile?: GenAiProfile }): Promise<GenAiChat> => {
-    const res = await fetchApi("/genai/chats", {
-      method: "POST",
-      data: payload || {},
-    });
-    return parseJsonOrThrow<GenAiChat>(res);
-  },
+export async function createGenAiChat(input?: {
+  title?: string;
+  profile?: GenAiProfile;
+}): Promise<GenAiChat> {
+  const res = await fetchApi("/genai/chats", {
+    method: "POST",
+    body: JSON.stringify(input || {}),
+  });
+  return parseJsonResponse<GenAiChat>(res);
+}
 
-  getChat: async (chatId: number): Promise<{ chat: GenAiChat; messages: GenAiMessage[] }> => {
-    const res = await fetchApi(`/genai/chats/${chatId}`);
-    return parseJsonOrThrow(res);
-  },
+export async function getGenAiChat(chatId: number): Promise<{
+  chat: GenAiChat;
+  messages: GenAiMessage[];
+}> {
+  const res = await fetchApi(`/genai/chats/${chatId}`);
+  return parseJsonResponse(res);
+}
 
-  updateChat: async (
-    chatId: number,
-    payload: {
-      title?: string;
-      profile?: GenAiProfile;
-      isPinned?: boolean;
-      isArchived?: boolean;
-    }
-  ): Promise<GenAiChat> => {
-    const res = await fetchApi(`/genai/chats/${chatId}`, {
-      method: "PATCH",
-      data: payload,
-    });
-    return parseJsonOrThrow<GenAiChat>(res);
-  },
+export async function updateGenAiChat(
+  chatId: number,
+  patch: {
+    title?: string;
+    profile?: GenAiProfile;
+    isPinned?: boolean;
+    isArchived?: boolean;
+  }
+): Promise<GenAiChat> {
+  const res = await fetchApi(`/genai/chats/${chatId}`, {
+    method: "PATCH",
+    body: JSON.stringify(patch),
+  });
+  return parseJsonResponse<GenAiChat>(res);
+}
 
-  deleteChat: async (chatId: number): Promise<{ id: number; deleted: boolean }> => {
-    const res = await fetchApi(`/genai/chats/${chatId}`, { method: "DELETE" });
-    return parseJsonOrThrow(res);
-  },
+export async function deleteGenAiChat(chatId: number): Promise<{ id: number; deleted: boolean }> {
+  const res = await fetchApi(`/genai/chats/${chatId}`, {
+    method: "DELETE",
+  });
+  return parseJsonResponse(res);
+}
 
-  activateMessageVersion: async (chatId: number, messageId: number): Promise<{ activeMessageId: number }> => {
-    const res = await fetchApi(`/genai/chats/${chatId}/messages/${messageId}/activate`, {
-      method: "PATCH",
-    });
-    return parseJsonOrThrow(res);
-  },
+export async function deleteAllGenAiChats(): Promise<{ deletedAll: boolean }> {
+  const res = await fetchApi("/genai/chats", {
+    method: "DELETE",
+  });
+  return parseJsonResponse(res);
+}
 
-  setFeedback: async (messageId: number, rating: "up" | "down" | null): Promise<{ messageId: number; rating: "up" | "down" | null }> => {
-    const res = await fetchApi(`/genai/messages/${messageId}/feedback`, {
-      method: "POST",
-      data: { rating },
-    });
-    return parseJsonOrThrow(res);
-  },
+export async function submitMessageFeedback(
+  messageId: number,
+  rating: "like" | "dislike" | null
+): Promise<{ messageId: number; rating: "like" | "dislike" | null }> {
+  const res = await fetchApi(`/genai/messages/${messageId}/feedback`, {
+    method: "POST",
+    body: JSON.stringify({ rating }),
+  });
+  return parseJsonResponse(res);
+}
 
-  streamMessage: async (
-    chatId: number,
-    payload: { content: string; profile?: GenAiProfile; editMessageId?: number },
-    handlers: StreamEventHandlers,
-    signal?: AbortSignal
-  ): Promise<void> => {
-    await consumeGenAiSse(
-      `/genai/chats/${chatId}/messages`,
-      { ...payload, stream: true },
-      handlers,
-      signal
-    );
-  },
+export async function activateMessageVersion(
+  chatId: number,
+  messageId: number
+): Promise<{ activeMessageId: number }> {
+  const res = await fetchApi(`/genai/chats/${chatId}/messages/${messageId}/activate-version`, {
+    method: "PATCH",
+  });
+  return parseJsonResponse(res);
+}
 
-  streamRegenerate: async (
-    chatId: number,
-    messageId: number,
-    payload: { profile?: GenAiProfile },
-    handlers: StreamEventHandlers,
-    signal?: AbortSignal
-  ): Promise<void> => {
-    await consumeGenAiSse(
-      `/genai/chats/${chatId}/messages/${messageId}/regenerate`,
-      { ...payload, stream: true },
-      handlers,
-      signal
-    );
-  },
+export interface StreamCallbacks {
+  onMeta?: (meta: {
+    chatId: number;
+    title?: string;
+    profile: GenAiProfile;
+    userMessage?: GenAiMessage;
+    assistantMessageId: number;
+    versionGroupId: string;
+    versionIndex: number;
+    totalVersions?: number;
+  }) => void;
+  onDelta?: (delta: string, messageId: number) => void;
+  onDone?: (payload: { chatId: number; title?: string; message: GenAiMessage }) => void;
+  onCancelled?: (payload: {
+    messageId: number;
+    code: string;
+    message: string;
+    partialContent: string;
+  }) => void;
+  onError?: (payload: {
+    messageId?: number;
+    code: string;
+    message: string;
+    partialContent?: string;
+    retryAfterSec?: number;
+    resetAt?: string;
+  }) => void;
+}
 
-  // Admin endpoints
-  adminGetSettings: async (): Promise<GenAiAdminSettingsResponse> => {
-    const res = await fetchApi("/genai/admin/settings");
-    return parseJsonOrThrow(res);
-  },
+async function consumeSseResponse(res: Response, callbacks: StreamCallbacks): Promise<void> {
+  const contentType = (res.headers.get("content-type") || "").toLowerCase();
 
-  adminUpdateSettings: async (
-    payload: Partial<Omit<GenAiAdminSettings, "updatedAt">>
-  ): Promise<GenAiAdminSettings> => {
-    const res = await fetchApi("/genai/admin/settings", {
-      method: "PATCH",
-      data: payload,
-    });
-    return parseJsonOrThrow(res);
-  },
-
-  adminGetStats: async (): Promise<GenAiAdminStats> => {
-    const res = await fetchApi("/genai/admin/stats");
-    return parseJsonOrThrow(res);
-  },
-
-  adminRunHealthCheck: async (): Promise<GenAiHealthCheckReport> => {
-    const res = await fetchApi("/genai/admin/health-check", { method: "POST" });
-    return parseJsonOrThrow(res);
-  },
-};
-
-async function consumeGenAiSse(
-  endpoint: string,
-  body: Record<string, unknown>,
-  handlers: StreamEventHandlers,
-  signal?: AbortSignal
-): Promise<void> {
-  let response: Response;
-  try {
-    response = await fetchApi(endpoint, {
-      method: "POST",
-      data: body,
-      headers: {
-        Accept: "text/event-stream",
-      },
-      signal,
-    });
-  } catch (err: any) {
-    if (err?.name === "AbortError" || signal?.aborted) {
-      handlers.onCancelled?.({ messageId: 0, message: "Yanıt üretimi durduruldu." });
-      return;
-    }
-    handlers.onError?.({
-      code: "NETWORK_ERROR",
-      message: "Bağlantı kurulamadı. Lütfen internet bağlantını kontrol edip tekrar dene.",
+  if (!res.ok || !contentType.includes("text/event-stream")) {
+    const json = await res.json().catch(() => null);
+    callbacks.onError?.({
+      code: json?.error?.code || "REQUEST_FAILED",
+      message: json?.error?.message || "Yanıt alınırken bir hata oluştu.",
+      retryAfterSec: json?.error?.retryAfterSec,
+      resetAt: json?.error?.resetAt,
     });
     return;
   }
 
-  const contentType = (response.headers.get("content-type") || "").toLowerCase();
-
-  if (!response.ok || contentType.includes("application/json")) {
-    const json = await response.json().catch(() => null);
-    if (!response.ok || !json?.success) {
-      handlers.onError?.({
-        code: json?.error?.code || "REQUEST_FAILED",
-        message: json?.error?.message || "Yanıt alınamadı. Lütfen tekrar dene.",
-        resetAt: json?.error?.resetAt || null,
-      });
-      return;
-    }
-    // Non-streaming success fallback
-    if (json.data?.userMessage && json.data?.assistantMessage) {
-      handlers.onMeta?.({
-        chatId: json.data.chatId,
-        chatTitle: json.data.chatTitle,
-        profile: json.data.assistantMessage.profile,
-        userMessage: json.data.userMessage,
-        assistantMessage: json.data.assistantMessage,
-      });
-      handlers.onDone?.({
-        message: json.data.assistantMessage,
-        usage: json.data.usage,
-      });
-    }
-    return;
-  }
-
-  if (!response.body) {
-    handlers.onError?.({
+  if (!res.body) {
+    callbacks.onError?.({
       code: "EMPTY_STREAM",
       message: "Yanıt akışı başlatılamadı.",
     });
     return;
   }
 
-  const reader = response.body.getReader();
+  const reader = res.body.getReader();
   const decoder = new TextDecoder("utf-8");
   let buffer = "";
+
+  const processBlock = (block: string) => {
+    const lines = block.split(/\r?\n/);
+    let eventName = "message";
+    const dataLines: string[] = [];
+
+    for (const line of lines) {
+      if (line.startsWith("event:")) {
+        eventName = line.slice(6).trim();
+      } else if (line.startsWith("data:")) {
+        dataLines.push(line.slice(5).trim());
+      }
+    }
+
+    if (dataLines.length === 0) return;
+    const rawData = dataLines.join("\n");
+    let parsed: any = null;
+    try {
+      parsed = JSON.parse(rawData);
+    } catch {
+      return;
+    }
+
+    if (eventName === "meta") {
+      callbacks.onMeta?.(parsed);
+    } else if (eventName === "delta") {
+      callbacks.onDelta?.(String(parsed.delta || ""), Number(parsed.messageId));
+    } else if (eventName === "done") {
+      callbacks.onDone?.(parsed);
+    } else if (eventName === "cancelled") {
+      callbacks.onCancelled?.(parsed);
+    } else if (eventName === "error") {
+      callbacks.onError?.(parsed);
+    }
+  };
 
   try {
     while (true) {
       const { done, value } = await reader.read();
       if (done) break;
-
       buffer += decoder.decode(value, { stream: true });
-      const frames = buffer.split(/\r?\n\r?\n/);
-      buffer = frames.pop() || "";
 
-      for (const frame of frames) {
-        const lines = frame.split(/\r?\n/);
-        for (const rawLine of lines) {
-          const line = rawLine.trim();
-          if (!line.startsWith("data:")) continue;
-          const jsonStr = line.slice(5).trim();
-          if (!jsonStr || jsonStr === "[DONE]") continue;
-          try {
-            const ev = JSON.parse(jsonStr);
-            if (ev.type === "meta") {
-              handlers.onMeta?.(ev);
-            } else if (ev.type === "delta" && typeof ev.delta === "string") {
-              handlers.onDelta?.(ev.delta, ev.messageId);
-            } else if (ev.type === "done" && ev.message) {
-              handlers.onDone?.({ message: ev.message, usage: ev.usage });
-            } else if (ev.type === "cancelled") {
-              handlers.onCancelled?.({
-                messageId: ev.messageId,
-                partialContent: ev.partialContent,
-                message: ev.error?.message || "Yanıt üretimi durduruldu.",
-              });
-            } else if (ev.type === "error") {
-              handlers.onError?.({
-                code: ev.error?.code || "PROVIDER_ERROR",
-                message: ev.error?.message || "Yanıt üretilirken bir hata oluştu.",
-                messageId: ev.messageId,
-              });
-            }
-          } catch {
-            // Skip malformed chunks safely
-          }
-        }
+      let sepIndex = buffer.indexOf("\n\n");
+      while (sepIndex !== -1) {
+        const block = buffer.slice(0, sepIndex).trim();
+        buffer = buffer.slice(sepIndex + 2);
+        if (block) processBlock(block);
+        sepIndex = buffer.indexOf("\n\n");
       }
     }
-  } catch (err: any) {
-    if (err?.name === "AbortError" || signal?.aborted) {
-      handlers.onCancelled?.({ messageId: 0, message: "Yanıt üretimi durduruldu." });
-    } else {
-      handlers.onError?.({
-        code: "STREAM_INTERRUPTED",
-        message: "Yanıt akışı kesildi. Lütfen tekrar dene.",
-      });
+    if (buffer.trim()) {
+      processBlock(buffer.trim());
     }
   } finally {
-    try {
-      reader.releaseLock();
-    } catch {
-      // Ignore
-    }
+    reader.releaseLock();
   }
+}
+
+export async function streamGenAiMessage(
+  chatId: number,
+  body: { content: string; profile: GenAiProfile; editMessageId?: number },
+  callbacks: StreamCallbacks,
+  signal?: AbortSignal
+): Promise<void> {
+  const res = await fetchApi(`/genai/chats/${chatId}/messages`, {
+    method: "POST",
+    body: JSON.stringify({ ...body, stream: true }),
+    signal,
+  });
+  await consumeSseResponse(res, callbacks);
+}
+
+export async function streamGenAiRegenerate(
+  chatId: number,
+  messageId: number,
+  body: { profile: GenAiProfile },
+  callbacks: StreamCallbacks,
+  signal?: AbortSignal
+): Promise<void> {
+  const res = await fetchApi(`/genai/chats/${chatId}/messages/${messageId}/regenerate`, {
+    method: "POST",
+    body: JSON.stringify({ ...body, stream: true }),
+    signal,
+  });
+  await consumeSseResponse(res, callbacks);
+}
+
+// --- Admin API Helpers ---
+
+export async function getAdminGenAiConfig(): Promise<GenAiAdminConfigView> {
+  const res = await fetchApi("/genai/admin/config");
+  return parseJsonResponse<GenAiAdminConfigView>(res);
+}
+
+export async function updateAdminGenAiConfig(
+  patch: Partial<GenAiAdminConfigView["settings"]>
+): Promise<GenAiAdminConfigView> {
+  const res = await fetchApi("/genai/admin/config", {
+    method: "PATCH",
+    body: JSON.stringify(patch),
+  });
+  return parseJsonResponse<GenAiAdminConfigView>(res);
+}
+
+export async function getAdminGenAiStats(): Promise<GenAiAdminStats> {
+  const res = await fetchApi("/genai/admin/stats");
+  return parseJsonResponse<GenAiAdminStats>(res);
+}
+
+export async function runAdminGenAiHealthCheck(): Promise<GenAiHealthCheckResult> {
+  const res = await fetchApi("/genai/admin/health-check", {
+    method: "POST",
+  });
+  return parseJsonResponse<GenAiHealthCheckResult>(res);
 }

@@ -558,19 +558,24 @@ export function Notifications() {
   }, [notifications, filter]);
 
   return (
-    <div className="flex flex-col h-full w-full max-w-[600px] mx-auto min-h-screen bg-[var(--md-sys-color-surface)] pb-24">
-      {/* 1. CRISP FLAT STICKY HEADER */}
-      <header className="sticky top-[52px] md:top-0 z-20 bg-[var(--lg-header-bg)] backdrop-blur-md border-b border-[var(--lg-border)] px-4 pt-3.5 pb-3 space-y-3">
+    <div className="flex flex-col h-full w-full max-w-[660px] mx-auto px-3 sm:px-2 pt-3 sm:pt-4 pb-24 gap-4">
+      {/* 1. LIQUID GLASS HEADER CARD */}
+      <header className="m3-card rounded-[24px] px-4 sm:px-5 py-4 space-y-3.5">
         <div className="flex items-center justify-between gap-3">
-          <div>
-            <h1 className="text-[19px] font-bold text-[var(--md-sys-color-on-surface)] tracking-tight leading-tight">
-              Bildirimler
-            </h1>
-            <p className="text-[12px] text-[var(--md-sys-color-on-surface-variant)] mt-0.5">
-              {unreadCount > 0
-                ? `${unreadCount} okunmamış bildirim`
-                : "Tüm bildirimlerin güncel"}
-            </p>
+          <div className="flex items-center gap-3 min-w-0">
+            <div className="w-10 h-10 rounded-2xl bg-[var(--md-sys-color-primary-container)] text-[var(--md-sys-color-on-primary-container)] flex items-center justify-center shrink-0">
+              <Bell className="w-5 h-5" />
+            </div>
+            <div className="min-w-0">
+              <h1 className="text-[19px] font-bold text-[var(--md-sys-color-on-surface)] tracking-tight leading-tight">
+                Bildirimler
+              </h1>
+              <p className="text-[12px] text-[var(--md-sys-color-on-surface-variant)] mt-0.5">
+                {unreadCount > 0
+                  ? `${unreadCount} okunmamış bildirim`
+                  : "Tüm bildirimlerin güncel"}
+              </p>
+            </div>
           </div>
 
           <div className="flex items-center gap-1.5 shrink-0">
@@ -597,7 +602,7 @@ export function Notifications() {
           </div>
         </div>
 
-        {/* Clean Flat Filter Chips */}
+        {/* Pill Filter Chips */}
         <div
           className="flex items-center gap-1.5 overflow-x-auto no-scrollbar"
           role="tablist"
@@ -620,10 +625,10 @@ export function Notifications() {
                 aria-selected={isSelected}
                 onClick={() => setFilter(tab.id)}
                 className={cn(
-                  "inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg text-[12.5px] font-semibold whitespace-nowrap transition-colors cursor-pointer",
+                  "inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full text-[12.5px] font-semibold whitespace-nowrap transition-all cursor-pointer",
                   isSelected
-                    ? "bg-[var(--md-sys-color-on-surface)] text-[var(--md-sys-color-surface)]"
-                    : "bg-[var(--md-sys-color-surface-container-high)] text-[var(--md-sys-color-on-surface)] hover:opacity-85"
+                    ? "liquid-glass-pill text-[var(--md-sys-color-primary)]"
+                    : "bg-[var(--md-sys-color-surface-container)] text-[var(--md-sys-color-on-surface-variant)] hover:text-[var(--md-sys-color-on-surface)]"
                 )}
               >
                 <span>{tab.label}</span>
@@ -632,8 +637,8 @@ export function Notifications() {
                     className={cn(
                       "px-1.5 py-0.5 rounded-full text-[10px] font-bold leading-none tabular-nums",
                       isSelected
-                        ? "bg-[var(--md-sys-color-surface)] text-[var(--md-sys-color-on-surface)]"
-                        : "bg-[#ed4956] text-white"
+                        ? "bg-[var(--md-sys-color-primary)] text-white"
+                        : "bg-[var(--md-sys-color-error)] text-white"
                     )}
                   >
                     {tab.count}
@@ -645,10 +650,10 @@ export function Notifications() {
         </div>
       </header>
 
-      {/* 2. FLAT ACTIVITY STREAM */}
+      {/* 2. LIQUID GLASS ACTIVITY LIST */}
       <div className="flex flex-col flex-1">
         {loading ? (
-          <div className="divide-y divide-[var(--lg-border)]">
+          <div className="m3-card rounded-[24px] overflow-hidden divide-y divide-[var(--lg-border)]">
             {[1, 2, 3, 4, 5].map((i) => (
               <div key={i} className="flex gap-3 px-4 py-3.5 items-center">
                 <SkeletonCircle size="md" />
@@ -660,7 +665,7 @@ export function Notifications() {
             ))}
           </div>
         ) : filteredNotifications.length > 0 ? (
-          <div className="divide-y divide-[var(--lg-border)]">
+          <div className="m3-card rounded-[24px] overflow-hidden divide-y divide-[var(--lg-border)]">
             <InfiniteScroll
               items={filteredNotifications}
               hasMore={hasMore && filter === "all"}
@@ -686,190 +691,192 @@ export function Notifications() {
                           : "hover:bg-[var(--glass-tint-hover)]"
                       )}
                     >
-                        <div className="flex items-start gap-3.5">
-                          <div
-                            className={cn(
-                              "w-11 h-11 rounded-2xl border flex items-center justify-center shrink-0",
-                              isCritical
-                                ? "bg-rose-100 dark:bg-rose-950/60 border-rose-200 dark:border-rose-800 text-rose-700 dark:text-rose-400"
-                                : isHigh
-                                ? "bg-amber-100 dark:bg-amber-950/60 border-amber-200 dark:border-amber-800 text-amber-700 dark:text-amber-400"
-                                : "bg-[var(--md-sys-color-primary-container)] border-transparent text-[var(--md-sys-color-on-primary-container)]"
-                            )}
-                          >
-                            <ShieldAlert className="w-5 h-5" />
-                          </div>
+                      <div className="flex items-start gap-3.5">
+                        <div
+                          className={cn(
+                            "w-11 h-11 rounded-2xl border flex items-center justify-center shrink-0",
+                            isCritical
+                              ? "bg-rose-100 dark:bg-rose-950/60 border-rose-200 dark:border-rose-800 text-rose-700 dark:text-rose-400"
+                              : isHigh
+                              ? "bg-amber-100 dark:bg-amber-950/60 border-amber-200 dark:border-amber-800 text-amber-700 dark:text-amber-400"
+                              : "bg-[var(--md-sys-color-primary-container)] border-transparent text-[var(--md-sys-color-on-primary-container)]"
+                          )}
+                        >
+                          <ShieldAlert className="w-5 h-5" />
+                        </div>
 
-                          <div className="min-w-0 flex-1 space-y-1">
-                            <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs">
-                              <span
-                                className={cn(
-                                  "font-bold",
-                                  isCritical
-                                    ? "text-rose-700 dark:text-rose-400"
-                                    : isHigh
-                                    ? "text-amber-700 dark:text-amber-400"
-                                    : "text-[var(--md-sys-color-primary)]"
-                                )}
-                              >
-                                {isCritical
-                                  ? "Acil Güvenlik Uyarısı"
+                        <div className="min-w-0 flex-1 space-y-1">
+                          <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs">
+                            <span
+                              className={cn(
+                                "font-bold",
+                                isCritical
+                                  ? "text-rose-700 dark:text-rose-400"
                                   : isHigh
-                                  ? "Önemli Güvenlik Bildirimi"
-                                  : "Güvenlik Bilgilendirmesi"}
-                              </span>
-                              <span aria-hidden="true" className="text-[var(--md-sys-color-outline)]">
-                                ·
-                              </span>
-                              <span className="font-mono text-[var(--md-sys-color-on-surface-variant)] tabular-nums">
-                                {emergency.incidentCode}
-                              </span>
-                              {emergency.status === "RESOLVED" && (
-                                <>
-                                  <span aria-hidden="true" className="text-[var(--md-sys-color-outline)]">
-                                    ·
-                                  </span>
-                                  <span className="font-semibold text-emerald-700 dark:text-emerald-400">
-                                    Çözüldü
-                                  </span>
-                                </>
+                                  ? "text-amber-700 dark:text-amber-400"
+                                  : "text-[var(--md-sys-color-primary)]"
                               )}
-                            </div>
-
-                            <div className="text-sm font-bold text-[var(--md-sys-color-on-surface)] leading-snug">
-                              {emergency.title}
-                            </div>
-                            <p className="text-xs sm:text-[13px] text-[var(--md-sys-color-on-surface-variant)] leading-relaxed whitespace-pre-line">
-                              {emergency.message}
-                            </p>
-                            {emergency.recommendedAction && (
-                              <p className="text-xs text-[var(--md-sys-color-on-surface-variant)] leading-relaxed pt-0.5">
-                                <strong className="text-[var(--md-sys-color-on-surface)]">
-                                  Önerilen Adım:{" "}
-                                </strong>
-                                {emergency.recommendedAction.split(/\r?\n/)[0]}
-                              </p>
-                            )}
-
-                            <div className="flex items-center justify-between gap-3 pt-1.5">
-                              <span className="text-[11px] font-medium text-[var(--md-sys-color-on-surface-variant)]">
-                                {formatTimeAgo(notif.createdAt)}
-                              </span>
-                              <span className="text-xs font-semibold text-rose-700 dark:text-rose-400">
-                                {emergency.actionLabel || "Güvenlik Ayarlarını Kontrol Et"} →
-                              </span>
-                            </div>
-                          </div>
-
-                          {isUnread && (
-                            <span className="w-2.5 h-2.5 rounded-full bg-rose-600 dark:bg-rose-400 shrink-0 mt-1.5" />
-                          )}
-                        </div>
-                      </div>
-                    );
-                  }
-
-                  const actorName =
-                    notif.actor?.displayName || notif.actor?.username || "Genç Sosyal";
-
-                  return (
-                    <div
-                      key={notif.id}
-                      onClick={() => handleNotificationClick(notif)}
-                      className={cn(
-                        "flex items-start justify-between gap-3 p-4 transition-colors cursor-pointer group",
-                        isUnread
-                          ? "bg-[var(--md-sys-color-primary-container)]/30 hover:bg-[var(--md-sys-color-primary-container)]/45"
-                          : "hover:bg-[var(--md-sys-color-surface-container-high)]/60"
-                      )}
-                    >
-                      <div className="flex items-start gap-3.5 min-w-0 flex-1">
-                        {/* Avatar with Type Badge Overlay */}
-                        <div className="relative shrink-0">
-                          <Avatar
-                            url={notif.actor?.avatarUrl}
-                            name={actorName}
-                            size="md"
-                            className="w-11 h-11 ring-1 ring-[var(--md-sys-color-outline-variant)]"
-                          />
-                          <div
-                            className={cn(
-                              "absolute -bottom-1 -right-1 w-5 h-5 rounded-full flex items-center justify-center ring-2 ring-[var(--md-sys-color-surface-container-low)]",
-                              details.badgeBg
-                            )}
-                          >
-                            {details.icon}
-                          </div>
-                        </div>
-
-                        {/* Text & Contextual Preview */}
-                        <div className="min-w-0 flex-1">
-                          <p className="text-xs sm:text-sm text-[var(--md-sys-color-on-surface-variant)] leading-snug">
-                            <span className="inline-flex items-center gap-1 font-bold text-[var(--md-sys-color-on-surface)] align-baseline">
-                              <span>{actorName}</span>
-                              {notif.actor?.isVerified && (
-                                <VerifiedBadge iconClassName="w-3.5 h-3.5" withModal={false} />
-                              )}
-                            </span>{" "}
-                            <span>{details.text}</span>
-                          </p>
-
-                          {details.preview && (
-                            <p className="mt-1.5 text-xs sm:text-[13px] text-[var(--md-sys-color-on-surface)] bg-[var(--md-sys-color-surface-container-high)] border border-[var(--md-sys-color-outline-variant)]/70 rounded-2xl px-3.5 py-2 leading-relaxed break-words">
-                              {details.preview}
-                            </p>
-                          )}
-
-                          <div className="flex flex-wrap items-center gap-x-2.5 gap-y-0.5 text-[11px] font-medium text-[var(--md-sys-color-on-surface-variant)] mt-1.5">
-                            <span>{formatTimeAgo(notif.createdAt)}</span>
-                            {details.secondaryLabel && (
+                            >
+                              {isCritical
+                                ? "Acil Güvenlik Uyarısı"
+                                : isHigh
+                                ? "Önemli Güvenlik Bildirimi"
+                                : "Güvenlik Bilgilendirmesi"}
+                            </span>
+                            <span aria-hidden="true" className="text-[var(--md-sys-color-outline)]">
+                              ·
+                            </span>
+                            <span className="font-mono text-[var(--md-sys-color-on-surface-variant)] tabular-nums">
+                              {emergency.incidentCode}
+                            </span>
+                            {emergency.status === "RESOLVED" && (
                               <>
-                                <span aria-hidden="true">·</span>
-                                <span className="font-semibold text-[var(--md-sys-color-primary)] group-hover:underline">
-                                  {details.secondaryLabel}
+                                <span aria-hidden="true" className="text-[var(--md-sys-color-outline)]">
+                                  ·
+                                </span>
+                                <span className="font-semibold text-emerald-700 dark:text-emerald-400">
+                                  Çözüldü
                                 </span>
                               </>
                             )}
                           </div>
-                        </div>
-                      </div>
 
-                      {/* Right Action Button & Unread Dot */}
-                      <div className="flex items-center gap-2.5 shrink-0 pt-0.5">
-                        {String(notif.type || "").toLowerCase() === "follow" && notif.actor?.id && (
-                          <button
-                            type="button"
-                            onClick={(e) => handleFollowBack(e, Number(notif.actor.id))}
-                            className={cn(
-                              "px-4 py-1.5 rounded-full text-xs font-semibold transition-all active:scale-95 cursor-pointer",
-                              isFollowedBack
-                                ? "bg-[var(--md-sys-color-surface-container-high)] text-[var(--md-sys-color-on-surface-variant)]"
-                                : "bg-[var(--md-sys-color-primary)] text-[var(--md-sys-color-on-primary)] hover:brightness-110"
-                            )}
-                          >
-                            {isFollowedBack ? "Takip Ediliyor" : "Geri Takip Et"}
-                          </button>
-                        )}
+                          <div className="text-sm font-bold text-[var(--md-sys-color-on-surface)] leading-snug">
+                            {emergency.title}
+                          </div>
+                          <p className="text-xs sm:text-[13px] text-[var(--md-sys-color-on-surface-variant)] leading-relaxed whitespace-pre-line">
+                            {emergency.message}
+                          </p>
+                          {emergency.recommendedAction && (
+                            <p className="text-xs text-[var(--md-sys-color-on-surface-variant)] leading-relaxed pt-0.5">
+                              <strong className="text-[var(--md-sys-color-on-surface)]">
+                                Önerilen Adım:{" "}
+                              </strong>
+                              {emergency.recommendedAction.split(/\r?\n/)[0]}
+                            </p>
+                          )}
+
+                          <div className="flex items-center justify-between gap-3 pt-1.5">
+                            <span className="text-[11px] font-medium text-[var(--md-sys-color-on-surface-variant)]">
+                              {formatTimeAgo(notif.createdAt)}
+                            </span>
+                            <span className="text-xs font-semibold text-rose-700 dark:text-rose-400">
+                              {emergency.actionLabel || "Güvenlik Ayarlarını Kontrol Et"} →
+                            </span>
+                          </div>
+                        </div>
 
                         {isUnread && (
-                          <span className="w-2.5 h-2.5 rounded-full bg-[var(--md-sys-color-primary)] shrink-0" />
+                          <span className="w-2.5 h-2.5 rounded-full bg-rose-600 dark:bg-rose-400 shrink-0 mt-1.5" />
                         )}
                       </div>
                     </div>
                   );
-                }}
-              />
+                }
+
+                const actorName =
+                  notif.actor?.displayName || notif.actor?.username || "Genç Sosyal";
+
+                return (
+                  <div
+                    key={notif.id}
+                    onClick={() => handleNotificationClick(notif)}
+                    className={cn(
+                      "flex items-start justify-between gap-3 p-4 transition-colors cursor-pointer group",
+                      isUnread
+                        ? "bg-[var(--md-sys-color-primary-container)]/30 hover:bg-[var(--md-sys-color-primary-container)]/45"
+                        : "hover:bg-[var(--glass-tint-hover)]"
+                    )}
+                  >
+                    <div className="flex items-start gap-3.5 min-w-0 flex-1">
+                      {/* Avatar with Type Badge Overlay */}
+                      <div className="relative shrink-0">
+                        <Avatar
+                          url={notif.actor?.avatarUrl}
+                          name={actorName}
+                          size="md"
+                          className="w-11 h-11 ring-1 ring-[var(--lg-border)]"
+                        />
+                        <div
+                          className={cn(
+                            "absolute -bottom-1 -right-1 w-5 h-5 rounded-full flex items-center justify-center ring-2 ring-[var(--md-sys-color-surface-container-lowest)]",
+                            details.badgeBg
+                          )}
+                        >
+                          {details.icon}
+                        </div>
+                      </div>
+
+                      {/* Text & Contextual Preview */}
+                      <div className="min-w-0 flex-1">
+                        <p className="text-xs sm:text-sm text-[var(--md-sys-color-on-surface-variant)] leading-snug">
+                          <span className="inline-flex items-center gap-1 font-bold text-[var(--md-sys-color-on-surface)] align-baseline">
+                            <span>{actorName}</span>
+                            {notif.actor?.isVerified && (
+                              <VerifiedBadge iconClassName="w-3.5 h-3.5" withModal={false} />
+                            )}
+                          </span>{" "}
+                          <span>{details.text}</span>
+                        </p>
+
+                        {details.preview && (
+                          <p className="mt-1.5 text-xs sm:text-[13px] text-[var(--md-sys-color-on-surface)] bg-[var(--md-sys-color-surface-container-low)] border border-[var(--lg-border)] rounded-2xl px-3.5 py-2 leading-relaxed break-words">
+                            {details.preview}
+                          </p>
+                        )}
+
+                        <div className="flex flex-wrap items-center gap-x-2.5 gap-y-0.5 text-[11px] font-medium text-[var(--md-sys-color-on-surface-variant)] mt-1.5">
+                          <span>{formatTimeAgo(notif.createdAt)}</span>
+                          {details.secondaryLabel && (
+                            <>
+                              <span aria-hidden="true">·</span>
+                              <span className="font-semibold text-[var(--md-sys-color-primary)] group-hover:underline">
+                                {details.secondaryLabel}
+                              </span>
+                            </>
+                          )}
+                        </div>
+                      </div>
+                    </div>
+
+                    {/* Right Action Button & Unread Dot */}
+                    <div className="flex items-center gap-2.5 shrink-0 pt-0.5">
+                      {String(notif.type || "").toLowerCase() === "follow" && notif.actor?.id && (
+                        <button
+                          type="button"
+                          onClick={(e) => handleFollowBack(e, Number(notif.actor.id))}
+                          className={cn(
+                            "px-4 py-1.5 rounded-full text-xs font-semibold transition-all active:scale-95 cursor-pointer",
+                            isFollowedBack
+                              ? "bg-[var(--md-sys-color-surface-container-high)] text-[var(--md-sys-color-on-surface-variant)]"
+                              : "bg-[var(--md-sys-color-primary)] text-[var(--md-sys-color-on-primary)] hover:brightness-110"
+                          )}
+                        >
+                          {isFollowedBack ? "Takip Ediliyor" : "Geri Takip Et"}
+                        </button>
+                      )}
+
+                      {isUnread && (
+                        <span className="w-2.5 h-2.5 rounded-full bg-[var(--md-sys-color-primary)] shrink-0" />
+                      )}
+                    </div>
+                  </div>
+                );
+              }}
+            />
           </div>
         ) : (
-          <EmptyState
-            icon={<Bell className="w-8 h-8" />}
-            title="Bildirim Bulunamadı"
-            description="Yeni bir beğeni, yorum, takipçi veya topluluk etkileşimi aldığınızda burada listelenecektir."
-            action={{
-              label: "Topluluğu Keşfet",
-              onClick: () => navigate("/explore"),
-            }}
-          />
+          <div className="m3-card rounded-[24px] p-6">
+            <EmptyState
+              icon={<Bell className="w-8 h-8" />}
+              title="Bildirim Bulunamadı"
+              description="Yeni bir beğeni, yorum, takipçi veya topluluk etkileşimi aldığınızda burada listelenecektir."
+              action={{
+                label: "Topluluğu Keşfet",
+                onClick: () => navigate("/explore"),
+              }}
+            />
+          </div>
         )}
       </div>
     </div>

@@ -57,16 +57,22 @@ export function AppLayout() {
     isExploreRoute ||
     isCreateRoute;
 
-  const hideMobileHeader =
+  const hideGlobalHeader =
     isProfilePage || isMessagesRoute || isExploreRoute || isCreateRoute;
 
   const isMessageThread =
     location.pathname.startsWith("/messages/") && location.pathname !== "/messages";
 
+  const sidebarStickyClass = hideGlobalHeader
+    ? "top-0 h-screen"
+    : "top-[64px] h-[calc(100vh-64px)]";
+
   return (
     <div className="min-h-screen bg-[var(--md-sys-color-surface)] text-[var(--md-sys-color-on-surface)] font-sans flex flex-col relative">
-      {/* 1. Mobile-Only Flat Top Bar (Hidden on Profile, Messages, Explore, Create) */}
-      {!hideMobileHeader && <AppHeader onMenuClick={() => setIsMobileMenuOpen(true)} />}
+      {/* 1. Sticky Top Header (Hidden on Profile, Messages, Explore, Create) */}
+      {!hideGlobalHeader && (
+        <AppHeader onMenuClick={() => setIsMobileMenuOpen(true)} />
+      )}
 
       {/* 1.5 Active Emergency Security Alert Banner */}
       <EmergencyAlertBanner />
@@ -74,52 +80,43 @@ export function AppLayout() {
       {/* 2. Mobile Navigation Drawer */}
       <MobileSidebarDrawer isOpen={isMobileMenuOpen} onClose={() => setIsMobileMenuOpen(false)} />
 
-      {/* 3. Instagram-Style Responsive Shell */}
-      <div className="w-full flex flex-1 relative z-10">
-        {/* Left Navigation Rail (72px md-lg) / Sidebar (244px xl+) */}
+      {/* 3. Responsive 3-Column Genç Sosyal Shell */}
+      <div className="w-full max-w-[1380px] mx-auto flex flex-1 relative z-10 px-0 md:px-4 gap-0 md:gap-5 xl:gap-6">
+        {/* Left Navigation Rail (76px md-lg) / Sidebar (252px xl+) */}
         <aside
           aria-label="Sol Gezinme Menüsü"
-          className="hidden md:flex flex-col w-[72px] xl:w-[244px] sticky top-0 h-screen border-r border-[var(--lg-border)] bg-[var(--md-sys-color-surface)] z-30 shrink-0"
+          className={`hidden md:flex flex-col w-[76px] xl:w-[252px] sticky ${sidebarStickyClass} z-30 shrink-0`}
         >
           <div className="h-full overflow-hidden flex flex-col">
             <DesktopSidebar />
           </div>
         </aside>
 
-        {/* Center + Optional Right Rail Wrapper */}
-        <div className="flex-1 min-w-0 flex justify-center">
-          <div
-            className={`w-full flex flex-1 ${
-              isWidePage ? "max-w-full" : "max-w-[1040px] justify-center gap-8 xl:gap-12 px-0 md:px-4"
-            }`}
+        {/* Main Content Pane */}
+        <main
+          id="main-content"
+          className={`flex-1 min-w-0 bg-transparent ${
+            isMessageThread || isCreateRoute
+              ? "pb-0"
+              : "pb-[calc(66px+env(safe-area-inset-bottom,0px))]"
+          } ${isMessagesRoute || isCreateRoute ? "md:pb-0" : "md:pb-12"} min-h-screen`}
+        >
+          <PageTransition>
+            <Outlet />
+          </PageTransition>
+        </main>
+
+        {/* Right Discovery Column (Desktop Feed & Standard Views) */}
+        {!isWidePage && (
+          <aside
+            aria-label="Sağ Bilgi ve Keşif Paneli"
+            className={`hidden lg:block w-[300px] xl:w-[324px] sticky ${sidebarStickyClass} py-4 shrink-0 bg-transparent overflow-y-auto no-scrollbar`}
           >
-            {/* Main Content Pane */}
-            <main
-              id="main-content"
-              className={`flex-1 min-w-0 bg-[var(--md-sys-color-surface)] ${
-                isMessageThread || isCreateRoute
-                  ? "pb-0"
-                  : "pb-[calc(58px+env(safe-area-inset-bottom,0px))]"
-              } ${isMessagesRoute || isCreateRoute ? "md:pb-0" : "md:pb-10"} min-h-screen`}
-            >
-              <PageTransition>
-                <Outlet />
-              </PageTransition>
-            </main>
+            <RightSidebar />
+          </aside>
+        )}
 
-            {/* Right Discovery Column (Desktop Feed & Standard Views) */}
-            {!isWidePage && (
-              <aside
-                aria-label="Sağ Bilgi ve Keşif Paneli"
-                className="hidden lg:block w-[300px] xl:w-[320px] sticky top-0 h-screen py-6 shrink-0 bg-transparent overflow-y-auto no-scrollbar"
-              >
-                <RightSidebar />
-              </aside>
-            )}
-          </div>
-        </div>
-
-        {/* Flat Docked Mobile Bottom Navigation */}
+        {/* Floating Liquid Glass Mobile Bottom Navigation */}
         <MobileBottomNav />
       </div>
 

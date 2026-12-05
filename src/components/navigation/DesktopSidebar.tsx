@@ -44,12 +44,12 @@ export function DesktopSidebar() {
   const primaryGroup: NavItem[] = [
     { name: 'Ana Sayfa', path: '/', icon: Home, protected: false },
     { name: 'Keşfet', path: '/explore', icon: Search, protected: false },
-    { name: 'Genç AI', path: '/genc-ai', icon: Bot, protected: true },
     { name: 'Bildirimler', path: '/notifications', icon: Bell, protected: true, badge: unreadNotifications },
     { name: 'Mesajlar', path: '/messages', icon: Mail, protected: true, badge: unreadMessages },
   ];
 
   const produceGroup: NavItem[] = [
+    { name: 'Genç AI', path: '/genc-ai', icon: Bot, protected: true },
     { name: 'TEKNOFEST Köşesi', path: '/teknofest', icon: Sparkles, protected: false },
     { name: 'Genç Quiz', path: '/quiz', icon: Gamepad2, protected: false },
     { name: 'Gençlik Ligi', path: '/youth-league', icon: Trophy, protected: false },

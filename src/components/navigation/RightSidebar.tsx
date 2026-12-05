@@ -103,18 +103,18 @@ export function RightSidebar() {
         </div>
       )}
 
-      {/* 1b. Genç AI Measured Discovery Card */}
-      <section
-        aria-label="Genç AI Tanıtım"
-        className="m3-card p-4 border border-[var(--md-sys-color-primary)]/20 bg-gradient-to-br from-blue-600/[0.06] via-transparent to-indigo-600/[0.05]"
-      >
+      {/* 1.5 Genç AI Discovery Card */}
+      <section aria-labelledby="genc-ai-card-heading" className="m3-card p-4">
         <div className="flex items-start gap-3">
-          <GencAiBrandMark size="md" />
+          <GencAiBrandMark size="sm" />
           <div className="min-w-0 flex-1">
-            <h3 className="text-sm font-bold text-[var(--md-sys-color-on-surface)] tracking-tight">
+            <h3
+              id="genc-ai-card-heading"
+              className="text-sm font-semibold text-[var(--md-sys-color-on-surface)] tracking-tight"
+            >
               Genç AI
             </h3>
-            <p className="text-xs text-[var(--md-sys-color-on-surface-variant)] mt-0.5 leading-relaxed">
+            <p className="text-xs text-[var(--md-sys-color-on-surface-variant)] leading-relaxed mt-0.5">
               Fikirlerini geliştir, öğren, üret ve keşfet.
             </p>
           </div>
@@ -125,7 +125,7 @@ export function RightSidebar() {
             if (!isAuthenticated) openModal();
             else navigate('/genc-ai');
           }}
-          className="mt-3 w-full h-9 px-3 rounded-xl bg-[var(--md-sys-color-primary)] text-[var(--md-sys-color-on-primary)] text-xs font-semibold flex items-center justify-center gap-1.5 hover:opacity-95 transition-opacity cursor-pointer"
+          className="mt-3 w-full h-9 px-3 rounded-xl bg-[var(--md-sys-color-primary-container)] text-[var(--md-sys-color-on-primary-container)] hover:opacity-95 text-xs font-semibold flex items-center justify-between transition-opacity cursor-pointer"
         >
           <span>Genç AI&apos;ı Aç</span>
           <ArrowRight className="w-3.5 h-3.5" />

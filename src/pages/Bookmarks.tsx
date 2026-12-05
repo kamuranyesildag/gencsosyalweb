@@ -12,7 +12,7 @@ import { cn } from "../lib/utils";
 export function Bookmarks() {
   useSEO({ allowIndexing: false, title: "Kaydedilenler | Genç Sosyal" });
   const navigate = useNavigate();
-  const [viewMode, setViewMode] = useState<"grid" | "list">("grid");
+  const [viewMode, setViewMode] = useState<"list" | "grid">("list");
   const {
     data: posts,
     setData: setPosts,
@@ -28,63 +28,68 @@ export function Bookmarks() {
   }, [loadInitial]);
 
   return (
-    <div className="flex flex-col w-full max-w-[780px] mx-auto min-h-screen bg-[var(--md-sys-color-surface)] pb-24 md:pb-12">
-      {/* Crisp Flat Header */}
-      <header className="sticky top-[52px] md:top-0 z-20 bg-[var(--lg-header-bg)] backdrop-blur-md border-b border-[var(--lg-border)] px-4 py-3 flex items-center justify-between gap-3">
-        <div>
-          <h1 className="text-[18px] font-bold text-[var(--md-sys-color-on-surface)] tracking-tight leading-tight">
-            Kaydedilenler
-          </h1>
-          <p className="text-[12px] text-[var(--md-sys-color-on-surface-variant)] mt-0.5">
-            Yalnızca senin görebileceğin kaydedilen gönderiler
-          </p>
+    <div className="flex flex-col w-full max-w-[660px] mx-auto px-3 sm:px-2 pt-3 sm:pt-4 pb-24 md:pb-12 gap-4">
+      {/* Liquid Glass Header Card */}
+      <header className="m3-card rounded-[24px] px-4 sm:px-5 py-4 flex items-center justify-between gap-3">
+        <div className="flex items-center gap-3 min-w-0">
+          <div className="w-10 h-10 rounded-2xl bg-[var(--md-sys-color-primary-container)] text-[var(--md-sys-color-on-primary-container)] flex items-center justify-center shrink-0">
+            <Bookmark className="w-5 h-5" />
+          </div>
+          <div className="min-w-0">
+            <h1 className="text-[18px] font-bold text-[var(--md-sys-color-on-surface)] tracking-tight leading-tight">
+              Kaydedilenler
+            </h1>
+            <p className="text-[12px] text-[var(--md-sys-color-on-surface-variant)] mt-0.5 truncate">
+              Yalnızca senin görebileceğin kaydedilen gönderiler
+            </p>
+          </div>
         </div>
 
-        <div className="flex items-center gap-1 border border-[var(--lg-border)] rounded-lg p-0.5">
-          <button
-            type="button"
-            onClick={() => setViewMode("grid")}
-            aria-label="Izgara görünümü"
-            className={cn(
-              "w-8 h-8 rounded-md flex items-center justify-center transition-colors cursor-pointer",
-              viewMode === "grid"
-                ? "bg-[var(--md-sys-color-on-surface)] text-[var(--md-sys-color-surface)]"
-                : "text-[var(--md-sys-color-on-surface-variant)] hover:text-[var(--md-sys-color-on-surface)]"
-            )}
-          >
-            <Grid3X3 className="w-4 h-4" />
-          </button>
+        <div className="flex items-center gap-1 bg-[var(--md-sys-color-surface-container)] border border-[var(--lg-border)] rounded-full p-1 shrink-0">
           <button
             type="button"
             onClick={() => setViewMode("list")}
             aria-label="Liste görünümü"
             className={cn(
-              "w-8 h-8 rounded-md flex items-center justify-center transition-colors cursor-pointer",
+              "w-8 h-8 rounded-full flex items-center justify-center transition-colors cursor-pointer",
               viewMode === "list"
-                ? "bg-[var(--md-sys-color-on-surface)] text-[var(--md-sys-color-surface)]"
+                ? "liquid-glass-pill text-[var(--md-sys-color-primary)]"
                 : "text-[var(--md-sys-color-on-surface-variant)] hover:text-[var(--md-sys-color-on-surface)]"
             )}
           >
             <List className="w-4 h-4" />
           </button>
+          <button
+            type="button"
+            onClick={() => setViewMode("grid")}
+            aria-label="Izgara görünümü"
+            className={cn(
+              "w-8 h-8 rounded-full flex items-center justify-center transition-colors cursor-pointer",
+              viewMode === "grid"
+                ? "liquid-glass-pill text-[var(--md-sys-color-primary)]"
+                : "text-[var(--md-sys-color-on-surface-variant)] hover:text-[var(--md-sys-color-on-surface)]"
+            )}
+          >
+            <Grid3X3 className="w-4 h-4" />
+          </button>
         </div>
       </header>
 
       {/* Content */}
-      <div className="flex flex-col flex-1">
+      <div className="flex flex-col flex-1 gap-3.5">
         {loading ? (
           viewMode === "grid" ? (
-            <div className="grid grid-cols-3 gap-1 p-1 sm:p-4 sm:gap-1.5">
+            <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
               {[1, 2, 3, 4, 5, 6].map((i) => (
-                <Skeleton key={i} className="aspect-square w-full rounded-none sm:rounded-md" />
+                <Skeleton key={i} className="aspect-square w-full rounded-2xl" />
               ))}
             </div>
           ) : (
-            <SkeletonList count={3} className="p-4" />
+            <SkeletonList count={3} />
           )
         ) : posts.length > 0 ? (
           viewMode === "grid" ? (
-            <div className="grid grid-cols-3 gap-0.5 sm:gap-1.5 sm:p-4">
+            <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
               {posts.map((post: any) => {
                 const firstMedia = Array.isArray(post.media) && post.media.length > 0 ? post.media[0] : null;
                 const mediaUrl =
@@ -101,7 +106,7 @@ export function Bookmarks() {
                   <Link
                     key={post.id}
                     to={`/post/${post.id}`}
-                    className="group relative aspect-square bg-[var(--md-sys-color-surface-container-low)] overflow-hidden block sm:rounded-md border border-[var(--lg-border)]/40"
+                    className="group relative aspect-square m3-card rounded-2xl overflow-hidden block"
                   >
                     {mediaUrl ? (
                       isVideo ? (
@@ -121,11 +126,11 @@ export function Bookmarks() {
                         />
                       )
                     ) : (
-                      <div className="w-full h-full p-3 flex flex-col justify-between bg-[var(--md-sys-color-surface-container-low)]">
-                        <p className="text-[12px] sm:text-[13px] font-medium text-[var(--md-sys-color-on-surface)] line-clamp-5 leading-snug break-words">
+                      <div className="w-full h-full p-3.5 flex flex-col justify-between bg-[var(--md-sys-color-surface-container-low)]">
+                        <p className="text-[12.5px] font-medium text-[var(--md-sys-color-on-surface)] line-clamp-5 leading-snug break-words">
                           {post.content}
                         </p>
-                        <span className="text-[10.5px] font-semibold text-[var(--md-sys-color-on-surface-variant)] truncate">
+                        <span className="text-[11px] font-semibold text-[var(--md-sys-color-on-surface-variant)] truncate">
                           @{post.user?.username}
                         </span>
                       </div>
@@ -137,7 +142,6 @@ export function Bookmarks() {
                       </span>
                     )}
 
-                    {/* Hover Overlay */}
                     <div className="absolute inset-0 bg-black/40 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center gap-4 text-white text-xs sm:text-sm font-bold">
                       <span className="inline-flex items-center gap-1">
                         <Heart className="w-4 h-4 fill-white" />
@@ -153,27 +157,28 @@ export function Bookmarks() {
               })}
             </div>
           ) : (
-            <div className="max-w-[580px] mx-auto w-full sm:px-4">
+            <div className="flex flex-col gap-3.5">
               <InfiniteScroll
                 items={posts}
                 hasMore={hasMore}
                 isLoading={loadingMore}
                 onLoadMore={loadMore}
                 renderItem={(post) => (
-                  <PostCard
-                    key={post.id}
-                    post={{ ...post, isSaved: true }}
-                    onPostDeleted={(id) => setPosts((prev) => prev.filter((p: any) => p.id !== id))}
-                    onBookmarkToggled={(id, isSaved) => {
-                      if (!isSaved) setPosts((prev) => prev.filter((p: any) => p.id !== id));
-                    }}
-                  />
+                  <div key={post.id} className="mb-3.5 last:mb-0">
+                    <PostCard
+                      post={{ ...post, isSaved: true }}
+                      onPostDeleted={(id) => setPosts((prev) => prev.filter((p: any) => p.id !== id))}
+                      onBookmarkToggled={(id, isSaved) => {
+                        if (!isSaved) setPosts((prev) => prev.filter((p: any) => p.id !== id));
+                      }}
+                    />
+                  </div>
                 )}
               />
             </div>
           )
         ) : (
-          <div className="flex-1 flex items-center justify-center p-6">
+          <div className="m3-card rounded-[24px] p-6">
             <EmptyState
               icon={<Bookmark className="w-7 h-7" />}
               title="Kaydedilen Gönderi Yok"

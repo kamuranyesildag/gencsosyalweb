@@ -60,12 +60,12 @@ export function MobileSidebar({ onItemClick }: { onItemClick?: () => void }) {
   const primaryGroup: MobileNavItem[] = [
     { name: 'Ana Sayfa', path: '/', icon: Home, protected: false },
     { name: 'Keşfet', path: '/explore', icon: Compass, protected: false },
-    { name: 'Genç AI', path: '/genc-ai', icon: Bot, protected: true },
     { name: 'Bildirimler', path: '/notifications', icon: Bell, protected: true, badge: unreadNotifications },
     { name: 'Mesajlar', path: '/messages', icon: Mail, protected: true, badge: unreadMessages },
   ];
 
   const discoverGroup: MobileNavItem[] = [
+    { name: 'Genç AI', path: '/genc-ai', icon: Bot, protected: true },
     { name: 'Genç Quiz', path: '/quiz', icon: Gamepad2, protected: false },
     { name: 'TEKNOFEST Köşesi', path: '/teknofest', icon: Sparkles, protected: false },
     { name: 'Gençlik Ligi', path: '/youth-league', icon: Trophy, protected: false },

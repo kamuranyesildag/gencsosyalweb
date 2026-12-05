@@ -487,7 +487,7 @@ export function Feed() {
             initial={{ opacity: 0, y: -16, scale: 0.94 }}
             animate={{ opacity: 1, y: 0, scale: 1 }}
             exit={{ opacity: 0, y: -16, scale: 0.94 }}
-            className="sticky top-[60px] md:top-[74px] z-30 flex justify-center pointer-events-none py-1.5"
+            className="sticky top-[56px] md:top-[70px] z-30 flex justify-center pointer-events-none py-1.5"
           >
             <button
               type="button"
@@ -501,19 +501,19 @@ export function Feed() {
         )}
       </AnimatePresence>
 
-      {/* MAIN CENTER STREAM (Instagram-standard focused width) */}
-      <div className="w-full max-w-[580px] mx-auto px-0 sm:px-4 pt-1 sm:pt-4 pb-10 sm:pb-16 flex flex-col">
+      {/* MAIN CENTER STREAM */}
+      <div className="w-full max-w-[660px] mx-auto px-3 sm:px-2 pt-3 sm:pt-4 pb-10 sm:pb-16 flex flex-col gap-3.5 sm:gap-4">
         {/* 1. STORIES STRIP */}
         {(activePrimaryTab === "for_you" || activePrimaryTab === "following") && (
           <StoriesBar />
         )}
 
-        {/* 2. CRISP UNDERLINE STREAM TABS & VIEW CONTROLS */}
-        <div className="flex items-center justify-between border-b border-[var(--lg-border)] px-3 sm:px-0 bg-[var(--md-sys-color-surface)] sticky top-[52px] md:top-0 z-20">
+        {/* 2. STREAM TABS & VIEW CONTROLS */}
+        <div className="flex items-center justify-between gap-2 m3-card rounded-[22px] px-2.5 py-2 sticky top-[56px] md:top-[70px] z-20">
           <div
             role="tablist"
             aria-label="Akış Kategorileri"
-            className="flex items-center gap-5 overflow-x-auto no-scrollbar"
+            className="flex items-center gap-1 overflow-x-auto no-scrollbar"
           >
             {FEED_TABS.map((tab) => {
               const isActive = activePrimaryTab === tab.id;
@@ -525,28 +525,25 @@ export function Feed() {
                   aria-selected={isActive}
                   onClick={() => handleSelectPrimaryTab(tab.id)}
                   className={cn(
-                    "relative py-3 text-[13.5px] whitespace-nowrap transition-colors cursor-pointer select-none",
+                    "px-3.5 py-1.5 rounded-full text-[13px] whitespace-nowrap transition-all cursor-pointer select-none",
                     isActive
-                      ? "font-bold text-[var(--md-sys-color-on-surface)]"
-                      : "font-medium text-[var(--md-sys-color-on-surface-variant)] hover:text-[var(--md-sys-color-on-surface)]"
+                      ? "liquid-glass-pill font-semibold text-[var(--md-sys-color-primary)]"
+                      : "font-medium text-[var(--md-sys-color-on-surface-variant)] hover:bg-[var(--glass-tint-hover)] hover:text-[var(--md-sys-color-on-surface)]"
                   )}
                 >
                   {tab.label}
-                  {isActive && (
-                    <span className="absolute bottom-0 inset-x-0 h-[2px] bg-[var(--md-sys-color-on-surface)] rounded-full" />
-                  )}
                 </button>
               );
             })}
           </div>
 
-          <div className="flex items-center gap-1 shrink-0 pl-2">
+          <div className="flex items-center gap-1 shrink-0 pl-1">
             <button
               type="button"
               onClick={() => handleViewModeChange(viewMode === "list" ? "grid" : "list")}
               aria-label={viewMode === "list" ? "Izgara görünümüne geç" : "Liste görünümüne geç"}
               title={viewMode === "list" ? "Izgara Görünümü" : "Liste Görünümü"}
-              className="w-8 h-8 rounded-lg flex items-center justify-center text-[var(--md-sys-color-on-surface-variant)] hover:text-[var(--md-sys-color-on-surface)] hover:bg-[var(--glass-tint-hover)] transition-colors cursor-pointer"
+              className="w-8 h-8 rounded-full flex items-center justify-center text-[var(--md-sys-color-on-surface-variant)] hover:text-[var(--md-sys-color-on-surface)] hover:bg-[var(--glass-tint-hover)] transition-colors cursor-pointer"
             >
               {viewMode === "list" ? (
                 <LayoutGrid className="w-[17px] h-[17px]" />
@@ -560,7 +557,7 @@ export function Feed() {
               onClick={handleRefreshFeed}
               title="Akışı Yenile (.)"
               aria-label="Akışı yenile"
-              className="hidden sm:flex w-8 h-8 rounded-lg items-center justify-center text-[var(--md-sys-color-on-surface-variant)] hover:text-[var(--md-sys-color-on-surface)] hover:bg-[var(--glass-tint-hover)] transition-colors cursor-pointer"
+              className="hidden sm:flex w-8 h-8 rounded-full items-center justify-center text-[var(--md-sys-color-on-surface-variant)] hover:text-[var(--md-sys-color-on-surface)] hover:bg-[var(--glass-tint-hover)] transition-colors cursor-pointer"
             >
               <RefreshCw
                 className={cn("w-4 h-4", loading && "animate-spin text-[var(--md-sys-color-primary)]")}
@@ -572,18 +569,16 @@ export function Feed() {
               onClick={handleToggleHelpModal}
               title="Klavye Kısayolları (?)"
               aria-label="Klavye kısayollarını göster"
-              className="hidden sm:flex w-8 h-8 rounded-lg items-center justify-center text-[var(--md-sys-color-on-surface-variant)] hover:text-[var(--md-sys-color-on-surface)] hover:bg-[var(--glass-tint-hover)] transition-colors cursor-pointer"
+              className="hidden sm:flex w-8 h-8 rounded-full items-center justify-center text-[var(--md-sys-color-on-surface-variant)] hover:text-[var(--md-sys-color-on-surface)] hover:bg-[var(--glass-tint-hover)] transition-colors cursor-pointer"
             >
               <Keyboard className="w-4 h-4" />
             </button>
           </div>
         </div>
 
-        {/* Desktop Compact Inline Composer */}
+        {/* Inline Composer Card */}
         {(activePrimaryTab === "for_you" || activePrimaryTab === "following") && (
-          <div className="hidden sm:block py-3 border-b border-[var(--lg-border)]">
-            <HomeCreatePost onPostCreated={handlePostCreated} />
-          </div>
+          <HomeCreatePost onPostCreated={handlePostCreated} />
         )}
 
         {/* 3. REAL-DATA PROJECTS SHOWCASE */}
@@ -841,7 +836,7 @@ export function Feed() {
         )}
 
         {/* 5. POSTS STREAM */}
-        <div role="feed" aria-label="Sosyal akış" className="w-full flex flex-col">
+        <div role="feed" aria-label="Sosyal akış" className="w-full flex flex-col gap-3.5 sm:gap-4">
           {loading ? (
             <div className="w-full flex flex-col gap-3.5">
               {[1, 2, 3].map((i) => (

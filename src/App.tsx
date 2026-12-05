@@ -161,9 +161,9 @@ export default function App() {
                 <Route path="/admin" element={<AdminRoute><Admin /></AdminRoute>} />
               </Route>
               <Route path="/profile/customize" element={<Navigate to="/settings" replace />} />
+              <Route path="/onboarding" element={<ProtectedRoute><Onboarding /></ProtectedRoute>} />
               <Route path="/genc-ai" element={<ProtectedRoute><GencAiPage /></ProtectedRoute>} />
               <Route path="/ai" element={<Navigate to="/genc-ai" replace />} />
-              <Route path="/onboarding" element={<ProtectedRoute><Onboarding /></ProtectedRoute>} />
               <Route path="/401" element={<ServerErrorPage code={401} />} />
               <Route path="/403" element={<ServerErrorPage code={403} />} />
               <Route path="/404" element={<ServerErrorPage code={404} />} />
