@@ -1,5 +1,4 @@
-import { useSEO } from "../hooks/useSEO";
-import React, { useState, useEffect } from "react";
+import React, { useState, useEffect, useRef, useCallback } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router";
 import {
   Search,
@@ -7,96 +6,42 @@ import {
   Hash,
   Users,
   FileText,
-  Sparkles,
-  ArrowRight,
   TrendingUp,
   AlertCircle,
-  Bookmark,
-  SlidersHorizontal,
-  Code2,
-  Cpu,
-  Bot,
-  FlaskConical,
-  Lightbulb,
-  GraduationCap,
-  PenTool,
-  Rocket,
   Heart,
-  ChevronRight,
-  Check,
+  MessageCircle,
+  Play,
+  Layers,
+  Clock,
+  ArrowUpRight,
+  BarChart2,
+  Rocket,
 } from "lucide-react";
+import { useSEO } from "../hooks/useSEO";
 import { fetchApi } from "../lib/api";
 import { Avatar } from "../components/ui/Avatar";
 import { PostCard } from "../components/PostCard";
 import { VerifiedBadge } from "../components/VerifiedBadge";
-import { Button } from "../components/ui/Button";
 import { EmptyState } from "../components/ui/EmptyState";
-import { Skeleton, SkeletonCircle, SkeletonList } from "../components/ui/Skeleton";
+import { Skeleton, SkeletonCircle } from "../components/ui/Skeleton";
 import { useAuthStore } from "../context/useAuth";
 import { useAuthModalStore } from "../context/useAuthModal";
 import { toast } from "../components/ui/Toast";
 import { cn } from "../lib/utils";
 
-export type ExploreTab = "all" | "users" | "posts" | "tags";
+export type ExploreTab = "all" | "users" | "tags" | "posts";
+
+const RECENT_SEARCHES_KEY = "gencsosyal_explore_recent_searches";
 
 const EXPLORE_CATEGORIES = [
-  {
-    id: "yazilim",
-    label: "Yazılım",
-    query: "yazilim",
-    icon: Code2,
-    bg: "bg-blue-50 dark:bg-blue-950/60 text-blue-600 dark:text-blue-400",
-  },
-  {
-    id: "yapayzeka",
-    label: "Yapay Zekâ",
-    query: "yapayzeka",
-    icon: Cpu,
-    bg: "bg-purple-50 dark:bg-purple-950/60 text-purple-600 dark:text-purple-400",
-  },
-  {
-    id: "robotik",
-    label: "Robotik",
-    query: "robotik",
-    icon: Bot,
-    bg: "bg-amber-50 dark:bg-amber-950/60 text-amber-600 dark:text-amber-400",
-  },
-  {
-    id: "bilim",
-    label: "Bilim",
-    query: "bilim",
-    icon: FlaskConical,
-    bg: "bg-emerald-50 dark:bg-emerald-950/60 text-emerald-600 dark:text-emerald-400",
-  },
-  {
-    id: "girisim",
-    label: "Girişim",
-    query: "girisim",
-    icon: Lightbulb,
-    bg: "bg-rose-50 dark:bg-rose-950/60 text-rose-600 dark:text-rose-400",
-  },
-  {
-    id: "egitim",
-    label: "Eğitim",
-    query: "egitim",
-    icon: GraduationCap,
-    bg: "bg-sky-50 dark:bg-sky-950/60 text-sky-600 dark:text-sky-400",
-  },
-  {
-    id: "tasarim",
-    label: "Tasarım",
-    query: "tasarim",
-    icon: PenTool,
-    bg: "bg-pink-50 dark:bg-pink-950/60 text-pink-600 dark:text-pink-400",
-  },
-  {
-    id: "teknofest",
-    label: "TEKNOFEST",
-    query: "teknofest",
-    icon: Rocket,
-    bg: "bg-slate-900 dark:bg-blue-600 text-sky-400 dark:text-white",
-    isSpecialRoute: "/teknofest",
-  },
+  { id: "all", label: "Tümü", query: "" },
+  { id: "yazilim", label: "Yazılım", query: "yazilim" },
+  { id: "yapayzeka", label: "Yapay Zekâ", query: "yapayzeka" },
+  { id: "robotik", label: "Robotik", query: "robotik" },
+  { id: "tasarim", label: "Tasarım", query: "tasarim" },
+  { id: "teknofest", label: "TEKNOFEST", query: "teknofest", route: "/teknofest" },
+  { id: "bilim", label: "Bilim", query: "bilim" },
+  { id: "girisim", label: "Girişim", query: "girisim" },
 ];
 
 export function Explore() {
@@ -105,57 +50,88 @@ export function Explore() {
   const initialQ = searchParams.get("q") || "";
 
   const [query, setQuery] = useState(initialQ);
+  const [isSearchActive, setIsSearchActive] = useState(Boolean(initialQ));
   const [activeTab, setActiveTab] = useState<ExploreTab>("all");
-  const [results, setResults] = useState<any[]>([]);
-  const [loading, setLoading] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  const [selectedCategory, setSelectedCategory] = useState("all");
 
-  // Discovery hub state (100% real database records)
+  // Search results state
+  const [userResults, setUserResults] = useState<any[]>([]);
+  const [tagResults, setTagResults] = useState<any[]>([]);
+  const [postResults, setPostResults] = useState<any[]>([]);
+  const [loadingSearch, setLoadingSearch] = useState(false);
+  const [searchError, setSearchError] = useState<string | null>(null);
+
+  // Recent searches (localStorage)
+  const [recentSearches, setRecentSearches] = useState<string[]>(() => {
+    try {
+      const raw = localStorage.getItem(RECENT_SEARCHES_KEY);
+      const parsed = raw ? JSON.parse(raw) : [];
+      return Array.isArray(parsed) ? parsed.slice(0, 10) : [];
+    } catch {
+      return [];
+    }
+  });
+
+  // Discovery Mosaic & Suggestions state
+  const [mosaicPosts, setMosaicPosts] = useState<any[]>([]);
+  const [loadingMosaic, setLoadingMosaic] = useState(true);
   const [trendingTags, setTrendingTags] = useState<any[]>([]);
-  const [projects, setProjects] = useState<any[]>([]);
   const [suggestedUsers, setSuggestedUsers] = useState<any[]>([]);
-  const [communities, setCommunities] = useState<any[]>([]);
-  const [popularPosts, setPopularPosts] = useState<any[]>([]);
   const [followedIds, setFollowedIds] = useState<Set<number>>(new Set());
-  const [joinedCommIds, setJoinedCommIds] = useState<Set<number>>(new Set());
 
-  const { isAuthenticated } = useAuthStore();
+  const searchInputRef = useRef<HTMLInputElement>(null);
+  const { isAuthenticated, user: currentUser } = useAuthStore();
   const { openModal } = useAuthModalStore();
 
   useSEO({
     title: query.trim()
-      ? `"${query}" Arama Sonuçları | Genç Sosyal`
-      : "Keşfet — Trend Projeler ve Topluluklar | Genç Sosyal",
+      ? `"${query}" Arama | Genç Sosyal`
+      : "Keşfet | Genç Sosyal",
     description:
-      "Genç Sosyal Keşfet ile trend teknoloji projelerini, popüler yazılım etiketlerini, aktif toplulukları ve üretken genç geliştiricileri anında keşfedin.",
+      "Genç Sosyal Keşfet ile görsel paylaşımları, üretici hesapları, teknoloji projelerini ve popüler etiketleri keşfedin.",
     canonicalPath: "/explore",
     allowIndexing: !query.trim(),
   });
 
-  // Load discovery hub sections on mount from real endpoints
+  const saveRecentSearch = useCallback((term: string) => {
+    const clean = term.trim();
+    if (clean.length < 2) return;
+    setRecentSearches((prev) => {
+      const next = [clean, ...prev.filter((item) => item.toLowerCase() !== clean.toLowerCase())].slice(0, 10);
+      try {
+        localStorage.setItem(RECENT_SEARCHES_KEY, JSON.stringify(next));
+      } catch {}
+      return next;
+    });
+  }, []);
+
+  const removeRecentSearch = (term: string) => {
+    setRecentSearches((prev) => {
+      const next = prev.filter((item) => item !== term);
+      try {
+        localStorage.setItem(RECENT_SEARCHES_KEY, JSON.stringify(next));
+      } catch {}
+      return next;
+    });
+  };
+
+  const clearAllRecentSearches = () => {
+    setRecentSearches([]);
+    try {
+      localStorage.removeItem(RECENT_SEARCHES_KEY);
+    } catch {}
+  };
+
+  // Load initial Trending Tags & Suggested Users once
   useEffect(() => {
-    fetchApi("/hashtags/trending/top?limit=6")
+    fetchApi("/hashtags/trending/top?limit=8")
       .then((r) => r.json())
       .then((j) => {
         if (j.success && Array.isArray(j.data)) setTrendingTags(j.data);
       })
       .catch(() => {});
 
-    fetchApi("/projects?limit=4")
-      .then((r) => r.json())
-      .then((j) => {
-        if (j.success) {
-          const list = Array.isArray(j.data)
-            ? j.data
-            : Array.isArray(j.data?.projects)
-            ? j.data.projects
-            : [];
-          setProjects(list);
-        }
-      })
-      .catch(() => {});
-
-    fetchApi("/users/suggestions?limit=6")
+    fetchApi("/users/suggestions?limit=10")
       .then((r) => r.json())
       .then((j) => {
         const list = Array.isArray(j.data)
@@ -163,78 +139,97 @@ export function Explore() {
           : Array.isArray(j.data?.suggestions)
           ? j.data.suggestions
           : [];
-        setSuggestedUsers(list);
+        setSuggestedUsers(list.filter((u: any) => u && u.id !== currentUser?.id));
       })
       .catch(() => {});
+  }, [currentUser?.id]);
 
-    fetchApi("/communities?limit=4")
+  // Load Discovery Mosaic Posts (supports category filtering)
+  useEffect(() => {
+    let cancelled = false;
+    setLoadingMosaic(true);
+
+    const catObj = EXPLORE_CATEGORIES.find((c) => c.id === selectedCategory);
+    const endpoint =
+      catObj && catObj.query
+        ? `/search?q=${encodeURIComponent(catObj.query)}&type=posts&limit=30`
+        : `/feed?page=1&limit=30`;
+
+    fetchApi(endpoint)
       .then((r) => r.json())
       .then((j) => {
-        if (j.success && Array.isArray(j.data)) {
-          setCommunities(j.data);
-          const initialJoined = new Set<number>();
-          j.data.forEach((c: any) => {
-            if (c.isMember) initialJoined.add(c.id);
-          });
-          setJoinedCommIds(initialJoined);
-        }
-      })
-      .catch(() => {});
-
-    fetchApi("/feed?page=1&limit=4")
-      .then((r) => r.json())
-      .then((j) => {
+        if (cancelled) return;
         const list = Array.isArray(j.data)
           ? j.data
           : Array.isArray(j.data?.posts)
           ? j.data.posts
           : [];
-        setPopularPosts(list.slice(0, 4));
+        // Put media-rich posts first for a cohesive Instagram visual mosaic while keeping all real posts
+        const sorted = [...list].sort((a, b) => {
+          const aHasMedia = Array.isArray(a.media) && a.media.length > 0 ? 1 : 0;
+          const bHasMedia = Array.isArray(b.media) && b.media.length > 0 ? 1 : 0;
+          return bHasMedia - aHasMedia;
+        });
+        setMosaicPosts(sorted);
       })
-      .catch(() => {});
-  }, []);
+      .catch(() => {
+        if (!cancelled) setMosaicPosts([]);
+      })
+      .finally(() => {
+        if (!cancelled) setLoadingMosaic(false);
+      });
 
-  // Live search effect
+    return () => {
+      cancelled = true;
+    };
+  }, [selectedCategory]);
+
+  // Live Debounced Search across users, tags, posts
   useEffect(() => {
-    if (!query.trim() || query.trim().length < 2) {
-      setResults([]);
-      setError(null);
+    const trimmed = query.trim();
+    if (trimmed.length < 2) {
+      setUserResults([]);
+      setTagResults([]);
+      setPostResults([]);
+      setSearchError(null);
       return;
     }
 
-    const searchType = activeTab === "all" ? "posts" : activeTab;
-
     const timer = setTimeout(async () => {
-      setLoading(true);
-      setError(null);
+      setLoadingSearch(true);
+      setSearchError(null);
       try {
-        const res = await fetchApi(
-          `/search?q=${encodeURIComponent(query.trim())}&type=${searchType}`
-        );
-        const json = await res.json();
-        if (json.success) {
-          setResults(json.data || []);
+        if (activeTab === "all") {
+          const [uRes, tRes, pRes] = await Promise.all([
+            fetchApi(`/search?q=${encodeURIComponent(trimmed)}&type=users&limit=8`).then((r) => r.json()),
+            fetchApi(`/search?q=${encodeURIComponent(trimmed)}&type=tags&limit=6`).then((r) => r.json()),
+            fetchApi(`/search?q=${encodeURIComponent(trimmed)}&type=posts&limit=18`).then((r) => r.json()),
+          ]);
+          setUserResults(uRes.success && Array.isArray(uRes.data) ? uRes.data : []);
+          setTagResults(tRes.success && Array.isArray(tRes.data) ? tRes.data : []);
+          setPostResults(pRes.success && Array.isArray(pRes.data) ? pRes.data : []);
         } else {
-          setError(json.error?.message || "Arama sırasında bir hata oluştu.");
-          setResults([]);
+          const res = await fetchApi(
+            `/search?q=${encodeURIComponent(trimmed)}&type=${activeTab}&limit=24`
+          );
+          const json = await res.json();
+          if (json.success && Array.isArray(json.data)) {
+            if (activeTab === "users") setUserResults(json.data);
+            else if (activeTab === "tags") setTagResults(json.data);
+            else setPostResults(json.data);
+          } else {
+            setSearchError(json.error?.message || "Arama sırasında bir hata oluştu.");
+          }
         }
-      } catch (e: any) {
-        console.error(e);
-        setError("Arama sunucusuna bağlanılamadı.");
-        setResults([]);
+      } catch {
+        setSearchError("Arama sunucusuna bağlanılamadı.");
       } finally {
-        setLoading(false);
+        setLoadingSearch(false);
       }
-    }, 350);
+    }, 280);
 
     return () => clearTimeout(timer);
   }, [query, activeTab]);
-
-  const handleClear = () => {
-    setQuery("");
-    setResults([]);
-    setError(null);
-  };
 
   const handleFollowToggle = async (targetUser: any) => {
     if (!isAuthenticated) return openModal();
@@ -253,424 +248,553 @@ export function Explore() {
         method: isNowFollowed ? "POST" : "DELETE",
       });
       if (res.ok) {
-        toast.success(isNowFollowed ? "Takip edildi!" : "Takipten çıkıldı");
+        toast.success(isNowFollowed ? "Takip edildi" : "Takipten çıkıldı");
       }
     } catch {
       toast.error("İşlem gerçekleştirilemedi");
     }
   };
 
-  const handleJoinCommunity = async (comm: any) => {
-    if (!isAuthenticated) return openModal();
-    const cid = Number(comm.id);
-    if (joinedCommIds.has(cid)) {
-      navigate(`/communities/${comm.slug}`);
-      return;
-    }
-
-    setJoinedCommIds((prev) => new Set(prev).add(cid));
-    try {
-      const res = await fetchApi(`/communities/${cid}/join`, { method: "POST" });
-      if (res.ok) {
-        toast.success(`${comm.name} topluluğuna katıldınız!`);
-      }
-    } catch {
-      toast.error("Katılım işlemi başarısız");
-    }
+  const handleCancelSearch = () => {
+    setQuery("");
+    setIsSearchActive(false);
+    setUserResults([]);
+    setTagResults([]);
+    setPostResults([]);
+    searchInputRef.current?.blur();
   };
 
-  const isSearching = query.trim().length >= 2;
+  const isTypingQuery = query.trim().length >= 2;
 
   return (
-    <div className="flex flex-col w-full max-w-2xl mx-auto min-h-screen bg-transparent transition-colors pb-24">
-      {/* 1. M3 STICKY HEADER & PILL SEARCH BAR */}
-      <div className="sticky top-0 md:top-[64px] z-20 bg-[var(--md-sys-color-surface)]/92 backdrop-blur-xl border-b border-[var(--md-sys-color-outline-variant)]/50 px-4 pt-3.5 pb-3.5 space-y-3 transition-colors">
-        {/* Title Row */}
-        <div className="flex items-center justify-between">
-          <h1 className="text-xl sm:text-2xl font-extrabold text-[var(--md-sys-color-on-surface)] tracking-tight">
-            Keşfet
-          </h1>
-          <button
-            type="button"
-            onClick={() => {
-              if (!isAuthenticated) openModal();
-              else navigate("/bookmarks");
-            }}
-            aria-label="Kaydedilenler"
-            title="Kaydedilenler"
-            className="w-10 h-10 rounded-full bg-[var(--md-sys-color-surface-container-high)] hover:bg-[var(--md-sys-color-secondary-container)] flex items-center justify-center text-[var(--md-sys-color-on-surface)] transition-all active:scale-95 cursor-pointer"
-          >
-            <Bookmark className="w-4.5 h-4.5" />
-          </button>
-        </div>
+    <div className="min-h-screen w-full bg-[var(--md-sys-color-surface)] text-[var(--md-sys-color-on-surface)] pb-24 transition-colors">
+      {/* 1. CLEAN INSTAGRAM-STYLE FIXED TOP SEARCH HEADER (Global AppHeader is hidden on /explore) */}
+      <header className="sticky top-0 z-30 liquid-glass-header border-b border-[var(--lg-border)]">
+        <div className="max-w-4xl mx-auto px-3 sm:px-5 py-2.5 space-y-2.5">
+          {/* Search Input Row */}
+          <div className="flex items-center gap-2.5">
+            <div className="relative flex-1 group">
+              <Search className="w-4 h-4 absolute left-3.5 top-1/2 -translate-y-1/2 text-[var(--md-sys-color-on-surface-variant)] group-focus-within:text-blue-600 transition-colors pointer-events-none" />
+              <input
+                ref={searchInputRef}
+                type="text"
+                value={query}
+                onFocus={() => setIsSearchActive(true)}
+                onChange={(e) => {
+                  setQuery(e.target.value);
+                  if (!isSearchActive) setIsSearchActive(true);
+                }}
+                onKeyDown={(e) => {
+                  if (e.key === "Enter" && query.trim().length >= 2) {
+                    saveRecentSearch(query.trim());
+                  }
+                }}
+                placeholder="Ara: Kişi, #etiket veya gönderi..."
+                aria-label="Keşfet Arama"
+                className="w-full h-10 bg-[var(--md-sys-color-surface-container-high)] focus:bg-[var(--md-sys-color-surface-container-highest)] rounded-xl pl-10 pr-9 text-sm font-medium outline-none ring-1 ring-transparent focus:ring-blue-500/40 transition-all placeholder:text-[var(--md-sys-color-on-surface-variant)]"
+              />
+              {query.length > 0 && (
+                <button
+                  type="button"
+                  onClick={() => setQuery("")}
+                  aria-label="Metni temizle"
+                  className="absolute right-2 top-1/2 -translate-y-1/2 w-6 h-6 rounded-full bg-slate-400/25 hover:bg-slate-400/40 flex items-center justify-center text-[var(--md-sys-color-on-surface)] cursor-pointer"
+                >
+                  <X className="w-3.5 h-3.5" />
+                </button>
+              )}
+            </div>
 
-        {/* M3 Full-Pill Search Input + Tonal Filter Button */}
-        <div className="flex items-center gap-2.5">
-          <div className="relative flex-1 group">
-            <Search className="w-4.5 h-4.5 absolute left-4 top-1/2 -translate-y-1/2 text-[var(--md-sys-color-on-surface-variant)] group-focus-within:text-[var(--md-sys-color-primary)] transition-colors pointer-events-none" />
-            <input
-              type="text"
-              placeholder="Kişi, proje, topluluk veya #etiket ara"
-              className="w-full bg-[var(--md-sys-color-surface-container-high)] focus:bg-[var(--md-sys-color-surface-container-highest)] rounded-full pl-11 pr-10 py-2.5 outline-none ring-1 ring-transparent focus:ring-2 focus:ring-[var(--md-sys-color-primary)]/40 transition-all font-medium text-[var(--md-sys-color-on-surface)] placeholder:text-[var(--md-sys-color-on-surface-variant)] text-xs sm:text-sm"
-              value={query}
-              onChange={(e) => setQuery(e.target.value)}
-              aria-label="Keşfet Arama"
-            />
-            {query.length > 0 && (
+            {isSearchActive && (
               <button
                 type="button"
-                onClick={handleClear}
-                aria-label="Aramayı temizle"
-                className="absolute right-2.5 top-1/2 -translate-y-1/2 w-7 h-7 rounded-full flex items-center justify-center text-[var(--md-sys-color-on-surface-variant)] hover:text-[var(--md-sys-color-on-surface)] hover:bg-[var(--md-sys-color-surface-container-highest)] active:scale-95 transition-all cursor-pointer"
+                onClick={handleCancelSearch}
+                className="text-sm font-semibold text-[var(--md-sys-color-on-surface)] hover:text-blue-600 px-2 py-1.5 transition-colors whitespace-nowrap shrink-0 cursor-pointer"
               >
-                <X className="w-3.5 h-3.5" />
+                İptal
               </button>
             )}
           </div>
 
-          <button
-            type="button"
-            onClick={() => {
-              const nextTab: Record<ExploreTab, ExploreTab> = {
-                all: "users",
-                users: "posts",
-                posts: "tags",
-                tags: "all",
-              };
-              setActiveTab(nextTab[activeTab]);
-            }}
-            aria-label="Filtrele"
-            title="Sekme Değiştir"
-            className="w-10 h-10 rounded-full bg-[var(--md-sys-color-primary-container)] text-[var(--md-sys-color-on-primary-container)] hover:brightness-95 flex items-center justify-center shrink-0 active:scale-95 transition-all cursor-pointer"
-          >
-            <SlidersHorizontal className="w-4.5 h-4.5" />
-          </button>
+          {/* Segmented Tabs when in Search Mode, OR Category Filter Bar when in Discovery Mosaic Mode */}
+          {isSearchActive ? (
+            <div
+              className="grid grid-cols-4 border-t border-[var(--lg-border)] -mx-3 sm:-mx-5 px-3 sm:px-5 pt-1"
+              role="tablist"
+              aria-label="Arama Kategorileri"
+            >
+              {(
+                [
+                  { id: "all" as ExploreTab, label: "Öne Çıkanlar" },
+                  { id: "users" as ExploreTab, label: "Hesaplar" },
+                  { id: "tags" as ExploreTab, label: "Etiketler" },
+                  { id: "posts" as ExploreTab, label: "Gönderiler" },
+                ]
+              ).map((tab) => {
+                const active = activeTab === tab.id;
+                return (
+                  <button
+                    key={tab.id}
+                    type="button"
+                    role="tab"
+                    aria-selected={active}
+                    onClick={() => setActiveTab(tab.id)}
+                    className={cn(
+                      "py-2 text-xs sm:text-[13px] font-semibold border-b-2 transition-colors cursor-pointer whitespace-nowrap",
+                      active
+                        ? "border-blue-600 text-[var(--md-sys-color-on-surface)]"
+                        : "border-transparent text-[var(--md-sys-color-on-surface-variant)] hover:text-[var(--md-sys-color-on-surface)]"
+                    )}
+                  >
+                    {tab.label}
+                  </button>
+                );
+              })}
+            </div>
+          ) : (
+            <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-0.5">
+              {EXPLORE_CATEGORIES.map((cat) => {
+                const active = selectedCategory === cat.id;
+                return (
+                  <button
+                    key={cat.id}
+                    type="button"
+                    onClick={() => {
+                      if (cat.route) {
+                        navigate(cat.route);
+                      } else {
+                        setSelectedCategory(cat.id);
+                      }
+                    }}
+                    className={cn(
+                      "px-3.5 py-1.5 rounded-lg text-xs font-semibold transition-colors whitespace-nowrap shrink-0 cursor-pointer",
+                      active
+                        ? "bg-[var(--md-sys-color-on-surface)] text-[var(--md-sys-color-surface)]"
+                        : "bg-[var(--md-sys-color-surface-container)] hover:bg-[var(--md-sys-color-surface-container-high)] text-[var(--md-sys-color-on-surface)]"
+                    )}
+                  >
+                    {cat.label}
+                  </button>
+                );
+              })}
+            </div>
+          )}
         </div>
+      </header>
 
-        {/* M3 Filter Chips */}
-        <div
-          className="flex items-center gap-2 overflow-x-auto no-scrollbar"
-          role="tablist"
-          aria-label="Keşfet Filtreleri"
-        >
-          {[
-            { id: "all" as ExploreTab, label: "Tümü", icon: null },
-            { id: "users" as ExploreTab, label: "Kullanıcı", icon: Users },
-            { id: "posts" as ExploreTab, label: "Gönderi", icon: FileText },
-            { id: "tags" as ExploreTab, label: "Hashtag", icon: Hash },
-          ].map((t) => {
-            const Icon = t.icon;
-            const isSelected = activeTab === t.id;
-            return (
-              <button
-                key={t.id}
-                type="button"
-                role="tab"
-                aria-selected={isSelected}
-                onClick={() => setActiveTab(t.id)}
-                className={cn(
-                  "inline-flex items-center gap-1.5 px-4 py-1.5 rounded-full text-xs font-semibold whitespace-nowrap transition-all cursor-pointer",
-                  isSelected
-                    ? "bg-[var(--md-sys-color-secondary-container)] text-[var(--md-sys-color-on-secondary-container)]"
-                    : "bg-[var(--md-sys-color-surface-container-low)] text-[var(--md-sys-color-on-surface-variant)] hover:bg-[var(--md-sys-color-surface-container-high)] border border-[var(--md-sys-color-outline-variant)]/60"
+      {/* =================================================================
+          2. SEARCH OVERLAY MODE OR INSTAGRAM 3-COLUMN MOSAIC MODE
+         ================================================================= */}
+      <main className="max-w-4xl mx-auto">
+        {isSearchActive ? (
+          <div className="px-3 sm:px-5 pt-4 space-y-6">
+            {!isTypingQuery ? (
+              /* RECENT SEARCHES & POPULAR TAGS BEFORE TYPING */
+              <div className="space-y-6">
+                {recentSearches.length > 0 && (
+                  <section className="space-y-2.5">
+                    <div className="flex items-center justify-between">
+                      <h2 className="text-sm font-bold">Son Aramalar</h2>
+                      <button
+                        type="button"
+                        onClick={clearAllRecentSearches}
+                        className="text-xs font-semibold text-blue-600 dark:text-blue-400 hover:underline cursor-pointer"
+                      >
+                        Tümünü Temizle
+                      </button>
+                    </div>
+                    <div className="divide-y divide-[var(--lg-border)]">
+                      {recentSearches.map((term) => (
+                        <div
+                          key={term}
+                          className="flex items-center justify-between gap-3 py-2.5"
+                        >
+                          <button
+                            type="button"
+                            onClick={() => setQuery(term)}
+                            className="flex items-center gap-3 flex-1 min-w-0 text-left cursor-pointer group"
+                          >
+                            <div className="w-9 h-9 rounded-full bg-[var(--md-sys-color-surface-container)] flex items-center justify-center shrink-0">
+                              <Clock className="w-4 h-4 text-[var(--md-sys-color-on-surface-variant)]" />
+                            </div>
+                            <span className="text-sm font-medium truncate group-hover:text-blue-600 transition-colors">
+                              {term}
+                            </span>
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => removeRecentSearch(term)}
+                            aria-label="Aramayı sil"
+                            className="w-8 h-8 rounded-full hover:bg-[var(--md-sys-color-surface-container)] flex items-center justify-center text-[var(--md-sys-color-on-surface-variant)] cursor-pointer"
+                          >
+                            <X className="w-4 h-4" />
+                          </button>
+                        </div>
+                      ))}
+                    </div>
+                  </section>
                 )}
-              >
-                {Icon && <Icon className="w-3.5 h-3.5" />}
-                <span>{t.label}</span>
-              </button>
-            );
-          })}
-        </div>
-      </div>
 
-      {/* 2. SEARCH RESULTS OR RICH M3 DISCOVERY HUB */}
-      <div className="flex-1 px-4 pt-4 space-y-6">
-        {isSearching ? (
-          /* ACTIVE SEARCH RESULTS */
-          <div className="space-y-3">
-            {loading ? (
+                {trendingTags.length > 0 && (
+                  <section className="space-y-3">
+                    <div className="flex items-center gap-2">
+                      <TrendingUp className="w-4 h-4 text-blue-600 dark:text-blue-400" />
+                      <h2 className="text-sm font-bold">Popüler Etiketler</h2>
+                    </div>
+                    <div className="divide-y divide-[var(--lg-border)]">
+                      {trendingTags.map((item, idx) => {
+                        const tagName = item.name || item.tag;
+                        const count = item.postCount ?? item.count ?? 0;
+                        return (
+                          <button
+                            key={tagName || idx}
+                            type="button"
+                            onClick={() => {
+                              saveRecentSearch(`#${tagName}`);
+                              navigate(`/hashtags/${encodeURIComponent(tagName)}`);
+                            }}
+                            className="w-full py-2.5 flex items-center justify-between gap-3 text-left hover:bg-[var(--md-sys-color-surface-container-low)] rounded-xl px-1 transition-colors cursor-pointer"
+                          >
+                            <div className="flex items-center gap-3 min-w-0">
+                              <div className="w-9 h-9 rounded-full border border-[var(--lg-border)] flex items-center justify-center shrink-0">
+                                <Hash className="w-4 h-4 text-[var(--md-sys-color-on-surface)]" />
+                              </div>
+                              <div className="min-w-0">
+                                <div className="text-sm font-semibold truncate">#{tagName}</div>
+                                <div className="text-xs text-[var(--md-sys-color-on-surface-variant)] tabular-nums">
+                                  {count} gönderi
+                                </div>
+                              </div>
+                            </div>
+                            <ArrowUpRight className="w-4 h-4 text-[var(--md-sys-color-on-surface-variant)] shrink-0" />
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </section>
+                )}
+              </div>
+            ) : loadingSearch ? (
               <div className="space-y-3">
                 {[1, 2, 3, 4].map((i) => (
-                  <div
-                    key={i}
-                    className="m3-card flex items-center gap-3.5 p-4"
-                  >
+                  <div key={i} className="flex items-center gap-3 p-2">
                     <SkeletonCircle size="md" />
                     <div className="space-y-1.5 flex-1">
-                      <Skeleton className="h-4 w-36 rounded-full" />
-                      <Skeleton className="h-3 w-20 rounded-full" />
+                      <Skeleton className="h-4 w-36 rounded-md" />
+                      <Skeleton className="h-3 w-24 rounded-md" />
                     </div>
                   </div>
                 ))}
               </div>
-            ) : error ? (
+            ) : searchError ? (
               <EmptyState
-                icon={<AlertCircle className="w-8 h-8 text-[var(--md-sys-color-error)]" />}
+                icon={<AlertCircle className="w-8 h-8 text-rose-500" />}
                 title="Arama Başarısız"
-                description={error}
-                action={{
-                  label: "Tekrar Dene",
-                  onClick: () => {
-                    const q = query;
-                    setQuery("");
-                    setTimeout(() => setQuery(q), 50);
-                  },
-                }}
+                description={searchError}
               />
-            ) : results.length === 0 ? (
-              <EmptyState
-                icon={<Search className="w-8 h-8" />}
-                title="Sonuç Bulunamadı"
-                description={`"${query}" aramasıyla eşleşen sonuç bulunamadı.`}
-              />
-            ) : activeTab === "users" ? (
-              <div className="space-y-2.5">
-                {results.map((u) => (
-                  <Link
-                    key={u.id}
-                    to={`/profile/${u.username}`}
-                    className="m3-card flex items-center gap-3.5 p-4 hover:bg-[var(--md-sys-color-surface-container)] transition-colors group"
-                  >
-                    <Avatar
-                      url={u.avatarUrl}
-                      name={u.displayName || u.username}
-                      size="md"
-                    />
-                    <div className="flex-1 min-w-0">
-                      <div className="flex items-center gap-1.5">
-                        <span className="font-bold text-[var(--md-sys-color-on-surface)] group-hover:text-[var(--md-sys-color-primary)] transition-colors text-sm truncate">
-                          {u.displayName || u.username}
-                        </span>
-                        {u.isVerified && <VerifiedBadge iconClassName="w-4 h-4" />}
-                      </div>
-                      <p className="text-xs text-[var(--md-sys-color-on-surface-variant)] truncate">@{u.username}</p>
-                    </div>
-                    <Button variant="secondary" size="sm">
-                      Profili Gör
-                    </Button>
-                  </Link>
-                ))}
-              </div>
-            ) : activeTab === "tags" ? (
-              <div className="space-y-2.5">
-                {results.map((tag) => (
-                  <Link
-                    key={tag.id || tag.name}
-                    to={`/hashtags/${encodeURIComponent(tag.name)}`}
-                    className="m3-card flex items-center gap-3.5 p-4 hover:bg-[var(--md-sys-color-surface-container)] transition-colors"
-                  >
-                    <div className="w-10 h-10 rounded-2xl bg-[var(--md-sys-color-primary-container)] text-[var(--md-sys-color-on-primary-container)] flex items-center justify-center shrink-0">
-                      <Hash className="w-5 h-5" />
-                    </div>
-                    <div className="flex-1 min-w-0">
-                      <div className="font-bold text-[var(--md-sys-color-on-surface)] text-sm">
-                        #{tag.name}
-                      </div>
-                      <div className="text-xs text-[var(--md-sys-color-on-surface-variant)]">{tag.postCount || 0} gönderi</div>
-                    </div>
-                    <ArrowRight className="w-4 h-4 text-[var(--md-sys-color-on-surface-variant)]" />
-                  </Link>
-                ))}
-              </div>
             ) : (
-              <div className="space-y-3.5">
-                {results.map((post) => (
-                  <PostCard
-                    key={post.id}
-                    post={post}
-                    onPostDeleted={(id) =>
-                      setResults((prev) => prev.filter((p: any) => p.id !== id))
-                    }
+              /* LIVE TABBED SEARCH RESULTS */
+              <div className="space-y-6">
+                {/* 1. Matching Accounts */}
+                {(activeTab === "all" || activeTab === "users") &&
+                  userResults.length > 0 && (
+                    <section className="space-y-2">
+                      {activeTab === "all" && (
+                        <div className="flex items-center justify-between">
+                          <h2 className="text-xs font-bold text-[var(--md-sys-color-on-surface-variant)]">
+                            Hesaplar
+                          </h2>
+                          <button
+                            type="button"
+                            onClick={() => setActiveTab("users")}
+                            className="text-xs font-semibold text-blue-600 dark:text-blue-400 cursor-pointer"
+                          >
+                            Tümünü Gör
+                          </button>
+                        </div>
+                      )}
+                      <div className="divide-y divide-[var(--lg-border)]">
+                        {userResults.map((u) => {
+                          const isFollowing = followedIds.has(Number(u.id));
+                          return (
+                            <div
+                              key={u.id}
+                              className="py-2.5 flex items-center justify-between gap-3"
+                            >
+                              <Link
+                                to={`/profile/${u.username}`}
+                                onClick={() => saveRecentSearch(query)}
+                                className="flex items-center gap-3 flex-1 min-w-0 group"
+                              >
+                                <Avatar
+                                  url={u.avatarUrl}
+                                  name={u.displayName || u.username}
+                                  size="md"
+                                />
+                                <div className="min-w-0">
+                                  <div className="flex items-center gap-1">
+                                    <span className="text-sm font-bold truncate group-hover:text-blue-600 transition-colors">
+                                      {u.displayName || u.username}
+                                    </span>
+                                    {u.isVerified && <VerifiedBadge iconClassName="w-3.5 h-3.5" />}
+                                  </div>
+                                  <p className="text-xs text-[var(--md-sys-color-on-surface-variant)] truncate">
+                                    @{u.username}
+                                    {u.bio ? ` · ${u.bio}` : ""}
+                                  </p>
+                                </div>
+                              </Link>
+
+                              {u.id !== currentUser?.id && (
+                                <button
+                                  type="button"
+                                  onClick={() => handleFollowToggle(u)}
+                                  className={cn(
+                                    "px-4 py-1.5 rounded-lg text-xs font-semibold transition-colors shrink-0 cursor-pointer",
+                                    isFollowing
+                                      ? "bg-[var(--md-sys-color-surface-container-high)] text-[var(--md-sys-color-on-surface)]"
+                                      : "bg-blue-600 hover:bg-blue-700 text-white"
+                                  )}
+                                >
+                                  {isFollowing ? "Takipte" : "Takip Et"}
+                                </button>
+                              )}
+                            </div>
+                          );
+                        })}
+                      </div>
+                    </section>
+                  )}
+
+                {/* 2. Matching Tags */}
+                {(activeTab === "all" || activeTab === "tags") &&
+                  tagResults.length > 0 && (
+                    <section className="space-y-2">
+                      {activeTab === "all" && (
+                        <h2 className="text-xs font-bold text-[var(--md-sys-color-on-surface-variant)]">
+                          Etiketler
+                        </h2>
+                      )}
+                      <div className="divide-y divide-[var(--lg-border)]">
+                        {tagResults.map((tag) => (
+                          <Link
+                            key={tag.id || tag.name}
+                            to={`/hashtags/${encodeURIComponent(tag.name)}`}
+                            onClick={() => saveRecentSearch(`#${tag.name}`)}
+                            className="py-2.5 flex items-center justify-between gap-3 group"
+                          >
+                            <div className="flex items-center gap-3 min-w-0">
+                              <div className="w-10 h-10 rounded-full border border-[var(--lg-border)] flex items-center justify-center shrink-0">
+                                <Hash className="w-4.5 h-4.5" />
+                              </div>
+                              <div className="min-w-0">
+                                <div className="text-sm font-bold group-hover:text-blue-600 transition-colors">
+                                  #{tag.name}
+                                </div>
+                                <div className="text-xs text-[var(--md-sys-color-on-surface-variant)] tabular-nums">
+                                  {tag.postCount || 0} gönderi
+                                </div>
+                              </div>
+                            </div>
+                            <ArrowUpRight className="w-4 h-4 text-[var(--md-sys-color-on-surface-variant)]" />
+                          </Link>
+                        ))}
+                      </div>
+                    </section>
+                  )}
+
+                {/* 3. Matching Posts */}
+                {(activeTab === "all" || activeTab === "posts") &&
+                  postResults.length > 0 && (
+                    <section className="space-y-3">
+                      {activeTab === "all" && (
+                        <h2 className="text-xs font-bold text-[var(--md-sys-color-on-surface-variant)]">
+                          Gönderiler
+                        </h2>
+                      )}
+                      <div className="space-y-3">
+                        {postResults.map((post) => (
+                          <PostCard
+                            key={post.id}
+                            post={post}
+                            onPostDeleted={(id) =>
+                              setPostResults((prev) => prev.filter((p) => p.id !== id))
+                            }
+                          />
+                        ))}
+                      </div>
+                    </section>
+                  )}
+
+                {/* Empty Results Fallback */}
+                {((activeTab === "all" &&
+                  userResults.length === 0 &&
+                  tagResults.length === 0 &&
+                  postResults.length === 0) ||
+                  (activeTab === "users" && userResults.length === 0) ||
+                  (activeTab === "tags" && tagResults.length === 0) ||
+                  (activeTab === "posts" && postResults.length === 0)) && (
+                  <EmptyState
+                    icon={<Search className="w-8 h-8" />}
+                    title="Sonuç Bulunamadı"
+                    description={`"${query}" aramasıyla eşleşen bir kayıt bulunamadı.`}
                   />
-                ))}
+                )}
               </div>
             )}
           </div>
         ) : (
-          /* RICH M3 DISCOVERY HUB */
-          <>
-            {/* SECTION A: KATEGORİLER */}
-            <section className="space-y-3">
-              <h2 className="text-sm sm:text-base font-bold text-[var(--md-sys-color-on-surface)] tracking-tight">
-                Kategoriler
-              </h2>
-              <div className="grid grid-cols-4 gap-2.5">
-                {EXPLORE_CATEGORIES.map((cat) => {
-                  const Icon = cat.icon;
+          /* DISCOVERY MODE: INSTAGRAM 3-COLUMN VISUAL MOSAIC */
+          <div className="space-y-6">
+            {loadingMosaic ? (
+              <div className="grid grid-cols-3 gap-0.5 sm:gap-1.5 pt-0.5 sm:px-5 sm:pt-3">
+                {Array.from({ length: 12 }).map((_, i) => (
+                  <Skeleton key={i} className="aspect-square w-full rounded-none sm:rounded-xl" />
+                ))}
+              </div>
+            ) : mosaicPosts.length === 0 ? (
+              <div className="px-4 py-12">
+                <EmptyState
+                  icon={<FileText className="w-8 h-8" />}
+                  title="Bu kategoride henüz paylaşım yok"
+                  description="Farklı bir kategori seçebilir veya kendi paylaşımını oluşturabilirsin."
+                  action={{
+                    label: "Tümünü Göster",
+                    onClick: () => setSelectedCategory("all"),
+                  }}
+                />
+              </div>
+            ) : (
+              /* Asymmetric 3-Column Instagram Mosaic */
+              <div className="grid grid-cols-3 grid-flow-dense gap-0.5 sm:gap-1.5 pt-0.5 sm:px-5 sm:pt-3">
+                {mosaicPosts.map((post, index) => {
+                  const mediaList = Array.isArray(post.media) ? post.media : [];
+                  const firstMedia = mediaList[0];
+                  const mediaUrl =
+                    typeof firstMedia === "string"
+                      ? firstMedia
+                      : firstMedia?.url || firstMedia?.mediaUrl || "";
+                  const mediaType =
+                    typeof firstMedia === "string"
+                      ? ""
+                      : firstMedia?.type || firstMedia?.mediaType || "";
+                  const isVideo =
+                    mediaType.includes("video") || /\.(mp4|webm|ogg)$/i.test(mediaUrl);
+
+                  // Every 10-item block features one tall vertical spotlight tile (Instagram pattern)
+                  const blockIndex = Math.floor(index / 5);
+                  const isTallFeature = index % 5 === 2 && Boolean(mediaUrl);
+
                   return (
-                    <button
-                      key={cat.id}
-                      type="button"
-                      onClick={() => {
-                        if (cat.isSpecialRoute) {
-                          navigate(cat.isSpecialRoute);
-                        } else {
-                          setQuery(cat.query);
-                        }
-                      }}
-                      className="rounded-[22px] bg-[var(--md-sys-color-surface-container-low)] hover:bg-[var(--md-sys-color-surface-container)] p-3 flex flex-col items-center justify-center gap-2 transition-all active:scale-95 cursor-pointer group"
+                    <Link
+                      key={post.id}
+                      to={`/post/${post.id}`}
+                      className={cn(
+                        "group relative overflow-hidden bg-[var(--md-sys-color-surface-container)] sm:rounded-xl block focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500",
+                        isTallFeature
+                          ? cn(
+                              "row-span-2 aspect-[1/2.02]",
+                              blockIndex % 2 === 0 ? "col-start-3" : "col-start-1"
+                            )
+                          : "aspect-square"
+                      )}
                     >
-                      <div
-                        className={cn(
-                          "w-10 h-10 rounded-2xl flex items-center justify-center transition-transform group-hover:scale-105",
-                          cat.bg
-                        )}
-                      >
-                        <Icon className="w-5 h-5" />
+                      {mediaUrl ? (
+                        isVideo ? (
+                          <video
+                            src={mediaUrl}
+                            muted
+                            playsInline
+                            preload="metadata"
+                            className="w-full h-full object-cover group-hover:scale-[1.04] transition-transform duration-300"
+                          />
+                        ) : (
+                          <img
+                            src={mediaUrl}
+                            alt={post.content?.slice(0, 60) || "Keşfet gönderisi"}
+                            loading="lazy"
+                            referrerPolicy="no-referrer"
+                            className="w-full h-full object-cover group-hover:scale-[1.04] transition-transform duration-300"
+                          />
+                        )
+                      ) : (
+                        /* Cohesive High-Contrast Typographic Tile for Text/Poll Posts */
+                        <div className="w-full h-full p-2.5 sm:p-4 flex flex-col justify-between bg-gradient-to-br from-slate-100 to-slate-200/80 dark:from-[#121926] dark:to-[#0c111b]">
+                          <div className="flex items-center justify-between gap-1 text-[10px] font-semibold text-slate-500 dark:text-slate-400">
+                            <span className="truncate">@{post.user?.username || "uye"}</span>
+                            {post.postType === "POLL" && (
+                              <BarChart2 className="w-3.5 h-3.5 text-blue-500 shrink-0" />
+                            )}
+                          </div>
+                          <p className="text-[11px] sm:text-xs font-semibold text-[var(--md-sys-color-on-surface)] line-clamp-4 leading-snug">
+                            {post.content || "Paylaşım"}
+                          </p>
+                          <div className="flex items-center gap-2.5 text-[10px] font-semibold text-slate-500 dark:text-slate-400 tabular-nums">
+                            <span className="inline-flex items-center gap-0.5">
+                              <Heart className="w-3 h-3" />
+                              {post.likeCount || 0}
+                            </span>
+                            <span className="inline-flex items-center gap-0.5">
+                              <MessageCircle className="w-3 h-3" />
+                              {post.commentCount || 0}
+                            </span>
+                          </div>
+                        </div>
+                      )}
+
+                      {/* Top-right Video / Multi-slide Indicator */}
+                      {isVideo ? (
+                        <div className="absolute top-2 right-2 w-6 h-6 rounded-full bg-black/55 backdrop-blur-sm text-white flex items-center justify-center">
+                          <Play className="w-3 h-3 fill-white" />
+                        </div>
+                      ) : mediaList.length > 1 ? (
+                        <div className="absolute top-2 right-2 w-6 h-6 rounded-full bg-black/55 backdrop-blur-sm text-white flex items-center justify-center">
+                          <Layers className="w-3 h-3" />
+                        </div>
+                      ) : null}
+
+                      {/* Desktop Hover Overlay */}
+                      <div className="absolute inset-0 bg-black/45 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center gap-4 text-white text-xs sm:text-sm font-bold tabular-nums">
+                        <span className="inline-flex items-center gap-1">
+                          <Heart className="w-4 h-4 fill-white" />
+                          {post.likeCount || 0}
+                        </span>
+                        <span className="inline-flex items-center gap-1">
+                          <MessageCircle className="w-4 h-4 fill-white" />
+                          {post.commentCount || 0}
+                        </span>
                       </div>
-                      <span className="text-[11px] sm:text-xs font-semibold text-[var(--md-sys-color-on-surface)] text-center truncate w-full">
-                        {cat.label}
-                      </span>
-                    </button>
+                    </Link>
                   );
                 })}
               </div>
-            </section>
-
-            {/* SECTION B: TREND ETİKETLER */}
-            {(activeTab === "all" || activeTab === "tags") && trendingTags.length > 0 && (
-              <section className="m3-card p-5 space-y-3">
-                <div className="flex items-center justify-between">
-                  <div className="flex items-center gap-2">
-                    <TrendingUp className="w-4.5 h-4.5 text-[var(--md-sys-color-primary)]" />
-                    <h2 className="text-sm sm:text-base font-bold text-[var(--md-sys-color-on-surface)] tracking-tight">
-                      Trend Etiketler
-                    </h2>
-                  </div>
-                  <span className="text-[11px] font-semibold px-2.5 py-0.5 rounded-full bg-[var(--md-sys-color-secondary-container)] text-[var(--md-sys-color-on-secondary-container)]">
-                    Canlı
-                  </span>
-                </div>
-
-                <div className="divide-y divide-[var(--md-sys-color-outline-variant)]/40">
-                  {trendingTags.map((item, index) => {
-                    const tagName = item.name || item.tag;
-                    const count = item.postCount ?? item.count ?? 0;
-                    const rank = index + 1;
-                    return (
-                      <button
-                        key={tagName || index}
-                        type="button"
-                        onClick={() => {
-                          setQuery(tagName);
-                          setActiveTab("posts");
-                        }}
-                        className="w-full py-2.5 flex items-center justify-between gap-3 text-left hover:bg-[var(--md-sys-color-surface-container-high)]/60 rounded-2xl px-2 transition-colors cursor-pointer group"
-                      >
-                        <div className="flex items-center gap-3.5 min-w-0">
-                          <span
-                            className={cn(
-                              "text-sm font-extrabold w-5 text-center tabular-nums",
-                              rank <= 2
-                                ? "text-[var(--md-sys-color-primary)]"
-                                : "text-[var(--md-sys-color-on-surface-variant)]"
-                            )}
-                          >
-                            {rank}
-                          </span>
-                          <div className="min-w-0">
-                            <div className="text-sm font-bold text-[var(--md-sys-color-on-surface)] group-hover:text-[var(--md-sys-color-primary)] transition-colors truncate">
-                              #{tagName}
-                            </div>
-                            <div className="text-[11px] font-medium text-[var(--md-sys-color-on-surface-variant)]">
-                              {count} gönderi
-                            </div>
-                          </div>
-                        </div>
-                        <ChevronRight className="w-4 h-4 text-[var(--md-sys-color-on-surface-variant)] group-hover:translate-x-0.5 transition-transform shrink-0" />
-                      </button>
-                    );
-                  })}
-                </div>
-              </section>
             )}
 
-            {/* SECTION C: ÖNE ÇIKAN PROJELER CAROUSEL */}
-            {activeTab === "all" && projects.length > 0 && (
-              <section className="space-y-3">
+            {/* Suggested Creators Strip Beneath Mosaic */}
+            {suggestedUsers.length > 0 && (
+              <section className="px-3 sm:px-5 pt-2 space-y-3">
                 <div className="flex items-center justify-between">
-                  <h2 className="text-sm sm:text-base font-bold text-[var(--md-sys-color-on-surface)] tracking-tight">
-                    Öne Çıkan Projeler
-                  </h2>
-                  <Link
-                    to="/projects"
-                    className="text-xs font-semibold text-[var(--md-sys-color-primary)] hover:underline"
-                  >
-                    Tümü
-                  </Link>
-                </div>
-
-                <div className="flex items-stretch gap-3.5 overflow-x-auto no-scrollbar pb-1">
-                  {projects.map((proj: any, idx: number) => (
-                    <Link
-                      key={proj.id || idx}
-                      to={`/projects/${proj.id}`}
-                      className="min-w-[245px] max-w-[260px] m3-card overflow-hidden hover:shadow-[var(--md-elevation-2)] transition-all flex flex-col justify-between shrink-0 group"
-                    >
-                      <div className="h-28 w-full bg-gradient-to-br from-[#0B57D0] via-[#1B6EF3] to-[#0842A0] relative overflow-hidden">
-                        {proj.imageUrl ? (
-                          <img
-                            src={proj.imageUrl}
-                            alt={proj.title}
-                            className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
-                          />
-                        ) : (
-                          <div className="w-full h-full flex items-center justify-center text-white/85">
-                            <Rocket className="w-8 h-8" />
-                          </div>
-                        )}
-                      </div>
-                      <div className="p-3.5 space-y-2 flex-1 flex flex-col justify-between">
-                        <div className="space-y-1.5">
-                          <span className="inline-block px-2.5 py-0.5 rounded-full text-[10px] font-semibold bg-[var(--md-sys-color-secondary-container)] text-[var(--md-sys-color-on-secondary-container)]">
-                            {proj.category || "Teknoloji"}
-                          </span>
-                          <h3 className="text-xs sm:text-sm font-bold text-[var(--md-sys-color-on-surface)] line-clamp-2 leading-snug group-hover:text-[var(--md-sys-color-primary)] transition-colors">
-                            {proj.title}
-                          </h3>
-                        </div>
-
-                        <div className="pt-2 flex items-center justify-between text-[11px] text-[var(--md-sys-color-on-surface-variant)]">
-                          <span className="truncate font-medium">
-                            {proj.authorDisplayName || proj.authorUsername || "Genç Üretici"}
-                          </span>
-                          {(proj.likesCount !== undefined || proj.likeCount !== undefined) && (
-                            <span className="inline-flex items-center gap-1 font-semibold text-[var(--md-sys-color-on-surface)] shrink-0">
-                              <Heart className="w-3 h-3 text-rose-500 fill-rose-500" />
-                              <span>{proj.likesCount ?? proj.likeCount ?? 0}</span>
-                            </span>
-                          )}
-                        </div>
-                      </div>
-                    </Link>
-                  ))}
-                </div>
-              </section>
-            )}
-
-            {/* SECTION D: ÖNERİLEN KULLANICILAR HORIZONTAL CARDS */}
-            {(activeTab === "all" || activeTab === "users") && suggestedUsers.length > 0 && (
-              <section className="space-y-3">
-                <div className="flex items-center justify-between">
-                  <h2 className="text-sm sm:text-base font-bold text-[var(--md-sys-color-on-surface)] tracking-tight">
-                    Önerilen Kullanıcılar
-                  </h2>
+                  <h2 className="text-sm sm:text-base font-bold">Keşfedilecek Üreticiler</h2>
                   <button
                     type="button"
-                    onClick={() => setActiveTab("users")}
-                    className="text-xs font-semibold text-[var(--md-sys-color-primary)] hover:underline cursor-pointer"
+                    onClick={() => {
+                      setIsSearchActive(true);
+                      setActiveTab("users");
+                      setTimeout(() => searchInputRef.current?.focus(), 40);
+                    }}
+                    className="text-xs font-semibold text-blue-600 dark:text-blue-400 hover:underline cursor-pointer"
                   >
-                    Tümü
+                    Ara
                   </button>
                 </div>
 
-                <div className="flex items-stretch gap-3 overflow-x-auto no-scrollbar pb-1">
+                <div className="flex items-stretch gap-3 overflow-x-auto no-scrollbar pb-2">
                   {suggestedUsers.map((u) => {
                     const isFollowing = followedIds.has(Number(u.id));
                     return (
                       <div
                         key={u.id}
-                        className="min-w-[160px] max-w-[175px] m3-card p-4 flex flex-col items-center text-center justify-between shrink-0"
+                        className="min-w-[155px] max-w-[170px] rounded-2xl border border-[var(--lg-border)] bg-[var(--md-sys-color-surface-container-low)] p-4 flex flex-col items-center text-center justify-between shrink-0"
                       >
                         <Link
                           to={`/profile/${u.username}`}
@@ -680,10 +804,10 @@ export function Explore() {
                             url={u.avatarUrl}
                             name={u.displayName || u.username}
                             size="lg"
-                            className="w-14 h-14 mb-2.5 ring-2 ring-[var(--md-sys-color-outline-variant)]/60 group-hover:scale-105 transition-transform"
+                            className="w-14 h-14 mb-2.5 group-hover:scale-105 transition-transform"
                           />
                           <div className="flex items-center justify-center gap-1 max-w-full">
-                            <span className="text-xs sm:text-sm font-bold text-[var(--md-sys-color-on-surface)] truncate">
+                            <span className="text-xs sm:text-sm font-bold truncate">
                               {u.displayName || u.username}
                             </span>
                             {u.isVerified && (
@@ -691,7 +815,7 @@ export function Explore() {
                             )}
                           </div>
                           <p className="text-[11px] text-[var(--md-sys-color-on-surface-variant)] line-clamp-1 mt-0.5">
-                            {u.bio || `@${u.username}`}
+                            @{u.username}
                           </p>
                         </Link>
 
@@ -699,13 +823,13 @@ export function Explore() {
                           type="button"
                           onClick={() => handleFollowToggle(u)}
                           className={cn(
-                            "w-full mt-3 py-2 px-3 rounded-full text-xs font-semibold transition-all active:scale-95 cursor-pointer",
+                            "w-full mt-3 py-1.5 px-3 rounded-lg text-xs font-semibold transition-colors cursor-pointer",
                             isFollowing
-                              ? "bg-[var(--md-sys-color-secondary-container)] text-[var(--md-sys-color-on-secondary-container)]"
-                              : "bg-[var(--md-sys-color-primary)] text-[var(--md-sys-color-on-primary)] hover:opacity-95"
+                              ? "bg-[var(--md-sys-color-surface-container-high)] text-[var(--md-sys-color-on-surface)]"
+                              : "bg-blue-600 hover:bg-blue-700 text-white"
                           )}
                         >
-                          {isFollowing ? "Takip Ediliyor" : "Takip Et"}
+                          {isFollowing ? "Takipte" : "Takip Et"}
                         </button>
                       </div>
                     );
@@ -714,96 +838,32 @@ export function Explore() {
               </section>
             )}
 
-            {/* SECTION E: AKTİF TOPLULUKLAR */}
-            {activeTab === "all" && communities.length > 0 && (
-              <section className="m3-card p-5 space-y-3">
-                <div className="flex items-center justify-between">
-                  <h2 className="text-sm sm:text-base font-bold text-[var(--md-sys-color-on-surface)] tracking-tight">
-                    Aktif Topluluklar
-                  </h2>
-                  <Link
-                    to="/communities"
-                    className="text-xs font-semibold text-[var(--md-sys-color-primary)] hover:underline"
-                  >
-                    Tümü
-                  </Link>
+            {/* Quick Portal Shortcut to Projects Showcase */}
+            <div className="px-3 sm:px-5 pb-4">
+              <Link
+                to="/projects"
+                className="rounded-2xl border border-[var(--lg-border)] bg-[var(--md-sys-color-surface-container-low)] hover:border-blue-500/40 px-4 py-3.5 flex items-center justify-between gap-3 transition-colors group"
+              >
+                <div className="flex items-center gap-3 min-w-0">
+                  <div className="w-10 h-10 rounded-xl bg-blue-600/10 text-blue-600 dark:text-blue-400 flex items-center justify-center shrink-0">
+                    <Rocket className="w-5 h-5" />
+                  </div>
+                  <div className="min-w-0">
+                    <div className="text-sm font-bold truncate group-hover:text-blue-600 transition-colors">
+                      Genç Üretici Projelerini İncele
+                    </div>
+                    <div className="text-xs text-[var(--md-sys-color-on-surface-variant)] truncate">
+                      Açık kaynak yazılımlar, TEKNOFEST prototipleri ve takım projeleri
+                    </div>
+                  </div>
                 </div>
-
-                <div className="divide-y divide-[var(--md-sys-color-outline-variant)]/40">
-                  {communities.slice(0, 4).map((comm: any, idx: number) => {
-                    const isMember = joinedCommIds.has(Number(comm.id)) || comm.isMember;
-                    return (
-                      <div
-                        key={comm.id || idx}
-                        className="py-3 flex items-center justify-between gap-3 first:pt-1 last:pb-0"
-                      >
-                        <Link
-                          to={comm.slug ? `/communities/${comm.slug}` : "/communities"}
-                          className="flex items-center gap-3 min-w-0 flex-1 group"
-                        >
-                          <div className="w-11 h-11 rounded-2xl bg-[var(--md-sys-color-primary-container)] text-[var(--md-sys-color-on-primary-container)] flex items-center justify-center font-bold text-sm shrink-0 overflow-hidden">
-                            {comm.avatarUrl ? (
-                              <img
-                                src={comm.avatarUrl}
-                                alt={comm.name}
-                                className="w-full h-full object-cover"
-                              />
-                            ) : (
-                              <span>{(comm.name || "T").charAt(0)}</span>
-                            )}
-                          </div>
-                          <div className="min-w-0">
-                            <h3 className="text-xs sm:text-sm font-bold text-[var(--md-sys-color-on-surface)] group-hover:text-[var(--md-sys-color-primary)] transition-colors truncate">
-                              {comm.name}
-                            </h3>
-                            <p className="text-[11px] font-medium text-[var(--md-sys-color-on-surface-variant)] flex items-center gap-1.5 mt-0.5">
-                              <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 shrink-0" />
-                              <span>{comm.memberCount ?? 1} üye</span>
-                            </p>
-                          </div>
-                        </Link>
-
-                        <button
-                          type="button"
-                          onClick={() => handleJoinCommunity(comm)}
-                          className={cn(
-                            "px-4 py-1.5 rounded-full text-xs font-semibold transition-all active:scale-95 cursor-pointer shrink-0",
-                            isMember
-                              ? "bg-[var(--md-sys-color-surface-container-high)] text-[var(--md-sys-color-on-surface-variant)]"
-                              : "bg-[var(--md-sys-color-secondary-container)] text-[var(--md-sys-color-on-secondary-container)] hover:brightness-95"
-                          )}
-                        >
-                          {isMember ? "Üyesin" : "Katıl"}
-                        </button>
-                      </div>
-                    );
-                  })}
-                </div>
-              </section>
-            )}
-
-            {/* SECTION F: POPÜLER GÖNDERİLER */}
-            {(activeTab === "all" || activeTab === "posts") && popularPosts.length > 0 && (
-              <section className="space-y-3">
-                <h2 className="text-sm sm:text-base font-bold text-[var(--md-sys-color-on-surface)] tracking-tight">
-                  Popüler Gönderiler
-                </h2>
-                <div className="space-y-3.5">
-                  {popularPosts.map((post) => (
-                    <PostCard
-                      key={post.id}
-                      post={post}
-                      onPostDeleted={(id) =>
-                        setPopularPosts((prev) => prev.filter((p) => p.id !== id))
-                      }
-                    />
-                  ))}
-                </div>
-              </section>
-            )}
-          </>
+                <ArrowUpRight className="w-4 h-4 text-[var(--md-sys-color-on-surface-variant)] shrink-0" />
+              </Link>
+            </div>
+          </div>
         )}
-      </div>
+      </main>
     </div>
   );
 }
+export default Explore;
