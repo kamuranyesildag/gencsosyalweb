@@ -21,6 +21,7 @@ import {
   LogIn,
   UserPlus,
   Shield,
+  Bot,
 } from 'lucide-react';
 import { useAuthStore } from '../../context/useAuth';
 import { useAuthModalStore } from '../../context/useAuthModal';
@@ -59,6 +60,7 @@ export function MobileSidebar({ onItemClick }: { onItemClick?: () => void }) {
   const primaryGroup: MobileNavItem[] = [
     { name: 'Ana Sayfa', path: '/', icon: Home, protected: false },
     { name: 'Keşfet', path: '/explore', icon: Compass, protected: false },
+    { name: 'Genç AI', path: '/genc-ai', icon: Bot, protected: true },
     { name: 'Bildirimler', path: '/notifications', icon: Bell, protected: true, badge: unreadNotifications },
     { name: 'Mesajlar', path: '/messages', icon: Mail, protected: true, badge: unreadMessages },
   ];

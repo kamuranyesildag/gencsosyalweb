@@ -19,6 +19,7 @@ import {
   Sparkles,
   Shield,
   PenSquare,
+  Bot,
 } from 'lucide-react';
 import { Avatar } from '../ui/Avatar';
 import { Tooltip } from '../ui/Tooltip';
@@ -43,6 +44,7 @@ export function DesktopSidebar() {
   const primaryGroup: NavItem[] = [
     { name: 'Ana Sayfa', path: '/', icon: Home, protected: false },
     { name: 'Keşfet', path: '/explore', icon: Search, protected: false },
+    { name: 'Genç AI', path: '/genc-ai', icon: Bot, protected: true },
     { name: 'Bildirimler', path: '/notifications', icon: Bell, protected: true, badge: unreadNotifications },
     { name: 'Mesajlar', path: '/messages', icon: Mail, protected: true, badge: unreadMessages },
   ];

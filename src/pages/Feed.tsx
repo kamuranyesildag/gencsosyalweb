@@ -19,15 +19,11 @@ import {
   Keyboard,
   X,
   Command,
-  Brain,
   ArrowRight,
-  Trophy,
-  Camera,
   FolderGit2,
   Compass,
   Plus,
   Layers,
-  Search,
   List,
   LayoutGrid,
   Heart,
@@ -120,40 +116,6 @@ const FEED_TABS: { id: PrimaryFeedTab; label: string }[] = [
   { id: "communities", label: "Topluluklar" },
 ];
 
-const QUICK_HUBS = [
-  {
-    to: "/teams",
-    label: "Takımlar",
-    subtitle: "Ekip kur & katıl",
-    icon: Users,
-    containerClass:
-      "bg-[var(--md-sys-color-primary-container)] text-[var(--md-sys-color-on-primary-container)]",
-  },
-  {
-    to: "/quiz",
-    label: "Genç Quiz",
-    subtitle: "Canlı bilgi odaları",
-    icon: Brain,
-    containerClass:
-      "bg-[var(--md-sys-color-tertiary-container)] text-[var(--md-sys-color-on-tertiary-container)]",
-  },
-  {
-    to: "/teknofest",
-    label: "TEKNOFEST",
-    subtitle: "Anı & fotoğraf köşesi",
-    icon: Camera,
-    containerClass:
-      "bg-[var(--md-sys-color-secondary-container)] text-[var(--md-sys-color-on-secondary-container)]",
-  },
-  {
-    to: "/youth-league",
-    label: "Gençlik Ligi",
-    subtitle: "Haftalık mücadele",
-    icon: Trophy,
-    containerClass: "bg-amber-100 dark:bg-amber-950/70 text-amber-900 dark:text-amber-200",
-  },
-];
-
 export function Feed() {
   useSEO({
     title: "Genç Sosyal — Genç Üretici ve Yazılımcı Platformu",
@@ -183,7 +145,6 @@ export function Feed() {
 
   const [focusedIndex, setFocusedIndex] = useState<number>(-1);
   const [showKeyboardHelp, setShowKeyboardHelp] = useState<boolean>(false);
-  const [feedSearchQuery, setFeedSearchQuery] = useState<string>("");
   const [viewMode, setViewMode] = useState<"list" | "grid">(() => {
     try {
       return sessionStorage.getItem("gencsosyal_feed_view") === "grid" ? "grid" : "list";
@@ -192,7 +153,7 @@ export function Feed() {
     }
   });
 
-  const { user, isAuthenticated } = useAuthStore();
+  const { isAuthenticated } = useAuthStore();
   const { openModal } = useAuthModalStore();
 
   const loadMoreRef = useRef<HTMLDivElement | null>(null);
@@ -205,16 +166,6 @@ export function Feed() {
       sessionStorage.setItem("gencsosyal_feed_view", mode);
     } catch {
       // ignore
-    }
-  };
-
-  const handleFeedSearchSubmit = (e: React.FormEvent) => {
-    e.preventDefault();
-    const trimmed = feedSearchQuery.trim();
-    if (trimmed) {
-      navigate(`/explore?q=${encodeURIComponent(trimmed)}`);
-    } else {
-      navigate("/explore");
     }
   };
 
@@ -550,90 +501,19 @@ export function Feed() {
         )}
       </AnimatePresence>
 
-      {/* MAIN CENTER STREAM */}
-      <div className="w-full max-w-2xl mx-auto px-3 sm:px-4 pt-3 sm:pt-4 pb-10 sm:pb-16 flex flex-col gap-3.5 sm:gap-4">
-        {/* 1. FRAMELESS STORIES STRIP + INLINE LIQUID GLASS SEARCH + DISCOVERY CAROUSEL */}
+      {/* MAIN CENTER STREAM (Instagram-standard focused width) */}
+      <div className="w-full max-w-[580px] mx-auto px-0 sm:px-4 pt-1 sm:pt-4 pb-10 sm:pb-16 flex flex-col">
+        {/* 1. STORIES STRIP */}
         {(activePrimaryTab === "for_you" || activePrimaryTab === "following") && (
-          <>
-            <StoriesBar />
-
-            {/* Inline Liquid Glass Pill Search Bar */}
-            <form
-              onSubmit={handleFeedSearchSubmit}
-              role="search"
-              className="relative w-full group"
-            >
-              <Search className="w-[17px] h-[17px] text-[var(--md-sys-color-on-surface-variant)] group-focus-within:text-[var(--md-sys-color-primary)] absolute left-4 top-1/2 -translate-y-1/2 pointer-events-none transition-colors" />
-              <input
-                type="search"
-                value={feedSearchQuery}
-                onChange={(e) => setFeedSearchQuery(e.target.value)}
-                placeholder="Üretici, proje veya #etiket ara..."
-                aria-label="Üretici, proje veya etiket ara"
-                className="w-full h-11 pl-11 pr-11 rounded-full liquid-glass-input text-[13.5px] text-[var(--md-sys-color-on-surface)] placeholder:text-[var(--md-sys-color-on-surface-variant)] focus:outline-none focus:ring-2 focus:ring-[var(--md-sys-color-primary)]/60 transition-all"
-              />
-              {feedSearchQuery && (
-                <button
-                  type="button"
-                  onClick={() => setFeedSearchQuery("")}
-                  aria-label="Aramayı temizle"
-                  className="absolute right-2.5 top-1/2 -translate-y-1/2 w-7 h-7 rounded-full flex items-center justify-center text-[var(--md-sys-color-on-surface-variant)] hover:bg-[var(--md-sys-color-on-surface)]/10 transition-colors cursor-pointer"
-                >
-                  <X className="w-3.5 h-3.5" />
-                </button>
-              )}
-            </form>
-
-            {/* Dismissible Liquid Glass Discovery Carousel */}
-            <FeedSuggestedUsers />
-
-            {/* Compact Platform Hubs Strip (Lean horizontal pills on mobile, grid on desktop) */}
-            <nav
-              aria-label="Platform Modülleri"
-              className="flex gap-2 overflow-x-auto no-scrollbar sm:grid sm:grid-cols-4 sm:gap-2.5 py-0.5"
-            >
-              {QUICK_HUBS.map((hub) => {
-                const Icon = hub.icon;
-                return (
-                  <Link
-                    key={hub.to}
-                    to={hub.to}
-                    className="group liquid-glass rounded-full sm:rounded-[20px] flex items-center gap-2 px-3 py-1.5 sm:px-3 sm:py-2.5 hover:border-[var(--md-sys-color-primary)]/40 transition-all shrink-0 sm:min-w-0"
-                  >
-                    <span
-                      className={cn(
-                        "w-6 h-6 sm:w-8 sm:h-8 rounded-full sm:rounded-xl flex items-center justify-center shrink-0 transition-transform duration-150 group-hover:scale-105",
-                        hub.containerClass
-                      )}
-                    >
-                      <Icon className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
-                    </span>
-                    <div className="min-w-0">
-                      <p className="text-[12px] font-semibold text-[var(--md-sys-color-on-surface)] group-hover:text-[var(--md-sys-color-primary)] truncate transition-colors">
-                        {hub.label}
-                      </p>
-                      <p className="hidden sm:block text-[10.5px] text-[var(--md-sys-color-on-surface-variant)] truncate leading-tight">
-                        {hub.subtitle}
-                      </p>
-                    </div>
-                  </Link>
-                );
-              })}
-            </nav>
-
-            {/* Desktop Inline Composer (Mobile uses Floating Liquid Glass + FAB) */}
-            <div className="hidden sm:block">
-              <HomeCreatePost onPostCreated={handlePostCreated} />
-            </div>
-          </>
+          <StoriesBar />
         )}
 
-        {/* 2. STREAM CONTROL BAR: LIQUID GLASS CATEGORY PILLS + LIST / GRID VIEW SWITCHER */}
-        <div className="flex items-center justify-between gap-2 pt-0.5">
+        {/* 2. CRISP UNDERLINE STREAM TABS & VIEW CONTROLS */}
+        <div className="flex items-center justify-between border-b border-[var(--lg-border)] px-3 sm:px-0 bg-[var(--md-sys-color-surface)] sticky top-[52px] md:top-0 z-20">
           <div
             role="tablist"
             aria-label="Akış Kategorileri"
-            className="flex items-center gap-1.5 overflow-x-auto no-scrollbar py-0.5"
+            className="flex items-center gap-5 overflow-x-auto no-scrollbar"
           >
             {FEED_TABS.map((tab) => {
               const isActive = activePrimaryTab === tab.id;
@@ -645,49 +525,34 @@ export function Feed() {
                   aria-selected={isActive}
                   onClick={() => handleSelectPrimaryTab(tab.id)}
                   className={cn(
-                    "px-3.5 h-8 rounded-full text-[12.5px] font-semibold whitespace-nowrap transition-all cursor-pointer select-none active:scale-95",
+                    "relative py-3 text-[13.5px] whitespace-nowrap transition-colors cursor-pointer select-none",
                     isActive
-                      ? "bg-[var(--md-sys-color-primary)] text-[var(--md-sys-color-on-primary)] shadow-sm"
-                      : "liquid-glass-pill text-[var(--md-sys-color-on-surface-variant)] hover:text-[var(--md-sys-color-on-surface)]"
+                      ? "font-bold text-[var(--md-sys-color-on-surface)]"
+                      : "font-medium text-[var(--md-sys-color-on-surface-variant)] hover:text-[var(--md-sys-color-on-surface)]"
                   )}
                 >
                   {tab.label}
+                  {isActive && (
+                    <span className="absolute bottom-0 inset-x-0 h-[2px] bg-[var(--md-sys-color-on-surface)] rounded-full" />
+                  )}
                 </button>
               );
             })}
           </div>
 
-          <div className="flex items-center gap-1.5 shrink-0">
+          <div className="flex items-center gap-1 shrink-0 pl-2">
             <button
               type="button"
-              onClick={() => handleViewModeChange("list")}
-              aria-label="Liste görünümü"
-              aria-pressed={viewMode === "list"}
-              title="Liste Görünümü"
-              className={cn(
-                "w-9 h-9 rounded-full flex items-center justify-center transition-all active:scale-90 cursor-pointer",
-                viewMode === "list"
-                  ? "bg-[var(--md-sys-color-primary)] text-[var(--md-sys-color-on-primary)] shadow-sm"
-                  : "liquid-glass-pill text-[var(--md-sys-color-on-surface-variant)] hover:text-[var(--md-sys-color-on-surface)]"
-              )}
+              onClick={() => handleViewModeChange(viewMode === "list" ? "grid" : "list")}
+              aria-label={viewMode === "list" ? "Izgara görünümüne geç" : "Liste görünümüne geç"}
+              title={viewMode === "list" ? "Izgara Görünümü" : "Liste Görünümü"}
+              className="w-8 h-8 rounded-lg flex items-center justify-center text-[var(--md-sys-color-on-surface-variant)] hover:text-[var(--md-sys-color-on-surface)] hover:bg-[var(--glass-tint-hover)] transition-colors cursor-pointer"
             >
-              <List className="w-[17px] h-[17px] stroke-[2.2]" />
-            </button>
-
-            <button
-              type="button"
-              onClick={() => handleViewModeChange("grid")}
-              aria-label="Izgara görünümü"
-              aria-pressed={viewMode === "grid"}
-              title="Izgara Görünümü"
-              className={cn(
-                "w-9 h-9 rounded-full flex items-center justify-center transition-all active:scale-90 cursor-pointer",
-                viewMode === "grid"
-                  ? "bg-[var(--md-sys-color-primary)] text-[var(--md-sys-color-on-primary)] shadow-sm"
-                  : "liquid-glass-pill text-[var(--md-sys-color-on-surface-variant)] hover:text-[var(--md-sys-color-on-surface)]"
+              {viewMode === "list" ? (
+                <LayoutGrid className="w-[17px] h-[17px]" />
+              ) : (
+                <List className="w-[17px] h-[17px]" />
               )}
-            >
-              <LayoutGrid className="w-[17px] h-[17px] stroke-[2.1]" />
             </button>
 
             <button
@@ -695,7 +560,7 @@ export function Feed() {
               onClick={handleRefreshFeed}
               title="Akışı Yenile (.)"
               aria-label="Akışı yenile"
-              className="hidden sm:flex w-9 h-9 rounded-full liquid-glass-pill items-center justify-center text-[var(--md-sys-color-on-surface-variant)] hover:text-[var(--md-sys-color-on-surface)] transition-colors cursor-pointer"
+              className="hidden sm:flex w-8 h-8 rounded-lg items-center justify-center text-[var(--md-sys-color-on-surface-variant)] hover:text-[var(--md-sys-color-on-surface)] hover:bg-[var(--glass-tint-hover)] transition-colors cursor-pointer"
             >
               <RefreshCw
                 className={cn("w-4 h-4", loading && "animate-spin text-[var(--md-sys-color-primary)]")}
@@ -707,12 +572,19 @@ export function Feed() {
               onClick={handleToggleHelpModal}
               title="Klavye Kısayolları (?)"
               aria-label="Klavye kısayollarını göster"
-              className="hidden sm:flex w-9 h-9 rounded-full liquid-glass-pill items-center justify-center text-[var(--md-sys-color-on-surface-variant)] hover:text-[var(--md-sys-color-on-surface)] transition-colors cursor-pointer"
+              className="hidden sm:flex w-8 h-8 rounded-lg items-center justify-center text-[var(--md-sys-color-on-surface-variant)] hover:text-[var(--md-sys-color-on-surface)] hover:bg-[var(--glass-tint-hover)] transition-colors cursor-pointer"
             >
               <Keyboard className="w-4 h-4" />
             </button>
           </div>
         </div>
+
+        {/* Desktop Compact Inline Composer */}
+        {(activePrimaryTab === "for_you" || activePrimaryTab === "following") && (
+          <div className="hidden sm:block py-3 border-b border-[var(--lg-border)]">
+            <HomeCreatePost onPostCreated={handlePostCreated} />
+          </div>
+        )}
 
         {/* 3. REAL-DATA PROJECTS SHOWCASE */}
         {activePrimaryTab === "projects" && (
@@ -969,7 +841,7 @@ export function Feed() {
         )}
 
         {/* 5. POSTS STREAM */}
-        <div role="feed" aria-label="Sosyal akış" className="w-full flex flex-col gap-3.5">
+        <div role="feed" aria-label="Sosyal akış" className="w-full flex flex-col">
           {loading ? (
             <div className="w-full flex flex-col gap-3.5">
               {[1, 2, 3].map((i) => (
@@ -1284,7 +1156,7 @@ export function Feed() {
             }}
             aria-label="Başa dön"
             title="Başa dön"
-            className="m3-fab fixed bottom-[calc(140px+env(safe-area-inset-bottom,0px))] md:bottom-6 right-4 md:right-6 z-30 w-11 h-11 md:w-12 md:h-12 flex items-center justify-center active:scale-95 cursor-pointer"
+            className="m3-fab fixed bottom-[calc(68px+env(safe-area-inset-bottom,0px))] md:bottom-6 right-4 md:right-6 z-30 w-10 h-10 md:w-11 md:h-11 flex items-center justify-center active:scale-95 cursor-pointer"
           >
             <ArrowUp className="w-5 h-5" />
           </motion.button>

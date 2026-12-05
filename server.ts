@@ -290,6 +290,11 @@ async function startServer() {
     // Takım Kurma & Güvenli Yönetim
     const { teamsRouter } = await import("./server/routes/teams.js");
     app.use("/api/v1/teams", teamsRouter);
+
+    // Genç AI (NVIDIA NIM Backend Assistant)
+    const { genaiRouter } = await import("./server/routes/genai.js");
+    app.use("/api/v1/genai", genaiRouter);
+    app.use("/api/genai", genaiRouter);
   
 // --- API Routes End ---
 

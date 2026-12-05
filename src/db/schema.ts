@@ -1836,6 +1836,126 @@ export const emergencyAlertAcknowledgments = pgTable('emergency_alert_acknowledg
   userIdIdx: index('emergency_alert_acks_user_id_idx').on(t.userId),
 }));
 
+// --- GENÇ AI (BACKEND ASSISTANT TABLES) ---
+
+export const genaiChats = pgTable('genai_chats', {
+  id: serial('id').primaryKey(),
+  userId: integer('user_id').notNull().references(() => users.id, { onDelete: 'cascade' }),
+  title: varchar('title', { length: 160 }).default('Yeni Sohbet').notNull(),
+  profile: varchar('profile', { length: 20 }).default('fast').notNull(), // 'fast' | 'advanced'
+  isPinned: boolean('is_pinned').default(false).notNull(),
+  isArchived: boolean('is_archived').default(false).notNull(),
+  createdAt: timestamp('created_at').defaultNow().notNull(),
+  updatedAt: timestamp('updated_at').defaultNow().notNull(),
+  lastMessageAt: timestamp('last_message_at').defaultNow().notNull(),
+}, (t) => ({
+  userLastMsgIdx: index('genai_chats_user_last_msg_idx').on(t.userId, t.lastMessageAt),
+  userPinnedArchIdx: index('genai_chats_user_arch_pin_idx').on(t.userId, t.isArchived, t.isPinned),
+}));
+
+export const genaiMessages = pgTable('genai_messages', {
+  id: serial('id').primaryKey(),
+  chatId: integer('chat_id').notNull().references(() => genaiChats.id, { onDelete: 'cascade' }),
+  userId: integer('user_id').notNull().references(() => users.id, { onDelete: 'cascade' }),
+  role: varchar('role', { length: 20 }).notNull(), // 'user' | 'assistant'
+  content: text('content').default('').notNull(),
+  status: varchar('status', { length: 20 }).default('completed').notNull(), // 'pending' | 'streaming' | 'completed' | 'failed' | 'cancelled'
+  profile: varchar('profile', { length: 20 }).default('fast').notNull(),
+  parentMessageId: integer('parent_message_id'),
+  versionIndex: integer('version_index').default(1).notNull(),
+  isActiveVersion: boolean('is_active_version').default(true).notNull(),
+  providerRequestId: varchar('provider_request_id', { length: 128 }),
+  errorCode: varchar('error_code', { length: 50 }),
+  createdAt: timestamp('created_at').defaultNow().notNull(),
+  updatedAt: timestamp('updated_at').defaultNow().notNull(),
+}, (t) => ({
+  chatCreatedIdx: index('genai_messages_chat_created_idx').on(t.chatId, t.createdAt),
+  userIdIdx: index('genai_messages_user_id_idx').on(t.userId),
+  parentMsgIdx: index('genai_messages_parent_idx').on(t.parentMessageId),
+}));
+
+export const genaiFeedback = pgTable('genai_feedback', {
+  id: serial('id').primaryKey(),
+  messageId: integer('message_id').notNull().references(() => genaiMessages.id, { onDelete: 'cascade' }),
+  userId: integer('user_id').notNull().references(() => users.id, { onDelete: 'cascade' }),
+  rating: varchar('rating', { length: 16 }).notNull(), // 'up' | 'down'
+  createdAt: timestamp('created_at').defaultNow().notNull(),
+}, (t) => ({
+  unqMessageUser: unique('genai_feedback_message_user_unq').on(t.messageId, t.userId),
+  messageIdIdx: index('genai_feedback_message_id_idx').on(t.messageId),
+  userIdIdx: index('genai_feedback_user_id_idx').on(t.userId),
+}));
+
+export const genaiUserPreferences = pgTable('genai_user_preferences', {
+  userId: integer('user_id').primaryKey().references(() => users.id, { onDelete: 'cascade' }),
+  onboardingStatus: varchar('onboarding_status', { length: 20 }).default('not_started').notNull(), // 'not_started' | 'skipped' | 'completed'
+  onboardingTourVersion: integer('onboarding_tour_version').default(1).notNull(),
+  hideTourForever: boolean('hide_tour_forever').default(false).notNull(),
+  defaultProfile: varchar('default_profile', { length: 20 }).default('fast').notNull(),
+  updatedAt: timestamp('updated_at').defaultNow().notNull(),
+});
+
+export const genaiUsageEvents = pgTable('genai_usage_events', {
+  id: serial('id').primaryKey(),
+  userId: integer('user_id').references(() => users.id, { onDelete: 'set null' }),
+  chatId: integer('chat_id').references(() => genaiChats.id, { onDelete: 'set null' }),
+  profile: varchar('profile', { length: 20 }).notNull(), // 'fast' | 'advanced'
+  status: varchar('status', { length: 24 }).notNull(), // 'completed' | 'failed' | 'cancelled' | 'rate_limited'
+  promptTokens: integer('prompt_tokens'),
+  completionTokens: integer('completion_tokens'),
+  totalTokens: integer('total_tokens'),
+  latencyMs: integer('latency_ms'),
+  errorClass: varchar('error_class', { length: 40 }),
+  createdAt: timestamp('created_at').defaultNow().notNull(),
+}, (t) => ({
+  userCreatedIdx: index('genai_usage_events_user_created_idx').on(t.userId, t.createdAt),
+  createdAtIdx: index('genai_usage_events_created_at_idx').on(t.createdAt),
+  profileStatusIdx: index('genai_usage_events_profile_status_idx').on(t.profile, t.status),
+}));
+
+export const genaiSettings = pgTable('genai_settings', {
+  id: integer('id').primaryKey().default(1),
+  serviceStatus: varchar('service_status', { length: 20 }).default('active').notNull(), // 'active' | 'maintenance' | 'disabled'
+  fastEnabled: boolean('fast_enabled').default(true).notNull(),
+  advancedEnabled: boolean('advanced_enabled').default(true).notNull(),
+  defaultProfile: varchar('default_profile', { length: 20 }).default('fast').notNull(),
+  dailyLimitPerUser: integer('daily_limit_per_user').default(60).notNull(),
+  minuteLimitPerUser: integer('minute_limit_per_user').default(8).notNull(),
+  advancedWeight: integer('advanced_weight').default(2).notNull(),
+  maxMessageChars: integer('max_message_chars').default(4000).notNull(),
+  maxOutputTokens: integer('max_output_tokens').default(2048).notNull(),
+  requestTimeoutMs: integer('request_timeout_ms').default(45000).notNull(),
+  maxConcurrentRequests: integer('max_concurrent_requests').default(15).notNull(),
+  maintenanceMessage: text('maintenance_message')
+    .default('Genç AI şu anda kısa bir bakım çalışmasından geçiyor. Lütfen biraz sonra tekrar dene.')
+    .notNull(),
+  customErrorMessage: text('custom_error_message')
+    .default('Şu anda yanıt üretilirken bir sorun oluştu. Lütfen tekrar dene.')
+    .notNull(),
+  updatedBy: integer('updated_by').references(() => users.id, { onDelete: 'set null' }),
+  updatedAt: timestamp('updated_at').defaultNow().notNull(),
+});
+
+export const genaiChatsRelations = relations(genaiChats, ({ one, many }) => ({
+  user: one(users, {
+    fields: [genaiChats.userId],
+    references: [users.id],
+  }),
+  messages: many(genaiMessages),
+}));
+
+export const genaiMessagesRelations = relations(genaiMessages, ({ one, many }) => ({
+  chat: one(genaiChats, {
+    fields: [genaiMessages.chatId],
+    references: [genaiChats.id],
+  }),
+  user: one(users, {
+    fields: [genaiMessages.userId],
+    references: [users.id],
+  }),
+  feedback: many(genaiFeedback),
+}));
+
 
 
 
