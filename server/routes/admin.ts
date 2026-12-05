@@ -8,6 +8,11 @@ import { users, profiles, verificationRequests, adminAuditLogs, securityAuditLog
 import { eq, ilike, or, desc, sql, and, inArray, isNull, gt, gte, ne } from "drizzle-orm";
 import { requireAuth, requireAuthContext, optionalAuthContext, requireRole } from "../middleware/auth.js";
 import {
+  readAnnouncementMetaMap,
+  saveAnnouncementTourMeta,
+  deleteAnnouncementTourMeta,
+} from "../utils/announcementMeta.js";
+import {
   getSecurityPolicy,
   saveSecurityPolicy,
   getIpBlocklist,
@@ -2401,10 +2406,16 @@ adminRouter.get("/announcements", async (req: Request, res: Response): Promise<v
       .limit(limit)
       .offset(offset);
 
+    const metaMap = items.length > 0 ? await readAnnouncementMetaMap() : {};
+    const enrichedItems = items.map((it: (typeof items)[number]) => ({
+      ...it,
+      tourMeta: metaMap[String(it.id)] || null,
+    }));
+
     res.json({
       success: true,
       data: {
-        items,
+        items: enrichedItems,
         total,
         page,
         limit,
@@ -2457,7 +2468,14 @@ adminRouter.get("/announcements/:id", async (req: Request, res: Response): Promi
       return;
     }
 
-    res.json({ success: true, data: item[0] });
+    const metaMap = await readAnnouncementMetaMap();
+    res.json({
+      success: true,
+      data: {
+        ...item[0],
+        tourMeta: metaMap[String(item[0].id)] || null,
+      },
+    });
   } catch (error) {
     console.error("Admin get announcement detail error:", error);
     res.status(500).json({ success: false, error: { message: "Duyuru detayı alınamadı." } });
@@ -2480,6 +2498,7 @@ adminRouter.post("/announcements", async (req: Request, res: Response): Promise<
       priority = 0,
       startsAt,
       endsAt,
+      tourMeta,
     } = req.body;
 
     if (!title || typeof title !== 'string' || !title.trim()) {
@@ -2497,8 +2516,18 @@ adminRouter.post("/announcements", async (req: Request, res: Response): Promise<
     const validStatus = ['draft', 'scheduled', 'published', 'archived'].includes(status) ? status : 'draft';
     const validTargetType = ['all', 'authenticated', 'specific_role'].includes(targetType) ? targetType : 'all';
 
+    const trimmedButtonUrl = buttonUrl && typeof buttonUrl === 'string' ? buttonUrl.trim() : null;
+    if (
+      trimmedButtonUrl &&
+      (trimmedButtonUrl.toLowerCase().startsWith('javascript:') ||
+        trimmedButtonUrl.toLowerCase().startsWith('data:'))
+    ) {
+      res.status(400).json({ success: false, error: { message: "Geçersiz buton bağlantı adresi." } });
+      return;
+    }
+
     let parsedStartsAt: Date | null = startsAt ? new Date(startsAt) : null;
-    let parsedEndsAt: Date | null = endsAt ? new Date(endsAt) : null;
+    const parsedEndsAt: Date | null = endsAt ? new Date(endsAt) : null;
 
     if (validStatus === 'published' && !parsedStartsAt) {
       parsedStartsAt = new Date();
@@ -2511,7 +2540,7 @@ adminRouter.post("/announcements", async (req: Request, res: Response): Promise<
         content: trimmedContent,
         imageUrl: imageUrl && typeof imageUrl === 'string' ? imageUrl.trim() : null,
         buttonText: buttonText && typeof buttonText === 'string' ? buttonText.trim().substring(0, 100) : null,
-        buttonUrl: buttonUrl && typeof buttonUrl === 'string' ? buttonUrl.trim() : null,
+        buttonUrl: trimmedButtonUrl,
         status: validStatus,
         targetType: validTargetType,
         targetRole: validTargetType === 'specific_role' && targetRole ? targetRole.trim() : null,
@@ -2524,6 +2553,20 @@ adminRouter.post("/announcements", async (req: Request, res: Response): Promise<
       })
       .returning();
 
+    let savedTourMeta = null;
+    if (tourMeta && created?.id) {
+      try {
+        savedTourMeta = await saveAnnouncementTourMeta(created.id, tourMeta);
+      } catch (metaErr: any) {
+        await db.delete(announcements).where(eq(announcements.id, created.id));
+        res.status(400).json({
+          success: false,
+          error: { message: metaErr?.message || "Geçersiz şablon turu verisi." },
+        });
+        return;
+      }
+    }
+
     // Log admin action
     await db.insert(adminAuditLogs).values({
       adminUserId: adminId,
@@ -2534,12 +2577,16 @@ adminRouter.post("/announcements", async (req: Request, res: Response): Promise<
         title: trimmedTitle,
         status: validStatus,
         targetType: validTargetType,
+        hasTourMeta: Boolean(savedTourMeta),
       },
     }).catch(console.error);
 
     res.status(201).json({
       success: true,
-      data: created,
+      data: {
+        ...created,
+        tourMeta: savedTourMeta,
+      },
     });
   } catch (error) {
     console.error("Admin create announcement error:", error);
@@ -2569,6 +2616,7 @@ adminRouter.put("/announcements/:id", async (req: Request, res: Response): Promi
       priority,
       startsAt,
       endsAt,
+      tourMeta,
     } = req.body;
 
     const existing = await db.select().from(announcements).where(eq(announcements.id, id)).limit(1);
@@ -2606,7 +2654,16 @@ adminRouter.put("/announcements/:id", async (req: Request, res: Response): Promi
     }
 
     if (buttonUrl !== undefined) {
-      updateData.buttonUrl = buttonUrl && typeof buttonUrl === 'string' ? buttonUrl.trim() : null;
+      const cleanedUrl = buttonUrl && typeof buttonUrl === 'string' ? buttonUrl.trim() : null;
+      if (
+        cleanedUrl &&
+        (cleanedUrl.toLowerCase().startsWith('javascript:') ||
+          cleanedUrl.toLowerCase().startsWith('data:'))
+      ) {
+        res.status(400).json({ success: false, error: { message: "Geçersiz buton bağlantı adresi." } });
+        return;
+      }
+      updateData.buttonUrl = cleanedUrl;
     }
 
     if (status !== undefined) {
@@ -2640,6 +2697,23 @@ adminRouter.put("/announcements/:id", async (req: Request, res: Response): Promi
       updateData.endsAt = endsAt ? new Date(endsAt) : null;
     }
 
+    let savedTourMeta = null;
+    if (tourMeta !== undefined) {
+      if (tourMeta === null) {
+        await deleteAnnouncementTourMeta(id);
+      } else {
+        try {
+          savedTourMeta = await saveAnnouncementTourMeta(id, tourMeta);
+        } catch (metaErr: any) {
+          res.status(400).json({
+            success: false,
+            error: { message: metaErr?.message || "Geçersiz şablon turu verisi." },
+          });
+          return;
+        }
+      }
+    }
+
     const [updated] = await db
       .update(announcements)
       .set(updateData)
@@ -2659,7 +2733,10 @@ adminRouter.put("/announcements/:id", async (req: Request, res: Response): Promi
 
     res.json({
       success: true,
-      data: updated,
+      data: {
+        ...updated,
+        ...(tourMeta !== undefined ? { tourMeta: savedTourMeta } : {}),
+      },
     });
   } catch (error) {
     console.error("Admin update announcement error:", error);
@@ -2748,6 +2825,49 @@ adminRouter.post("/announcements/:id/archive", async (req: Request, res: Respons
   }
 });
 
+// POST /api/v1/admin/announcements/:id/republish-all - Reset view history so all users see it again
+adminRouter.post("/announcements/:id/republish-all", async (req: Request, res: Response): Promise<void> => {
+  try {
+    const adminId = requireAuthContext(req);
+    const id = parseParamId(req.params.id);
+    if (isNaN(id)) {
+      res.status(400).json({ success: false, error: { message: "Geçersiz duyuru ID." } });
+      return;
+    }
+
+    const now = new Date();
+    const [updated] = await db
+      .update(announcements)
+      .set({
+        status: 'published',
+        startsAt: now,
+        updatedAt: now,
+      })
+      .where(eq(announcements.id, id))
+      .returning();
+
+    if (!updated) {
+      res.status(404).json({ success: false, error: { message: "Duyuru bulunamadı." } });
+      return;
+    }
+
+    await db.delete(announcementViews).where(eq(announcementViews.announcementId, id));
+
+    await db.insert(adminAuditLogs).values({
+      adminUserId: adminId,
+      action: 'ANNOUNCEMENT_REPUBLISH_ALL',
+      targetType: 'ANNOUNCEMENT',
+      targetId: id.toString(),
+      metadata: { title: updated.title },
+    }).catch(console.error);
+
+    res.json({ success: true, data: updated, message: "Duyuru tüm kullanıcılar için yeniden yayına alındı." });
+  } catch (error) {
+    console.error("Admin republish announcement error:", error);
+    res.status(500).json({ success: false, error: { message: "Duyuru yeniden yayınlanamadı." } });
+  }
+});
+
 // DELETE /api/v1/admin/announcements/:id - Delete announcement
 adminRouter.delete("/announcements/:id", async (req: Request, res: Response): Promise<void> => {
   try {
@@ -2767,6 +2887,8 @@ adminRouter.delete("/announcements/:id", async (req: Request, res: Response): Pr
       res.status(404).json({ success: false, error: { message: "Duyuru bulunamadı." } });
       return;
     }
+
+    await deleteAnnouncementTourMeta(id);
 
     await db.insert(adminAuditLogs).values({
       adminUserId: adminId,

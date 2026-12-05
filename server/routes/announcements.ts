@@ -1,8 +1,9 @@
 import { Router, Request, Response } from "express";
 import { db } from "../../src/db/index.js";
-import { announcements, announcementViews, users } from "../../src/db/schema.js";
+import { announcements, announcementViews } from "../../src/db/schema.js";
 import { eq, and, or, sql, isNull, lte, gt, notInArray, desc } from "drizzle-orm";
 import { optionalAuth } from "../middleware/auth.js";
+import { readAnnouncementMetaMap } from "../utils/announcementMeta.js";
 
 export const announcementsRouter = Router();
 
@@ -77,11 +78,17 @@ announcementsRouter.get("/active", optionalAuth, async (req: Request, res: Respo
       .from(announcements)
       .where(and(...whereConditions))
       .orderBy(desc(announcements.priority), desc(announcements.createdAt))
-      .limit(5);
+      .limit(8);
+
+    const metaMap = items.length > 0 ? await readAnnouncementMetaMap() : {};
+    const enrichedItems = items.map((item: (typeof items)[number]) => ({
+      ...item,
+      tourMeta: metaMap[String(item.id)] || null,
+    }));
 
     res.json({
       success: true,
-      data: items,
+      data: enrichedItems,
     });
   } catch (error) {
     console.error("Fetch active announcements error:", error);

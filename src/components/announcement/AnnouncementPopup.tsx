@@ -5,7 +5,8 @@ import { fetchApi } from '../../lib/api';
 import { AnnouncementModalContent, AnnouncementItem } from './AnnouncementModalContent';
 import { standardTransition, standardExitTransition } from '../../lib/motion';
 
-const LOCAL_STORAGE_SEEN_KEY = 'gencsosyal_seen_announcements';
+const LOCAL_STORAGE_SEEN_KEY = 'gencsosyal_seen_announcements_v2';
+const LEGACY_STORAGE_SEEN_KEY = 'gencsosyal_seen_announcements';
 
 const popupBackdropVariants = {
   hidden: { opacity: 0 },
@@ -14,42 +15,68 @@ const popupBackdropVariants = {
 };
 
 const popupModalVariants = {
-  hidden: { opacity: 0, scale: 0.96, y: 8 },
+  hidden: { opacity: 0, scale: 0.96, y: 10 },
   visible: { opacity: 1, scale: 1, y: 0, transition: standardTransition },
-  exit: { opacity: 0, scale: 0.96, y: 8, transition: standardExitTransition },
+  exit: { opacity: 0, scale: 0.96, y: -8, transition: standardExitTransition },
 };
+
+function getAnnouncementToken(item: Pick<AnnouncementItem, 'id' | 'startsAt'>): string {
+  if (!item.id) return '';
+  const ts = item.startsAt ? new Date(item.startsAt).getTime() : 0;
+  return `${item.id}:${Number.isFinite(ts) ? ts : 0}`;
+}
 
 export function AnnouncementPopup() {
   const { user, isAuthenticated, isLoading: authLoading } = useAuthStore();
   const [queue, setQueue] = useState<AnnouncementItem[]>([]);
-  const [currentAnnouncement, setCurrentAnnouncement] = useState<AnnouncementItem | null>(null);
-  const [isOpen, setIsOpen] = useState(false);
   const hasFetchedRef = useRef(false);
 
-  // Helper to read dismissed IDs from localStorage
-  const getLocalDismissedIds = useCallback((): number[] => {
+  const currentAnnouncement = queue[0] || null;
+  const isOpen = Boolean(currentAnnouncement);
+
+  // Read dismissed tokens + legacy numeric IDs
+  const isLocallyDismissed = useCallback((item: AnnouncementItem): boolean => {
+    if (!item.id) return false;
     try {
-      const stored = localStorage.getItem(LOCAL_STORAGE_SEEN_KEY);
-      if (!stored) return [];
-      const parsed = JSON.parse(stored);
-      return Array.isArray(parsed) ? parsed : [];
+      const v2Raw = localStorage.getItem(LOCAL_STORAGE_SEEN_KEY);
+      if (v2Raw) {
+        const parsed = JSON.parse(v2Raw);
+        if (Array.isArray(parsed)) {
+          const token = getAnnouncementToken(item);
+          if (parsed.includes(token)) return true;
+        }
+      }
+
+      // Only fall back to legacy ID list if startsAt wasn't recently updated past legacy check
+      const legacyRaw = localStorage.getItem(LEGACY_STORAGE_SEEN_KEY);
+      if (legacyRaw && !item.startsAt) {
+        const legacyParsed = JSON.parse(legacyRaw);
+        if (Array.isArray(legacyParsed) && legacyParsed.includes(item.id)) {
+          return true;
+        }
+      }
     } catch {
-      return [];
+      return false;
     }
+    return false;
   }, []);
 
-  // Helper to store dismissed ID locally
-  const storeLocalDismissedId = useCallback((id: number) => {
+  const storeLocallyDismissed = useCallback((item: AnnouncementItem) => {
+    if (!item.id) return;
     try {
-      const existing = getLocalDismissedIds();
-      if (!existing.includes(id)) {
-        existing.push(id);
-        localStorage.setItem(LOCAL_STORAGE_SEEN_KEY, JSON.stringify(existing));
+      const token = getAnnouncementToken(item);
+      const raw = localStorage.getItem(LOCAL_STORAGE_SEEN_KEY);
+      const existing: string[] = raw ? JSON.parse(raw) : [];
+      const next = Array.isArray(existing) ? existing : [];
+      if (!next.includes(token)) {
+        // Keep last 100 tokens bounded
+        const bounded = [...next.filter((entry) => !entry.startsWith(`${item.id}:`)), token].slice(-100);
+        localStorage.setItem(LOCAL_STORAGE_SEEN_KEY, JSON.stringify(bounded));
       }
     } catch {
       // Ignore storage errors
     }
-  }, [getLocalDismissedIds]);
+  }, []);
 
   // Fetch active announcements
   const fetchActiveAnnouncements = useCallback(async () => {
@@ -57,22 +84,18 @@ export function AnnouncementPopup() {
       const res = await fetchApi('/announcements/active');
       const json = await res.json();
       if (json.success && Array.isArray(json.data) && json.data.length > 0) {
-        const localDismissed = getLocalDismissedIds();
-        // Exclude locally dismissed items as an extra guard
-        const unreadItems = json.data.filter(
-          (item: AnnouncementItem) => item.id && !localDismissed.includes(item.id)
+        const unreadItems = (json.data as AnnouncementItem[]).filter(
+          (item) => item.id && !isLocallyDismissed(item)
         );
 
         if (unreadItems.length > 0) {
           setQueue(unreadItems);
-          setCurrentAnnouncement(unreadItems[0]);
-          setIsOpen(true);
         }
       }
     } catch (err) {
       console.error('Failed to load active announcements:', err);
     }
-  }, [getLocalDismissedIds]);
+  }, [isLocallyDismissed]);
 
   // Fetch once after initial auth load
   useEffect(() => {
@@ -80,10 +103,9 @@ export function AnnouncementPopup() {
     if (hasFetchedRef.current) return;
     hasFetchedRef.current = true;
 
-    // Small delay to ensure smooth initial page mount
     const timer = setTimeout(() => {
       fetchActiveAnnouncements();
-    }, 600);
+    }, 550);
 
     return () => clearTimeout(timer);
   }, [authLoading, fetchActiveAnnouncements]);
@@ -96,46 +118,35 @@ export function AnnouncementPopup() {
     }
   }, [isAuthenticated, user?.id, fetchActiveAnnouncements]);
 
-  // Handle dismiss
+  // Allow admin/in-app actions to trigger an immediate announcement refresh
+  useEffect(() => {
+    const onRefresh = () => {
+      fetchActiveAnnouncements();
+    };
+    window.addEventListener('announcements_refresh', onRefresh);
+    return () => window.removeEventListener('announcements_refresh', onRefresh);
+  }, [fetchActiveAnnouncements]);
+
+  // Handle dismiss without flickering backdrop when advancing queue
   const handleDismiss = useCallback(
     (clickedCta: boolean = false) => {
       if (!currentAnnouncement?.id) {
-        setIsOpen(false);
-        setCurrentAnnouncement(null);
+        setQueue([]);
         return;
       }
 
-      const dismissedId = currentAnnouncement.id;
+      storeLocallyDismissed(currentAnnouncement);
 
-      // 1. Optimistic local storage update
-      storeLocalDismissedId(dismissedId);
-
-      // 2. Notify backend in background
-      fetchApi(`/announcements/${dismissedId}/seen`, {
+      fetchApi(`/announcements/${currentAnnouncement.id}/seen`, {
         method: 'POST',
         data: { clickedCta },
       }).catch((err) => {
         console.error('Failed to mark announcement as seen on server:', err);
       });
 
-      // 3. Advance queue
-      setQueue((prevQueue) => {
-        const remaining = prevQueue.slice(1);
-        if (remaining.length > 0) {
-          // Show next announcement after brief animation pause
-          setTimeout(() => {
-            setCurrentAnnouncement(remaining[0]);
-            setIsOpen(true);
-          }, 200);
-        } else {
-          setCurrentAnnouncement(null);
-        }
-        return remaining;
-      });
-
-      setIsOpen(false);
+      setQueue((prevQueue) => prevQueue.slice(1));
     },
-    [currentAnnouncement, storeLocalDismissedId]
+    [currentAnnouncement, storeLocallyDismissed]
   );
 
   // Keyboard navigation (ESC key)
@@ -154,39 +165,42 @@ export function AnnouncementPopup() {
     };
   }, [isOpen, handleDismiss]);
 
-  if (!currentAnnouncement) return null;
-
   return (
     <AnimatePresence>
-      {isOpen && (
+      {isOpen && currentAnnouncement && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4 sm:p-6 overflow-y-auto">
-          {/* Backdrop */}
+          {/* Stable Backdrop */}
           <motion.div
+            key="announcement-backdrop"
             variants={popupBackdropVariants}
             initial="hidden"
             animate="visible"
             exit="exit"
             onClick={() => handleDismiss(false)}
-            className="fixed inset-0 bg-slate-950/60 backdrop-blur-xs"
+            className="fixed inset-0 bg-slate-950/65 backdrop-blur-xs"
           />
 
-          {/* Modal Container */}
-          <motion.div
-            variants={popupModalVariants}
-            initial="hidden"
-            animate="visible"
-            exit="exit"
-            role="dialog"
-            aria-modal="true"
-            aria-labelledby="announcement-title"
-            className="relative z-10 w-full max-w-md my-auto"
-          >
-            <AnnouncementModalContent
-              announcement={currentAnnouncement}
-              onClose={() => handleDismiss(false)}
-              onCtaClick={() => handleDismiss(true)}
-            />
-          </motion.div>
+          {/* Modal Container smoothly morphing between queued announcements */}
+          <AnimatePresence mode="wait">
+            <motion.div
+              key={currentAnnouncement.id || 'announcement-card'}
+              variants={popupModalVariants}
+              initial="hidden"
+              animate="visible"
+              exit="exit"
+              role="dialog"
+              aria-modal="true"
+              aria-labelledby="announcement-title"
+              className="relative z-10 w-full max-w-[460px] my-auto"
+            >
+              <AnnouncementModalContent
+                announcement={currentAnnouncement}
+                onClose={() => handleDismiss(false)}
+                onCtaClick={() => handleDismiss(true)}
+                queuedCount={queue.length}
+              />
+            </motion.div>
+          </AnimatePresence>
         </div>
       )}
     </AnimatePresence>
