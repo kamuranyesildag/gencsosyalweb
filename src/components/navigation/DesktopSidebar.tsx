@@ -19,7 +19,6 @@ import {
   Sparkles,
   Shield,
   PenSquare,
-  Bot,
 } from 'lucide-react';
 import { Avatar } from '../ui/Avatar';
 import { Tooltip } from '../ui/Tooltip';
@@ -49,7 +48,6 @@ export function DesktopSidebar() {
   ];
 
   const produceGroup: NavItem[] = [
-    { name: 'Genç AI', path: '/genc-ai', icon: Bot, protected: true },
     { name: 'TEKNOFEST Köşesi', path: '/teknofest', icon: Sparkles, protected: false },
     { name: 'Genç Quiz', path: '/quiz', icon: Gamepad2, protected: false },
     { name: 'Gençlik Ligi', path: '/youth-league', icon: Trophy, protected: false },

@@ -11,7 +11,6 @@ import { fetchApi } from '../../lib/api';
 import { Users, Hash, ArrowRight, Sparkles, AlertCircle, RefreshCw } from 'lucide-react';
 import { Button } from '../ui/Button';
 import { BilhostSponsor } from '../BilhostSponsor';
-import { GencAiBrandMark } from '../genai/GencAiBrandMark';
 
 interface Community {
   id: string;
@@ -102,35 +101,6 @@ export function RightSidebar() {
           </Button>
         </div>
       )}
-
-      {/* 1.5 Genç AI Discovery Card */}
-      <section aria-labelledby="genc-ai-card-heading" className="m3-card p-4">
-        <div className="flex items-start gap-3">
-          <GencAiBrandMark size="sm" />
-          <div className="min-w-0 flex-1">
-            <h3
-              id="genc-ai-card-heading"
-              className="text-sm font-semibold text-[var(--md-sys-color-on-surface)] tracking-tight"
-            >
-              Genç AI
-            </h3>
-            <p className="text-xs text-[var(--md-sys-color-on-surface-variant)] leading-relaxed mt-0.5">
-              Fikirlerini geliştir, öğren, üret ve keşfet.
-            </p>
-          </div>
-        </div>
-        <button
-          type="button"
-          onClick={() => {
-            if (!isAuthenticated) openModal();
-            else navigate('/genc-ai');
-          }}
-          className="mt-3 w-full h-9 px-3 rounded-xl bg-[var(--md-sys-color-primary-container)] text-[var(--md-sys-color-on-primary-container)] hover:opacity-95 text-xs font-semibold flex items-center justify-between transition-opacity cursor-pointer"
-        >
-          <span>Genç AI&apos;ı Aç</span>
-          <ArrowRight className="w-3.5 h-3.5" />
-        </button>
-      </section>
 
       {/* 2. Suggested Users */}
       {isAuthenticated && (

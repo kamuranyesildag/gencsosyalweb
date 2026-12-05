@@ -21,7 +21,6 @@ import {
   LogIn,
   UserPlus,
   Shield,
-  Bot,
 } from 'lucide-react';
 import { useAuthStore } from '../../context/useAuth';
 import { useAuthModalStore } from '../../context/useAuthModal';
@@ -65,7 +64,6 @@ export function MobileSidebar({ onItemClick }: { onItemClick?: () => void }) {
   ];
 
   const discoverGroup: MobileNavItem[] = [
-    { name: 'Genç AI', path: '/genc-ai', icon: Bot, protected: true },
     { name: 'Genç Quiz', path: '/quiz', icon: Gamepad2, protected: false },
     { name: 'TEKNOFEST Köşesi', path: '/teknofest', icon: Sparkles, protected: false },
     { name: 'Gençlik Ligi', path: '/youth-league', icon: Trophy, protected: false },

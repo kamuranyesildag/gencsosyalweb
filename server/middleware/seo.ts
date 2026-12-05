@@ -220,8 +220,6 @@ export function createSeoMiddleware(vite?: ViteDevServer) {
         "/profile/customize",
         "/quiz/room/",
         "/youth-league/match/",
-        "/genc-ai",
-        "/ai",
       ];
 
       const isPrivateRoute = privatePrefixes.some(
@@ -243,9 +241,6 @@ export function createSeoMiddleware(vite?: ViteDevServer) {
           title = "Ayarlar | Genç Sosyal";
         } else if (cleanPath.startsWith("/notifications")) {
           title = "Bildirimler | Genç Sosyal";
-        } else if (cleanPath.startsWith("/genc-ai") || cleanPath === "/ai") {
-          title = "Genç AI | Genç Sosyal";
-          description = "Genç AI — Fikirlerini geliştir, öğren, üret ve keşfet.";
         }
       } else if (postMatch) {
         routeMatched = true;

@@ -22,7 +22,6 @@ import {
   Lock,
   Search,
   X,
-  Bot,
 } from 'lucide-react';
 import { Button } from '../components/ui/Button';
 import { Badge } from '../components/ui/Badge';
@@ -41,7 +40,6 @@ import { AdminAnnouncements } from '../components/admin/AdminAnnouncements';
 import { AdminEmergencyAlerts } from '../components/admin/AdminEmergencyAlerts';
 import { AdminLeague } from '../components/admin/AdminLeague';
 import { AdminTeknofest } from '../components/admin/AdminTeknofest';
-import { AdminGencAi } from '../components/admin/AdminGencAi';
 import { fetchApi } from '../lib/api';
 import { fadeInVariants, pageInVariants } from '../lib/motion';
 
@@ -59,7 +57,6 @@ export type AdminTab =
   | 'reports'
   | 'appeals'
   | 'moderation'
-  | 'genai'
   | 'smtp'
   | 'audit';
 
@@ -238,14 +235,6 @@ export function Admin() {
         group: 'system',
         keywords: 'otomatik takip yeni uye',
         icon: <UserCheck className="w-4 h-4" />,
-      },
-      {
-        id: 'genai',
-        label: 'Genç AI Yönetimi',
-        shortLabel: 'Genç AI',
-        group: 'system',
-        keywords: 'genc ai yapay zeka asistan limit profil saglik',
-        icon: <Bot className="w-4 h-4 text-blue-500" />,
       },
       {
         id: 'smtp',
@@ -478,7 +467,6 @@ export function Admin() {
             {activeTab === 'moderation' && <AdminModeration />}
             {activeTab === 'official' && <AdminOfficialAccounts />}
             {activeTab === 'autofollow' && <AdminAutoFollow />}
-            {activeTab === 'genai' && <AdminGencAi />}
             {activeTab === 'smtp' && <AdminSmtp />}
             {activeTab === 'audit' && <AdminAuditLogs />}
           </motion.div>
