@@ -11,8 +11,19 @@ import { RichText } from "../components/RichText";
 import { UserBadges } from "../components/UserBadges";
 import { Avatar } from "../components/ui/Avatar";
 import { Button } from "../components/ui/Button";
-import { Dropdown, DropdownTrigger, DropdownContent, DropdownItem, DropdownDivider } from "../components/ui/Dropdown";
-import { Skeleton, SkeletonCircle, SkeletonText, SkeletonList } from "../components/ui/Skeleton";
+import {
+  Dropdown,
+  DropdownTrigger,
+  DropdownContent,
+  DropdownItem,
+  DropdownDivider,
+} from "../components/ui/Dropdown";
+import {
+  Skeleton,
+  SkeletonCircle,
+  SkeletonText,
+  SkeletonList,
+} from "../components/ui/Skeleton";
 import { EmptyState } from "../components/ui/EmptyState";
 import { confirmDialog } from "../components/ui/ConfirmDialog";
 import { toast } from "../components/ui/Toast";
@@ -43,11 +54,22 @@ import {
   Rocket,
   Bookmark,
   ArrowUpRight,
+  Grid3X3,
+  List,
+  Heart,
+  MessageCircle,
+  Play,
+  Layers,
+  Copy,
+  Check,
+  BarChart2,
+  Plus,
 } from "lucide-react";
 import { motion } from "motion/react";
 import { cn } from "../lib/utils";
 
 export type ProfileTab = "posts" | "projects" | "followers" | "following" | "quiz";
+export type PostsViewMode = "grid" | "feed";
 
 export function Profile() {
   const { username } = useParams();
@@ -61,11 +83,13 @@ export function Profile() {
   const [followStatus, setFollowStatus] = useState<"none" | "pending" | "accepted">("none");
   const [isFollowLoading, setIsFollowLoading] = useState(false);
   const [activeTab, setActiveTab] = useState<ProfileTab>("posts");
+  const [postsViewMode, setPostsViewMode] = useState<PostsViewMode>("grid");
 
   const [showShare, setShowShare] = useState(false);
   const [showReportDialog, setShowReportDialog] = useState(false);
   const [quizStats, setQuizStats] = useState<any>(null);
   const [userProjects, setUserProjects] = useState<Project[]>([]);
+  const [copiedLink, setCopiedLink] = useState(false);
 
   useSEO({
     allowIndexing: loading
@@ -218,7 +242,7 @@ export function Profile() {
         const res = await fetchApi(`/users/${profile.id}/block`, { method: "POST" });
         if (res.ok) {
           toast.success(`@${profile.username} engellendi.`);
-          navigate("/feed");
+          navigate("/");
         } else {
           toast.error("Engelleme işlemi başarısız oldu.");
         }
@@ -248,30 +272,41 @@ export function Profile() {
     }
   };
 
+  const handleCopyProfileLink = async () => {
+    if (!profile) return;
+    const url = `${window.location.origin}/profile/${profile.username}`;
+    try {
+      await navigator.clipboard.writeText(url);
+      setCopiedLink(true);
+      toast.success("Profil bağlantısı kopyalandı!");
+      setTimeout(() => setCopiedLink(false), 2000);
+    } catch {
+      toast.error("Bağlantı kopyalanamadı.");
+    }
+  };
+
   // 1. Loading Skeleton State
   if (loading) {
     return (
       <div className="flex flex-col w-full min-h-screen bg-transparent transition-colors">
-        <div className="sticky top-0 z-20 liquid-glass-header h-[56px] px-4 flex items-center gap-3">
+        <div className="sticky top-0 z-20 liquid-glass-header h-[52px] px-4 flex items-center gap-3">
           <Skeleton variant="circular" className="w-9 h-9" />
           <div className="space-y-1.5 flex-1">
             <Skeleton className="h-4 w-32 rounded-md" />
             <Skeleton className="h-3 w-20 rounded-md" />
           </div>
         </div>
-        <div className="w-full max-w-2xl mx-auto px-3 sm:px-4 pt-4">
-          <div className="m3-card overflow-hidden">
-            <Skeleton variant="rectangular" className="h-36 sm:h-48 w-full" />
-            <div className="px-5 pb-6">
-              <div className="flex justify-between items-end -mt-12 sm:-mt-14 mb-4">
-                <SkeletonCircle className="w-20 h-20 sm:w-28 sm:h-28 ring-4 ring-[var(--md-sys-color-surface-container-low)]" />
-                <Skeleton className="h-9 w-28 rounded-full" />
-              </div>
-              <div className="space-y-2 mt-2">
-                <Skeleton className="h-6 w-48 rounded-md" />
-                <Skeleton className="h-4 w-28 rounded-md" />
-                <SkeletonText lines={2} className="mt-3 max-w-lg" />
-              </div>
+        <div className="w-full max-w-3xl mx-auto px-3 sm:px-5 pt-4 space-y-5">
+          <Skeleton variant="rectangular" className="h-40 sm:h-52 w-full rounded-3xl" />
+          <div className="px-2">
+            <div className="flex justify-between items-end -mt-14 mb-4">
+              <SkeletonCircle className="w-24 h-24 sm:w-28 sm:h-28 ring-4 ring-[var(--md-sys-color-surface)]" />
+              <Skeleton className="h-9 w-36 rounded-full" />
+            </div>
+            <div className="space-y-2 mt-2">
+              <Skeleton className="h-6 w-48 rounded-md" />
+              <Skeleton className="h-4 w-28 rounded-md" />
+              <SkeletonText lines={2} className="mt-3 max-w-lg" />
             </div>
           </div>
           <SkeletonList count={3} className="mt-4" />
@@ -283,13 +318,13 @@ export function Profile() {
   // 2. User Not Found State
   if (!profile) {
     return (
-      <div className="flex flex-col items-center justify-center p-8 sm:p-16 min-h-[60vh]">
+      <div className="flex flex-col items-center justify-center p-8 sm:p-16 min-h-[70vh]">
         <EmptyState
           icon={<Users className="w-8 h-8" />}
           title="Kullanıcı Bulunamadı"
           description="Aradığınız profil mevcut değil, silinmiş veya kullanıcı adı değiştirilmiş olabilir."
           action={{
-            label: "Akışa Dön",
+            label: "Ana Sayfaya Dön",
             onClick: () => navigate("/"),
           }}
         />
@@ -301,9 +336,9 @@ export function Profile() {
 
   return (
     <div className="relative flex flex-col w-full min-h-screen bg-transparent text-[var(--md-sys-color-on-surface)] transition-colors">
-      {/* STICKY EDITORIAL TOP BAR */}
-      <header className="sticky top-0 z-30 liquid-glass-header h-[56px] px-3 sm:px-5 flex items-center justify-between transition-colors">
-        <div className="flex items-center gap-3 min-w-0">
+      {/* COMPACT LOCAL TOP BAR (Global header is hidden on Profile) */}
+      <header className="sticky top-0 z-30 liquid-glass-header h-[52px] px-3 sm:px-5 flex items-center justify-between transition-colors">
+        <div className="flex items-center gap-2.5 min-w-0">
           <button
             type="button"
             onClick={() => {
@@ -318,7 +353,7 @@ export function Profile() {
           <div className="min-w-0">
             <div className="flex items-center gap-1.5 min-w-0">
               <h1 className="text-[15px] sm:text-base font-bold text-[var(--md-sys-color-on-surface)] truncate tracking-tight">
-                {profile.displayName || profile.username}
+                @{profile.username}
               </h1>
               {profile.isVerified && (
                 <VerifiedBadge
@@ -327,33 +362,37 @@ export function Profile() {
                 />
               )}
             </div>
-            <p className="text-[11.5px] text-[var(--md-sys-color-on-surface-variant)] font-medium truncate tabular-nums">
-              {profile.postsCount !== undefined
-                ? `${profile.postsCount} gönderi`
-                : `@${profile.username}`}
-            </p>
           </div>
         </div>
 
-        {/* Clean Top Right Actions */}
         <div className="flex items-center gap-1.5 shrink-0">
+          {isMe && (
+            <button
+              type="button"
+              onClick={() => navigate("/create")}
+              aria-label="Yeni Gönderi"
+              title="Yeni Gönderi Oluştur"
+              className="w-9 h-9 flex items-center justify-center rounded-full text-[var(--md-sys-color-on-surface)] hover:bg-[var(--glass-tint-hover)] transition-colors active:scale-95 cursor-pointer"
+            >
+              <Plus className="w-5 h-5" />
+            </button>
+          )}
           <button
             type="button"
             onClick={() => setShowShare(true)}
             aria-label="Profili Paylaş"
-            className="inline-flex items-center gap-1.5 h-9 px-3 rounded-full text-xs font-semibold text-[var(--md-sys-color-on-surface)] hover:bg-[var(--glass-tint-hover)] border border-[var(--lg-border)] transition-colors active:scale-95 cursor-pointer"
+            title="Profili Paylaş"
+            className="w-9 h-9 flex items-center justify-center rounded-full text-[var(--md-sys-color-on-surface)] hover:bg-[var(--glass-tint-hover)] transition-colors active:scale-95 cursor-pointer"
           >
-            <Share2 className="w-3.5 h-3.5 text-[var(--md-sys-color-on-surface-variant)]" />
-            <span className="hidden sm:inline">Paylaş</span>
+            <Share2 className="w-4 h-4" />
           </button>
-
           {isMe && (
             <button
               type="button"
               onClick={() => navigate("/settings")}
               aria-label="Ayarlar"
               title="Hesap ve Profil Ayarları"
-              className="w-9 h-9 flex items-center justify-center rounded-full text-[var(--md-sys-color-on-surface)] hover:bg-[var(--glass-tint-hover)] border border-[var(--lg-border)] transition-colors active:scale-95 cursor-pointer"
+              className="w-9 h-9 flex items-center justify-center rounded-full text-[var(--md-sys-color-on-surface)] hover:bg-[var(--glass-tint-hover)] transition-colors active:scale-95 cursor-pointer"
             >
               <Settings className="w-4 h-4" />
             </button>
@@ -361,11 +400,11 @@ export function Profile() {
         </div>
       </header>
 
-      <div className="w-full max-w-2xl mx-auto px-3 sm:px-4 pt-3.5 sm:pt-5 flex flex-col flex-1">
-        {/* EXECUTIVE PROFILE HERO CARD */}
-        <section className="m3-card overflow-hidden">
-          {/* COVER BANNER */}
-          <div className="relative h-36 sm:h-48 w-full overflow-hidden bg-slate-900">
+      {/* MAIN PROFILE CONTAINER */}
+      <div className="w-full max-w-3xl mx-auto px-3 sm:px-5 pt-3.5 sm:pt-5 flex flex-col flex-1">
+        {/* 1. MODERN ROUNDED COVER BANNER */}
+        <section className="relative">
+          <div className="relative h-40 sm:h-52 w-full rounded-3xl overflow-hidden bg-slate-900 border border-[var(--lg-border)] shadow-sm">
             {profile.coverUrl ? (
               <>
                 <img
@@ -374,41 +413,96 @@ export function Profile() {
                   referrerPolicy="no-referrer"
                   className="w-full h-full object-cover object-center"
                 />
-                <div className="absolute inset-x-0 bottom-0 h-20 bg-gradient-to-t from-black/35 to-transparent pointer-events-none" />
+                <div className="absolute inset-x-0 bottom-0 h-24 bg-gradient-to-t from-black/45 via-black/10 to-transparent pointer-events-none" />
               </>
             ) : (
-              <div className="absolute inset-0 bg-gradient-to-br from-slate-900 via-[#132245] to-[#1d4ed8]">
-                <div className="absolute inset-0 bg-[radial-gradient(ellipse_at_top_right,rgba(96,165,250,0.22),transparent_58%)]" />
-                <div className="absolute inset-x-0 bottom-0 h-20 bg-gradient-to-t from-black/30 to-transparent" />
+              <div className="absolute inset-0 bg-gradient-to-br from-slate-900 via-[#102247] to-[#1d4ed8]">
+                <div className="absolute inset-0 bg-[radial-gradient(ellipse_at_top_right,rgba(96,165,250,0.28),transparent_60%)]" />
+                <div className="absolute inset-x-0 bottom-0 h-24 bg-gradient-to-t from-black/35 to-transparent" />
               </div>
             )}
+
+            {/* Subtle Top-Right Cover Action Menu */}
+            <div className="absolute top-3 right-3 z-10">
+              <Dropdown>
+                <DropdownTrigger>
+                  <div
+                    role="button"
+                    aria-label="Profil seçenekleri"
+                    className="w-9 h-9 rounded-full bg-black/45 hover:bg-black/65 backdrop-blur-md text-white flex items-center justify-center border border-white/15 transition-colors cursor-pointer"
+                  >
+                    <MoreHorizontal className="w-4 h-4" />
+                  </div>
+                </DropdownTrigger>
+                <DropdownContent align="right" width="w-52">
+                  <DropdownItem
+                    icon={<Share2 className="w-4 h-4" />}
+                    onClick={() => setShowShare(true)}
+                  >
+                    Profili Paylaş
+                  </DropdownItem>
+                  <DropdownItem
+                    icon={<Copy className="w-4 h-4" />}
+                    onClick={handleCopyProfileLink}
+                  >
+                    Bağlantıyı Kopyala
+                  </DropdownItem>
+                  {isMe ? (
+                    <>
+                      <DropdownDivider />
+                      <DropdownItem
+                        icon={<Settings className="w-4 h-4" />}
+                        onClick={() => navigate("/settings?tab=profile")}
+                      >
+                        Profili Düzenle
+                      </DropdownItem>
+                    </>
+                  ) : (
+                    <>
+                      <DropdownDivider />
+                      <DropdownItem
+                        icon={<Shield className="w-4 h-4" />}
+                        onClick={handleBlock}
+                      >
+                        Kullanıcıyı Engelle
+                      </DropdownItem>
+                      <DropdownItem
+                        icon={<AlertTriangle className="w-4 h-4" />}
+                        isDanger
+                        onClick={() => setShowReportDialog(true)}
+                      >
+                        Profili Bildir
+                      </DropdownItem>
+                    </>
+                  )}
+                </DropdownContent>
+              </Dropdown>
+            </div>
           </div>
 
-          {/* PROFILE IDENTITY BODY */}
-          <div className="px-4 sm:px-6 pb-5 sm:pb-6">
-            {/* Avatar + Primary Actions */}
-            <div className="flex items-end justify-between gap-3 -mt-11 sm:-mt-14 mb-3.5">
-              <div className="rounded-full p-1 bg-[var(--md-sys-color-surface-container-low)] ring-1 ring-[var(--lg-border)] shadow-sm shrink-0 relative z-10">
+          {/* 2. OVERLAPPING AVATAR & SINGLE-ROW ACTION BUTTONS */}
+          <div className="px-2 sm:px-4">
+            <div className="flex items-end justify-between gap-3 -mt-11 sm:-mt-14 mb-4">
+              <div className="rounded-full p-1 bg-[var(--md-sys-color-surface)] ring-1 ring-[var(--lg-border)] shadow-md shrink-0 relative z-10">
                 <Avatar
                   url={profile.avatarUrl}
                   name={profile.displayName || profile.username}
                   size="xl"
-                  className="w-[76px] h-[76px] sm:w-[104px] sm:h-[104px] rounded-full bg-[var(--md-sys-color-surface-container)]"
+                  className="w-[82px] h-[82px] sm:w-[104px] sm:h-[104px] rounded-full bg-[var(--md-sys-color-surface-container)]"
                 />
               </div>
 
-              {/* Action Buttons */}
-              <div className="flex items-center gap-2 pt-2 flex-wrap justify-end">
+              <div className="flex items-center gap-2 pt-3 flex-wrap justify-end">
                 {!isMe ? (
                   <>
                     <button
                       type="button"
                       onClick={handleMessage}
                       aria-label="Mesaj Gönder"
-                      title="Mesaj Gönder"
-                      className="w-9 h-9 rounded-full border border-[var(--lg-border)] bg-[var(--md-sys-color-surface-container)] hover:bg-[var(--md-sys-color-surface-container-high)] text-[var(--md-sys-color-on-surface)] flex items-center justify-center transition-colors active:scale-95 cursor-pointer"
+                      className="h-9 px-3.5 rounded-full border border-[var(--lg-border)] bg-[var(--md-sys-color-surface-container-low)] hover:bg-[var(--md-sys-color-surface-container-high)] text-[var(--md-sys-color-on-surface)] inline-flex items-center gap-1.5 text-xs font-semibold transition-colors active:scale-95 cursor-pointer"
                     >
-                      <Mail className="w-4 h-4" />
+                      <Mail className="w-3.5 h-3.5" />
+                      <span>Mesaj</span>
                     </button>
 
                     <button
@@ -419,7 +513,7 @@ export function Profile() {
                         "h-9 px-5 rounded-full text-xs sm:text-[13px] font-semibold transition-all active:scale-[0.98] cursor-pointer disabled:opacity-60",
                         followStatus !== "none"
                           ? "border border-[var(--lg-border)] bg-[var(--md-sys-color-surface-container)] text-[var(--md-sys-color-on-surface)] hover:bg-[var(--md-sys-color-error-container)] hover:text-[var(--md-sys-color-on-error-container)] hover:border-transparent"
-                          : "bg-[var(--md-sys-color-on-surface)] text-[var(--md-sys-color-surface)] hover:opacity-90"
+                          : "bg-blue-600 hover:bg-blue-700 text-white shadow-xs"
                       )}
                     >
                       {followStatus === "accepted"
@@ -430,40 +524,6 @@ export function Profile() {
                         ? "Sen de Takip Et"
                         : "Takip Et"}
                     </button>
-
-                    <Dropdown>
-                      <DropdownTrigger>
-                        <div
-                          role="button"
-                          aria-label="Daha fazla seçenek"
-                          className="w-9 h-9 rounded-full border border-[var(--lg-border)] bg-[var(--md-sys-color-surface-container)] hover:bg-[var(--md-sys-color-surface-container-high)] flex items-center justify-center text-[var(--md-sys-color-on-surface)] transition-colors"
-                        >
-                          <MoreHorizontal className="w-4 h-4" />
-                        </div>
-                      </DropdownTrigger>
-                      <DropdownContent align="right" width="w-52">
-                        <DropdownItem
-                          icon={<Share2 className="w-4 h-4" />}
-                          onClick={() => setShowShare(true)}
-                        >
-                          Profili Paylaş
-                        </DropdownItem>
-                        <DropdownDivider />
-                        <DropdownItem
-                          icon={<Shield className="w-4 h-4" />}
-                          onClick={handleBlock}
-                        >
-                          Kullanıcıyı Engelle
-                        </DropdownItem>
-                        <DropdownItem
-                          icon={<AlertTriangle className="w-4 h-4" />}
-                          isDanger
-                          onClick={() => setShowReportDialog(true)}
-                        >
-                          Profili Bildir
-                        </DropdownItem>
-                      </DropdownContent>
-                    </Dropdown>
                   </>
                 ) : (
                   <>
@@ -481,7 +541,7 @@ export function Profile() {
                     <button
                       type="button"
                       onClick={() => navigate("/bookmarks")}
-                      className="hidden sm:inline-flex items-center gap-1.5 h-9 px-3.5 rounded-full border border-[var(--lg-border)] bg-[var(--md-sys-color-surface-container)] hover:bg-[var(--md-sys-color-surface-container-high)] text-xs font-semibold text-[var(--md-sys-color-on-surface)] transition-colors active:scale-95 cursor-pointer"
+                      className="hidden sm:inline-flex items-center gap-1.5 h-9 px-3.5 rounded-full border border-[var(--lg-border)] bg-[var(--md-sys-color-surface-container-low)] hover:bg-[var(--md-sys-color-surface-container-high)] text-xs font-semibold text-[var(--md-sys-color-on-surface)] transition-colors active:scale-95 cursor-pointer"
                     >
                       <Bookmark className="w-3.5 h-3.5 text-[var(--md-sys-color-on-surface-variant)]" />
                       <span>Kaydedilenler</span>
@@ -491,7 +551,6 @@ export function Profile() {
                       onClick={() => navigate("/settings?tab=profile")}
                       className="inline-flex items-center gap-1.5 h-9 px-4 rounded-full bg-[var(--md-sys-color-on-surface)] text-[var(--md-sys-color-surface)] hover:opacity-90 text-xs font-semibold transition-opacity active:scale-95 cursor-pointer"
                     >
-                      <Settings className="w-3.5 h-3.5" />
                       <span>Profili Düzenle</span>
                     </button>
                   </>
@@ -499,191 +558,209 @@ export function Profile() {
               </div>
             </div>
 
-            {/* Name & Handle */}
-            <div>
-              <div className="flex items-center gap-1.5 flex-wrap">
-                <h2 className="text-xl sm:text-[22px] font-extrabold tracking-[-0.02em] text-[var(--md-sys-color-on-surface)]">
-                  {profile.displayName || profile.username}
-                </h2>
-                {profile.isVerified && (
-                  <VerifiedBadge
-                    iconClassName="w-5 h-5"
-                    showCategoryPill={true}
-                    targetUser={{
-                      username: profile.username,
-                      isVerified: !!profile.isVerified,
-                      verificationCategory: profile.verificationCategory,
-                      verifiedAt: profile.verifiedAt,
-                    }}
-                  />
-                )}
-                {profile.isMinor && (
-                  <span
-                    className="inline-flex items-center gap-1 text-[11px] font-semibold text-blue-600 dark:text-blue-400 bg-blue-500/10 border border-blue-500/20 px-2 py-0.5 rounded-full select-none"
-                    title="Yüksek korumalı genç hesabı"
-                  >
-                    <Shield className="w-3 h-3" />
-                    <span>15-18 Genç</span>
-                  </span>
-                )}
-                {profile.isPrivate && (
-                  <span
-                    className="inline-flex items-center gap-1 text-[11px] font-medium text-[var(--md-sys-color-on-surface-variant)] bg-[var(--md-sys-color-surface-container)] px-2 py-0.5 rounded-full select-none"
-                    title={
-                      isMe
-                        ? "Hesabınız gizli. Yalnızca takipçileriniz içeriklerinizi görebilir."
-                        : "Bu hesap gizlidir."
-                    }
-                  >
-                    <Lock className="w-3 h-3" />
-                    <span>Gizli</span>
-                  </span>
-                )}
-              </div>
-              <p className="text-[13.5px] font-medium text-[var(--md-sys-color-on-surface-variant)] mt-0.5">
-                @{profile.username}
-              </p>
-            </div>
-
-            {/* Badges */}
-            <div className="mt-2.5">
-              <UserBadges userId={profile.id} />
-            </div>
-
-            {/* Bio */}
-            {profile.bio && (
-              <div className="mt-3 text-[14px] sm:text-[15px] leading-relaxed text-[var(--md-sys-color-on-surface)] whitespace-pre-wrap break-words">
-                <RichText text={profile.bio} />
-              </div>
-            )}
-
-            {/* Structured Meta Info */}
-            <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5 mt-3.5 text-xs sm:text-[13px] text-[var(--md-sys-color-on-surface-variant)] font-medium">
-              {profile.location && (
-                <div className="flex items-center gap-1.5">
-                  <MapPin className="w-3.5 h-3.5 shrink-0 opacity-75" />
-                  <span>{profile.location}</span>
-                </div>
-              )}
-
-              {profile.website && (
-                <div className="flex items-center gap-1.5">
-                  <LinkIcon className="w-3.5 h-3.5 shrink-0 opacity-75" />
-                  <a
-                    href={
-                      profile.website.startsWith("http")
-                        ? profile.website
-                        : `https://${profile.website}`
-                    }
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="text-[var(--md-sys-color-primary)] hover:underline inline-flex items-center gap-1 font-semibold"
-                  >
-                    <span>{profile.website.replace(/^https?:\/\//, "")}</span>
-                    <ExternalLink className="w-3 h-3 opacity-75" />
-                  </a>
-                </div>
-              )}
-
-              <div className="flex items-center gap-1.5">
-                <Calendar className="w-3.5 h-3.5 shrink-0 opacity-75" />
-                <span>
-                  {new Date(profile.createdAt).toLocaleDateString("tr-TR", {
-                    month: "long",
-                    year: "numeric",
-                  })}{" "}
-                  katıldı
-                </span>
-              </div>
-            </div>
-
-            {/* Clean Inline Tabular Metrics Strip */}
-            <div className="flex flex-wrap items-center gap-x-5 gap-y-2 mt-4 pt-3.5 border-t border-[var(--lg-border)] text-[13.5px] tabular-nums">
-              <button
-                type="button"
-                onClick={() => setActiveTab("posts")}
-                className="group inline-flex items-baseline gap-1.5 cursor-pointer"
-              >
-                <span className="font-bold text-[var(--md-sys-color-on-surface)] group-hover:text-[var(--md-sys-color-primary)] transition-colors">
-                  {profile.postsCount ?? 0}
-                </span>
-                <span className="text-xs text-[var(--md-sys-color-on-surface-variant)]">
-                  Gönderi
-                </span>
-              </button>
-
-              {profile.projectsCount !== undefined && (
-                <button
-                  type="button"
-                  onClick={() => setActiveTab("projects")}
-                  className="group inline-flex items-baseline gap-1.5 cursor-pointer"
-                >
-                  <span className="font-bold text-[var(--md-sys-color-on-surface)] group-hover:text-[var(--md-sys-color-primary)] transition-colors">
-                    {profile.projectsCount}
-                  </span>
-                  <span className="text-xs text-[var(--md-sys-color-on-surface-variant)]">
-                    Proje
-                  </span>
-                </button>
-              )}
-
-              <button
-                type="button"
-                onClick={() => setActiveTab("following")}
-                className="group inline-flex items-baseline gap-1.5 cursor-pointer"
-              >
-                <span className="font-bold text-[var(--md-sys-color-on-surface)] group-hover:text-[var(--md-sys-color-primary)] transition-colors">
-                  {profile.followingCount ?? 0}
-                </span>
-                <span className="text-xs text-[var(--md-sys-color-on-surface-variant)]">
-                  Takip Edilen
-                </span>
-              </button>
-
-              <button
-                type="button"
-                onClick={() => setActiveTab("followers")}
-                className="group inline-flex items-baseline gap-1.5 cursor-pointer"
-              >
-                <span className="font-bold text-[var(--md-sys-color-on-surface)] group-hover:text-[var(--md-sys-color-primary)] transition-colors">
-                  {profile.followersCount ?? 0}
-                </span>
-                <span className="text-xs text-[var(--md-sys-color-on-surface-variant)]">
-                  Takipçi
-                </span>
-              </button>
-            </div>
-
-            {/* Mutual Followers */}
-            {profile.mutualFollowers && profile.mutualFollowers.length > 0 && (
-              <div className="flex items-center gap-2.5 mt-3.5 pt-3.5 border-t border-[var(--lg-border)]">
-                <div className="flex -space-x-2 shrink-0">
-                  {profile.mutualFollowers.slice(0, 3).map((mf: any) => (
-                    <Avatar
-                      key={mf.id}
-                      url={mf.avatarUrl}
-                      name={mf.displayName || mf.username}
-                      size="xs"
-                      className="w-6 h-6 ring-2 ring-[var(--md-sys-color-surface-container-low)]"
+            {/* 3. NAME, HANDLE, BIO & STRUCTURED METADATA */}
+            <div className="space-y-2.5">
+              <div>
+                <div className="flex items-center gap-1.5 flex-wrap">
+                  <h2 className="text-xl sm:text-2xl font-extrabold tracking-tight text-[var(--md-sys-color-on-surface)]">
+                    {profile.displayName || profile.username}
+                  </h2>
+                  {profile.isVerified && (
+                    <VerifiedBadge
+                      iconClassName="w-5 h-5"
+                      showCategoryPill={true}
+                      targetUser={{
+                        username: profile.username,
+                        isVerified: !!profile.isVerified,
+                        verificationCategory: profile.verificationCategory,
+                        verifiedAt: profile.verifiedAt,
+                      }}
                     />
-                  ))}
-                </div>
-                <p className="text-xs text-[var(--md-sys-color-on-surface-variant)] leading-tight">
-                  <span className="font-semibold text-[var(--md-sys-color-on-surface)]">
-                    {profile.mutualFollowers[0].displayName || profile.mutualFollowers[0].username}
-                  </span>
-                  {profile.mutualFollowersCount > 1 && (
-                    <span>
-                      {" "}ve{" "}
-                      <span className="font-semibold text-[var(--md-sys-color-on-surface)]">
-                        {profile.mutualFollowersCount - 1} diğer kişi
-                      </span>
+                  )}
+                  {profile.isMinor && (
+                    <span
+                      className="inline-flex items-center gap-1 text-xs font-medium text-blue-600 dark:text-blue-400"
+                      title="Yüksek korumalı genç hesabı"
+                    >
+                      · <Shield className="w-3.5 h-3.5" /> 15-18 Genç
                     </span>
-                  )}{" "}
-                  takip ediyor
+                  )}
+                  {profile.isPrivate && (
+                    <span
+                      className="inline-flex items-center gap-1 text-xs font-medium text-[var(--md-sys-color-on-surface-variant)]"
+                      title={
+                        isMe
+                          ? "Hesabınız gizli. Yalnızca takipçileriniz içeriklerinizi görebilir."
+                          : "Bu hesap gizlidir."
+                      }
+                    >
+                      · <Lock className="w-3.5 h-3.5" /> Gizli Hesap
+                    </span>
+                  )}
+                </div>
+                <p className="text-sm font-medium text-[var(--md-sys-color-on-surface-variant)]">
+                  @{profile.username}
                 </p>
               </div>
-            )}
+
+              <UserBadges userId={profile.id} />
+
+              {profile.bio && (
+                <div className="text-sm sm:text-[15px] leading-relaxed text-[var(--md-sys-color-on-surface)] whitespace-pre-wrap break-words max-w-2xl">
+                  <RichText text={profile.bio} />
+                </div>
+              )}
+
+              {/* Clean Unboxed Meta Details */}
+              <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5 text-xs sm:text-[13px] text-[var(--md-sys-color-on-surface-variant)] font-medium pt-0.5">
+                {profile.location && (
+                  <div className="flex items-center gap-1.5">
+                    <MapPin className="w-3.5 h-3.5 shrink-0 opacity-75" />
+                    <span>{profile.location}</span>
+                  </div>
+                )}
+
+                {profile.website && (
+                  <div className="flex items-center gap-1.5">
+                    <LinkIcon className="w-3.5 h-3.5 shrink-0 opacity-75" />
+                    <a
+                      href={
+                        profile.website.startsWith("http")
+                          ? profile.website
+                          : `https://${profile.website}`
+                      }
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="text-[var(--md-sys-color-primary)] hover:underline inline-flex items-center gap-1 font-semibold"
+                    >
+                      <span>{profile.website.replace(/^https?:\/\//, "")}</span>
+                      <ExternalLink className="w-3 h-3 opacity-75" />
+                    </a>
+                  </div>
+                )}
+
+                <div className="flex items-center gap-1.5">
+                  <Calendar className="w-3.5 h-3.5 shrink-0 opacity-75" />
+                  <span>
+                    {new Date(profile.createdAt).toLocaleDateString("tr-TR", {
+                      month: "long",
+                      year: "numeric",
+                    })}{" "}
+                    katıldı
+                  </span>
+                </div>
+              </div>
+
+              {/* 4. HORIZONTAL DIVIDER-SEPARATED STATS BAR */}
+              <div className="grid grid-cols-3 sm:grid-cols-4 border-y border-[var(--lg-border)] py-3 mt-4 divide-x divide-[var(--lg-border)] text-center sm:text-left">
+                <button
+                  type="button"
+                  onClick={() => setActiveTab("posts")}
+                  className="px-2 sm:px-3 first:pl-0 group cursor-pointer"
+                >
+                  <div className="text-base sm:text-lg font-extrabold tabular-nums text-[var(--md-sys-color-on-surface)] group-hover:text-[var(--md-sys-color-primary)] transition-colors">
+                    {profile.postsCount ?? 0}
+                  </div>
+                  <div className="text-xs text-[var(--md-sys-color-on-surface-variant)]">
+                    Gönderi
+                  </div>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => setActiveTab("followers")}
+                  className="px-2 sm:px-4 group cursor-pointer"
+                >
+                  <div className="text-base sm:text-lg font-extrabold tabular-nums text-[var(--md-sys-color-on-surface)] group-hover:text-[var(--md-sys-color-primary)] transition-colors">
+                    {profile.followersCount ?? 0}
+                  </div>
+                  <div className="text-xs text-[var(--md-sys-color-on-surface-variant)]">
+                    Takipçi
+                  </div>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => setActiveTab("following")}
+                  className="px-2 sm:px-4 group cursor-pointer"
+                >
+                  <div className="text-base sm:text-lg font-extrabold tabular-nums text-[var(--md-sys-color-on-surface)] group-hover:text-[var(--md-sys-color-primary)] transition-colors">
+                    {profile.followingCount ?? 0}
+                  </div>
+                  <div className="text-xs text-[var(--md-sys-color-on-surface-variant)]">
+                    Takip Edilen
+                  </div>
+                </button>
+
+                {profile.projectsCount !== undefined && (
+                  <button
+                    type="button"
+                    onClick={() => setActiveTab("projects")}
+                    className="hidden sm:block px-4 group cursor-pointer"
+                  >
+                    <div className="text-base sm:text-lg font-extrabold tabular-nums text-[var(--md-sys-color-on-surface)] group-hover:text-[var(--md-sys-color-primary)] transition-colors">
+                      {profile.projectsCount}
+                    </div>
+                    <div className="text-xs text-[var(--md-sys-color-on-surface-variant)]">
+                      Proje
+                    </div>
+                  </button>
+                )}
+              </div>
+
+              {/* Mutual Followers Line */}
+              {profile.mutualFollowers && profile.mutualFollowers.length > 0 && (
+                <div className="flex items-center gap-2.5 pt-2">
+                  <div className="flex -space-x-2 shrink-0">
+                    {profile.mutualFollowers.slice(0, 3).map((mf: any) => (
+                      <Avatar
+                        key={mf.id}
+                        url={mf.avatarUrl}
+                        name={mf.displayName || mf.username}
+                        size="xs"
+                        className="w-6 h-6 ring-2 ring-[var(--md-sys-color-surface)]"
+                      />
+                    ))}
+                  </div>
+                  <p className="text-xs text-[var(--md-sys-color-on-surface-variant)] leading-tight">
+                    <span className="font-semibold text-[var(--md-sys-color-on-surface)]">
+                      {profile.mutualFollowers[0].displayName || profile.mutualFollowers[0].username}
+                    </span>
+                    {profile.mutualFollowersCount > 1 && (
+                      <span>
+                        {" "}ve{" "}
+                        <span className="font-semibold text-[var(--md-sys-color-on-surface)]">
+                          {profile.mutualFollowersCount - 1} diğer kişi
+                        </span>
+                      </span>
+                    )}{" "}
+                    takip ediyor
+                  </p>
+                </div>
+              )}
+
+              {/* Compact Owner Share / Invite Strip */}
+              {isMe && (
+                <div className="mt-3 rounded-2xl border border-[var(--lg-border)] bg-[var(--md-sys-color-surface-container-low)] px-4 py-3 flex items-center justify-between gap-3">
+                  <div className="min-w-0">
+                    <div className="text-xs sm:text-sm font-bold text-[var(--md-sys-color-on-surface)] truncate">
+                      Profilini toplulukla paylaş
+                    </div>
+                    <div className="text-xs text-[var(--md-sys-color-on-surface-variant)] truncate">
+                      Projelerini ve gönderilerini arkadaşlarına tek tıkla gönder
+                    </div>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={handleCopyProfileLink}
+                    className="inline-flex items-center gap-1.5 h-8 px-3.5 rounded-full bg-[var(--md-sys-color-primary-container)] text-[var(--md-sys-color-on-primary-container)] text-xs font-semibold hover:opacity-90 transition-opacity shrink-0 cursor-pointer"
+                  >
+                    {copiedLink ? <Check className="w-3.5 h-3.5" /> : <Copy className="w-3.5 h-3.5" />}
+                    <span>{copiedLink ? "Kopyalandı" : "Bağlantıyı Kopyala"}</span>
+                  </button>
+                </div>
+              )}
+            </div>
           </div>
         </section>
 
@@ -720,40 +797,16 @@ export function Profile() {
           </div>
         ) : (
           <>
-            {/* QUIZ SUMMARY BANNER (ONLY IF USER HAS STATS) */}
-            {quizStats && quizStats.totalQuizes > 0 && (
-              <button
-                type="button"
-                onClick={() => setActiveTab("quiz")}
-                className="mt-3.5 m3-card px-4 py-3.5 flex items-center justify-between gap-3 hover:border-[var(--md-sys-color-primary)]/40 transition-colors cursor-pointer text-left w-full"
-              >
-                <div className="flex items-center gap-3 min-w-0">
-                  <div className="w-10 h-10 rounded-xl bg-[var(--md-sys-color-primary-container)] text-[var(--md-sys-color-primary)] flex items-center justify-center shrink-0">
-                    <Trophy className="w-5 h-5" />
-                  </div>
-                  <div className="min-w-0">
-                    <div className="text-xs sm:text-sm font-bold text-[var(--md-sys-color-on-surface)] truncate">
-                      Genç Quiz Performansı
-                    </div>
-                    <div className="text-[11.5px] text-[var(--md-sys-color-on-surface-variant)] tabular-nums">
-                      {quizStats.totalScore?.toLocaleString() || 0} Puan · {quizStats.wins || 0} Galibiyet · %{quizStats.accuracyRate || 0} Doğruluk
-                    </div>
-                  </div>
-                </div>
-                <ArrowUpRight className="w-4 h-4 text-[var(--md-sys-color-on-surface-variant)] shrink-0" />
-              </button>
-            )}
-
-            {/* CLEAN STICKY UNDERLINED TABS */}
+            {/* STICKY PROFILE TABS WITH GRID/FEED VIEW TOGGLE */}
             <div
-              className="sticky top-[56px] z-20 mt-4 bg-[var(--lg-header-bg)] backdrop-blur-xl border-b border-[var(--lg-border)] -mx-3 sm:-mx-4 px-3 sm:px-4"
+              className="sticky top-[52px] z-20 mt-5 bg-[var(--md-sys-color-surface)]/92 backdrop-blur-xl border-b border-[var(--lg-border)] -mx-3 sm:-mx-5 px-3 sm:px-5 flex items-center justify-between gap-2"
               role="tablist"
               aria-label="Profil Sekmeleri"
             >
-              <div className="flex items-center overflow-x-auto no-scrollbar">
+              <div className="flex items-center overflow-x-auto no-scrollbar flex-1">
                 {(
                   [
-                    { id: "posts", label: "Paylaşımlar" },
+                    { id: "posts", label: "Gönderiler" },
                     { id: "projects", label: "Projeler" },
                     { id: "followers", label: "Takipçiler" },
                     { id: "following", label: "Takip Edilenler" },
@@ -769,7 +822,7 @@ export function Profile() {
                       aria-selected={isSelected}
                       onClick={() => setActiveTab(tab.id)}
                       className={cn(
-                        "relative flex-1 py-3 text-[13px] font-semibold transition-colors text-center cursor-pointer whitespace-nowrap px-3",
+                        "relative py-3 text-[13px] font-semibold transition-colors text-center cursor-pointer whitespace-nowrap px-3.5 sm:px-4",
                         isSelected
                           ? "text-[var(--md-sys-color-on-surface)]"
                           : "text-[var(--md-sys-color-on-surface-variant)] hover:text-[var(--md-sys-color-on-surface)]"
@@ -787,18 +840,230 @@ export function Profile() {
                   );
                 })}
               </div>
+
+              {/* Instagram-style Grid <-> Feed Switcher */}
+              {activeTab === "posts" && (
+                <div className="flex items-center gap-0.5 p-1 rounded-xl bg-[var(--md-sys-color-surface-container)] border border-[var(--lg-border)] shrink-0">
+                  <button
+                    type="button"
+                    onClick={() => setPostsViewMode("grid")}
+                    aria-label="Izgara Görünümü"
+                    title="3 Sütunlu Izgara Görünümü"
+                    className={cn(
+                      "w-8 h-7 rounded-lg flex items-center justify-center transition-colors cursor-pointer",
+                      postsViewMode === "grid"
+                        ? "bg-[var(--md-sys-color-surface-container-lowest)] text-[var(--md-sys-color-primary)] shadow-xs"
+                        : "text-[var(--md-sys-color-on-surface-variant)] hover:text-[var(--md-sys-color-on-surface)]"
+                    )}
+                  >
+                    <Grid3X3 className="w-4 h-4" />
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setPostsViewMode("feed")}
+                    aria-label="Akış Görünümü"
+                    title="Liste Akış Görünümü"
+                    className={cn(
+                      "w-8 h-7 rounded-lg flex items-center justify-center transition-colors cursor-pointer",
+                      postsViewMode === "feed"
+                        ? "bg-[var(--md-sys-color-surface-container-lowest)] text-[var(--md-sys-color-primary)] shadow-xs"
+                        : "text-[var(--md-sys-color-on-surface-variant)] hover:text-[var(--md-sys-color-on-surface)]"
+                    )}
+                  >
+                    <List className="w-4 h-4" />
+                  </button>
+                </div>
+              )}
             </div>
 
             {/* TAB PANELS */}
-            <div className="flex-1 w-full pt-4 pb-24">
-              {/* 1. Posts Tab */}
+            <div className="flex-1 w-full pt-4 pb-28">
+              {/* 1. Posts Tab (Grid or Feed View) */}
               {activeTab === "posts" && (
-                <div className="space-y-4">
-                  {/* Pinned Projects Strip */}
+                <div className="space-y-5">
+                  {/* Optional Quiz Performance Strip if user has played */}
+                  {quizStats && quizStats.totalQuizes > 0 && (
+                    <button
+                      type="button"
+                      onClick={() => setActiveTab("quiz")}
+                      className="m3-card px-4 py-3 flex items-center justify-between gap-3 hover:border-[var(--md-sys-color-primary)]/40 transition-colors cursor-pointer text-left w-full"
+                    >
+                      <div className="flex items-center gap-3 min-w-0">
+                        <div className="w-9 h-9 rounded-xl bg-[var(--md-sys-color-primary-container)] text-[var(--md-sys-color-primary)] flex items-center justify-center shrink-0">
+                          <Trophy className="w-4.5 h-4.5" />
+                        </div>
+                        <div className="min-w-0">
+                          <div className="text-xs sm:text-sm font-bold text-[var(--md-sys-color-on-surface)] truncate">
+                            Genç Quiz Performansı
+                          </div>
+                          <div className="text-xs text-[var(--md-sys-color-on-surface-variant)] tabular-nums">
+                            {quizStats.totalScore?.toLocaleString() || 0} Puan · {quizStats.wins || 0} Galibiyet · %{quizStats.accuracyRate || 0} Doğruluk
+                          </div>
+                        </div>
+                      </div>
+                      <ArrowUpRight className="w-4 h-4 text-[var(--md-sys-color-on-surface-variant)] shrink-0" />
+                    </button>
+                  )}
+
+                  {postsQuery.loading ? (
+                    postsViewMode === "grid" ? (
+                      <div className="grid grid-cols-3 gap-1 sm:gap-1.5">
+                        {[1, 2, 3, 4, 5, 6].map((n) => (
+                          <Skeleton key={n} className="aspect-square w-full rounded-xl" />
+                        ))}
+                      </div>
+                    ) : (
+                      <SkeletonList count={3} />
+                    )
+                  ) : postsQuery.data.length > 0 ? (
+                    postsViewMode === "grid" ? (
+                      <div className="space-y-4">
+                        <div className="grid grid-cols-3 gap-1 sm:gap-1.5">
+                          {postsQuery.data.map((post) => {
+                            const mediaList = Array.isArray(post.media) ? post.media : [];
+                            const firstMedia = mediaList[0];
+                            const mediaUrl =
+                              typeof firstMedia === "string"
+                                ? firstMedia
+                                : firstMedia?.url || firstMedia?.mediaUrl || "";
+                            const mediaType =
+                              typeof firstMedia === "string"
+                                ? ""
+                                : firstMedia?.type || firstMedia?.mediaType || "";
+                            const isVideo =
+                              mediaType.includes("video") ||
+                              /\.(mp4|webm|ogg)$/i.test(mediaUrl);
+
+                            return (
+                              <Link
+                                key={post.id}
+                                to={`/post/${post.id}`}
+                                className="group relative aspect-square overflow-hidden rounded-lg sm:rounded-xl bg-[var(--md-sys-color-surface-container)] border border-[var(--lg-border)] block focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500"
+                              >
+                                {mediaUrl ? (
+                                  isVideo ? (
+                                    <video
+                                      src={mediaUrl}
+                                      muted
+                                      playsInline
+                                      preload="metadata"
+                                      className="w-full h-full object-cover group-hover:scale-[1.04] transition-transform duration-300"
+                                    />
+                                  ) : (
+                                    <img
+                                      src={mediaUrl}
+                                      alt={post.content?.slice(0, 60) || "Gönderi görseli"}
+                                      loading="lazy"
+                                      referrerPolicy="no-referrer"
+                                      className="w-full h-full object-cover group-hover:scale-[1.04] transition-transform duration-300"
+                                    />
+                                  )
+                                ) : (
+                                  <div className="w-full h-full p-3 sm:p-4 flex flex-col justify-between bg-gradient-to-br from-slate-50 to-slate-100 dark:from-[#121824] dark:to-[#0c1018]">
+                                    <div className="flex items-center justify-between text-[10px] font-semibold text-slate-400">
+                                      <span>
+                                        {post.postType === "POLL" ? "Anket" : "Yazı"}
+                                      </span>
+                                      {post.postType === "POLL" && (
+                                        <BarChart2 className="w-3.5 h-3.5 text-blue-500" />
+                                      )}
+                                    </div>
+                                    <p className="text-[11px] sm:text-xs font-medium text-[var(--md-sys-color-on-surface)] line-clamp-4 leading-snug">
+                                      {post.content || "Paylaşım"}
+                                    </p>
+                                    <span className="text-[10px] text-slate-400 truncate">
+                                      @{profile.username}
+                                    </span>
+                                  </div>
+                                )}
+
+                                {/* Top-right media indicator */}
+                                {isVideo ? (
+                                  <div className="absolute top-2 right-2 w-6 h-6 rounded-full bg-black/55 backdrop-blur-sm text-white flex items-center justify-center">
+                                    <Play className="w-3 h-3 fill-white" />
+                                  </div>
+                                ) : mediaList.length > 1 ? (
+                                  <div className="absolute top-2 right-2 w-6 h-6 rounded-full bg-black/55 backdrop-blur-sm text-white flex items-center justify-center">
+                                    <Layers className="w-3 h-3" />
+                                  </div>
+                                ) : null}
+
+                                {/* Hover Engagement Overlay */}
+                                <div className="absolute inset-0 bg-black/45 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center gap-4 text-white text-xs sm:text-sm font-bold tabular-nums">
+                                  <span className="inline-flex items-center gap-1">
+                                    <Heart className="w-4 h-4 fill-white" />
+                                    {post.likeCount || 0}
+                                  </span>
+                                  <span className="inline-flex items-center gap-1">
+                                    <MessageCircle className="w-4 h-4 fill-white" />
+                                    {post.commentCount || 0}
+                                  </span>
+                                </div>
+                              </Link>
+                            );
+                          })}
+                        </div>
+
+                        {postsQuery.hasMore && (
+                          <div className="flex justify-center pt-2">
+                            <Button
+                              variant="secondary"
+                              size="sm"
+                              isLoading={postsQuery.loadingMore}
+                              onClick={postsQuery.loadMore}
+                            >
+                              Daha Fazla Yükle
+                            </Button>
+                          </div>
+                        )}
+                      </div>
+                    ) : (
+                      <div className="space-y-3">
+                        <InfiniteScroll
+                          items={postsQuery.data}
+                          hasMore={postsQuery.hasMore}
+                          isLoading={postsQuery.loadingMore}
+                          onLoadMore={postsQuery.loadMore}
+                          renderItem={(post) => (
+                            <div key={post.id} className="mb-3">
+                              <PostCard
+                                post={post.user ? post : { ...post, user: profile }}
+                                onPostDeleted={(id) =>
+                                  postsQuery.setData((prev) => prev.filter((p) => p.id !== id))
+                                }
+                              />
+                            </div>
+                          )}
+                        />
+                      </div>
+                    )
+                  ) : (
+                    <div className="py-8 max-w-md mx-auto text-center">
+                      <EmptyState
+                        icon={<FileText className="w-7 h-7" />}
+                        title="Henüz Gönderi Yok"
+                        description={
+                          isMe
+                            ? "Düşüncelerini, projelerini veya güncellemelerini toplulukla paylaşmak için ilk gönderini oluştur."
+                            : "Bu kullanıcı henüz bir gönderi paylaşmadı."
+                        }
+                        action={
+                          isMe
+                            ? {
+                                label: "Gönderi Oluştur",
+                                onClick: () => navigate("/create"),
+                              }
+                            : undefined
+                        }
+                      />
+                    </div>
+                  )}
+
+                  {/* Pinned Projects Strip Below or Compact */}
                   {userProjects.length > 0 && (
-                    <div>
+                    <div className="pt-2">
                       <div className="flex items-center justify-between mb-2.5 px-0.5">
-                        <h3 className="text-xs font-bold uppercase tracking-wider text-[var(--md-sys-color-on-surface-variant)]">
+                        <h3 className="text-xs font-bold text-[var(--md-sys-color-on-surface-variant)]">
                           Öne Çıkan Projeler
                         </h3>
                         <button
@@ -818,7 +1083,7 @@ export function Profile() {
                             className="m3-card overflow-hidden hover:border-[var(--md-sys-color-primary)]/40 transition-all cursor-pointer group"
                           >
                             {proj.imageUrl ? (
-                              <div className="h-28 sm:h-32 w-full overflow-hidden bg-[var(--md-sys-color-surface-container)]">
+                              <div className="h-28 w-full overflow-hidden bg-[var(--md-sys-color-surface-container)]">
                                 <img
                                   src={proj.imageUrl}
                                   alt={proj.title}
@@ -844,49 +1109,6 @@ export function Profile() {
                           </div>
                         ))}
                       </div>
-                    </div>
-                  )}
-
-                  {postsQuery.loading ? (
-                    <SkeletonList count={3} />
-                  ) : postsQuery.data.length > 0 ? (
-                    <div className="space-y-3">
-                      <InfiniteScroll
-                        items={postsQuery.data}
-                        hasMore={postsQuery.hasMore}
-                        isLoading={postsQuery.loadingMore}
-                        onLoadMore={postsQuery.loadMore}
-                        renderItem={(post) => (
-                          <div key={post.id} className="mb-3">
-                            <PostCard
-                              post={post.user ? post : { ...post, user: profile }}
-                              onPostDeleted={(id) =>
-                                postsQuery.setData((prev) => prev.filter((p) => p.id !== id))
-                              }
-                            />
-                          </div>
-                        )}
-                      />
-                    </div>
-                  ) : (
-                    <div className="py-8 max-w-md mx-auto text-center">
-                      <EmptyState
-                        icon={<FileText className="w-7 h-7" />}
-                        title="Henüz Gönderi Yok"
-                        description={
-                          isMe
-                            ? "Düşüncelerini, projelerini veya güncellemelerini toplulukla paylaşmak için ilk gönderini oluştur."
-                            : "Bu kullanıcı henüz bir gönderi paylaşmadı."
-                        }
-                        action={
-                          isMe
-                            ? {
-                                label: "Gönderi Oluştur",
-                                onClick: () => navigate("/create"),
-                              }
-                            : undefined
-                        }
-                      />
                     </div>
                   )}
                 </div>
@@ -1013,7 +1235,7 @@ export function Profile() {
                   {quizStats && quizStats.totalQuizes > 0 ? (
                     <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
                       <div className="m3-card p-4 text-center space-y-1">
-                        <span className="text-[11px] font-semibold uppercase tracking-wider text-[var(--md-sys-color-on-surface-variant)]">
+                        <span className="text-xs font-medium text-[var(--md-sys-color-on-surface-variant)]">
                           Katıldığı
                         </span>
                         <p className="text-2xl font-extrabold tabular-nums text-[var(--md-sys-color-on-surface)]">
@@ -1022,7 +1244,7 @@ export function Profile() {
                       </div>
 
                       <div className="m3-card p-4 text-center space-y-1">
-                        <span className="text-[11px] font-semibold uppercase tracking-wider text-[var(--md-sys-color-on-surface-variant)]">
+                        <span className="text-xs font-medium text-[var(--md-sys-color-on-surface-variant)]">
                           Galibiyet
                         </span>
                         <p className="text-2xl font-extrabold tabular-nums text-emerald-600 dark:text-emerald-400">
@@ -1031,7 +1253,7 @@ export function Profile() {
                       </div>
 
                       <div className="m3-card p-4 text-center space-y-1">
-                        <span className="text-[11px] font-semibold uppercase tracking-wider text-[var(--md-sys-color-on-surface-variant)]">
+                        <span className="text-xs font-medium text-[var(--md-sys-color-on-surface-variant)]">
                           Toplam Puan
                         </span>
                         <p className="text-2xl font-extrabold tabular-nums text-amber-600 dark:text-amber-400">
@@ -1040,7 +1262,7 @@ export function Profile() {
                       </div>
 
                       <div className="m3-card p-4 text-center space-y-1">
-                        <span className="text-[11px] font-semibold uppercase tracking-wider text-[var(--md-sys-color-on-surface-variant)]">
+                        <span className="text-xs font-medium text-[var(--md-sys-color-on-surface-variant)]">
                           Doğruluk
                         </span>
                         <p className="text-2xl font-extrabold tabular-nums text-[var(--md-sys-color-primary)]">

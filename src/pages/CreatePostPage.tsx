@@ -1,6 +1,5 @@
 import React, { useEffect, useState, useRef, useMemo, useCallback } from "react";
 import { useNavigate, useSearchParams } from "react-router";
-import { motion, AnimatePresence } from "motion/react";
 import {
   X,
   Hash,
@@ -13,15 +12,12 @@ import {
   Plus,
   BookmarkCheck,
   Image as ImageIcon,
-  Film,
   Sliders,
-  Sparkles,
   MapPin,
   UserPlus,
   ListOrdered,
   ShieldAlert,
   Code2,
-  Eye,
   Check,
   Trash2,
   RotateCcw,
@@ -29,16 +25,15 @@ import {
   Minimize2,
   Send,
   Loader2,
-  AtSign,
-  Smile,
   Accessibility,
   ArrowLeft,
   ArrowRight,
-  ExternalLink,
-  Layers,
   Wand2,
   Search,
   AlertCircle,
+  Sparkles,
+  FileText,
+  BarChart2,
 } from "lucide-react";
 import { useAuthStore } from "../context/useAuth";
 import { useAuthModalStore } from "../context/useAuthModal";
@@ -53,6 +48,8 @@ import { cn, formatTimeAgo } from "../lib/utils";
 import type { PostType, PostVisibility } from "../components/CreatePost";
 
 type AspectRatioOption = "1:1" | "4:5" | "16:9" | "original";
+type ComposerStep = 1 | 2;
+type StudioToolTab = "filters" | "adjust";
 
 interface FilterPreset {
   id: string;
@@ -65,78 +62,14 @@ interface FilterPreset {
 }
 
 const FILTER_PRESETS: FilterPreset[] = [
-  {
-    id: "original",
-    name: "Orijinal",
-    cssFilter: "none",
-    brightness: 100,
-    contrast: 100,
-    saturate: 100,
-    sepia: 0,
-  },
-  {
-    id: "vivid",
-    name: "Canlı",
-    cssFilter: "brightness(104%) contrast(112%) saturate(130%)",
-    brightness: 104,
-    contrast: 112,
-    saturate: 130,
-    sepia: 0,
-  },
-  {
-    id: "cinematic",
-    name: "Sinematik",
-    cssFilter: "brightness(98%) contrast(118%) saturate(92%) sepia(10%)",
-    brightness: 98,
-    contrast: 118,
-    saturate: 92,
-    sepia: 10,
-  },
-  {
-    id: "warm",
-    name: "Gün Batımı",
-    cssFilter: "brightness(105%) contrast(104%) saturate(118%) sepia(22%)",
-    brightness: 105,
-    contrast: 104,
-    saturate: 118,
-    sepia: 22,
-  },
-  {
-    id: "cool",
-    name: "Kuzey",
-    cssFilter: "brightness(103%) contrast(108%) saturate(88%)",
-    brightness: 103,
-    contrast: 108,
-    saturate: 88,
-    sepia: 0,
-  },
-  {
-    id: "dramatic",
-    name: "Dramatik",
-    cssFilter: "brightness(94%) contrast(132%) saturate(85%)",
-    brightness: 94,
-    contrast: 132,
-    saturate: 85,
-    sepia: 0,
-  },
-  {
-    id: "mono",
-    name: "Monokrom",
-    cssFilter: "brightness(102%) contrast(120%) saturate(0%)",
-    brightness: 102,
-    contrast: 120,
-    saturate: 0,
-    sepia: 0,
-  },
-  {
-    id: "soft",
-    name: "Yumuşak",
-    cssFilter: "brightness(108%) contrast(92%) saturate(95%) sepia(8%)",
-    brightness: 108,
-    contrast: 92,
-    saturate: 95,
-    sepia: 8,
-  },
+  { id: "original", name: "Orijinal", cssFilter: "none", brightness: 100, contrast: 100, saturate: 100, sepia: 0 },
+  { id: "vivid", name: "Canlı", cssFilter: "brightness(104%) contrast(112%) saturate(130%)", brightness: 104, contrast: 112, saturate: 130, sepia: 0 },
+  { id: "cinematic", name: "Sinematik", cssFilter: "brightness(98%) contrast(118%) saturate(92%) sepia(10%)", brightness: 98, contrast: 118, saturate: 92, sepia: 10 },
+  { id: "warm", name: "Gün Batımı", cssFilter: "brightness(105%) contrast(104%) saturate(118%) sepia(22%)", brightness: 105, contrast: 104, saturate: 118, sepia: 22 },
+  { id: "cool", name: "Kuzey", cssFilter: "brightness(103%) contrast(108%) saturate(88%)", brightness: 103, contrast: 108, saturate: 88, sepia: 0 },
+  { id: "dramatic", name: "Dramatik", cssFilter: "brightness(94%) contrast(132%) saturate(85%)", brightness: 94, contrast: 132, saturate: 85, sepia: 0 },
+  { id: "mono", name: "Siyah Beyaz", cssFilter: "brightness(102%) contrast(120%) saturate(0%)", brightness: 102, contrast: 120, saturate: 0, sepia: 0 },
+  { id: "soft", name: "Yumuşak", cssFilter: "brightness(108%) contrast(92%) saturate(95%) sepia(8%)", brightness: 108, contrast: 92, saturate: 95, sepia: 8 },
 ];
 
 const VISIBILITY_OPTIONS: {
@@ -145,24 +78,9 @@ const VISIBILITY_OPTIONS: {
   desc: string;
   icon: React.ComponentType<{ className?: string }>;
 }[] = [
-  {
-    id: "PUBLIC",
-    label: "Herkese Açık",
-    desc: "Tüm Genç Sosyal kullanıcıları görebilir ve etkileşime girebilir",
-    icon: Globe,
-  },
-  {
-    id: "FOLLOWERS",
-    label: "Takipçilerim",
-    desc: "Sadece seni takip eden kullanıcılar akışında görebilir",
-    icon: Users,
-  },
-  {
-    id: "PRIVATE",
-    label: "Yalnızca Ben",
-    desc: "Kişisel arşivinde gizli tutulur, sadece sen görebilirsin",
-    icon: Lock,
-  },
+  { id: "PUBLIC", label: "Herkese Açık", desc: "Tüm Genç Sosyal kullanıcıları görebilir", icon: Globe },
+  { id: "FOLLOWERS", label: "Takipçilerim", desc: "Sadece seni takip eden kullanıcılar görebilir", icon: Users },
+  { id: "PRIVATE", label: "Yalnızca Ben", desc: "Kişisel arşivinde gizli tutulur", icon: Lock },
 ];
 
 const SUGGESTED_TAGS = [
@@ -189,43 +107,44 @@ const QUICK_LOCATIONS = [
   "Uzaktan / Çevrimiçi",
 ];
 
-const QUICK_EMOJIS = ["🚀", "🔥", "💡", "✨", "🎯", "💻", "🏆", "⚡", "🤝", "📌", "🇹🇷", "🎉"];
+const QUICK_EMOJIS = ["🚀", "🔥", "💡", "✨", "🎯", "💻", "🏆", "⚡", "🤝", "📌", "🎉"];
 
 export function CreatePostPage() {
   useSEO({
     allowIndexing: false,
-    title: "Gönderi Stüdyosu | Genç Sosyal",
+    title: "Yeni Gönderi | Genç Sosyal",
     canonicalPath: "/create",
   });
 
   const navigate = useNavigate();
   const { user, isAuthenticated } = useAuthStore();
   const { openModal } = useAuthModalStore();
-  const [searchParams, setSearchParams] = useSearchParams();
+  const [searchParams] = useSearchParams();
   const communityIdParam = searchParams.get("communityId");
   const quoteIdParam = searchParams.get("quoteId");
 
-  // Media Upload Pipeline (up to 4 carousel items)
   const {
     items: mediaItems,
     addFiles: addMediaFiles,
     removeItem: removeMediaItem,
     cancelItem: cancelMediaItem,
     retryItem: retryMediaItem,
-    clearAll: clearAllMedia,
     reorderItems,
     isUploading: isMediaUploading,
     completedMedia,
   } = useMediaUploadPipeline(4);
 
-  // Active slide index in visual carousel
+  // 2-Step Flow State (Step 1: Media & Edit, Step 2: Details & Share)
+  const [step, setStep] = useState<ComposerStep>(() =>
+    quoteIdParam || communityIdParam ? 2 : 1
+  );
+  const [studioTab, setStudioTab] = useState<StudioToolTab>("filters");
   const [activeSlideIdx, setActiveSlideIdx] = useState(0);
   const [isDraggingOver, setIsDraggingOver] = useState(false);
   const [aspectRatio, setAspectRatio] = useState<AspectRatioOption>("4:5");
   const [objectFitMode, setObjectFitMode] = useState<"cover" | "contain">("cover");
-  const [stageMode, setStageMode] = useState<"media" | "filter" | "preview">("media");
 
-  // Per-slide or global visual filter settings
+  // Visual Filters
   const [selectedPresetId, setSelectedPresetId] = useState<string>("original");
   const [brightness, setBrightness] = useState(100);
   const [contrast, setContrast] = useState(100);
@@ -233,35 +152,16 @@ export function CreatePostPage() {
   const [sepia, setSepia] = useState(0);
   const [bakingFilter, setBakingFilter] = useState(false);
 
-  // Per-slide Alt Text for accessibility
+  // Accessibility Alt Text
   const [altTexts, setAltTexts] = useState<Record<string, string>>({});
 
-  // Tagged users on visual media
+  // Tagged People & Collaborator
   const [taggedPeople, setTaggedPeople] = useState<
     Array<{ id: number; username: string; displayName?: string; avatarUrl?: string }>
   >([]);
   const [peopleSearchQuery, setPeopleSearchQuery] = useState("");
   const [peopleSearchResults, setPeopleSearchResults] = useState<any[]>([]);
-  const [showPeopleTagInput, setShowPeopleTagInput] = useState(false);
 
-  // Post Caption & Metadata States
-  const [content, setContent] = useState("");
-  const [postType, setPostType] = useState<PostType>("NORMAL");
-  const [visibility, setVisibility] = useState<PostVisibility>("PUBLIC");
-  const [contentWarning, setContentWarning] = useState("");
-  const [pollOptions, setPollOptions] = useState<string[]>(["", ""]);
-  const [tags, setTags] = useState<string[]>([]);
-  const [newTagInput, setNewTagInput] = useState("");
-  const [showTagInput, setShowTagInput] = useState(false);
-  const [locationText, setLocationText] = useState("");
-
-  // Optional Project Showcase Card attachment
-  const [showProjectCard, setShowProjectCard] = useState(false);
-  const [projectTitle, setProjectTitle] = useState("");
-  const [projectTechStack, setProjectTechStack] = useState("");
-  const [projectLink, setProjectLink] = useState("");
-
-  // Collaborator (Ortak Üretici)
   const [selectedCollaborator, setSelectedCollaborator] = useState<{
     id: number;
     username: string;
@@ -273,22 +173,36 @@ export function CreatePostPage() {
   const [collabResults, setCollabResults] = useState<any[]>([]);
   const [searchingCollab, setSearchingCollab] = useState(false);
 
-  // Communities
+  // Caption & Post Details
+  const [content, setContent] = useState("");
+  const [postType, setPostType] = useState<PostType>("NORMAL");
+  const [visibility, setVisibility] = useState<PostVisibility>("PUBLIC");
+  const [contentWarning, setContentWarning] = useState("");
+  const [pollOptions, setPollOptions] = useState<string[]>(["", ""]);
+  const [tags, setTags] = useState<string[]>([]);
+  const [newTagInput, setNewTagInput] = useState("");
+  const [locationText, setLocationText] = useState("");
+
+  // Optional Project Card
+  const [showProjectCard, setShowProjectCard] = useState(false);
+  const [projectTitle, setProjectTitle] = useState("");
+  const [projectTechStack, setProjectTechStack] = useState("");
+  const [projectLink, setProjectLink] = useState("");
+
+  // Communities & Quote
   const [selectedCommunityId, setSelectedCommunityId] = useState<number | undefined>(
     communityIdParam ? parseInt(communityIdParam, 10) : undefined
   );
   const [communities, setCommunities] = useState<any[]>([]);
   const [communitySearch, setCommunitySearch] = useState("");
-
-  // Quoted Post
   const [activeQuoteId, setActiveQuoteId] = useState<number | undefined>(
     quoteIdParam ? parseInt(quoteIdParam, 10) : undefined
   );
   const [quotedPost, setQuotedPost] = useState<any>(null);
 
-  // Accordion Panels in Right Studio Column
-  const [openAccordion, setOpenAccordion] = useState<
-    "collab" | "location" | "community" | "project" | "alt" | "visibility" | null
+  // Clean Expandable Detail Rows in Step 2
+  const [openSection, setOpenSection] = useState<
+    "location" | "people" | "community" | "project" | "visibility" | "alt" | "tags" | null
   >(communityIdParam ? "community" : null);
 
   // Submission & Draft State
@@ -304,7 +218,6 @@ export function CreatePostPage() {
     }
   }, [isAuthenticated, navigate]);
 
-  // Keep activeSlideIdx within bounds
   useEffect(() => {
     if (mediaItems.length === 0) {
       setActiveSlideIdx(0);
@@ -313,7 +226,6 @@ export function CreatePostPage() {
     }
   }, [mediaItems.length, activeSlideIdx]);
 
-  // Load communities
   useEffect(() => {
     fetchApi("/communities?limit=50")
       .then((r) => r.json())
@@ -325,7 +237,6 @@ export function CreatePostPage() {
       .catch(() => {});
   }, []);
 
-  // Load quoted post if quoteId is present
   useEffect(() => {
     if (activeQuoteId) {
       fetchApi(`/posts/${activeQuoteId}`)
@@ -341,7 +252,6 @@ export function CreatePostPage() {
     }
   }, [activeQuoteId]);
 
-  // Check if draft exists in localStorage
   useEffect(() => {
     try {
       const saved = localStorage.getItem("gencsosyal_studio_post_draft");
@@ -358,14 +268,15 @@ export function CreatePostPage() {
       );
       if (pastedFiles.length > 0) {
         addMediaFiles(pastedFiles);
-        toast.success(`${pastedFiles.length} medya panodan stüdyoya eklendi.`);
+        setStep(1);
+        toast.success(`${pastedFiles.length} medya panodan eklendi.`);
       }
     };
     window.addEventListener("paste", handlePaste);
     return () => window.removeEventListener("paste", handlePaste);
   }, [addMediaFiles]);
 
-  // Search Collaborator live
+  // Collaborator live search
   useEffect(() => {
     const q = collabQuery.trim().replace(/^@/, "");
     if (q.length < 2) {
@@ -378,9 +289,7 @@ export function CreatePostPage() {
         const res = await fetchApi(`/search?q=${encodeURIComponent(q)}&limit=5`);
         const json = await res.json();
         if (json.success && Array.isArray(json.data)) {
-          setCollabResults(
-            json.data.filter((u: any) => u.id !== user?.id && u.username)
-          );
+          setCollabResults(json.data.filter((u: any) => u.id !== user?.id && u.username));
         }
       } catch {
         setCollabResults([]);
@@ -391,7 +300,7 @@ export function CreatePostPage() {
     return () => clearTimeout(timer);
   }, [collabQuery, user?.id]);
 
-  // Search Tagged People live
+  // Tagged people live search
   useEffect(() => {
     const q = peopleSearchQuery.trim().replace(/^@/, "");
     if (q.length < 2) {
@@ -405,8 +314,7 @@ export function CreatePostPage() {
         if (json.success && Array.isArray(json.data)) {
           setPeopleSearchResults(
             json.data.filter(
-              (u: any) =>
-                u.username && !taggedPeople.some((tp) => tp.id === u.id)
+              (u: any) => u.username && !taggedPeople.some((tp) => tp.id === u.id)
             )
           );
         }
@@ -434,12 +342,7 @@ export function CreatePostPage() {
   }, [communities, communitySearch]);
 
   const computedCssFilter = useMemo(() => {
-    if (
-      brightness === 100 &&
-      contrast === 100 &&
-      saturate === 100 &&
-      sepia === 0
-    ) {
+    if (brightness === 100 && contrast === 100 && saturate === 100 && sepia === 0) {
       return "none";
     }
     return `brightness(${brightness}%) contrast(${contrast}%) saturate(${saturate}%) sepia(${sepia}%)`;
@@ -457,7 +360,6 @@ export function CreatePostPage() {
     handleSelectFilterPreset(FILTER_PRESETS[0]);
   };
 
-  // Bake current CSS filter into the active image slide and re-upload so the filter is saved on server
   const handleBakeFilterToActiveImage = useCallback(async () => {
     const activeItem = mediaItems[activeSlideIdx];
     if (!activeItem || activeItem.isVideo || computedCssFilter === "none") return;
@@ -486,33 +388,24 @@ export function CreatePostPage() {
       );
       if (!blob) throw new Error("Görsel dönüştürülemedi");
 
-      const bakedFile = new File(
-        [blob],
-        `studio_${Date.now()}.jpg`,
-        { type: "image/jpeg" }
-      );
+      const bakedFile = new File([blob], `gencsosyal_${Date.now()}.jpg`, {
+        type: "image/jpeg",
+      });
 
       removeMediaItem(activeItem.id);
       await addMediaFiles([bakedFile]);
       handleResetFilters();
-      toast.success("Görsel filtresi ve renk ayarları fotoğrafa uygulandı.");
+      toast.success("Görsel filtresi fotoğrafa uygulandı.");
     } catch (err: any) {
       toast.error(err?.message || "Filtre uygulanırken hata oluştu.");
     } finally {
       setBakingFilter(false);
     }
-  }, [
-    mediaItems,
-    activeSlideIdx,
-    computedCssFilter,
-    removeMediaItem,
-    addMediaFiles,
-  ]);
+  }, [mediaItems, activeSlideIdx, computedCssFilter, removeMediaItem, addMediaFiles]);
 
   const handleFileInputChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     if (e.target.files && e.target.files.length > 0) {
       addMediaFiles(Array.from(e.target.files));
-      setStageMode("media");
       e.target.value = "";
     }
   };
@@ -526,7 +419,6 @@ export function CreatePostPage() {
       );
       if (validFiles.length > 0) {
         addMediaFiles(validFiles);
-        setStageMode("media");
       } else {
         toast.error("Lütfen geçerli bir fotoğraf veya video dosyası sürükleyin.");
       }
@@ -534,9 +426,7 @@ export function CreatePostPage() {
   };
 
   const handleAddTag = (rawTag: string) => {
-    const cleaned = rawTag
-      .replace(/[^a-zA-Z0-9ğüşıöçĞÜŞİÖÇ_]/g, "")
-      .toLowerCase();
+    const cleaned = rawTag.replace(/[^a-zA-Z0-9ğüşıöçĞÜŞİÖÇ_]/g, "").toLowerCase();
     if (!cleaned) return;
     if (tags.includes(cleaned)) {
       setTags(tags.filter((t) => t !== cleaned));
@@ -555,12 +445,13 @@ export function CreatePostPage() {
       handleAddTag(newTagInput.trim());
     }
     setNewTagInput("");
-    setShowTagInput(false);
   };
 
   const insertIntoCaption = (snippet: string) => {
     setContent((prev) => {
-      const next = prev ? `${prev}${prev.endsWith(" ") || prev.endsWith("\n") ? "" : " "}${snippet}` : snippet;
+      const next = prev
+        ? `${prev}${prev.endsWith(" ") || prev.endsWith("\n") ? "" : " "}${snippet}`
+        : snippet;
       return next.slice(0, 2000);
     });
     setTimeout(() => captionInputRef.current?.focus(), 40);
@@ -586,7 +477,7 @@ export function CreatePostPage() {
       };
       localStorage.setItem("gencsosyal_studio_post_draft", JSON.stringify(payload));
       setHasSavedDraft(true);
-      toast.success("Gönderi taslağınız stüdyoya kaydedildi.");
+      toast.success("Taslak kaydedildi.");
     } catch {
       toast.error("Taslak kaydedilemedi.");
     }
@@ -610,13 +501,13 @@ export function CreatePostPage() {
       if (d.projectLink !== undefined) setProjectLink(d.projectLink);
       if (d.showProjectCard !== undefined) setShowProjectCard(Boolean(d.showProjectCard));
       if (d.aspectRatio) setAspectRatio(d.aspectRatio);
-      toast.success("Kayıtlı taslağınız geri yüklendi.");
+      setStep(2);
+      toast.success("Kayıtlı taslak yüklendi.");
     } catch {
-      toast.error("Taslak yüklenirken bir hata oluştu.");
+      toast.error("Taslak yüklenirken hata oluştu.");
     }
   };
 
-  // Build final formatted content combining caption, project card metadata, location, tagged people, and hashtags
   const buildFinalPostContent = useCallback(() => {
     const parts: string[] = [];
 
@@ -624,7 +515,6 @@ export function CreatePostPage() {
       parts.push(content.trim());
     }
 
-    // Structured Project Card block if enabled
     if (showProjectCard && projectTitle.trim()) {
       const projLines: string[] = [`🚀 Proje: ${projectTitle.trim()}`];
       if (projectTechStack.trim()) {
@@ -636,45 +526,25 @@ export function CreatePostPage() {
       parts.push(projLines.join("\n"));
     }
 
-    // Location & Tagged People line
     const metaBadges: string[] = [];
-    if (locationText.trim()) {
-      metaBadges.push(`📍 ${locationText.trim()}`);
-    }
+    if (locationText.trim()) metaBadges.push(`📍 ${locationText.trim()}`);
     if (taggedPeople.length > 0) {
-      metaBadges.push(
-        `👥 ${taggedPeople.map((p) => `@${p.username}`).join(" ")}`
-      );
+      metaBadges.push(`👥 ${taggedPeople.map((p) => `@${p.username}`).join(" ")}`);
     }
     if (metaBadges.length > 0) {
       parts.push(metaBadges.join(" · "));
     }
 
-    // Ensure selected hashtag chips that aren't already in caption are appended
     const combinedSoFar = parts.join("\n\n");
-    const missingTags = tags.filter(
-      (t) => !new RegExp(`#${t}\\b`, "i").test(combinedSoFar)
-    );
+    const missingTags = tags.filter((t) => !new RegExp(`#${t}\\b`, "i").test(combinedSoFar));
     if (missingTags.length > 0) {
       parts.push(missingTags.map((t) => `#${t}`).join(" "));
     }
 
     return parts.join("\n\n").slice(0, 2000);
-  }, [
-    content,
-    showProjectCard,
-    projectTitle,
-    projectTechStack,
-    projectLink,
-    locationText,
-    taggedPeople,
-    tags,
-  ]);
+  }, [content, showProjectCard, projectTitle, projectTechStack, projectLink, locationText, taggedPeople, tags]);
 
-  const finalCompiledContent = useMemo(
-    () => buildFinalPostContent(),
-    [buildFinalPostContent]
-  );
+  const finalCompiledContent = useMemo(() => buildFinalPostContent(), [buildFinalPostContent]);
 
   const isFormValid = useMemo(() => {
     if (submitting || isMediaUploading) return false;
@@ -720,7 +590,6 @@ export function CreatePostPage() {
 
     setSubmitting(true);
     try {
-      // If user left an unbaked filter on an image slide, bake it automatically or proceed
       const filteredPollOptions =
         postType === "POLL"
           ? pollOptions.map((o) => o.trim()).filter(Boolean)
@@ -735,8 +604,7 @@ export function CreatePostPage() {
           communityId: selectedCommunityId,
           collaboratorId: selectedCollaborator?.id,
           postType,
-          contentWarning:
-            postType === "SENSITIVE" ? contentWarning.trim() : undefined,
+          contentWarning: postType === "SENSITIVE" ? contentWarning.trim() : undefined,
           pollOptions: filteredPollOptions,
           quotedPostId: activeQuoteId,
         },
@@ -748,7 +616,7 @@ export function CreatePostPage() {
           localStorage.removeItem("gencsosyal_studio_post_draft");
         } catch {}
         window.dispatchEvent(new Event("refreshOnboarding"));
-        toast.success("Gönderiniz başarıyla paylaşıldı!");
+        toast.success("Gönderiniz paylaşıldı!");
         if (selectedCommunity?.slug) {
           navigate(`/communities/${selectedCommunity.slug}`);
         } else {
@@ -777,10 +645,10 @@ export function CreatePostPage() {
       ? "aspect-[4/5] max-h-[560px]"
       : aspectRatio === "16:9"
       ? "aspect-video max-h-[460px]"
-      : "min-h-[380px] max-h-[560px]";
+      : "min-h-[340px] max-h-[560px]";
 
   return (
-    <div className="min-h-[calc(100vh-64px)] w-full pb-28">
+    <div className="min-h-screen w-full bg-[var(--md-sys-color-surface)] text-[var(--md-sys-color-on-surface)] pb-24 md:pb-12 transition-colors">
       <input
         ref={fileInputRef}
         type="file"
@@ -790,114 +658,96 @@ export function CreatePostPage() {
         onChange={handleFileInputChange}
       />
 
-      {/* =================================================================
-          1. STUDIO TOP COMMAND BAR
-         ================================================================= */}
-      <header className="sticky top-0 md:top-[64px] z-30 bg-[var(--md-sys-color-surface)]/95 backdrop-blur-xl border-b border-[var(--lg-border)]">
-        <div className="max-w-6xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-4">
-          {/* Left: Back & Studio Title */}
-          <div className="flex items-center gap-3 min-w-0">
-            <button
-              type="button"
-              onClick={() => (window.history.length > 1 ? navigate(-1) : navigate("/"))}
-              aria-label="Geri dön"
-              className="w-10 h-10 rounded-xl bg-[var(--md-sys-color-surface-container)] hover:bg-[var(--md-sys-color-surface-container-high)] border border-[var(--lg-border)] flex items-center justify-center text-[var(--md-sys-color-on-surface)] transition-colors cursor-pointer shrink-0"
-            >
-              <X className="w-5 h-5" />
-            </button>
-            <div className="min-w-0">
-              <div className="flex items-center gap-2">
-                <h1 className="text-base sm:text-lg font-extrabold text-[var(--md-sys-color-on-surface)] tracking-tight truncate">
-                  Yeni Gönderi Oluştur
-                </h1>
-                {selectedCommunity && (
-                  <span className="hidden sm:inline-flex items-center gap-1 text-xs font-semibold text-[var(--md-sys-color-primary)]">
-                    · c/{selectedCommunity.slug}
-                  </span>
-                )}
-              </div>
-              <p className="text-[11px] text-[var(--md-sys-color-on-surface-variant)] truncate hidden sm:block">
-                Görsel karusel, filtre stüdyosu, ortak üretici, konum ve topluluk etiketleme
-              </p>
-            </div>
-          </div>
+      {/* CLEAN LOCAL TOP BAR (Global AppHeader is hidden on /create) */}
+      <header className="sticky top-0 z-30 liquid-glass-header h-14 px-3 sm:px-6 flex items-center justify-between gap-3">
+        <div className="flex items-center gap-2 min-w-0">
+          <button
+            type="button"
+            onClick={() => {
+              if (step === 2) {
+                setStep(1);
+              } else if (window.history.length > 1) {
+                navigate(-1);
+              } else {
+                navigate("/");
+              }
+            }}
+            aria-label={step === 2 ? "Medya Düzenlemeye Dön" : "Kapat"}
+            className="w-9 h-9 rounded-full hover:bg-[var(--glass-tint-hover)] flex items-center justify-center text-[var(--md-sys-color-on-surface)] transition-colors cursor-pointer shrink-0"
+          >
+            {step === 2 ? <ArrowLeft className="w-5 h-5" /> : <X className="w-5 h-5" />}
+          </button>
 
-          {/* Center: Studio Stage Switcher */}
-          <div className="hidden md:flex items-center gap-1 p-1 rounded-xl bg-[var(--md-sys-color-surface-container)] border border-[var(--lg-border)]">
-            <button
-              type="button"
-              onClick={() => setStageMode("media")}
-              className={cn(
-                "px-3 py-1.5 rounded-lg text-xs font-semibold transition-all flex items-center gap-1.5 cursor-pointer whitespace-nowrap",
-                stageMode === "media"
-                  ? "bg-[var(--md-sys-color-surface-container-lowest)] text-[var(--md-sys-color-on-surface)] shadow-xs"
-                  : "text-[var(--md-sys-color-on-surface-variant)] hover:text-[var(--md-sys-color-on-surface)]"
-              )}
-            >
-              <Layers className="w-3.5 h-3.5" />
-              <span>1. Medya &amp; Karusel ({mediaItems.length}/4)</span>
-            </button>
-            <button
-              type="button"
-              onClick={() => setStageMode("filter")}
-              disabled={mediaItems.length === 0}
-              className={cn(
-                "px-3 py-1.5 rounded-lg text-xs font-semibold transition-all flex items-center gap-1.5 cursor-pointer whitespace-nowrap disabled:opacity-40 disabled:cursor-not-allowed",
-                stageMode === "filter"
-                  ? "bg-[var(--md-sys-color-surface-container-lowest)] text-[var(--md-sys-color-on-surface)] shadow-xs"
-                  : "text-[var(--md-sys-color-on-surface-variant)] hover:text-[var(--md-sys-color-on-surface)]"
-              )}
-            >
-              <Wand2 className="w-3.5 h-3.5" />
-              <span>2. Filtre &amp; Kadraj</span>
-            </button>
-            <button
-              type="button"
-              onClick={() => setStageMode("preview")}
-              className={cn(
-                "px-3 py-1.5 rounded-lg text-xs font-semibold transition-all flex items-center gap-1.5 cursor-pointer whitespace-nowrap",
-                stageMode === "preview"
-                  ? "bg-[var(--md-sys-color-surface-container-lowest)] text-[var(--md-sys-color-on-surface)] shadow-xs"
-                  : "text-[var(--md-sys-color-on-surface-variant)] hover:text-[var(--md-sys-color-on-surface)]"
-              )}
-            >
-              <Eye className="w-3.5 h-3.5" />
-              <span>3. Akış Önizlemesi</span>
-            </button>
+          <div className="min-w-0">
+            <h1 className="text-[15px] sm:text-base font-bold tracking-tight truncate">
+              {step === 1 ? "Yeni Gönderi" : "Paylaşım Detayları"}
+            </h1>
           </div>
+        </div>
 
-          {/* Right: Draft & Primary Share Action */}
-          <div className="flex items-center gap-2 shrink-0">
-            {hasSavedDraft && !content && (
+        {/* Center Step Indicator */}
+        <div className="hidden sm:flex items-center gap-2 text-xs font-medium text-[var(--md-sys-color-on-surface-variant)]">
+          <button
+            type="button"
+            onClick={() => setStep(1)}
+            className={cn(
+              "px-2.5 py-1 rounded-full transition-colors cursor-pointer",
+              step === 1
+                ? "bg-[var(--md-sys-color-primary-container)] text-[var(--md-sys-color-on-primary-container)] font-semibold"
+                : "hover:text-[var(--md-sys-color-on-surface)]"
+            )}
+          >
+            1. Medya &amp; Düzenle
+          </button>
+          <ChevronRight className="w-3.5 h-3.5 opacity-50" />
+          <button
+            type="button"
+            onClick={() => setStep(2)}
+            className={cn(
+              "px-2.5 py-1 rounded-full transition-colors cursor-pointer",
+              step === 2
+                ? "bg-[var(--md-sys-color-primary-container)] text-[var(--md-sys-color-on-primary-container)] font-semibold"
+                : "hover:text-[var(--md-sys-color-on-surface)]"
+            )}
+          >
+            2. Detaylar &amp; Paylaş
+          </button>
+        </div>
+
+        {/* Right Primary Step Action */}
+        <div className="flex items-center gap-2 shrink-0">
+          {step === 1 ? (
+            <>
+              {hasSavedDraft && (
+                <button
+                  type="button"
+                  onClick={handleRestoreDraft}
+                  className="hidden sm:inline-flex items-center gap-1.5 h-9 px-3.5 rounded-full border border-[var(--lg-border)] bg-[var(--md-sys-color-surface-container-low)] hover:bg-[var(--md-sys-color-surface-container-high)] text-xs font-semibold transition-colors cursor-pointer"
+                >
+                  <RotateCcw className="w-3.5 h-3.5 text-[var(--md-sys-color-primary)]" />
+                  <span>Taslağı Yükle</span>
+                </button>
+              )}
               <button
                 type="button"
-                onClick={handleRestoreDraft}
-                className="hidden sm:inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-[var(--md-sys-color-surface-container)] hover:bg-[var(--md-sys-color-surface-container-high)] border border-[var(--lg-border)] text-xs font-semibold text-[var(--md-sys-color-on-surface)] transition-colors cursor-pointer"
+                onClick={() => setStep(2)}
+                className="inline-flex items-center gap-1.5 h-9 px-5 rounded-full bg-blue-600 hover:bg-blue-700 text-white text-xs sm:text-sm font-semibold transition-colors cursor-pointer whitespace-nowrap"
               >
-                <RotateCcw className="w-3.5 h-3.5 text-[var(--md-sys-color-primary)]" />
-                <span>Taslağı Yükle</span>
+                <span>{mediaItems.length > 0 ? "İleri" : "Metinle Devam Et"}</span>
+                <ArrowRight className="w-4 h-4" />
               </button>
-            )}
-
-            <button
-              type="button"
-              onClick={handleSaveDraft}
-              className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-[var(--md-sys-color-surface-container)] hover:bg-[var(--md-sys-color-surface-container-high)] border border-[var(--lg-border)] text-xs font-semibold text-[var(--md-sys-color-on-surface)] transition-colors cursor-pointer"
-            >
-              <BookmarkCheck className="w-3.5 h-3.5 text-[var(--md-sys-color-primary)]" />
-              <span className="hidden sm:inline">Taslak Kaydet</span>
-            </button>
-
+            </>
+          ) : (
             <button
               type="button"
               disabled={!isFormValid}
               onClick={handlePublishPost}
-              className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-[var(--md-sys-color-primary)] hover:opacity-95 text-[var(--md-sys-color-on-primary)] text-xs sm:text-sm font-bold transition-all disabled:opacity-40 disabled:cursor-not-allowed shadow-sm cursor-pointer"
+              className="inline-flex items-center gap-2 h-9 px-5 rounded-full bg-blue-600 hover:bg-blue-700 text-white text-xs sm:text-sm font-semibold transition-colors disabled:opacity-45 disabled:cursor-not-allowed cursor-pointer whitespace-nowrap"
             >
               {submitting || isMediaUploading ? (
                 <Loader2 className="w-4 h-4 animate-spin" />
               ) : (
-                <Send className="w-4 h-4" />
+                <Send className="w-3.5 h-3.5" />
               )}
               <span>
                 {isMediaUploading
@@ -907,829 +757,371 @@ export function CreatePostPage() {
                   : "Paylaş"}
               </span>
             </button>
-          </div>
+          )}
         </div>
       </header>
 
       {/* =================================================================
-          2. MAIN 2-COLUMN VISUAL STUDIO WORKSPACE
+          STEP 1: MEDIA SELECTION & VISUAL FILTER STUDIO (INSTAGRAM FLOW)
          ================================================================= */}
-      <main className="max-w-6xl mx-auto px-4 sm:px-6 pt-5">
-        {/* Mobile Stage Switcher */}
-        <div className="flex md:hidden items-center gap-1 p-1 mb-4 rounded-xl bg-[var(--md-sys-color-surface-container)] border border-[var(--lg-border)]">
-          <button
-            type="button"
-            onClick={() => setStageMode("media")}
-            className={cn(
-              "flex-1 py-2 rounded-lg text-xs font-semibold transition-all flex items-center justify-center gap-1.5 cursor-pointer",
-              stageMode === "media"
-                ? "bg-[var(--md-sys-color-surface-container-lowest)] text-[var(--md-sys-color-on-surface)] shadow-xs"
-                : "text-[var(--md-sys-color-on-surface-variant)]"
-            )}
-          >
-            <Layers className="w-3.5 h-3.5" />
-            <span>Medya ({mediaItems.length}/4)</span>
-          </button>
-          <button
-            type="button"
-            onClick={() => setStageMode("filter")}
-            disabled={mediaItems.length === 0}
-            className={cn(
-              "flex-1 py-2 rounded-lg text-xs font-semibold transition-all flex items-center justify-center gap-1.5 cursor-pointer disabled:opacity-40",
-              stageMode === "filter"
-                ? "bg-[var(--md-sys-color-surface-container-lowest)] text-[var(--md-sys-color-on-surface)] shadow-xs"
-                : "text-[var(--md-sys-color-on-surface-variant)]"
-            )}
-          >
-            <Wand2 className="w-3.5 h-3.5" />
-            <span>Filtre &amp; Kadraj</span>
-          </button>
-          <button
-            type="button"
-            onClick={() => setStageMode("preview")}
-            className={cn(
-              "flex-1 py-2 rounded-lg text-xs font-semibold transition-all flex items-center justify-center gap-1.5 cursor-pointer",
-              stageMode === "preview"
-                ? "bg-[var(--md-sys-color-surface-container-lowest)] text-[var(--md-sys-color-on-surface)] shadow-xs"
-                : "text-[var(--md-sys-color-on-surface-variant)]"
-            )}
-          >
-            <Eye className="w-3.5 h-3.5" />
-            <span>Önizleme</span>
-          </button>
-        </div>
-
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
-          {/* =============================================================
-              LEFT COLUMN (7 COLS): VISUAL CANVAS, CAROUSEL & FILTER STUDIO
-             ============================================================= */}
-          <div className="lg:col-span-7 space-y-4">
-            {/* A. LIVE FEED PREVIEW MODE */}
-            {stageMode === "preview" ? (
-              <section className="m3-card rounded-[26px] p-5 sm:p-6 space-y-4">
-                <div className="flex items-center justify-between pb-3 border-b border-[var(--lg-border)]">
-                  <div className="flex items-center gap-2">
-                    <Eye className="w-4 h-4 text-[var(--md-sys-color-primary)]" />
-                    <h2 className="text-sm font-bold text-[var(--md-sys-color-on-surface)]">
-                      Canlı Gönderi Kartı Önizlemesi
-                    </h2>
-                  </div>
-                  <button
-                    type="button"
-                    onClick={() => setStageMode("media")}
-                    className="text-xs font-semibold text-[var(--md-sys-color-primary)] hover:underline cursor-pointer"
-                  >
-                    Stüdyo Sahnesine Dön
-                  </button>
+      {step === 1 && (
+        <main className="max-w-5xl mx-auto px-4 sm:px-6 pt-6 sm:pt-8">
+          {mediaItems.length === 0 ? (
+            <div className="max-w-xl mx-auto space-y-5">
+              <div
+                onDragOver={(e) => {
+                  e.preventDefault();
+                  setIsDraggingOver(true);
+                }}
+                onDragLeave={() => setIsDraggingOver(false)}
+                onDrop={handleDropFiles}
+                onClick={() => fileInputRef.current?.click()}
+                className={cn(
+                  "rounded-3xl border-2 border-dashed p-10 sm:p-16 text-center transition-all cursor-pointer flex flex-col items-center justify-center min-h-[380px] bg-[var(--md-sys-color-surface-container-low)]",
+                  isDraggingOver
+                    ? "border-blue-500 bg-blue-500/8 scale-[1.01]"
+                    : "border-[var(--lg-border)] hover:border-blue-500/60"
+                )}
+              >
+                <div className="w-16 h-16 rounded-2xl bg-blue-600/10 text-blue-600 dark:text-blue-400 flex items-center justify-center mb-5">
+                  <ImageIcon className="w-8 h-8 stroke-[1.7]" />
                 </div>
 
-                {/* Simulated Feed Post Card */}
-                <div className="rounded-2xl bg-[var(--md-sys-color-surface-container)] border border-[var(--lg-border)] overflow-hidden">
-                  {/* Card Author Header */}
-                  <div className="p-4 flex items-center justify-between gap-3">
-                    <div className="flex items-center gap-3 min-w-0">
-                      <Avatar
-                        url={user?.avatarUrl}
-                        name={user?.displayName || user?.username || "G"}
-                        size="md"
-                      />
-                      <div className="min-w-0">
-                        <div className="flex items-center gap-1.5 flex-wrap">
-                          <span className="text-sm font-bold text-[var(--md-sys-color-on-surface)] truncate">
-                            {user?.displayName || user?.username}
-                          </span>
-                          {user?.isVerified && (
-                            <VerifiedBadge
-                              iconClassName="w-3.5 h-3.5"
-                              withModal={false}
-                            />
-                          )}
-                          {selectedCollaborator && (
-                            <span className="text-xs text-[var(--md-sys-color-on-surface-variant)]">
-                              ve{" "}
-                              <strong className="text-[var(--md-sys-color-on-surface)]">
-                                @{selectedCollaborator.username}
-                              </strong>{" "}
-                              ile
-                            </span>
-                          )}
-                        </div>
-                        <div className="flex items-center gap-1.5 text-xs text-[var(--md-sys-color-on-surface-variant)] truncate mt-0.5">
-                          <span>@{user?.username}</span>
-                          {selectedCommunity && (
-                            <>
-                              <span>·</span>
-                              <span className="font-semibold text-[var(--md-sys-color-primary)]">
-                                c/{selectedCommunity.slug}
-                              </span>
-                            </>
-                          )}
-                          {locationText && (
-                            <>
-                              <span>·</span>
-                              <span className="inline-flex items-center gap-0.5">
-                                <MapPin className="w-3 h-3" />
-                                {locationText}
-                              </span>
-                            </>
-                          )}
-                        </div>
-                      </div>
-                    </div>
+                <h2 className="text-xl font-bold tracking-tight mb-2">
+                  Fotoğraf veya video ekle
+                </h2>
+                <p className="text-sm text-[var(--md-sys-color-on-surface-variant)] max-w-sm leading-relaxed mb-6">
+                  Cihazından en fazla 4 fotoğraf veya video seç, sürükle bırak ya da panodan yapıştır.
+                </p>
 
-                    <span className="text-xs text-[var(--md-sys-color-on-surface-variant)]">
-                      Şimdi
-                    </span>
+                <button
+                  type="button"
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    fileInputRef.current?.click();
+                  }}
+                  className="inline-flex items-center gap-2 px-6 py-3 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-sm font-semibold transition-colors cursor-pointer"
+                >
+                  <Plus className="w-4 h-4" />
+                  <span>Cihazdan Seç</span>
+                </button>
+              </div>
+
+              {/* Quick Bypass for Text / Poll / Code Posts */}
+              <div className="flex flex-col sm:flex-row items-center justify-between gap-3 rounded-2xl border border-[var(--lg-border)] bg-[var(--md-sys-color-surface-container-low)] px-5 py-4">
+                <div className="text-center sm:text-left">
+                  <div className="text-sm font-bold">Görsel olmadan paylaşım mı yapacaksın?</div>
+                  <div className="text-xs text-[var(--md-sys-color-on-surface-variant)]">
+                    Metin, anket veya proje bağlantısı oluşturmak için doğrudan 2. adıma geçebilirsin.
                   </div>
-
-                  {/* Sensitive Warning Shield if active */}
-                  {postType === "SENSITIVE" && contentWarning && (
-                    <div className="mx-4 mb-3 p-3 rounded-xl bg-amber-500/10 border border-amber-500/30 flex items-center gap-2 text-xs font-bold text-amber-800 dark:text-amber-300">
-                      <ShieldAlert className="w-4 h-4 shrink-0" />
-                      <span>Hassas İçerik Uyarısı: {contentWarning}</span>
-                    </div>
-                  )}
-
-                  {/* Media Carousel in Preview */}
-                  {mediaItems.length > 0 && activeMediaItem && (
-                    <div className="relative bg-black flex items-center justify-center overflow-hidden max-h-[440px]">
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setStep(2)}
+                  className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl border border-[var(--lg-border)] bg-[var(--md-sys-color-surface)] hover:bg-[var(--md-sys-color-surface-container-high)] text-xs font-semibold transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+                >
+                  <FileText className="w-4 h-4 text-blue-600 dark:text-blue-400" />
+                  <span>Metin / Anket Yaz</span>
+                  <ArrowRight className="w-3.5 h-3.5" />
+                </button>
+              </div>
+            </div>
+          ) : (
+            <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+              {/* Left (7 cols): Interactive Visual Stage + Carousel Thumbnails */}
+              <div className="lg:col-span-7 space-y-4">
+                <div className="rounded-3xl border border-[var(--lg-border)] bg-black/95 overflow-hidden relative flex items-center justify-center">
+                  {activeMediaItem && (
+                    <div
+                      className={cn(
+                        "w-full relative overflow-hidden flex items-center justify-center mx-auto transition-all",
+                        aspectContainerClass
+                      )}
+                    >
                       {activeMediaItem.isVideo ? (
                         <video
                           src={activeMediaItem.previewUrl}
                           controls
-                          className="w-full max-h-[440px] object-contain"
+                          className={cn(
+                            "w-full h-full",
+                            objectFitMode === "cover" ? "object-cover" : "object-contain"
+                          )}
                         />
                       ) : (
                         <img
                           src={activeMediaItem.previewUrl}
-                          alt={
-                            altTexts[activeMediaItem.id] ||
-                            "Gönderi görseli önizlemesi"
-                          }
-                          style={{ filter: computedCssFilter }}
+                          alt="Önizleme"
+                          style={{
+                            filter:
+                              computedCssFilter === "none" ? undefined : computedCssFilter,
+                          }}
                           className={cn(
-                            "w-full max-h-[440px] transition-all",
-                            objectFitMode === "cover"
-                              ? "object-cover"
-                              : "object-contain"
+                            "w-full h-full transition-all duration-150",
+                            objectFitMode === "cover" ? "object-cover" : "object-contain"
                           )}
                         />
                       )}
+
+                      {/* Upload Progress Overlay */}
+                      {(activeMediaItem.phase === "uploading" ||
+                        activeMediaItem.phase === "processing" ||
+                        activeMediaItem.phase === "validating") && (
+                        <div className="absolute inset-0 bg-black/55 backdrop-blur-xs flex flex-col items-center justify-center text-white gap-2">
+                          <Loader2 className="w-7 h-7 animate-spin" />
+                          <span className="text-xs font-semibold tabular-nums">
+                            {activeMediaItem.statusMessage} %{activeMediaItem.progress}
+                          </span>
+                        </div>
+                      )}
+
+                      {activeMediaItem.phase === "error" && (
+                        <div className="absolute inset-0 bg-black/75 flex flex-col items-center justify-center text-white gap-3 p-4 text-center">
+                          <AlertCircle className="w-7 h-7 text-rose-400" />
+                          <p className="text-xs text-rose-200 max-w-xs">
+                            {activeMediaItem.error || "Medya yüklenemedi"}
+                          </p>
+                          <div className="flex items-center gap-2">
+                            <button
+                              type="button"
+                              onClick={() => retryMediaItem(activeMediaItem.id)}
+                              className="px-3.5 py-1.5 rounded-lg bg-white text-slate-900 text-xs font-semibold cursor-pointer"
+                            >
+                              Tekrar Dene
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => removeMediaItem(activeMediaItem.id)}
+                              className="px-3.5 py-1.5 rounded-lg bg-rose-600 text-white text-xs font-semibold cursor-pointer"
+                            >
+                              Kaldır
+                            </button>
+                          </div>
+                        </div>
+                      )}
+
+                      {/* Carousel Left / Right Navigation */}
                       {mediaItems.length > 1 && (
-                        <div className="absolute top-3 right-3 px-2.5 py-1 rounded-full bg-black/70 text-white text-[11px] font-bold tabular-nums">
+                        <>
+                          <button
+                            type="button"
+                            onClick={() =>
+                              setActiveSlideIdx((prev) =>
+                                prev === 0 ? mediaItems.length - 1 : prev - 1
+                              )
+                            }
+                            aria-label="Önceki medya"
+                            className="absolute left-3 top-1/2 -translate-y-1/2 w-9 h-9 rounded-full bg-black/55 hover:bg-black/75 text-white flex items-center justify-center backdrop-blur-sm transition-colors cursor-pointer"
+                          >
+                            <ChevronLeft className="w-5 h-5" />
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() =>
+                              setActiveSlideIdx((prev) =>
+                                prev === mediaItems.length - 1 ? 0 : prev + 1
+                              )
+                            }
+                            aria-label="Sonraki medya"
+                            className="absolute right-3 top-1/2 -translate-y-1/2 w-9 h-9 rounded-full bg-black/55 hover:bg-black/75 text-white flex items-center justify-center backdrop-blur-sm transition-colors cursor-pointer"
+                          >
+                            <ChevronRight className="w-5 h-5" />
+                          </button>
+                        </>
+                      )}
+
+                      {/* Top-Left Aspect Fit Toggle */}
+                      <button
+                        type="button"
+                        onClick={() =>
+                          setObjectFitMode((m) => (m === "cover" ? "contain" : "cover"))
+                        }
+                        title={objectFitMode === "cover" ? "Tam Sığdır" : "Kareyi Doldur"}
+                        className="absolute bottom-3 left-3 w-9 h-9 rounded-full bg-black/55 hover:bg-black/75 text-white flex items-center justify-center backdrop-blur-sm transition-colors cursor-pointer"
+                      >
+                        {objectFitMode === "cover" ? (
+                          <Minimize2 className="w-4 h-4" />
+                        ) : (
+                          <Maximize2 className="w-4 h-4" />
+                        )}
+                      </button>
+
+                      {/* Bottom-Right Slide Counter */}
+                      {mediaItems.length > 1 && (
+                        <div className="absolute bottom-3 right-3 px-2.5 py-1 rounded-full bg-black/60 backdrop-blur-sm text-white text-xs font-mono tabular-nums">
                           {activeSlideIdx + 1} / {mediaItems.length}
                         </div>
                       )}
                     </div>
                   )}
-
-                  {/* Caption & Poll Preview */}
-                  <div className="p-4 space-y-3">
-                    {finalCompiledContent ? (
-                      <p className="text-sm text-[var(--md-sys-color-on-surface)] whitespace-pre-wrap leading-relaxed">
-                        {finalCompiledContent}
-                      </p>
-                    ) : (
-                      <p className="text-sm italic text-[var(--md-sys-color-on-surface-variant)]">
-                        Henüz açıklama metni girilmedi...
-                      </p>
-                    )}
-
-                    {postType === "POLL" && (
-                      <div className="space-y-2 pt-2">
-                        {pollOptions
-                          .filter((o) => o.trim())
-                          .map((opt, idx) => (
-                            <div
-                              key={idx}
-                              className="p-3 rounded-xl bg-[var(--md-sys-color-surface-container-low)] border border-[var(--lg-border)] flex items-center justify-between text-xs font-semibold text-[var(--md-sys-color-on-surface)]"
-                            >
-                              <span>{opt}</span>
-                              <span className="text-[var(--md-sys-color-on-surface-variant)] tabular-nums">
-                                %0
-                              </span>
-                            </div>
-                          ))}
-                      </div>
-                    )}
-                  </div>
-                </div>
-              </section>
-            ) : (
-              /* B. VISUAL MEDIA & CAROUSEL STAGE */
-              <section className="m3-card rounded-[26px] overflow-hidden">
-                {/* Stage Top Toolbar: Aspect Ratio, Fit Mode & People Tagging */}
-                <div className="px-4 sm:px-5 py-3.5 border-b border-[var(--lg-border)] bg-[var(--md-sys-color-surface-container)] flex flex-wrap items-center justify-between gap-2">
-                  {/* Aspect Ratio Selector */}
-                  <div className="flex items-center gap-1">
-                    <span className="text-[11px] font-bold text-[var(--md-sys-color-on-surface-variant)] mr-1.5 hidden sm:inline">
-                      Kadraj:
-                    </span>
-                    {(
-                      [
-                        { id: "1:1", label: "1:1 Kare" },
-                        { id: "4:5", label: "4:5 Portre" },
-                        { id: "16:9", label: "16:9 Geniş" },
-                        { id: "original", label: "Serbest" },
-                      ] as { id: AspectRatioOption; label: string }[]
-                    ).map((r) => (
-                      <button
-                        key={r.id}
-                        type="button"
-                        onClick={() => setAspectRatio(r.id)}
-                        className={cn(
-                          "px-2.5 py-1 rounded-lg text-xs font-semibold transition-all cursor-pointer",
-                          aspectRatio === r.id
-                            ? "bg-[var(--md-sys-color-primary)] text-[var(--md-sys-color-on-primary)]"
-                            : "bg-[var(--md-sys-color-surface-container-low)] text-[var(--md-sys-color-on-surface-variant)] hover:text-[var(--md-sys-color-on-surface)] border border-[var(--lg-border)]"
-                        )}
-                      >
-                        {r.label}
-                      </button>
-                    ))}
-                  </div>
-
-                  {/* Right Stage Tools */}
-                  <div className="flex items-center gap-1.5">
-                    {mediaItems.length > 0 && (
-                      <>
-                        <button
-                          type="button"
-                          onClick={() =>
-                            setObjectFitMode((m) =>
-                              m === "cover" ? "contain" : "cover"
-                            )
-                          }
-                          title="Sığdır / Doldur"
-                          className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-[var(--md-sys-color-surface-container-low)] hover:bg-[var(--md-sys-color-surface-container-high)] border border-[var(--lg-border)] text-xs font-semibold text-[var(--md-sys-color-on-surface)] cursor-pointer"
-                        >
-                          {objectFitMode === "cover" ? (
-                            <>
-                              <Minimize2 className="w-3.5 h-3.5" />
-                              <span>Sığdır</span>
-                            </>
-                          ) : (
-                            <>
-                              <Maximize2 className="w-3.5 h-3.5" />
-                              <span>Doldur</span>
-                            </>
-                          )}
-                        </button>
-
-                        <button
-                          type="button"
-                          onClick={() =>
-                            setShowPeopleTagInput(!showPeopleTagInput)
-                          }
-                          className={cn(
-                            "inline-flex items-center gap-1 px-2.5 py-1 rounded-lg border text-xs font-semibold cursor-pointer transition-colors",
-                            showPeopleTagInput || taggedPeople.length > 0
-                              ? "bg-blue-500/12 text-[var(--md-sys-color-primary)] border-blue-500/30"
-                              : "bg-[var(--md-sys-color-surface-container-low)] text-[var(--md-sys-color-on-surface)] border-[var(--lg-border)]"
-                          )}
-                        >
-                          <UserPlus className="w-3.5 h-3.5" />
-                          <span>
-                            Kişi Etiketle
-                            {taggedPeople.length > 0
-                              ? ` (${taggedPeople.length})`
-                              : ""}
-                          </span>
-                        </button>
-                      </>
-                    )}
-                  </div>
                 </div>
 
-                {/* People Tagging Overlay Drawer */}
-                <AnimatePresence>
-                  {showPeopleTagInput && (
-                    <motion.div
-                      initial={{ opacity: 0, height: 0 }}
-                      animate={{ opacity: 1, height: "auto" }}
-                      exit={{ opacity: 0, height: 0 }}
-                      className="px-4 py-3 bg-[var(--md-sys-color-surface-container-low)] border-b border-[var(--lg-border)] space-y-2.5 overflow-hidden"
-                    >
-                      <div className="flex items-center justify-between">
-                        <span className="text-xs font-bold text-[var(--md-sys-color-on-surface)]">
-                          Görselde Yer Alan Kişileri Etiketle
-                        </span>
-                        <button
-                          type="button"
-                          onClick={() => setShowPeopleTagInput(false)}
-                          className="text-xs text-[var(--md-sys-color-on-surface-variant)] hover:text-[var(--md-sys-color-on-surface)] cursor-pointer"
-                        >
-                          Kapat
-                        </button>
-                      </div>
-
-                      <div className="relative">
-                        <Search className="w-3.5 h-3.5 absolute left-3 top-1/2 -translate-y-1/2 text-[var(--md-sys-color-on-surface-variant)]" />
-                        <input
-                          type="text"
-                          value={peopleSearchQuery}
-                          onChange={(e) => setPeopleSearchQuery(e.target.value)}
-                          placeholder="Kullanıcı adı ara (@kullanici)..."
-                          className="liquid-glass-input w-full pl-8 pr-3 py-2 rounded-xl text-xs text-[var(--md-sys-color-on-surface)]"
-                        />
-                      </div>
-
-                      {peopleSearchResults.length > 0 && (
-                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-1.5">
-                          {peopleSearchResults.map((u) => (
-                            <button
-                              key={u.id}
-                              type="button"
-                              onClick={() => {
-                                setTaggedPeople((prev) => [
-                                  ...prev,
-                                  {
-                                    id: u.id,
-                                    username: u.username,
-                                    displayName: u.displayName,
-                                    avatarUrl: u.avatarUrl,
-                                  },
-                                ]);
-                                setPeopleSearchQuery("");
-                                setPeopleSearchResults([]);
-                              }}
-                              className="p-2 rounded-xl bg-[var(--md-sys-color-surface-container)] hover:bg-[var(--md-sys-color-surface-container-high)] border border-[var(--lg-border)] flex items-center gap-2 text-left cursor-pointer"
-                            >
-                              <Avatar
-                                url={u.avatarUrl}
-                                name={u.displayName || u.username}
-                                size="sm"
-                              />
-                              <div className="min-w-0">
-                                <div className="text-xs font-bold text-[var(--md-sys-color-on-surface)] truncate">
-                                  {u.displayName || u.username}
-                                </div>
-                                <div className="text-[11px] text-[var(--md-sys-color-on-surface-variant)] truncate">
-                                  @{u.username}
-                                </div>
-                              </div>
-                            </button>
-                          ))}
-                        </div>
-                      )}
-
-                      {taggedPeople.length > 0 && (
-                        <div className="flex flex-wrap items-center gap-1.5 pt-1">
-                          {taggedPeople.map((tp) => (
-                            <span
-                              key={tp.id}
-                              className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-blue-500/12 text-[var(--md-sys-color-primary)] border border-blue-500/25 text-xs font-semibold"
-                            >
-                              <span>@{tp.username}</span>
-                              <button
-                                type="button"
-                                onClick={() =>
-                                  setTaggedPeople((prev) =>
-                                    prev.filter((p) => p.id !== tp.id)
-                                  )
-                                }
-                                className="hover:text-rose-500 cursor-pointer"
-                              >
-                                <X className="w-3 h-3" />
-                              </button>
-                            </span>
-                          ))}
-                        </div>
-                      )}
-                    </motion.div>
-                  )}
-                </AnimatePresence>
-
-                {/* Main Visual Canvas / Dropzone */}
-                {mediaItems.length === 0 ? (
-                  <div
-                    onDragOver={(e) => {
-                      e.preventDefault();
-                      setIsDraggingOver(true);
-                    }}
-                    onDragLeave={() => setIsDraggingOver(false)}
-                    onDrop={handleDropFiles}
-                    className={cn(
-                      "p-8 sm:p-12 flex flex-col items-center justify-center text-center transition-all min-h-[420px]",
-                      isDraggingOver
-                        ? "bg-blue-500/10 border-2 border-dashed border-[var(--md-sys-color-primary)]"
-                        : "bg-[var(--md-sys-color-surface-container-low)]"
-                    )}
-                  >
-                    <div className="w-16 h-16 rounded-2xl bg-blue-500/12 border border-blue-500/25 flex items-center justify-center text-[var(--md-sys-color-primary)] mb-4">
-                      <ImageIcon className="w-8 h-8" />
-                    </div>
-
-                    <h2 className="text-lg sm:text-xl font-extrabold text-[var(--md-sys-color-on-surface)] tracking-tight">
-                      Fotoğraf ve Videoları Buraya Sürükleyin
-                    </h2>
-                    <p className="text-xs sm:text-sm text-[var(--md-sys-color-on-surface-variant)] max-w-md mt-1.5 leading-relaxed">
-                      4 adede kadar yüksek çözünürlüklü fotoğraf veya video
-                      karuseli oluşturun, kadrajı ayarlayın ve stüdyo filtreleri
-                      uygulayın. Panodan{" "}
-                      <strong className="text-[var(--md-sys-color-on-surface)]">
-                        Ctrl+V
-                      </strong>{" "}
-                      ile doğrudan görsel yapıştırabilirsiniz.
-                    </p>
-
-                    <div className="flex flex-wrap items-center justify-center gap-3 mt-6">
-                      <button
-                        type="button"
-                        onClick={() => fileInputRef.current?.click()}
-                        className="inline-flex items-center gap-2 px-5 py-3 rounded-xl bg-[var(--md-sys-color-primary)] hover:opacity-95 text-[var(--md-sys-color-on-primary)] text-xs sm:text-sm font-bold shadow-sm transition-all cursor-pointer"
-                      >
-                        <Plus className="w-4 h-4" />
-                        <span>Bilgisayardan veya Cihazdan Seç</span>
-                      </button>
-
-                      <button
-                        type="button"
-                        onClick={() => setStageMode("preview")}
-                        className="inline-flex items-center gap-2 px-4 py-3 rounded-xl bg-[var(--md-sys-color-surface-container)] hover:bg-[var(--md-sys-color-surface-container-high)] border border-[var(--lg-border)] text-xs sm:text-sm font-semibold text-[var(--md-sys-color-on-surface)] transition-colors cursor-pointer"
-                      >
-                        <Eye className="w-4 h-4 text-[var(--md-sys-color-primary)]" />
-                        <span>Metin / Anket Önizlemesi</span>
-                      </button>
-                    </div>
-
-                    {/* Quick Studio Mode Cards */}
-                    <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 w-full max-w-lg mt-8 pt-6 border-t border-[var(--lg-border)] text-left">
-                      <button
-                        type="button"
-                        onClick={() => fileInputRef.current?.click()}
-                        className="p-3.5 rounded-2xl bg-[var(--md-sys-color-surface-container)] hover:bg-[var(--md-sys-color-surface-container-high)] border border-[var(--lg-border)] transition-colors cursor-pointer"
-                      >
-                        <Layers className="w-4 h-4 text-[var(--md-sys-color-primary)] mb-1.5" />
-                        <div className="text-xs font-bold text-[var(--md-sys-color-on-surface)]">
-                          Çoklu Karusel
-                        </div>
-                        <p className="text-[11px] text-[var(--md-sys-color-on-surface-variant)] mt-0.5">
-                          4 kareye kadar kaydırmalı albüm
-                        </p>
-                      </button>
-
-                      <button
-                        type="button"
-                        onClick={() => {
-                          setShowProjectCard(true);
-                          setOpenAccordion("project");
-                        }}
-                        className="p-3.5 rounded-2xl bg-[var(--md-sys-color-surface-container)] hover:bg-[var(--md-sys-color-surface-container-high)] border border-[var(--lg-border)] transition-colors cursor-pointer"
-                      >
-                        <Code2 className="w-4 h-4 text-[var(--md-sys-color-primary)] mb-1.5" />
-                        <div className="text-xs font-bold text-[var(--md-sys-color-on-surface)]">
-                          Proje &amp; Kod Vitrini
-                        </div>
-                        <p className="text-[11px] text-[var(--md-sys-color-on-surface-variant)] mt-0.5">
-                          GitHub, demo ve teknoloji kartı
-                        </p>
-                      </button>
-
-                      <button
-                        type="button"
-                        onClick={() => {
-                          setPostType("POLL");
-                          captionInputRef.current?.focus();
-                        }}
-                        className="p-3.5 rounded-2xl bg-[var(--md-sys-color-surface-container)] hover:bg-[var(--md-sys-color-surface-container-high)] border border-[var(--lg-border)] transition-colors cursor-pointer"
-                      >
-                        <ListOrdered className="w-4 h-4 text-[var(--md-sys-color-primary)] mb-1.5" />
-                        <div className="text-xs font-bold text-[var(--md-sys-color-on-surface)]">
-                          Topluluk Anketi
-                        </div>
-                        <p className="text-[11px] text-[var(--md-sys-color-on-surface-variant)] mt-0.5">
-                          6 seçeneğe kadar canlı oylama
-                        </p>
-                      </button>
-                    </div>
-                  </div>
-                ) : (
-                  /* Active Slide Stage & Filmstrip */
-                  <div className="space-y-0">
+                {/* Carousel Strip & Reorder Controls */}
+                <div className="flex items-center gap-2.5 overflow-x-auto no-scrollbar pb-1">
+                  {mediaItems.map((item, idx) => (
                     <div
+                      key={item.id}
+                      onClick={() => setActiveSlideIdx(idx)}
                       className={cn(
-                        "relative w-full bg-neutral-950 flex items-center justify-center overflow-hidden mx-auto",
-                        aspectContainerClass
+                        "relative w-20 h-20 rounded-xl overflow-hidden shrink-0 border-2 cursor-pointer transition-all group",
+                        activeSlideIdx === idx
+                          ? "border-blue-600 ring-2 ring-blue-500/25"
+                          : "border-transparent opacity-75 hover:opacity-100"
                       )}
                     >
-                      {activeMediaItem && (
-                        <>
-                          {activeMediaItem.isVideo ? (
-                            <video
-                              src={activeMediaItem.previewUrl}
-                              controls
-                              className={cn(
-                                "w-full h-full",
-                                objectFitMode === "cover"
-                                  ? "object-cover"
-                                  : "object-contain"
-                              )}
-                            />
-                          ) : (
-                            <img
-                              src={activeMediaItem.previewUrl}
-                              alt={
-                                altTexts[activeMediaItem.id] ||
-                                `Kare ${activeSlideIdx + 1}`
-                              }
-                              style={{ filter: computedCssFilter }}
-                              className={cn(
-                                "w-full h-full transition-all duration-200",
-                                objectFitMode === "cover"
-                                  ? "object-cover"
-                                  : "object-contain"
-                              )}
-                            />
-                          )}
+                      {item.isVideo ? (
+                        <video
+                          src={item.previewUrl}
+                          muted
+                          className="w-full h-full object-cover"
+                        />
+                      ) : (
+                        <img
+                          src={item.previewUrl}
+                          alt={`Medya ${idx + 1}`}
+                          className="w-full h-full object-cover"
+                        />
+                      )}
 
-                          {/* Upload Progress / Status Overlay */}
-                          {activeMediaItem.phase !== "completed" && (
-                            <div className="absolute inset-0 bg-black/60 backdrop-blur-xs flex flex-col items-center justify-center p-6 text-white text-center">
-                              {activeMediaItem.phase === "error" ? (
-                                <div className="space-y-2">
-                                  <AlertCircle className="w-8 h-8 text-rose-400 mx-auto" />
-                                  <p className="text-xs font-bold">
-                                    {activeMediaItem.error ||
-                                      "Yükleme başarısız oldu"}
-                                  </p>
-                                  <button
-                                    type="button"
-                                    onClick={() =>
-                                      retryMediaItem(activeMediaItem.id)
-                                    }
-                                    className="px-3.5 py-1.5 rounded-lg bg-white text-slate-900 text-xs font-bold cursor-pointer"
-                                  >
-                                    Tekrar Dene
-                                  </button>
-                                </div>
-                              ) : (
-                                <div className="space-y-2 w-48">
-                                  <Loader2 className="w-7 h-7 animate-spin mx-auto text-blue-400" />
-                                  <div className="text-xs font-bold">
-                                    {activeMediaItem.statusMessage ||
-                                      "Yükleniyor..."}{" "}
-                                    (%{Math.round(activeMediaItem.progress || 0)})
-                                  </div>
-                                  <div className="h-1.5 w-full rounded-full bg-white/20 overflow-hidden">
-                                    <div
-                                      className="h-full bg-blue-500 transition-all"
-                                      style={{
-                                        width: `${Math.round(
-                                          activeMediaItem.progress || 0
-                                        )}%`,
-                                      }}
-                                    />
-                                  </div>
-                                </div>
-                              )}
-                            </div>
-                          )}
+                      {/* Remove button */}
+                      <button
+                        type="button"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          cancelMediaItem(item.id);
+                          removeMediaItem(item.id);
+                        }}
+                        aria-label="Medyayı kaldır"
+                        className="absolute top-1 right-1 w-5 h-5 rounded-full bg-black/70 text-white flex items-center justify-center hover:bg-rose-600 transition-colors cursor-pointer"
+                      >
+                        <X className="w-3 h-3" />
+                      </button>
 
-                          {/* Tagged People Badges on Image */}
-                          {taggedPeople.length > 0 && (
-                            <div className="absolute bottom-3 left-3 flex flex-wrap items-center gap-1.5 max-w-[80%]">
-                              {taggedPeople.map((tp) => (
-                                <span
-                                  key={tp.id}
-                                  className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-black/75 text-white text-[11px] font-semibold backdrop-blur-md"
-                                >
-                                  <Users className="w-3 h-3 text-blue-400" />
-                                  @{tp.username}
-                                </span>
-                              ))}
-                            </div>
-                          )}
-
-                          {/* Prev / Next Carousel Arrows */}
-                          {mediaItems.length > 1 && (
-                            <>
-                              <button
-                                type="button"
-                                disabled={activeSlideIdx === 0}
-                                onClick={() =>
-                                  setActiveSlideIdx((i) => Math.max(0, i - 1))
-                                }
-                                aria-label="Önceki kare"
-                                className="absolute left-3 top-1/2 -translate-y-1/2 w-9 h-9 rounded-full bg-black/65 hover:bg-black/85 text-white flex items-center justify-center disabled:opacity-30 transition-opacity cursor-pointer"
-                              >
-                                <ChevronLeft className="w-5 h-5" />
-                              </button>
-                              <button
-                                type="button"
-                                disabled={
-                                  activeSlideIdx === mediaItems.length - 1
-                                }
-                                onClick={() =>
-                                  setActiveSlideIdx((i) =>
-                                    Math.min(mediaItems.length - 1, i + 1)
-                                  )
-                                }
-                                aria-label="Sonraki kare"
-                                className="absolute right-3 top-1/2 -translate-y-1/2 w-9 h-9 rounded-full bg-black/65 hover:bg-black/85 text-white flex items-center justify-center disabled:opacity-30 transition-opacity cursor-pointer"
-                              >
-                                <ChevronRight className="w-5 h-5" />
-                              </button>
-                            </>
-                          )}
-
-                          {/* Top-Right Slide Badge & Remove Button */}
-                          <div className="absolute top-3 right-3 flex items-center gap-2">
-                            <span className="px-2.5 py-1 rounded-lg bg-black/70 text-white text-xs font-bold tabular-nums backdrop-blur-md">
-                              {activeSlideIdx + 1} / {mediaItems.length}
-                            </span>
+                      {/* Reorder Left/Right arrows */}
+                      {mediaItems.length > 1 && activeSlideIdx === idx && (
+                        <div className="absolute bottom-1 inset-x-1 flex items-center justify-between">
+                          {idx > 0 ? (
                             <button
                               type="button"
-                              onClick={() => removeMediaItem(activeMediaItem.id)}
-                              aria-label="Bu kareyi kaldır"
-                              className="w-8 h-8 rounded-lg bg-black/70 hover:bg-rose-600 text-white flex items-center justify-center transition-colors cursor-pointer"
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                reorderItems(idx, idx - 1);
+                                setActiveSlideIdx(idx - 1);
+                              }}
+                              className="w-5 h-5 rounded bg-black/70 text-white flex items-center justify-center cursor-pointer"
                             >
-                              <Trash2 className="w-4 h-4" />
+                              <ChevronLeft className="w-3 h-3" />
                             </button>
-                          </div>
-                        </>
+                          ) : (
+                            <span />
+                          )}
+                          {idx < mediaItems.length - 1 && (
+                            <button
+                              type="button"
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                reorderItems(idx, idx + 1);
+                                setActiveSlideIdx(idx + 1);
+                              }}
+                              className="w-5 h-5 rounded bg-black/70 text-white flex items-center justify-center cursor-pointer"
+                            >
+                              <ChevronRight className="w-3 h-3" />
+                            </button>
+                          )}
+                        </div>
                       )}
                     </div>
+                  ))}
 
-                    {/* Carousel Filmstrip Bar (Reorder, Switch & Add More Slides) */}
-                    <div className="p-3.5 sm:p-4 bg-[var(--md-sys-color-surface-container)] border-t border-[var(--lg-border)] flex items-center justify-between gap-3 overflow-x-auto">
-                      <div className="flex items-center gap-2.5">
-                        {mediaItems.map((item, idx) => {
-                          const isSelected = idx === activeSlideIdx;
-                          return (
-                            <div
-                              key={item.id}
-                              className={cn(
-                                "relative group w-16 h-16 rounded-xl overflow-hidden border-2 transition-all shrink-0 cursor-pointer",
-                                isSelected
-                                  ? "border-[var(--md-sys-color-primary)] ring-2 ring-[var(--md-sys-color-primary)]/30"
-                                  : "border-[var(--lg-border)] opacity-75 hover:opacity-100"
-                              )}
-                              onClick={() => setActiveSlideIdx(idx)}
-                            >
-                              {item.isVideo ? (
-                                <div className="w-full h-full bg-slate-900 flex items-center justify-center text-white">
-                                  <Film className="w-5 h-5" />
-                                </div>
-                              ) : (
-                                <img
-                                  src={item.previewUrl}
-                                  alt={`Kare ${idx + 1}`}
-                                  style={{ filter: computedCssFilter }}
-                                  className="w-full h-full object-cover"
-                                />
-                              )}
+                  {mediaItems.length < 4 && (
+                    <button
+                      type="button"
+                      onClick={() => fileInputRef.current?.click()}
+                      className="w-20 h-20 rounded-xl border-2 border-dashed border-[var(--lg-border)] hover:border-blue-500 flex flex-col items-center justify-center gap-1 text-[var(--md-sys-color-on-surface-variant)] hover:text-blue-600 transition-colors shrink-0 cursor-pointer"
+                    >
+                      <Plus className="w-5 h-5" />
+                      <span className="text-[10px] font-semibold">Ekle</span>
+                    </button>
+                  )}
+                </div>
+              </div>
 
-                              {/* Reorder Left/Right Mini Controls */}
-                              {mediaItems.length > 1 && isSelected && (
-                                <div className="absolute inset-x-0 bottom-0 bg-black/75 flex items-center justify-between px-1 py-0.5">
-                                  <button
-                                    type="button"
-                                    disabled={idx === 0}
-                                    onClick={(e) => {
-                                      e.stopPropagation();
-                                      reorderItems(idx, idx - 1);
-                                      setActiveSlideIdx(idx - 1);
-                                    }}
-                                    className="text-white disabled:opacity-30 cursor-pointer"
-                                    title="Sola taşı"
-                                  >
-                                    <ArrowLeft className="w-3 h-3" />
-                                  </button>
-                                  <span className="text-[9px] font-bold text-white tabular-nums">
-                                    #{idx + 1}
-                                  </span>
-                                  <button
-                                    type="button"
-                                    disabled={idx === mediaItems.length - 1}
-                                    onClick={(e) => {
-                                      e.stopPropagation();
-                                      reorderItems(idx, idx + 1);
-                                      setActiveSlideIdx(idx + 1);
-                                    }}
-                                    className="text-white disabled:opacity-30 cursor-pointer"
-                                    title="Sağa taşı"
-                                  >
-                                    <ArrowRight className="w-3 h-3" />
-                                  </button>
-                                </div>
-                              )}
-                            </div>
-                          );
-                        })}
-
-                        {mediaItems.length < 4 && (
-                          <button
-                            type="button"
-                            onClick={() => fileInputRef.current?.click()}
-                            className="w-16 h-16 rounded-xl border-2 border-dashed border-[var(--lg-border)] hover:border-[var(--md-sys-color-primary)] flex flex-col items-center justify-center text-[var(--md-sys-color-on-surface-variant)] hover:text-[var(--md-sys-color-primary)] transition-colors shrink-0 cursor-pointer"
-                          >
-                            <Plus className="w-5 h-5" />
-                            <span className="text-[10px] font-bold mt-0.5">
-                              Ekle
-                            </span>
-                          </button>
-                        )}
-                      </div>
-
-                      <div className="flex items-center gap-2 shrink-0">
-                        <button
-                          type="button"
-                          onClick={() =>
-                            setStageMode(
-                              stageMode === "filter" ? "media" : "filter"
-                            )
-                          }
-                          className={cn(
-                            "inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-bold border transition-colors cursor-pointer",
-                            stageMode === "filter"
-                              ? "bg-[var(--md-sys-color-primary)] text-[var(--md-sys-color-on-primary)] border-transparent"
-                              : "bg-[var(--md-sys-color-surface-container-low)] text-[var(--md-sys-color-on-surface)] border-[var(--lg-border)]"
-                          )}
-                        >
-                          <Sliders className="w-3.5 h-3.5" />
-                          <span>Filtre &amp; Renk</span>
-                        </button>
-                      </div>
-                    </div>
-                  </div>
-                )}
-              </section>
-            )}
-
-            {/* C. FILTER & COLOR GRADING STUDIO DRAWER */}
-            <AnimatePresence>
-              {mediaItems.length > 0 &&
-                activeMediaItem &&
-                !activeMediaItem.isVideo &&
-                (stageMode === "filter" || computedCssFilter !== "none") && (
-                  <motion.section
-                    initial={{ opacity: 0, y: 6 }}
-                    animate={{ opacity: 1, y: 0 }}
-                    exit={{ opacity: 0, y: 6 }}
-                    className="m3-card rounded-[24px] p-5 space-y-4"
+              {/* Right (5 cols): Filter & Aspect Studio */}
+              <div className="lg:col-span-5 rounded-3xl border border-[var(--lg-border)] bg-[var(--md-sys-color-surface-container-low)] p-5 space-y-5">
+                {/* Segmented Studio Tool Tabs */}
+                <div className="grid grid-cols-2 p-1 rounded-xl bg-[var(--md-sys-color-surface-container)] border border-[var(--lg-border)]">
+                  <button
+                    type="button"
+                    onClick={() => setStudioTab("filters")}
+                    className={cn(
+                      "py-2 rounded-lg text-xs font-semibold flex items-center justify-center gap-1.5 transition-colors cursor-pointer",
+                      studioTab === "filters"
+                        ? "bg-[var(--md-sys-color-surface-container-lowest)] text-[var(--md-sys-color-on-surface)] shadow-xs"
+                        : "text-[var(--md-sys-color-on-surface-variant)]"
+                    )}
                   >
-                    <div className="flex flex-wrap items-center justify-between gap-2">
-                      <div className="flex items-center gap-2">
-                        <Wand2 className="w-4 h-4 text-[var(--md-sys-color-primary)]" />
-                        <h3 className="text-sm font-bold text-[var(--md-sys-color-on-surface)]">
-                          Görsel Filtre ve Tonlama Stüdyosu
-                        </h3>
-                      </div>
+                    <Wand2 className="w-3.5 h-3.5" />
+                    <span>Filtreler</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setStudioTab("adjust")}
+                    className={cn(
+                      "py-2 rounded-lg text-xs font-semibold flex items-center justify-center gap-1.5 transition-colors cursor-pointer",
+                      studioTab === "adjust"
+                        ? "bg-[var(--md-sys-color-surface-container-lowest)] text-[var(--md-sys-color-on-surface)] shadow-xs"
+                        : "text-[var(--md-sys-color-on-surface-variant)]"
+                    )}
+                  >
+                    <Sliders className="w-3.5 h-3.5" />
+                    <span>Kadraj &amp; Renk</span>
+                  </button>
+                </div>
 
-                      <div className="flex items-center gap-2">
-                        {computedCssFilter !== "none" && (
-                          <>
-                            <button
-                              type="button"
-                              onClick={handleResetFilters}
-                              className="px-2.5 py-1 rounded-lg text-xs font-semibold text-[var(--md-sys-color-on-surface-variant)] hover:text-[var(--md-sys-color-on-surface)] cursor-pointer"
-                            >
-                              Sıfırla
-                            </button>
-                            <button
-                              type="button"
-                              disabled={bakingFilter}
-                              onClick={handleBakeFilterToActiveImage}
-                              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-[var(--md-sys-color-primary)] text-[var(--md-sys-color-on-primary)] text-xs font-bold cursor-pointer disabled:opacity-50"
-                            >
-                              {bakingFilter ? (
-                                <Loader2 className="w-3.5 h-3.5 animate-spin" />
-                              ) : (
-                                <Check className="w-3.5 h-3.5" />
-                              )}
-                              <span>Filtreyi Fotoğrafa İşle</span>
-                            </button>
-                          </>
-                        )}
-                      </div>
-                    </div>
-
-                    {/* Filter Presets Row */}
-                    <div className="grid grid-cols-4 sm:grid-cols-8 gap-2">
+                {studioTab === "filters" ? (
+                  <div className="space-y-4">
+                    <div className="grid grid-cols-4 gap-2.5">
                       {FILTER_PRESETS.map((preset) => {
-                        const active = selectedPresetId === preset.id;
+                        const isSelected = selectedPresetId === preset.id;
                         return (
                           <button
                             key={preset.id}
                             type="button"
+                            disabled={!activeMediaItem || activeMediaItem.isVideo}
                             onClick={() => handleSelectFilterPreset(preset)}
-                            className={cn(
-                              "p-1.5 rounded-xl border text-center transition-all cursor-pointer",
-                              active
-                                ? "border-[var(--md-sys-color-primary)] bg-blue-500/10"
-                                : "border-[var(--lg-border)] bg-[var(--md-sys-color-surface-container)] hover:border-[var(--md-sys-color-primary)]/40"
-                            )}
+                            className="flex flex-col items-center gap-1.5 group cursor-pointer disabled:opacity-45"
                           >
-                            <div className="w-full aspect-square rounded-lg overflow-hidden bg-slate-900 mb-1">
-                              <img
-                                src={activeMediaItem.previewUrl}
-                                alt={preset.name}
-                                style={{ filter: preset.cssFilter }}
-                                className="w-full h-full object-cover"
-                              />
+                            <div
+                              className={cn(
+                                "w-full aspect-square rounded-xl overflow-hidden border-2 transition-all",
+                                isSelected
+                                  ? "border-blue-600 ring-2 ring-blue-500/25"
+                                  : "border-transparent group-hover:border-[var(--lg-border)]"
+                              )}
+                            >
+                              {activeMediaItem && !activeMediaItem.isVideo ? (
+                                <img
+                                  src={activeMediaItem.previewUrl}
+                                  alt={preset.name}
+                                  style={{
+                                    filter:
+                                      preset.cssFilter === "none" ? undefined : preset.cssFilter,
+                                  }}
+                                  className="w-full h-full object-cover"
+                                />
+                              ) : (
+                                <div className="w-full h-full bg-[var(--md-sys-color-surface-container)] flex items-center justify-center">
+                                  <Sparkles className="w-4 h-4 opacity-50" />
+                                </div>
+                              )}
                             </div>
-                            <span className="block text-[10.5px] font-bold text-[var(--md-sys-color-on-surface)] truncate">
+                            <span
+                              className={cn(
+                                "text-[11px] font-medium truncate w-full text-center",
+                                isSelected
+                                  ? "text-blue-600 dark:text-blue-400 font-bold"
+                                  : "text-[var(--md-sys-color-on-surface-variant)]"
+                              )}
+                            >
                               {preset.name}
                             </span>
                           </button>
@@ -1737,962 +1129,856 @@ export function CreatePostPage() {
                       })}
                     </div>
 
-                    {/* Fine-Tuning Sliders */}
-                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5 pt-2 border-t border-[var(--lg-border)]">
-                      <div>
-                        <div className="flex justify-between text-xs font-semibold mb-1">
-                          <span className="text-[var(--md-sys-color-on-surface-variant)]">
-                            Parlaklık
-                          </span>
-                          <span className="font-mono tabular-nums text-[var(--md-sys-color-on-surface)]">
-                            %{brightness}
-                          </span>
-                        </div>
-                        <input
-                          type="range"
-                          min={60}
-                          max={140}
-                          value={brightness}
-                          onChange={(e) => {
-                            setSelectedPresetId("custom");
-                            setBrightness(Number(e.target.value));
-                          }}
-                          className="w-full accent-[var(--md-sys-color-primary)] cursor-pointer"
-                        />
+                    {computedCssFilter !== "none" && activeMediaItem && !activeMediaItem.isVideo && (
+                      <div className="flex items-center gap-2 pt-2">
+                        <button
+                          type="button"
+                          onClick={handleBakeFilterToActiveImage}
+                          disabled={bakingFilter}
+                          className="flex-1 py-2.5 px-4 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-semibold transition-colors cursor-pointer disabled:opacity-50"
+                        >
+                          {bakingFilter ? "Uygulanıyor..." : "Filtreyi Fotoğrafa Kaydet"}
+                        </button>
+                        <button
+                          type="button"
+                          onClick={handleResetFilters}
+                          className="py-2.5 px-3.5 rounded-xl border border-[var(--lg-border)] text-xs font-semibold hover:bg-[var(--md-sys-color-surface-container)] cursor-pointer"
+                        >
+                          Sıfırla
+                        </button>
                       </div>
-
-                      <div>
-                        <div className="flex justify-between text-xs font-semibold mb-1">
-                          <span className="text-[var(--md-sys-color-on-surface-variant)]">
-                            Kontrast
-                          </span>
-                          <span className="font-mono tabular-nums text-[var(--md-sys-color-on-surface)]">
-                            %{contrast}
-                          </span>
-                        </div>
-                        <input
-                          type="range"
-                          min={60}
-                          max={150}
-                          value={contrast}
-                          onChange={(e) => {
-                            setSelectedPresetId("custom");
-                            setContrast(Number(e.target.value));
-                          }}
-                          className="w-full accent-[var(--md-sys-color-primary)] cursor-pointer"
-                        />
-                      </div>
-
-                      <div>
-                        <div className="flex justify-between text-xs font-semibold mb-1">
-                          <span className="text-[var(--md-sys-color-on-surface-variant)]">
-                            Doygunluk
-                          </span>
-                          <span className="font-mono tabular-nums text-[var(--md-sys-color-on-surface)]">
-                            %{saturate}
-                          </span>
-                        </div>
-                        <input
-                          type="range"
-                          min={0}
-                          max={180}
-                          value={saturate}
-                          onChange={(e) => {
-                            setSelectedPresetId("custom");
-                            setSaturate(Number(e.target.value));
-                          }}
-                          className="w-full accent-[var(--md-sys-color-primary)] cursor-pointer"
-                        />
-                      </div>
-
-                      <div>
-                        <div className="flex justify-between text-xs font-semibold mb-1">
-                          <span className="text-[var(--md-sys-color-on-surface-variant)]">
-                            Sıcaklık (Sepya)
-                          </span>
-                          <span className="font-mono tabular-nums text-[var(--md-sys-color-on-surface)]">
-                            %{sepia}
-                          </span>
-                        </div>
-                        <input
-                          type="range"
-                          min={0}
-                          max={60}
-                          value={sepia}
-                          onChange={(e) => {
-                            setSelectedPresetId("custom");
-                            setSepia(Number(e.target.value));
-                          }}
-                          className="w-full accent-[var(--md-sys-color-primary)] cursor-pointer"
-                        />
+                    )}
+                  </div>
+                ) : (
+                  <div className="space-y-5">
+                    {/* Aspect Ratio Selector */}
+                    <div className="space-y-2">
+                      <span className="text-xs font-semibold text-[var(--md-sys-color-on-surface-variant)]">
+                        Görünüm Oranı
+                      </span>
+                      <div className="grid grid-cols-4 gap-2">
+                        {(["4:5", "1:1", "16:9", "original"] as AspectRatioOption[]).map(
+                          (ratio) => (
+                            <button
+                              key={ratio}
+                              type="button"
+                              onClick={() => setAspectRatio(ratio)}
+                              className={cn(
+                                "py-2 rounded-xl text-xs font-semibold border transition-colors cursor-pointer",
+                                aspectRatio === ratio
+                                  ? "bg-blue-600 text-white border-blue-600"
+                                  : "border-[var(--lg-border)] bg-[var(--md-sys-color-surface)] hover:bg-[var(--md-sys-color-surface-container)]"
+                              )}
+                            >
+                              {ratio === "original" ? "Orijinal" : ratio}
+                            </button>
+                          )
+                        )}
                       </div>
                     </div>
-                  </motion.section>
-                )}
-            </AnimatePresence>
-          </div>
 
-          {/* =============================================================
-              RIGHT COLUMN (5 COLS): DETAILS, CAPTION & SETTINGS ACCORDIONS
-             ============================================================= */}
-          <div className="lg:col-span-5 space-y-4">
-            {/* 1. AUTHOR & CAPTION STUDIO CARD */}
-            <section className="m3-card rounded-[26px] p-5 space-y-4">
-              {/* Author & Format Row */}
-              <div className="flex items-center justify-between gap-2 pb-3 border-b border-[var(--lg-border)]">
-                <div className="flex items-center gap-2.5 min-w-0">
+                    {/* Fine Tune Sliders */}
+                    {activeMediaItem && !activeMediaItem.isVideo && (
+                      <div className="space-y-3.5">
+                        {[
+                          { label: "Parlaklık", val: brightness, set: setBrightness, min: 60, max: 140 },
+                          { label: "Kontrast", val: contrast, set: setContrast, min: 60, max: 150 },
+                          { label: "Doygunluk", val: saturate, set: setSaturate, min: 0, max: 160 },
+                          { label: "Sıcaklık", val: sepia, set: setSepia, min: 0, max: 50 },
+                        ].map((ctrl) => (
+                          <div key={ctrl.label} className="space-y-1">
+                            <div className="flex justify-between text-xs font-medium">
+                              <span>{ctrl.label}</span>
+                              <span className="font-mono tabular-nums text-[var(--md-sys-color-on-surface-variant)]">
+                                {ctrl.val}%
+                              </span>
+                            </div>
+                            <input
+                              type="range"
+                              min={ctrl.min}
+                              max={ctrl.max}
+                              value={ctrl.val}
+                              onChange={(e) => {
+                                setSelectedPresetId("custom");
+                                ctrl.set(Number(e.target.value));
+                              }}
+                              className="w-full accent-blue-600 cursor-pointer"
+                            />
+                          </div>
+                        ))}
+
+                        {computedCssFilter !== "none" && (
+                          <div className="flex items-center gap-2 pt-1">
+                            <button
+                              type="button"
+                              onClick={handleBakeFilterToActiveImage}
+                              disabled={bakingFilter}
+                              className="flex-1 py-2.5 px-4 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-semibold transition-colors cursor-pointer"
+                            >
+                              {bakingFilter ? "İşleniyor..." : "Ayarları Uygula"}
+                            </button>
+                            <button
+                              type="button"
+                              onClick={handleResetFilters}
+                              className="py-2.5 px-3.5 rounded-xl border border-[var(--lg-border)] text-xs font-semibold cursor-pointer"
+                            >
+                              Sıfırla
+                            </button>
+                          </div>
+                        )}
+                      </div>
+                    )}
+                  </div>
+                )}
+
+                <div className="pt-3 border-t border-[var(--lg-border)] flex justify-end">
+                  <button
+                    type="button"
+                    onClick={() => setStep(2)}
+                    className="w-full py-3 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-sm font-semibold flex items-center justify-center gap-2 transition-colors cursor-pointer"
+                  >
+                    <span>Devam Et: Detayları Ekle</span>
+                    <ArrowRight className="w-4 h-4" />
+                  </button>
+                </div>
+              </div>
+            </div>
+          )}
+        </main>
+      )}
+
+      {/* =================================================================
+          STEP 2: CAPTION & INSTAGRAM-STYLE DETAIL ROWS
+         ================================================================= */}
+      {step === 2 && (
+        <main className="max-w-4xl mx-auto px-4 sm:px-6 pt-5 sm:pt-7">
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+            {/* Left Column (4 cols on desktop, compact row on mobile): Media Thumbnail Preview */}
+            {mediaItems.length > 0 && (
+              <div className="lg:col-span-4 space-y-3">
+                <div className="rounded-2xl overflow-hidden border border-[var(--lg-border)] bg-black aspect-square relative">
+                  {activeMediaItem?.isVideo ? (
+                    <video
+                      src={activeMediaItem.previewUrl}
+                      className="w-full h-full object-cover"
+                    />
+                  ) : (
+                    <img
+                      src={activeMediaItem?.previewUrl}
+                      alt="Seçilen medya"
+                      style={{
+                        filter: computedCssFilter === "none" ? undefined : computedCssFilter,
+                      }}
+                      className="w-full h-full object-cover"
+                    />
+                  )}
+                  <button
+                    type="button"
+                    onClick={() => setStep(1)}
+                    className="absolute bottom-2.5 right-2.5 px-3 py-1.5 rounded-full bg-black/65 hover:bg-black/80 backdrop-blur-sm text-white text-xs font-semibold cursor-pointer"
+                  >
+                    Düzenle ({mediaItems.length})
+                  </button>
+                </div>
+              </div>
+            )}
+
+            {/* Right Column (8 or 12 cols): Caption + Expandable Detail Rows */}
+            <div className={cn("space-y-4", mediaItems.length > 0 ? "lg:col-span-8" : "lg:col-span-12 max-w-2xl mx-auto w-full")}>
+              {/* Caption Composer Card */}
+              <section className="rounded-2xl border border-[var(--lg-border)] bg-[var(--md-sys-color-surface-container-low)] p-4 sm:p-5 space-y-4">
+                <div className="flex items-start gap-3">
                   <Avatar
                     url={user?.avatarUrl}
-                    name={user?.displayName || user?.username || "G"}
-                    size="sm"
+                    name={user?.displayName || user?.username}
+                    size="md"
+                    className="shrink-0 mt-0.5"
                   />
-                  <div className="min-w-0">
-                    <div className="flex items-center gap-1">
-                      <span className="text-sm font-bold text-[var(--md-sys-color-on-surface)] truncate">
+                  <div className="flex-1 min-w-0 relative">
+                    <div className="flex items-center gap-1.5 mb-1.5">
+                      <span className="text-sm font-bold truncate">
                         {user?.displayName || user?.username}
                       </span>
-                      {user?.isVerified && (
-                        <VerifiedBadge
-                          iconClassName="w-3.5 h-3.5"
-                          withModal={false}
-                        />
-                      )}
+                      {user?.isVerified && <VerifiedBadge iconClassName="w-3.5 h-3.5" />}
                     </div>
-                    <div className="text-[11px] text-[var(--md-sys-color-on-surface-variant)] truncate">
-                      @{user?.username}
-                      {selectedCollaborator
-                        ? ` + @${selectedCollaborator.username}`
-                        : ""}
-                    </div>
+
+                    <textarea
+                      ref={captionInputRef}
+                      rows={5}
+                      value={content}
+                      onChange={(e) => setContent(e.target.value)}
+                      placeholder="Açıklama yaz, #etiket veya @kullanici ekle..."
+                      className="w-full bg-transparent text-sm sm:text-[15px] leading-relaxed outline-none resize-none placeholder:text-[var(--md-sys-color-on-surface-variant)]"
+                    />
+                    <MentionAutocomplete
+                      text={content}
+                      onSelect={setContent}
+                      inputRef={captionInputRef}
+                    />
                   </div>
                 </div>
 
-                {/* Post Format Segmented Switch */}
-                <div className="flex items-center gap-1 p-1 rounded-xl bg-[var(--md-sys-color-surface-container)] border border-[var(--lg-border)]">
-                  <button
-                    type="button"
-                    onClick={() => setPostType("NORMAL")}
-                    className={cn(
-                      "px-2.5 py-1 rounded-lg text-[11px] font-bold transition-colors cursor-pointer",
-                      postType === "NORMAL"
-                        ? "bg-[var(--md-sys-color-primary)] text-[var(--md-sys-color-on-primary)]"
-                        : "text-[var(--md-sys-color-on-surface-variant)]"
-                    )}
-                  >
-                    Standart
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setPostType("POLL")}
-                    className={cn(
-                      "px-2.5 py-1 rounded-lg text-[11px] font-bold transition-colors cursor-pointer",
-                      postType === "POLL"
-                        ? "bg-[var(--md-sys-color-primary)] text-[var(--md-sys-color-on-primary)]"
-                        : "text-[var(--md-sys-color-on-surface-variant)]"
-                    )}
-                  >
-                    Anket
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setPostType("SENSITIVE")}
-                    className={cn(
-                      "px-2.5 py-1 rounded-lg text-[11px] font-bold transition-colors cursor-pointer",
-                      postType === "SENSITIVE"
-                        ? "bg-amber-600 text-white"
-                        : "text-[var(--md-sys-color-on-surface-variant)]"
-                    )}
-                  >
-                    Spoiler
-                  </button>
-                </div>
-              </div>
-
-              {/* Sensitive Warning Input */}
-              {postType === "SENSITIVE" && (
-                <div className="p-3 rounded-2xl bg-amber-500/10 border border-amber-500/30 space-y-2">
-                  <div className="flex items-center gap-2 text-xs font-bold text-amber-800 dark:text-amber-300">
-                    <ShieldAlert className="w-4 h-4 shrink-0" />
-                    <span>Spoiler / Hassas İçerik Kalkanı Başlığı</span>
+                {/* Quick Emojis + Char Counter */}
+                <div className="pt-3 border-t border-[var(--lg-border)] flex items-center justify-between gap-2">
+                  <div className="flex items-center gap-1 overflow-x-auto no-scrollbar">
+                    {QUICK_EMOJIS.map((em) => (
+                      <button
+                        key={em}
+                        type="button"
+                        onClick={() => insertIntoCaption(em)}
+                        className="w-8 h-8 rounded-lg hover:bg-[var(--md-sys-color-surface-container)] flex items-center justify-center text-base transition-transform active:scale-90 cursor-pointer shrink-0"
+                      >
+                        {em}
+                      </button>
+                    ))}
                   </div>
-                  <input
-                    type="text"
-                    value={contentWarning}
-                    onChange={(e) => setContentWarning(e.target.value)}
-                    placeholder="Örn: Spoiler, Yarışma Çözümü, Hassas Konu..."
-                    maxLength={100}
-                    className="liquid-glass-input w-full px-3 py-2 rounded-xl text-xs text-[var(--md-sys-color-on-surface)]"
-                  />
-                </div>
-              )}
-
-              {/* Caption Textarea */}
-              <div className="relative">
-                <textarea
-                  ref={captionInputRef}
-                  rows={5}
-                  value={content}
-                  onChange={(e) => setContent(e.target.value)}
-                  onKeyDown={(e) => {
-                    if ((e.metaKey || e.ctrlKey) && e.key === "Enter" && isFormValid) {
-                      e.preventDefault();
-                      handlePublishPost();
-                    }
-                  }}
-                  placeholder={
-                    postType === "POLL"
-                      ? "Anket sorunuzu ve detaylarını yazın..."
-                      : "Açıklama yazın, hikayenizi anlatın, @kişi veya #etiket ekleyin..."
-                  }
-                  className="w-full bg-transparent resize-none outline-none text-sm sm:text-[15px] text-[var(--md-sys-color-on-surface)] placeholder:text-[var(--md-sys-color-on-surface-variant)] leading-relaxed min-h-[120px]"
-                />
-                <MentionAutocomplete
-                  text={content}
-                  onSelect={setContent}
-                  inputRef={captionInputRef as any}
-                />
-              </div>
-
-              {/* Quick Emoji & Snippet Formatting Bar */}
-              <div className="flex flex-wrap items-center justify-between gap-2 pt-2.5 border-t border-[var(--lg-border)]">
-                <div className="flex items-center gap-1 overflow-x-auto no-scrollbar">
-                  {QUICK_EMOJIS.map((emoji) => (
-                    <button
-                      key={emoji}
-                      type="button"
-                      onClick={() => insertIntoCaption(emoji)}
-                      className="w-7 h-7 rounded-lg hover:bg-[var(--md-sys-color-surface-container-high)] flex items-center justify-center text-sm transition-transform active:scale-90 cursor-pointer shrink-0"
-                    >
-                      {emoji}
-                    </button>
-                  ))}
-                </div>
-
-                <div className="flex items-center gap-2">
-                  <button
-                    type="button"
-                    onClick={() => insertIntoCaption("@")}
-                    className="px-2 py-1 rounded-lg bg-[var(--md-sys-color-surface-container)] hover:bg-[var(--md-sys-color-surface-container-high)] text-[11px] font-bold text-[var(--md-sys-color-on-surface-variant)] cursor-pointer"
-                  >
-                    @Bahset
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() =>
-                      insertIntoCaption("\n```kod\n// Kodunuzu buraya yazın\n```\n")
-                    }
-                    className="px-2 py-1 rounded-lg bg-[var(--md-sys-color-surface-container)] hover:bg-[var(--md-sys-color-surface-container-high)] text-[11px] font-bold text-[var(--md-sys-color-on-surface-variant)] cursor-pointer"
-                  >
-                    Kod
-                  </button>
                   <span
                     className={cn(
-                      "text-xs font-mono tabular-nums",
-                      charsRemaining < 0
+                      "text-xs font-mono tabular-nums shrink-0",
+                      charsRemaining < 100
                         ? "text-rose-500 font-bold"
-                        : charsRemaining < 150
-                        ? "text-amber-500 font-semibold"
                         : "text-[var(--md-sys-color-on-surface-variant)]"
                     )}
                   >
-                    {finalCompiledContent.length}/2000
+                    {charsRemaining}
                   </span>
                 </div>
-              </div>
 
-              {/* Poll Options Builder if postType === "POLL" */}
-              {postType === "POLL" && (
-                <div className="p-3.5 rounded-2xl bg-[var(--md-sys-color-surface-container)] border border-[var(--lg-border)] space-y-2.5">
-                  <div className="flex items-center justify-between">
-                    <span className="text-xs font-bold text-[var(--md-sys-color-on-surface)]">
-                      Anket Seçenekleri ({pollOptions.length}/6)
-                    </span>
-                  </div>
-                  {pollOptions.map((opt, idx) => (
-                    <div key={idx} className="flex items-center gap-2">
-                      <input
-                        type="text"
-                        value={opt}
-                        onChange={(e) => {
-                          const next = [...pollOptions];
-                          next[idx] = e.target.value;
-                          setPollOptions(next);
-                        }}
-                        placeholder={`${idx + 1}. Seçenek`}
-                        maxLength={80}
-                        className="liquid-glass-input flex-1 px-3 py-2 rounded-xl text-xs text-[var(--md-sys-color-on-surface)]"
-                      />
-                      {pollOptions.length > 2 && (
+                {/* Post Mode Switcher (Standart / Anket / Hassas) */}
+                <div className="flex items-center gap-1.5 pt-1">
+                  {(
+                    [
+                      { id: "NORMAL" as PostType, label: "Standart", icon: Sparkles },
+                      { id: "POLL" as PostType, label: "Anket", icon: BarChart2 },
+                      { id: "SENSITIVE" as PostType, label: "Hassas İçerik", icon: ShieldAlert },
+                    ]
+                  ).map((mode) => {
+                    const Icon = mode.icon;
+                    const active = postType === mode.id;
+                    return (
+                      <button
+                        key={mode.id}
+                        type="button"
+                        onClick={() => setPostType(mode.id)}
+                        className={cn(
+                          "px-3 py-1.5 rounded-xl text-xs font-semibold flex items-center gap-1.5 border transition-colors cursor-pointer",
+                          active
+                            ? "bg-[var(--md-sys-color-primary-container)] text-[var(--md-sys-color-on-primary-container)] border-blue-500/30"
+                            : "border-[var(--lg-border)] text-[var(--md-sys-color-on-surface-variant)] hover:text-[var(--md-sys-color-on-surface)]"
+                        )}
+                      >
+                        <Icon className="w-3.5 h-3.5" />
+                        <span>{mode.label}</span>
+                      </button>
+                    );
+                  })}
+                </div>
+
+                {/* Inline Poll Editor */}
+                {postType === "POLL" && (
+                  <div className="pt-2 space-y-2.5 border-t border-[var(--lg-border)]">
+                    <div className="flex items-center justify-between text-xs font-semibold">
+                      <span className="flex items-center gap-1.5">
+                        <ListOrdered className="w-4 h-4 text-blue-500" />
+                        Anket Seçenekleri
+                      </span>
+                      {pollOptions.length < 4 && (
                         <button
                           type="button"
-                          onClick={() =>
-                            setPollOptions(
-                              pollOptions.filter((_, i) => i !== idx)
-                            )
-                          }
-                          className="p-2 text-[var(--md-sys-color-on-surface-variant)] hover:text-rose-500 cursor-pointer"
+                          onClick={() => setPollOptions([...pollOptions, ""])}
+                          className="text-blue-600 dark:text-blue-400 hover:underline cursor-pointer"
                         >
-                          <Trash2 className="w-3.5 h-3.5" />
+                          + Seçenek Ekle
                         </button>
                       )}
                     </div>
-                  ))}
-                  {pollOptions.length < 6 && (
-                    <button
-                      type="button"
-                      onClick={() => setPollOptions([...pollOptions, ""])}
-                      className="inline-flex items-center gap-1 text-xs font-bold text-[var(--md-sys-color-primary)] hover:underline cursor-pointer pt-1"
-                    >
-                      <Plus className="w-3.5 h-3.5" />
-                      <span>Seçenek Ekle</span>
-                    </button>
-                  )}
-                </div>
-              )}
-
-              {/*Quoted Post Preview if quoting */}
-              {activeQuoteId && quotedPost && (
-                <div className="p-3.5 rounded-2xl bg-[var(--md-sys-color-surface-container)] border border-[var(--lg-border)] space-y-1.5">
-                  <div className="flex items-center justify-between">
-                    <span className="text-xs font-bold text-[var(--md-sys-color-on-surface)]">
-                      Alıntılanan Gönderi (@{quotedPost.user?.username})
-                    </span>
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setActiveQuoteId(undefined);
-                        setQuotedPost(null);
-                        const next = new URLSearchParams(searchParams);
-                        next.delete("quoteId");
-                        setSearchParams(next, { replace: true });
-                      }}
-                      className="text-xs text-rose-500 hover:underline cursor-pointer"
-                    >
-                      Kaldır
-                    </button>
-                  </div>
-                  <p className="text-xs text-[var(--md-sys-color-on-surface-variant)] line-clamp-2">
-                    {quotedPost.content}
-                  </p>
-                </div>
-              )}
-
-              {/* Topic & Hashtag Builder */}
-              <div className="pt-3 border-t border-[var(--lg-border)] space-y-2.5">
-                <div className="flex items-center justify-between">
-                  <span className="text-xs font-bold text-[var(--md-sys-color-on-surface)] flex items-center gap-1.5">
-                    <Hash className="w-3.5 h-3.5 text-[var(--md-sys-color-primary)]" />
-                    Konu Etiketleri
-                  </span>
-                  <span className="text-[11px] text-[var(--md-sys-color-on-surface-variant)] tabular-nums">
-                    {tags.length}/15 seçili
-                  </span>
-                </div>
-
-                {/* Selected + Suggested Tags */}
-                <div className="flex flex-wrap items-center gap-1.5">
-                  {tags.map((t) => (
-                    <button
-                      key={t}
-                      type="button"
-                      onClick={() => handleAddTag(t)}
-                      className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-[var(--md-sys-color-primary)] text-[var(--md-sys-color-on-primary)] text-xs font-semibold cursor-pointer"
-                    >
-                      <span>#{t}</span>
-                      <X className="w-3 h-3" />
-                    </button>
-                  ))}
-
-                  {showTagInput ? (
-                    <form
-                      onSubmit={handleTagFormSubmit}
-                      className="inline-flex items-center"
-                    >
-                      <input
-                        type="text"
-                        autoFocus
-                        value={newTagInput}
-                        onChange={(e) => setNewTagInput(e.target.value)}
-                        onBlur={() => setShowTagInput(false)}
-                        placeholder="etiket..."
-                        className="px-2.5 py-1 rounded-lg border border-[var(--md-sys-color-primary)] bg-[var(--md-sys-color-surface-container)] text-xs font-semibold text-[var(--md-sys-color-on-surface)] outline-none w-28"
-                      />
-                    </form>
-                  ) : (
-                    <button
-                      type="button"
-                      onClick={() => setShowTagInput(true)}
-                      className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg border border-dashed border-[var(--lg-border)] hover:border-[var(--md-sys-color-primary)] text-xs font-semibold text-[var(--md-sys-color-on-surface-variant)] hover:text-[var(--md-sys-color-primary)] cursor-pointer"
-                    >
-                      <Plus className="w-3 h-3" />
-                      <span>Özel Etiket</span>
-                    </button>
-                  )}
-                </div>
-
-                {/* Quick Suggested Ecosystem Tags */}
-                <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar pt-0.5">
-                  {SUGGESTED_TAGS.filter((st) => !tags.includes(st)).map(
-                    (st) => (
-                      <button
-                        key={st}
-                        type="button"
-                        onClick={() => handleAddTag(st)}
-                        className="px-2 py-0.5 rounded-md bg-[var(--md-sys-color-surface-container)] hover:bg-[var(--md-sys-color-surface-container-high)] border border-[var(--lg-border)] text-[11px] font-medium text-[var(--md-sys-color-on-surface-variant)] hover:text-[var(--md-sys-color-on-surface)] shrink-0 cursor-pointer"
-                      >
-                        +#{st}
-                      </button>
-                    )
-                  )}
-                </div>
-              </div>
-            </section>
-
-            {/* 2. STUDIO SETTINGS & METADATA ACCORDION LIST */}
-            <section className="m3-card rounded-[26px] divide-y divide-[var(--lg-border)] overflow-hidden">
-              {/* Row 1: Community Association (Toplulukta Paylaş) */}
-              <div>
-                <button
-                  type="button"
-                  onClick={() =>
-                    setOpenAccordion(
-                      openAccordion === "community" ? null : "community"
-                    )
-                  }
-                  className="w-full p-4 hover:bg-[var(--md-sys-color-surface-container)] transition-colors flex items-center justify-between gap-3 text-left cursor-pointer"
-                >
-                  <div className="flex items-center gap-3 min-w-0">
-                    <div className="w-9 h-9 rounded-xl bg-blue-500/10 border border-blue-500/20 flex items-center justify-center text-[var(--md-sys-color-primary)] shrink-0">
-                      <Users className="w-4 h-4" />
-                    </div>
-                    <div className="min-w-0">
-                      <div className="text-xs sm:text-sm font-bold text-[var(--md-sys-color-on-surface)]">
-                        Toplulukla İlişkilendir
-                      </div>
-                      <div className="text-xs text-[var(--md-sys-color-on-surface-variant)] truncate">
-                        {selectedCommunity
-                          ? `${selectedCommunity.name} (c/${selectedCommunity.slug})`
-                          : "Genel Akış (Tüm takipçiler ve keşfet)"}
-                      </div>
-                    </div>
-                  </div>
-                  <ChevronDown
-                    className={cn(
-                      "w-4 h-4 text-[var(--md-sys-color-on-surface-variant)] transition-transform shrink-0",
-                      openAccordion === "community" && "rotate-180"
-                    )}
-                  />
-                </button>
-
-                {openAccordion === "community" && (
-                  <div className="px-4 pb-4 pt-1 bg-[var(--md-sys-color-surface-container-low)] space-y-2.5">
-                    <div className="relative">
-                      <Search className="w-3.5 h-3.5 absolute left-3 top-1/2 -translate-y-1/2 text-[var(--md-sys-color-on-surface-variant)]" />
-                      <input
-                        type="text"
-                        value={communitySearch}
-                        onChange={(e) => setCommunitySearch(e.target.value)}
-                        placeholder="Topluluk ara (c/yazilim, yapay zeka)..."
-                        className="liquid-glass-input w-full pl-8 pr-3 py-2 rounded-xl text-xs"
-                      />
-                    </div>
-
-                    <div className="max-h-48 overflow-y-auto space-y-1.5 pr-1">
-                      <button
-                        type="button"
-                        onClick={() => {
-                          setSelectedCommunityId(undefined);
-                          setOpenAccordion(null);
-                        }}
-                        className={cn(
-                          "w-full p-2.5 rounded-xl border text-left flex items-center justify-between text-xs font-semibold cursor-pointer",
-                          !selectedCommunityId
-                            ? "border-[var(--md-sys-color-primary)] bg-blue-500/10 text-[var(--md-sys-color-primary)]"
-                            : "border-[var(--lg-border)] bg-[var(--md-sys-color-surface-container)] text-[var(--md-sys-color-on-surface)]"
-                        )}
-                      >
-                        <span>Genel Akış (Topluluk Seçilmedi)</span>
-                        {!selectedCommunityId && <Check className="w-3.5 h-3.5" />}
-                      </button>
-
-                      {filteredCommunities.map((c) => {
-                        const active = selectedCommunityId === c.id;
-                        return (
+                    {pollOptions.map((opt, idx) => (
+                      <div key={idx} className="flex items-center gap-2">
+                        <input
+                          type="text"
+                          value={opt}
+                          maxLength={60}
+                          onChange={(e) => {
+                            const next = [...pollOptions];
+                            next[idx] = e.target.value;
+                            setPollOptions(next);
+                          }}
+                          placeholder={`Seçenek ${idx + 1}`}
+                          className="flex-1 px-3.5 py-2 rounded-xl border border-[var(--lg-border)] bg-[var(--md-sys-color-surface)] text-sm outline-none focus:border-blue-500"
+                        />
+                        {pollOptions.length > 2 && (
                           <button
-                            key={c.id}
                             type="button"
-                            onClick={() => {
-                              setSelectedCommunityId(c.id);
-                              setOpenAccordion(null);
-                            }}
-                            className={cn(
-                              "w-full p-2.5 rounded-xl border text-left flex items-center justify-between gap-2 text-xs cursor-pointer",
-                              active
-                                ? "border-[var(--md-sys-color-primary)] bg-blue-500/10 text-[var(--md-sys-color-primary)] font-bold"
-                                : "border-[var(--lg-border)] bg-[var(--md-sys-color-surface-container)] text-[var(--md-sys-color-on-surface)]"
-                            )}
-                          >
-                            <div className="min-w-0">
-                              <div className="font-bold truncate">{c.name}</div>
-                              <div className="text-[11px] text-[var(--md-sys-color-on-surface-variant)] truncate">
-                                c/{c.slug} · {c.memberCount || 0} üye
-                              </div>
-                            </div>
-                            {active && <Check className="w-3.5 h-3.5 shrink-0" />}
-                          </button>
-                        );
-                      })}
-                    </div>
-                  </div>
-                )}
-              </div>
-
-              {/* Row 2: Collaborator (Ortak Üretici Davet Et) */}
-              <div>
-                <button
-                  type="button"
-                  onClick={() =>
-                    setOpenAccordion(
-                      openAccordion === "collab" ? null : "collab"
-                    )
-                  }
-                  className="w-full p-4 hover:bg-[var(--md-sys-color-surface-container)] transition-colors flex items-center justify-between gap-3 text-left cursor-pointer"
-                >
-                  <div className="flex items-center gap-3 min-w-0">
-                    <div className="w-9 h-9 rounded-xl bg-emerald-500/10 border border-emerald-500/20 flex items-center justify-center text-emerald-600 dark:text-emerald-400 shrink-0">
-                      <UserPlus className="w-4 h-4" />
-                    </div>
-                    <div className="min-w-0">
-                      <div className="text-xs sm:text-sm font-bold text-[var(--md-sys-color-on-surface)]">
-                        Ortak Üretici Davet Et (Collab)
-                      </div>
-                      <div className="text-xs text-[var(--md-sys-color-on-surface-variant)] truncate">
-                        {selectedCollaborator
-                          ? `@${selectedCollaborator.username} (${
-                              selectedCollaborator.displayName || "Ortak Üretici"
-                            })`
-                          : "Gönderiyi bir takım arkadaşınla ortak yayınla"}
-                      </div>
-                    </div>
-                  </div>
-                  <ChevronDown
-                    className={cn(
-                      "w-4 h-4 text-[var(--md-sys-color-on-surface-variant)] transition-transform shrink-0",
-                      openAccordion === "collab" && "rotate-180"
-                    )}
-                  />
-                </button>
-
-                {openAccordion === "collab" && (
-                  <div className="px-4 pb-4 pt-1 bg-[var(--md-sys-color-surface-container-low)] space-y-2.5">
-                    {selectedCollaborator ? (
-                      <div className="p-3 rounded-xl bg-[var(--md-sys-color-surface-container)] border border-[var(--lg-border)] flex items-center justify-between">
-                        <div className="flex items-center gap-2.5">
-                          <Avatar
-                            url={selectedCollaborator.avatarUrl}
-                            name={
-                              selectedCollaborator.displayName ||
-                              selectedCollaborator.username
+                            onClick={() =>
+                              setPollOptions(pollOptions.filter((_, i) => i !== idx))
                             }
-                            size="sm"
-                          />
-                          <div>
-                            <div className="text-xs font-bold text-[var(--md-sys-color-on-surface)]">
-                              {selectedCollaborator.displayName ||
-                                selectedCollaborator.username}
-                            </div>
-                            <div className="text-[11px] text-[var(--md-sys-color-on-surface-variant)]">
-                              @{selectedCollaborator.username}
-                            </div>
-                          </div>
-                        </div>
-                        <button
-                          type="button"
-                          onClick={() => setSelectedCollaborator(null)}
-                          className="text-xs font-bold text-rose-500 hover:underline cursor-pointer"
-                        >
-                          Kaldır
-                        </button>
+                            className="p-2 text-rose-500 hover:bg-rose-500/10 rounded-lg cursor-pointer"
+                          >
+                            <Trash2 className="w-4 h-4" />
+                          </button>
+                        )}
                       </div>
-                    ) : (
-                      <>
-                        <div className="relative">
-                          <Search className="w-3.5 h-3.5 absolute left-3 top-1/2 -translate-y-1/2 text-[var(--md-sys-color-on-surface-variant)]" />
-                          <input
-                            type="text"
-                            value={collabQuery}
-                            onChange={(e) => setCollabQuery(e.target.value)}
-                            placeholder="Ortak üretici kullanıcı adı ara..."
-                            className="liquid-glass-input w-full pl-8 pr-3 py-2 rounded-xl text-xs"
-                          />
-                        </div>
-                        {searchingCollab && (
-                          <div className="text-xs text-[var(--md-sys-color-on-surface-variant)] flex items-center gap-1.5">
-                            <Loader2 className="w-3.5 h-3.5 animate-spin" />
-                            <span>Kullanıcılar aranıyor...</span>
-                          </div>
-                        )}
-                        {collabResults.length > 0 && (
-                          <div className="space-y-1.5">
-                            {collabResults.map((u) => (
-                              <button
-                                key={u.id}
-                                type="button"
-                                onClick={() => {
-                                  setSelectedCollaborator({
-                                    id: u.id,
-                                    username: u.username,
-                                    displayName: u.displayName,
-                                    avatarUrl: u.avatarUrl,
-                                    isVerified: u.isVerified,
-                                  });
-                                  setCollabQuery("");
-                                  setCollabResults([]);
-                                  setOpenAccordion(null);
-                                }}
-                                className="w-full p-2.5 rounded-xl bg-[var(--md-sys-color-surface-container)] hover:bg-[var(--md-sys-color-surface-container-high)] border border-[var(--lg-border)] flex items-center justify-between text-left cursor-pointer"
-                              >
-                                <div className="flex items-center gap-2.5 min-w-0">
-                                  <Avatar
-                                    url={u.avatarUrl}
-                                    name={u.displayName || u.username}
-                                    size="sm"
-                                  />
-                                  <div className="min-w-0">
-                                    <div className="text-xs font-bold text-[var(--md-sys-color-on-surface)] truncate">
-                                      {u.displayName || u.username}
-                                    </div>
-                                    <div className="text-[11px] text-[var(--md-sys-color-on-surface-variant)] truncate">
-                                      @{u.username}
-                                    </div>
-                                  </div>
-                                </div>
-                                <span className="text-xs font-bold text-[var(--md-sys-color-primary)]">
-                                  Seç
-                                </span>
-                              </button>
-                            ))}
-                          </div>
-                        )}
-                      </>
-                    )}
+                    ))}
                   </div>
                 )}
-              </div>
 
-              {/* Row 3: Location (Konum Ekle) */}
-              <div>
-                <button
-                  type="button"
-                  onClick={() =>
-                    setOpenAccordion(
-                      openAccordion === "location" ? null : "location"
-                    )
-                  }
-                  className="w-full p-4 hover:bg-[var(--md-sys-color-surface-container)] transition-colors flex items-center justify-between gap-3 text-left cursor-pointer"
-                >
-                  <div className="flex items-center gap-3 min-w-0">
-                    <div className="w-9 h-9 rounded-xl bg-amber-500/10 border border-amber-500/20 flex items-center justify-center text-amber-600 dark:text-amber-400 shrink-0">
-                      <MapPin className="w-4 h-4" />
-                    </div>
-                    <div className="min-w-0">
-                      <div className="text-xs sm:text-sm font-bold text-[var(--md-sys-color-on-surface)]">
-                        Konum Ekle
-                      </div>
-                      <div className="text-xs text-[var(--md-sys-color-on-surface-variant)] truncate">
-                        {locationText || "Şehir, kampüs, teknopark veya etkinlik alanı"}
-                      </div>
-                    </div>
+                {/* Sensitive Content Warning Input */}
+                {postType === "SENSITIVE" && (
+                  <div className="pt-2 space-y-1.5 border-t border-[var(--lg-border)]">
+                    <label className="text-xs font-semibold text-amber-600 dark:text-amber-400">
+                      İçerik Uyarısı Başlığı
+                    </label>
+                    <input
+                      type="text"
+                      value={contentWarning}
+                      onChange={(e) => setContentWarning(e.target.value)}
+                      placeholder="Örn: Spoiler içerir veya hassas görsel"
+                      className="w-full px-3.5 py-2 rounded-xl border border-[var(--lg-border)] bg-[var(--md-sys-color-surface)] text-sm outline-none focus:border-blue-500"
+                    />
                   </div>
-                  <ChevronDown
-                    className={cn(
-                      "w-4 h-4 text-[var(--md-sys-color-on-surface-variant)] transition-transform shrink-0",
-                      openAccordion === "location" && "rotate-180"
-                    )}
-                  />
-                </button>
+                )}
 
-                {openAccordion === "location" && (
-                  <div className="px-4 pb-4 pt-1 bg-[var(--md-sys-color-surface-container-low)] space-y-2.5">
-                    <div className="flex items-center gap-2">
+                {/* Quoted Post Preview */}
+                {quotedPost && (
+                  <div className="p-3 rounded-xl border border-[var(--lg-border)] bg-[var(--md-sys-color-surface)] flex items-start justify-between gap-3">
+                    <div className="min-w-0">
+                      <div className="text-xs font-bold truncate">
+                        @{quotedPost.user?.username} · {formatTimeAgo(quotedPost.createdAt)}
+                      </div>
+                      <p className="text-xs text-[var(--md-sys-color-on-surface-variant)] line-clamp-2 mt-0.5">
+                        {quotedPost.content}
+                      </p>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => setActiveQuoteId(undefined)}
+                      className="p-1 text-slate-400 hover:text-rose-500 cursor-pointer"
+                    >
+                      <X className="w-4 h-4" />
+                    </button>
+                  </div>
+                )}
+              </section>
+
+              {/* INSTAGRAM-STYLE EXPANDABLE DETAIL LIST */}
+              <section className="rounded-2xl border border-[var(--lg-border)] bg-[var(--md-sys-color-surface-container-low)] divide-y divide-[var(--lg-border)] overflow-hidden">
+                {/* 1. Etiketler */}
+                <div>
+                  <button
+                    type="button"
+                    onClick={() => setOpenSection(openSection === "tags" ? null : "tags")}
+                    className="w-full px-4 py-3.5 flex items-center justify-between hover:bg-[var(--md-sys-color-surface-container)] transition-colors cursor-pointer"
+                  >
+                    <span className="flex items-center gap-3 text-sm font-semibold">
+                      <Hash className="w-4 h-4 text-blue-600 dark:text-blue-400" />
+                      <span>Konu Etiketleri</span>
+                    </span>
+                    <span className="flex items-center gap-2 text-xs text-[var(--md-sys-color-on-surface-variant)]">
+                      <span>{tags.length > 0 ? `${tags.length} etiket` : "Seç"}</span>
+                      <ChevronDown
+                        className={cn(
+                          "w-4 h-4 transition-transform",
+                          openSection === "tags" && "rotate-180"
+                        )}
+                      />
+                    </span>
+                  </button>
+                  {openSection === "tags" && (
+                    <div className="px-4 pb-4 space-y-3">
+                      <form onSubmit={handleTagFormSubmit} className="flex gap-2">
+                        <input
+                          type="text"
+                          value={newTagInput}
+                          onChange={(e) => setNewTagInput(e.target.value)}
+                          placeholder="Etiket ekle (ör. teknofest)"
+                          className="flex-1 px-3 py-2 rounded-xl border border-[var(--lg-border)] bg-[var(--md-sys-color-surface)] text-xs outline-none"
+                        />
+                        <button
+                          type="submit"
+                          className="px-4 py-2 rounded-xl bg-blue-600 text-white text-xs font-semibold cursor-pointer"
+                        >
+                          Ekle
+                        </button>
+                      </form>
+                      <div className="flex flex-wrap gap-1.5">
+                        {SUGGESTED_TAGS.map((t) => {
+                          const selected = tags.includes(t);
+                          return (
+                            <button
+                              key={t}
+                              type="button"
+                              onClick={() => handleAddTag(t)}
+                              className={cn(
+                                "px-2.5 py-1 rounded-lg text-xs font-medium border transition-colors cursor-pointer",
+                                selected
+                                  ? "bg-blue-600 text-white border-blue-600"
+                                  : "border-[var(--lg-border)] text-[var(--md-sys-color-on-surface-variant)] hover:text-[var(--md-sys-color-on-surface)]"
+                              )}
+                            >
+                              #{t}
+                            </button>
+                          );
+                        })}
+                      </div>
+                    </div>
+                  )}
+                </div>
+
+                {/* 2. Konum Ekle */}
+                <div>
+                  <button
+                    type="button"
+                    onClick={() => setOpenSection(openSection === "location" ? null : "location")}
+                    className="w-full px-4 py-3.5 flex items-center justify-between hover:bg-[var(--md-sys-color-surface-container)] transition-colors cursor-pointer"
+                  >
+                    <span className="flex items-center gap-3 text-sm font-semibold">
+                      <MapPin className="w-4 h-4 text-rose-500" />
+                      <span>Konum Ekle</span>
+                    </span>
+                    <span className="flex items-center gap-2 text-xs text-[var(--md-sys-color-on-surface-variant)]">
+                      <span className="max-w-[160px] truncate">
+                        {locationText || "Ekle"}
+                      </span>
+                      <ChevronDown
+                        className={cn(
+                          "w-4 h-4 transition-transform",
+                          openSection === "location" && "rotate-180"
+                        )}
+                      />
+                    </span>
+                  </button>
+                  {openSection === "location" && (
+                    <div className="px-4 pb-4 space-y-2.5">
                       <input
                         type="text"
                         value={locationText}
                         onChange={(e) => setLocationText(e.target.value)}
-                        placeholder="Örn: Bilişim Vadisi, İstanbul..."
-                        maxLength={60}
-                        className="liquid-glass-input flex-1 px-3 py-2 rounded-xl text-xs"
+                        placeholder="Şehir, kampüs veya etkinlik adı..."
+                        className="w-full px-3.5 py-2 rounded-xl border border-[var(--lg-border)] bg-[var(--md-sys-color-surface)] text-xs outline-none"
                       />
-                      {locationText && (
-                        <button
-                          type="button"
-                          onClick={() => setLocationText("")}
-                          className="text-xs font-semibold text-rose-500 cursor-pointer"
-                        >
-                          Temizle
-                        </button>
-                      )}
-                    </div>
-                    <div className="flex flex-wrap gap-1.5">
-                      {QUICK_LOCATIONS.map((loc) => (
-                        <button
-                          key={loc}
-                          type="button"
-                          onClick={() => {
-                            setLocationText(loc);
-                            setOpenAccordion(null);
-                          }}
-                          className={cn(
-                            "px-2.5 py-1 rounded-lg text-[11px] font-semibold border cursor-pointer",
-                            locationText === loc
-                              ? "bg-[var(--md-sys-color-primary)] text-[var(--md-sys-color-on-primary)] border-transparent"
-                              : "bg-[var(--md-sys-color-surface-container)] text-[var(--md-sys-color-on-surface-variant)] border-[var(--lg-border)]"
-                          )}
-                        >
-                          {loc}
-                        </button>
-                      ))}
-                    </div>
-                  </div>
-                )}
-              </div>
-
-              {/* Row 4: Project / Code Showcase Card (Proje & Teknoloji Kartı) */}
-              <div>
-                <button
-                  type="button"
-                  onClick={() =>
-                    setOpenAccordion(
-                      openAccordion === "project" ? null : "project"
-                    )
-                  }
-                  className="w-full p-4 hover:bg-[var(--md-sys-color-surface-container)] transition-colors flex items-center justify-between gap-3 text-left cursor-pointer"
-                >
-                  <div className="flex items-center gap-3 min-w-0">
-                    <div className="w-9 h-9 rounded-xl bg-indigo-500/10 border border-indigo-500/20 flex items-center justify-center text-indigo-600 dark:text-indigo-400 shrink-0">
-                      <Code2 className="w-4 h-4" />
-                    </div>
-                    <div className="min-w-0">
-                      <div className="text-xs sm:text-sm font-bold text-[var(--md-sys-color-on-surface)]">
-                        Proje &amp; Teknoloji Vitrini Ekle
-                      </div>
-                      <div className="text-xs text-[var(--md-sys-color-on-surface-variant)] truncate">
-                        {showProjectCard && projectTitle
-                          ? `${projectTitle} (${projectTechStack || "Proje"})`
-                          : "GitHub deposu, canlı demo ve kullanılan teknolojiler"}
-                      </div>
-                    </div>
-                  </div>
-                  <ChevronDown
-                    className={cn(
-                      "w-4 h-4 text-[var(--md-sys-color-on-surface-variant)] transition-transform shrink-0",
-                      openAccordion === "project" && "rotate-180"
-                    )}
-                  />
-                </button>
-
-                {openAccordion === "project" && (
-                  <div className="px-4 pb-4 pt-1 bg-[var(--md-sys-color-surface-container-low)] space-y-2.5">
-                    <label className="flex items-center justify-between text-xs font-bold text-[var(--md-sys-color-on-surface)] cursor-pointer">
-                      <span>Gönderiye Proje Bilgi Kartı Ekle</span>
-                      <input
-                        type="checkbox"
-                        checked={showProjectCard}
-                        onChange={(e) => setShowProjectCard(e.target.checked)}
-                        className="accent-[var(--md-sys-color-primary)] w-4 h-4"
-                      />
-                    </label>
-                    {showProjectCard && (
-                      <div className="space-y-2 pt-1">
-                        <input
-                          type="text"
-                          value={projectTitle}
-                          onChange={(e) => setProjectTitle(e.target.value)}
-                          placeholder="Proje veya Takım Adı (Örn: Otonom İHA Görev Sistemi)"
-                          className="liquid-glass-input w-full px-3 py-2 rounded-xl text-xs"
-                        />
-                        <input
-                          type="text"
-                          value={projectTechStack}
-                          onChange={(e) => setProjectTechStack(e.target.value)}
-                          placeholder="Teknoloji Yığını (Örn: Python, ROS2, PyTorch, React)"
-                          className="liquid-glass-input w-full px-3 py-2 rounded-xl text-xs"
-                        />
-                        <input
-                          type="url"
-                          value={projectLink}
-                          onChange={(e) => setProjectLink(e.target.value)}
-                          placeholder="GitHub veya Canlı Demo URL (https://...)"
-                          className="liquid-glass-input w-full px-3 py-2 rounded-xl text-xs"
-                        />
-                      </div>
-                    )}
-                  </div>
-                )}
-              </div>
-
-              {/* Row 5: Accessibility / Alt Text (Alternatif Metin) */}
-              {mediaItems.length > 0 && (
-                <div>
-                  <button
-                    type="button"
-                    onClick={() =>
-                      setOpenAccordion(openAccordion === "alt" ? null : "alt")
-                    }
-                    className="w-full p-4 hover:bg-[var(--md-sys-color-surface-container)] transition-colors flex items-center justify-between gap-3 text-left cursor-pointer"
-                  >
-                    <div className="flex items-center gap-3 min-w-0">
-                      <div className="w-9 h-9 rounded-xl bg-[var(--md-sys-color-surface-container)] border border-[var(--lg-border)] flex items-center justify-center text-[var(--md-sys-color-on-surface)] shrink-0">
-                        <Accessibility className="w-4 h-4" />
-                      </div>
-                      <div className="min-w-0">
-                        <div className="text-xs sm:text-sm font-bold text-[var(--md-sys-color-on-surface)]">
-                          Erişilebilirlik (Alternatif Metin)
-                        </div>
-                        <div className="text-xs text-[var(--md-sys-color-on-surface-variant)] truncate">
-                          Ekran okuyucular için görsel açıklaması yazın
-                        </div>
-                      </div>
-                    </div>
-                    <ChevronDown
-                      className={cn(
-                        "w-4 h-4 text-[var(--md-sys-color-on-surface-variant)] transition-transform shrink-0",
-                        openAccordion === "alt" && "rotate-180"
-                      )}
-                    />
-                  </button>
-
-                  {openAccordion === "alt" && (
-                    <div className="px-4 pb-4 pt-1 bg-[var(--md-sys-color-surface-container-low)] space-y-2.5">
-                      {mediaItems.map((item, idx) => (
-                        <div key={item.id} className="flex items-center gap-2.5">
-                          <div className="w-10 h-10 rounded-lg overflow-hidden bg-slate-900 shrink-0">
-                            {!item.isVideo && (
-                              <img
-                                src={item.previewUrl}
-                                alt=""
-                                className="w-full h-full object-cover"
-                              />
+                      <div className="flex flex-wrap gap-1.5">
+                        {QUICK_LOCATIONS.map((loc) => (
+                          <button
+                            key={loc}
+                            type="button"
+                            onClick={() => setLocationText(locationText === loc ? "" : loc)}
+                            className={cn(
+                              "px-2.5 py-1 rounded-lg text-xs border transition-colors cursor-pointer",
+                              locationText === loc
+                                ? "bg-blue-600 text-white border-blue-600"
+                                : "border-[var(--lg-border)] text-[var(--md-sys-color-on-surface-variant)]"
                             )}
-                          </div>
-                          <input
-                            type="text"
-                            value={altTexts[item.id] || ""}
-                            onChange={(e) =>
-                              setAltTexts((prev) => ({
-                                ...prev,
-                                [item.id]: e.target.value,
-                              }))
-                            }
-                            placeholder={`${idx + 1}. kare için görsel açıklaması...`}
-                            className="liquid-glass-input flex-1 px-3 py-2 rounded-xl text-xs"
-                          />
-                        </div>
-                      ))}
+                          >
+                            {loc}
+                          </button>
+                        ))}
+                      </div>
                     </div>
                   )}
                 </div>
-              )}
 
-              {/* Row 6: Audience & Visibility (Görünürlük ve Gizlilik) */}
-              <div>
-                <button
-                  type="button"
-                  onClick={() =>
-                    setOpenAccordion(
-                      openAccordion === "visibility" ? null : "visibility"
-                    )
-                  }
-                  className="w-full p-4 hover:bg-[var(--md-sys-color-surface-container)] transition-colors flex items-center justify-between gap-3 text-left cursor-pointer"
-                >
-                  <div className="flex items-center gap-3 min-w-0">
-                    <div className="w-9 h-9 rounded-xl bg-[var(--md-sys-color-surface-container)] border border-[var(--lg-border)] flex items-center justify-center text-[var(--md-sys-color-on-surface)] shrink-0">
-                      <ActiveVisibilityIcon className="w-4 h-4" />
-                    </div>
-                    <div className="min-w-0">
-                      <div className="text-xs sm:text-sm font-bold text-[var(--md-sys-color-on-surface)]">
-                        Hedef Kitle ve Görünürlük
+                {/* 3. Kişi Etiketle & Ortak Üretici */}
+                <div>
+                  <button
+                    type="button"
+                    onClick={() => setOpenSection(openSection === "people" ? null : "people")}
+                    className="w-full px-4 py-3.5 flex items-center justify-between hover:bg-[var(--md-sys-color-surface-container)] transition-colors cursor-pointer"
+                  >
+                    <span className="flex items-center gap-3 text-sm font-semibold">
+                      <UserPlus className="w-4 h-4 text-emerald-500" />
+                      <span>Kişi Etiketle &amp; Ortak Üretici</span>
+                    </span>
+                    <span className="flex items-center gap-2 text-xs text-[var(--md-sys-color-on-surface-variant)]">
+                      <span>
+                        {selectedCollaborator
+                          ? `@${selectedCollaborator.username}`
+                          : taggedPeople.length > 0
+                          ? `${taggedPeople.length} kişi`
+                          : "Seç"}
+                      </span>
+                      <ChevronDown
+                        className={cn(
+                          "w-4 h-4 transition-transform",
+                          openSection === "people" && "rotate-180"
+                        )}
+                      />
+                    </span>
+                  </button>
+                  {openSection === "people" && (
+                    <div className="px-4 pb-4 space-y-4">
+                      {/* Tag people */}
+                      <div className="space-y-2">
+                        <label className="text-xs font-semibold text-[var(--md-sys-color-on-surface-variant)]">
+                          Kişi Etiketle
+                        </label>
+                        <input
+                          type="text"
+                          value={peopleSearchQuery}
+                          onChange={(e) => setPeopleSearchQuery(e.target.value)}
+                          placeholder="@kullaniciadi ara..."
+                          className="w-full px-3.5 py-2 rounded-xl border border-[var(--lg-border)] bg-[var(--md-sys-color-surface)] text-xs outline-none"
+                        />
+                        {peopleSearchResults.length > 0 && (
+                          <div className="rounded-xl border border-[var(--lg-border)] bg-[var(--md-sys-color-surface)] divide-y divide-[var(--lg-border)]">
+                            {peopleSearchResults.map((u) => (
+                              <button
+                                key={u.id}
+                                type="button"
+                                onClick={() => {
+                                  setTaggedPeople([...taggedPeople, u]);
+                                  setPeopleSearchQuery("");
+                                  setPeopleSearchResults([]);
+                                }}
+                                className="w-full px-3 py-2 flex items-center gap-2.5 text-left hover:bg-[var(--md-sys-color-surface-container)] text-xs cursor-pointer"
+                              >
+                                <Avatar url={u.avatarUrl} name={u.username} size="xs" />
+                                <span className="font-semibold">@{u.username}</span>
+                              </button>
+                            ))}
+                          </div>
+                        )}
+                        {taggedPeople.length > 0 && (
+                          <div className="flex flex-wrap gap-1.5">
+                            {taggedPeople.map((p) => (
+                              <span
+                                key={p.id}
+                                className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-[var(--md-sys-color-surface-container)] text-xs font-medium"
+                              >
+                                @{p.username}
+                                <button
+                                  type="button"
+                                  onClick={() =>
+                                    setTaggedPeople(taggedPeople.filter((x) => x.id !== p.id))
+                                  }
+                                  className="hover:text-rose-500 cursor-pointer"
+                                >
+                                  <X className="w-3 h-3" />
+                                </button>
+                              </span>
+                            ))}
+                          </div>
+                        )}
                       </div>
-                      <div className="text-xs text-[var(--md-sys-color-on-surface-variant)] truncate">
-                        {activeVisibilityMeta.label} — {activeVisibilityMeta.desc}
-                      </div>
-                    </div>
-                  </div>
-                  <ChevronDown
-                    className={cn(
-                      "w-4 h-4 text-[var(--md-sys-color-on-surface-variant)] transition-transform shrink-0",
-                      openAccordion === "visibility" && "rotate-180"
-                    )}
-                  />
-                </button>
 
-                {openAccordion === "visibility" && (
-                  <div className="px-4 pb-4 pt-1 bg-[var(--md-sys-color-surface-container-low)] space-y-2">
-                    {VISIBILITY_OPTIONS.map((opt) => {
-                      const Icon = opt.icon;
-                      const active = visibility === opt.id;
-                      return (
+                      {/* Collaborator */}
+                      <div className="space-y-2 pt-2 border-t border-[var(--lg-border)]">
+                        <label className="text-xs font-semibold text-[var(--md-sys-color-on-surface-variant)]">
+                          Ortak Üretici Davet Et
+                        </label>
+                        {selectedCollaborator ? (
+                          <div className="flex items-center justify-between px-3 py-2 rounded-xl border border-[var(--lg-border)] bg-[var(--md-sys-color-surface)]">
+                            <span className="text-xs font-bold">
+                              @{selectedCollaborator.username}
+                            </span>
+                            <button
+                              type="button"
+                              onClick={() => setSelectedCollaborator(null)}
+                              className="text-xs text-rose-500 font-semibold cursor-pointer"
+                            >
+                              Kaldır
+                            </button>
+                          </div>
+                        ) : (
+                          <>
+                            <input
+                              type="text"
+                              value={collabQuery}
+                              onChange={(e) => setCollabQuery(e.target.value)}
+                              placeholder="Ortak üretici ara (@kullanici)..."
+                              className="w-full px-3.5 py-2 rounded-xl border border-[var(--lg-border)] bg-[var(--md-sys-color-surface)] text-xs outline-none"
+                            />
+                            {searchingCollab && (
+                              <div className="text-xs text-[var(--md-sys-color-on-surface-variant)]">
+                                Aranıyor...
+                              </div>
+                            )}
+                            {collabResults.length > 0 && (
+                              <div className="rounded-xl border border-[var(--lg-border)] bg-[var(--md-sys-color-surface)] divide-y divide-[var(--lg-border)]">
+                                {collabResults.map((u) => (
+                                  <button
+                                    key={u.id}
+                                    type="button"
+                                    onClick={() => {
+                                      setSelectedCollaborator(u);
+                                      setCollabQuery("");
+                                      setCollabResults([]);
+                                    }}
+                                    className="w-full px-3 py-2 flex items-center gap-2.5 text-left hover:bg-[var(--md-sys-color-surface-container)] text-xs cursor-pointer"
+                                  >
+                                    <Avatar url={u.avatarUrl} name={u.username} size="xs" />
+                                    <span className="font-semibold">@{u.username}</span>
+                                  </button>
+                                ))}
+                              </div>
+                            )}
+                          </>
+                        )}
+                      </div>
+                    </div>
+                  )}
+                </div>
+
+                {/* 4. Topluluk Seç */}
+                <div>
+                  <button
+                    type="button"
+                    onClick={() => setOpenSection(openSection === "community" ? null : "community")}
+                    className="w-full px-4 py-3.5 flex items-center justify-between hover:bg-[var(--md-sys-color-surface-container)] transition-colors cursor-pointer"
+                  >
+                    <span className="flex items-center gap-3 text-sm font-semibold">
+                      <Users className="w-4 h-4 text-indigo-500" />
+                      <span>Topluluk Seç</span>
+                    </span>
+                    <span className="flex items-center gap-2 text-xs text-[var(--md-sys-color-on-surface-variant)]">
+                      <span className="max-w-[160px] truncate">
+                        {selectedCommunity ? selectedCommunity.name : "Genel Akış"}
+                      </span>
+                      <ChevronDown
+                        className={cn(
+                          "w-4 h-4 transition-transform",
+                          openSection === "community" && "rotate-180"
+                        )}
+                      />
+                    </span>
+                  </button>
+                  {openSection === "community" && (
+                    <div className="px-4 pb-4 space-y-2.5">
+                      <div className="relative">
+                        <Search className="w-3.5 h-3.5 absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
+                        <input
+                          type="text"
+                          value={communitySearch}
+                          onChange={(e) => setCommunitySearch(e.target.value)}
+                          placeholder="Topluluk ara..."
+                          className="w-full pl-9 pr-3 py-2 rounded-xl border border-[var(--lg-border)] bg-[var(--md-sys-color-surface)] text-xs outline-none"
+                        />
+                      </div>
+                      <div className="max-h-44 overflow-y-auto space-y-1">
                         <button
-                          key={opt.id}
                           type="button"
-                          onClick={() => {
-                            setVisibility(opt.id);
-                            setOpenAccordion(null);
-                          }}
+                          onClick={() => setSelectedCommunityId(undefined)}
                           className={cn(
-                            "w-full p-3 rounded-xl border text-left flex items-center justify-between gap-3 cursor-pointer",
-                            active
-                              ? "border-[var(--md-sys-color-primary)] bg-blue-500/10"
-                              : "border-[var(--lg-border)] bg-[var(--md-sys-color-surface-container)]"
+                            "w-full px-3 py-2 rounded-xl text-left text-xs font-medium flex items-center justify-between cursor-pointer",
+                            !selectedCommunityId
+                              ? "bg-blue-600 text-white"
+                              : "hover:bg-[var(--md-sys-color-surface-container)]"
                           )}
                         >
-                          <div className="flex items-center gap-2.5 min-w-0">
-                            <Icon className="w-4 h-4 text-[var(--md-sys-color-primary)] shrink-0" />
-                            <div className="min-w-0">
-                              <div className="text-xs font-bold text-[var(--md-sys-color-on-surface)]">
-                                {opt.label}
-                              </div>
-                              <div className="text-[11px] text-[var(--md-sys-color-on-surface-variant)] truncate">
-                                {opt.desc}
+                          <span>Genel Akış (Topluluk Yok)</span>
+                          {!selectedCommunityId && <Check className="w-3.5 h-3.5" />}
+                        </button>
+                        {filteredCommunities.map((c) => (
+                          <button
+                            key={c.id}
+                            type="button"
+                            onClick={() => setSelectedCommunityId(c.id)}
+                            className={cn(
+                              "w-full px-3 py-2 rounded-xl text-left text-xs font-medium flex items-center justify-between cursor-pointer",
+                              selectedCommunityId === c.id
+                                ? "bg-blue-600 text-white"
+                                : "hover:bg-[var(--md-sys-color-surface-container)]"
+                            )}
+                          >
+                            <span className="truncate">{c.name}</span>
+                            {selectedCommunityId === c.id && <Check className="w-3.5 h-3.5" />}
+                          </button>
+                        ))}
+                      </div>
+                    </div>
+                  )}
+                </div>
+
+                {/* 5. Proje Kartı Ekle */}
+                <div>
+                  <button
+                    type="button"
+                    onClick={() => setOpenSection(openSection === "project" ? null : "project")}
+                    className="w-full px-4 py-3.5 flex items-center justify-between hover:bg-[var(--md-sys-color-surface-container)] transition-colors cursor-pointer"
+                  >
+                    <span className="flex items-center gap-3 text-sm font-semibold">
+                      <Code2 className="w-4 h-4 text-violet-500" />
+                      <span>Proje / Kod Bağlantısı Ekle</span>
+                    </span>
+                    <span className="flex items-center gap-2 text-xs text-[var(--md-sys-color-on-surface-variant)]">
+                      <span>{showProjectCard && projectTitle ? projectTitle : "İsteğe Bağlı"}</span>
+                      <ChevronDown
+                        className={cn(
+                          "w-4 h-4 transition-transform",
+                          openSection === "project" && "rotate-180"
+                        )}
+                      />
+                    </span>
+                  </button>
+                  {openSection === "project" && (
+                    <div className="px-4 pb-4 space-y-2.5">
+                      <label className="flex items-center gap-2 text-xs font-medium cursor-pointer">
+                        <input
+                          type="checkbox"
+                          checked={showProjectCard}
+                          onChange={(e) => setShowProjectCard(e.target.checked)}
+                          className="accent-blue-600"
+                        />
+                        <span>Gönderiye proje bilgisi ekle</span>
+                      </label>
+                      {showProjectCard && (
+                        <div className="space-y-2">
+                          <input
+                            type="text"
+                            value={projectTitle}
+                            onChange={(e) => setProjectTitle(e.target.value)}
+                            placeholder="Proje adı"
+                            className="w-full px-3.5 py-2 rounded-xl border border-[var(--lg-border)] bg-[var(--md-sys-color-surface)] text-xs outline-none"
+                          />
+                          <input
+                            type="text"
+                            value={projectTechStack}
+                            onChange={(e) => setProjectTechStack(e.target.value)}
+                            placeholder="Kullanılan teknolojiler (React, Python...)"
+                            className="w-full px-3.5 py-2 rounded-xl border border-[var(--lg-border)] bg-[var(--md-sys-color-surface)] text-xs outline-none"
+                          />
+                          <input
+                            type="url"
+                            value={projectLink}
+                            onChange={(e) => setProjectLink(e.target.value)}
+                            placeholder="https://github.com/..."
+                            className="w-full px-3.5 py-2 rounded-xl border border-[var(--lg-border)] bg-[var(--md-sys-color-surface)] text-xs outline-none"
+                          />
+                        </div>
+                      )}
+                    </div>
+                  )}
+                </div>
+
+                {/* 6. Görünürlük */}
+                <div>
+                  <button
+                    type="button"
+                    onClick={() => setOpenSection(openSection === "visibility" ? null : "visibility")}
+                    className="w-full px-4 py-3.5 flex items-center justify-between hover:bg-[var(--md-sys-color-surface-container)] transition-colors cursor-pointer"
+                  >
+                    <span className="flex items-center gap-3 text-sm font-semibold">
+                      <ActiveVisibilityIcon className="w-4 h-4 text-sky-500" />
+                      <span>Hedef Kitle &amp; Görünürlük</span>
+                    </span>
+                    <span className="flex items-center gap-2 text-xs text-[var(--md-sys-color-on-surface-variant)]">
+                      <span>{activeVisibilityMeta.label}</span>
+                      <ChevronDown
+                        className={cn(
+                          "w-4 h-4 transition-transform",
+                          openSection === "visibility" && "rotate-180"
+                        )}
+                      />
+                    </span>
+                  </button>
+                  {openSection === "visibility" && (
+                    <div className="px-4 pb-4 space-y-2">
+                      {VISIBILITY_OPTIONS.map((opt) => {
+                        const Icon = opt.icon;
+                        const active = visibility === opt.id;
+                        return (
+                          <button
+                            key={opt.id}
+                            type="button"
+                            onClick={() => setVisibility(opt.id)}
+                            className={cn(
+                              "w-full p-3 rounded-xl border text-left flex items-center justify-between gap-3 cursor-pointer transition-colors",
+                              active
+                                ? "border-blue-600 bg-blue-500/8"
+                                : "border-[var(--lg-border)] hover:bg-[var(--md-sys-color-surface-container)]"
+                            )}
+                          >
+                            <div className="flex items-center gap-2.5">
+                              <Icon className="w-4 h-4 text-blue-600 dark:text-blue-400" />
+                              <div>
+                                <div className="text-xs font-bold">{opt.label}</div>
+                                <div className="text-[11px] text-[var(--md-sys-color-on-surface-variant)]">
+                                  {opt.desc}
+                                </div>
                               </div>
                             </div>
+                            {active && <Check className="w-4 h-4 text-blue-600" />}
+                          </button>
+                        );
+                      })}
+                    </div>
+                  )}
+                </div>
+
+                {/* 7. Erişilebilirlik (Alt Metin) - only if media exists */}
+                {mediaItems.length > 0 && (
+                  <div>
+                    <button
+                      type="button"
+                      onClick={() => setOpenSection(openSection === "alt" ? null : "alt")}
+                      className="w-full px-4 py-3.5 flex items-center justify-between hover:bg-[var(--md-sys-color-surface-container)] transition-colors cursor-pointer"
+                    >
+                      <span className="flex items-center gap-3 text-sm font-semibold">
+                        <Accessibility className="w-4 h-4 text-slate-500" />
+                        <span>Erişilebilirlik (Alt Metin)</span>
+                      </span>
+                      <ChevronDown
+                        className={cn(
+                          "w-4 h-4 text-[var(--md-sys-color-on-surface-variant)] transition-transform",
+                          openSection === "alt" && "rotate-180"
+                        )}
+                      />
+                    </button>
+                    {openSection === "alt" && (
+                      <div className="px-4 pb-4 space-y-2.5">
+                        {mediaItems.map((m, idx) => (
+                          <div key={m.id} className="flex items-center gap-2.5">
+                            <img
+                              src={m.previewUrl}
+                              alt=""
+                              className="w-10 h-10 rounded-lg object-cover shrink-0"
+                            />
+                            <input
+                              type="text"
+                              value={altTexts[m.id] || ""}
+                              onChange={(e) =>
+                                setAltTexts({ ...altTexts, [m.id]: e.target.value })
+                              }
+                              placeholder={`Görsel ${idx + 1} için alt metin yaz...`}
+                              className="flex-1 px-3 py-2 rounded-xl border border-[var(--lg-border)] bg-[var(--md-sys-color-surface)] text-xs outline-none"
+                            />
                           </div>
-                          {active && (
-                            <Check className="w-4 h-4 text-[var(--md-sys-color-primary)] shrink-0" />
-                          )}
-                        </button>
-                      );
-                    })}
+                        ))}
+                      </div>
+                    )}
                   </div>
                 )}
-              </div>
-            </section>
+              </section>
 
-            {/* Primary Bottom Share Button */}
-            <button
-              type="button"
-              disabled={!isFormValid}
-              onClick={handlePublishPost}
-              className="w-full py-3.5 px-6 rounded-2xl bg-[var(--md-sys-color-primary)] hover:opacity-95 text-[var(--md-sys-color-on-primary)] text-sm font-extrabold flex items-center justify-center gap-2 shadow-md transition-all disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer"
-            >
-              {submitting || isMediaUploading ? (
-                <Loader2 className="w-4 h-4 animate-spin" />
-              ) : (
-                <Send className="w-4 h-4" />
-              )}
-              <span>
-                {isMediaUploading
-                  ? "Medya Yükleniyor..."
-                  : submitting
-                  ? "Gönderi Paylaşılıyor..."
-                  : selectedCommunity
-                  ? `c/${selectedCommunity.slug} Topluluğunda Paylaş`
-                  : "Gönderiyi Paylaş"}
-              </span>
-            </button>
+              {/* Bottom Draft & Submit Actions */}
+              <div className="flex items-center justify-between gap-3 pt-1">
+                <button
+                  type="button"
+                  onClick={handleSaveDraft}
+                  className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl border border-[var(--lg-border)] bg-[var(--md-sys-color-surface-container-low)] hover:bg-[var(--md-sys-color-surface-container-high)] text-xs font-semibold transition-colors cursor-pointer"
+                >
+                  <BookmarkCheck className="w-4 h-4 text-blue-600 dark:text-blue-400" />
+                  <span>Taslağı Kaydet</span>
+                </button>
+
+                <button
+                  type="button"
+                  disabled={!isFormValid}
+                  onClick={handlePublishPost}
+                  className="inline-flex items-center gap-2 px-7 py-3 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-sm font-semibold transition-colors disabled:opacity-45 disabled:cursor-not-allowed cursor-pointer"
+                >
+                  {submitting || isMediaUploading ? (
+                    <Loader2 className="w-4 h-4 animate-spin" />
+                  ) : (
+                    <Send className="w-4 h-4" />
+                  )}
+                  <span>{submitting ? "Paylaşılıyor..." : "Şimdi Paylaş"}</span>
+                </button>
+              </div>
+            </div>
           </div>
-        </div>
-      </main>
+        </main>
+      )}
     </div>
   );
 }
+export default CreatePostPage;

@@ -392,8 +392,8 @@ export function MessagingWorkspace({ activeConversationId }: MessagingWorkspaceP
       className={cn(
         "flex w-full bg-[var(--md-sys-color-surface)] transition-colors",
         activeConversationId
-          ? "h-[calc(100dvh-52px)] md:h-[calc(100vh-64px)]"
-          : "min-h-[calc(100vh-52px)] md:h-[calc(100vh-64px)]"
+          ? "h-[100dvh] md:h-screen"
+          : "min-h-[100dvh] md:h-screen"
       )}
     >
       {/* LEFT INBOX RAIL — Always visible on desktop, hidden on mobile when inside an active thread */}
@@ -405,7 +405,7 @@ export function MessagingWorkspace({ activeConversationId }: MessagingWorkspaceP
         )}
       >
         {/* Inbox Header */}
-        <div className="px-3.5 sm:px-4 pt-3 sm:pt-4 pb-2.5 sm:pb-3 border-b border-[var(--md-sys-color-outline-variant)] space-y-2.5 sm:space-y-3 shrink-0 bg-[var(--md-sys-color-surface-container-low)]/95 backdrop-blur-xl sticky top-[52px] md:static z-10">
+        <div className="px-3.5 sm:px-4 pt-3 sm:pt-4 pb-2.5 sm:pb-3 border-b border-[var(--md-sys-color-outline-variant)] space-y-2.5 sm:space-y-3 shrink-0 bg-[var(--md-sys-color-surface-container-low)]/95 backdrop-blur-xl sticky top-0 md:static z-10">
           <div className="flex items-center justify-between gap-2">
             <div>
               <h1 className="text-xl font-extrabold text-[var(--md-sys-color-on-surface)] tracking-tight">

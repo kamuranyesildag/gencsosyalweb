@@ -70,7 +70,7 @@ const AdminRoute = ({ children }: { children: React.ReactNode }) => {
     return (
       <ServerErrorPage
         code={403}
-        reason="Yönetim Konsolu (/admin) yalnızca ADMIN veya SUPERADMIN yetki düzeyine sahip hesaplar tarafından görüntülenebilir."
+        reason="Bu yönetim alanı yalnızca yetkili hesaplara açıktır."
       />
     );
   }
