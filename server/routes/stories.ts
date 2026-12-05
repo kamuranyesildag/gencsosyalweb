@@ -48,6 +48,8 @@ interface StoryMetadataStore {
   captions: Record<string, string>;
   likes: Record<string, number[]>;
   sharedPosts: Record<string, SharedPostStoryMeta>;
+  audiences?: Record<string, "PUBLIC" | "CLOSE_FRIENDS">;
+  musicTitles?: Record<string, string>;
 }
 
 async function readStoryMetadataStore(): Promise<StoryMetadataStore> {
@@ -57,7 +59,9 @@ async function readStoryMetadataStore(): Promise<StoryMetadataStore> {
       .from(systemSettings)
       .where(eq(systemSettings.key, STORY_METADATA_KEY))
       .limit(1);
-    if (!row?.value) return { captions: {}, likes: {}, sharedPosts: {} };
+    if (!row?.value) {
+      return { captions: {}, likes: {}, sharedPosts: {}, audiences: {}, musicTitles: {} };
+    }
     const parsed = JSON.parse(row.value);
     return {
       captions: parsed && typeof parsed.captions === "object" && parsed.captions ? parsed.captions : {},
@@ -66,9 +70,17 @@ async function readStoryMetadataStore(): Promise<StoryMetadataStore> {
         parsed && typeof parsed.sharedPosts === "object" && parsed.sharedPosts
           ? parsed.sharedPosts
           : {},
+      audiences:
+        parsed && typeof parsed.audiences === "object" && parsed.audiences
+          ? parsed.audiences
+          : {},
+      musicTitles:
+        parsed && typeof parsed.musicTitles === "object" && parsed.musicTitles
+          ? parsed.musicTitles
+          : {},
     };
   } catch {
-    return { captions: {}, likes: {}, sharedPosts: {} };
+    return { captions: {}, likes: {}, sharedPosts: {}, audiences: {}, musicTitles: {} };
   }
 }
 
@@ -107,6 +119,8 @@ const createStorySchema = z.object({
   mediaType: z.enum(["image", "video"]),
   caption: z.string().trim().max(280).optional(),
   sharedPostId: z.number().int().positive().optional(),
+  audience: z.enum(["PUBLIC", "CLOSE_FRIENDS"]).optional(),
+  musicTitle: z.string().trim().max(120).optional(),
 });
 
 const replyStorySchema = z.object({
@@ -144,7 +158,7 @@ storiesRouter.post("/", requireAuth, strictLimiter, async (req, res) => {
       });
     }
 
-    const { mediaUrl, mediaType, caption, sharedPostId } = parsed.data;
+    const { mediaUrl, mediaType, caption, sharedPostId, audience, musicTitle } = parsed.data;
 
     // 1. Verify mediaType matches file extension strictly
     if (
@@ -274,13 +288,28 @@ storiesRouter.post("/", requireAuth, strictLimiter, async (req, res) => {
       })
       .returning();
 
-    if ((trimmedCaption || resolvedSharedPostMeta) && story?.id) {
+    const trimmedMusic = musicTitle?.trim() || "";
+    if (
+      (trimmedCaption ||
+        resolvedSharedPostMeta ||
+        audience === "CLOSE_FRIENDS" ||
+        trimmedMusic) &&
+      story?.id
+    ) {
       const store = await readStoryMetadataStore();
       if (trimmedCaption) {
         store.captions[String(story.id)] = trimmedCaption;
       }
       if (resolvedSharedPostMeta) {
         store.sharedPosts[String(story.id)] = resolvedSharedPostMeta;
+      }
+      if (audience === "CLOSE_FRIENDS") {
+        if (!store.audiences) store.audiences = {};
+        store.audiences[String(story.id)] = "CLOSE_FRIENDS";
+      }
+      if (trimmedMusic) {
+        if (!store.musicTitles) store.musicTitles = {};
+        store.musicTitles[String(story.id)] = trimmedMusic;
       }
       await writeStoryMetadataStore(store);
     }
@@ -309,6 +338,8 @@ storiesRouter.post("/", requireAuth, strictLimiter, async (req, res) => {
         ...story,
         ...(trimmedCaption ? { caption: trimmedCaption } : {}),
         ...(resolvedSharedPostMeta ? { sharedPost: resolvedSharedPostMeta } : {}),
+        ...(audience === "CLOSE_FRIENDS" ? { isCloseFriends: true } : {}),
+        ...(trimmedMusic ? { musicTitle: trimmedMusic } : {}),
       },
     });
   } catch (error) {
@@ -407,7 +438,7 @@ storiesRouter.get("/", optionalAuth, async (req, res) => {
     const metaStore =
       storyIds.length > 0
         ? await readStoryMetadataStore()
-        : { captions: {}, likes: {}, sharedPosts: {} };
+        : { captions: {}, likes: {}, sharedPosts: {}, audiences: {}, musicTitles: {} };
 
     const enrichedStories = uniqueStories.map((s: any) => {
       const sidKey = String(s.id);
@@ -417,11 +448,15 @@ storiesRouter.get("/", optionalAuth, async (req, res) => {
       const isLiked = currentUserId ? likedUserIds.includes(currentUserId) : false;
       const caption = metaStore.captions[sidKey] || undefined;
       const sharedPost = metaStore.sharedPosts?.[sidKey] || undefined;
+      const isCloseFriends = metaStore.audiences?.[sidKey] === "CLOSE_FRIENDS";
+      const musicTitle = metaStore.musicTitles?.[sidKey] || undefined;
 
       return {
         ...s,
         ...(caption ? { caption } : {}),
         ...(sharedPost ? { sharedPost } : {}),
+        ...(isCloseFriends ? { isCloseFriends: true } : {}),
+        ...(musicTitle ? { musicTitle } : {}),
         isViewed,
         isLiked,
         ...(isOwner
