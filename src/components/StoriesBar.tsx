@@ -1,53 +1,43 @@
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useState, useCallback } from "react";
 import { Avatar } from "./ui/Avatar";
 import { Plus, Camera } from "lucide-react";
 import { fetchApi } from "../lib/api";
-import { StoryViewer } from "./StoryViewer";
+import { StoryViewer, type Story, type UserStories } from "./StoryViewer";
 import { useAuthStore } from "../context/useAuth";
 import { useAuthModalStore } from "../context/useAuthModal";
 import { useStoryCreateModalStore } from "../context/useStoryCreateModal";
 import { cn } from "../lib/utils";
 
-export interface Story {
-  id: number;
-  mediaUrl: string;
-  mediaType: string;
-  createdAt: string;
-  expiresAt: string;
-  user: {
-    id: number;
-    username: string;
-    displayName: string;
-    avatarUrl: string;
-  };
-}
-
-export interface UserStories {
-  userId: number;
-  user: Story["user"];
-  stories: Story[];
-}
+export type { Story, UserStories };
 
 export function StoriesBar() {
   const [usersWithStories, setUsersWithStories] = useState<UserStories[]>([]);
   const [loading, setLoading] = useState(true);
-  const [viewerIndex, setViewerIndex] = useState<number | null>(null);
+  const [selectedUserIndex, setSelectedUserIndex] = useState<number | null>(null);
+
   const { user: currentUser, isAuthenticated } = useAuthStore();
   const { openModal } = useAuthModalStore();
   const { openStoryCreate } = useStoryCreateModalStore();
 
-  const loadStories = async () => {
+  const loadStories = useCallback(async () => {
     try {
       const res = await fetchApi("/stories");
       const json = await res.json();
       if (json.success && Array.isArray(json.data)) {
-        const grouped = json.data.reduce((acc: Record<number, UserStories>, story: Story) => {
-          if (!acc[story.user.id]) {
-            acc[story.user.id] = { userId: story.user.id, user: story.user, stories: [] };
-          }
-          acc[story.user.id].stories.push(story);
-          return acc;
-        }, {});
+        const grouped = (json.data as Story[]).reduce(
+          (acc: Record<number, UserStories>, story: Story) => {
+            if (!acc[story.user.id]) {
+              acc[story.user.id] = {
+                userId: story.user.id,
+                user: story.user,
+                stories: [],
+              };
+            }
+            acc[story.user.id].stories.push(story);
+            return acc;
+          },
+          {}
+        );
 
         const storiesArray = Object.values(grouped) as UserStories[];
 
@@ -60,6 +50,9 @@ export function StoriesBar() {
         storiesArray.sort((a, b) => {
           if (a.userId === currentUser?.id) return -1;
           if (b.userId === currentUser?.id) return 1;
+          const aHasUnviewed = a.stories.some((s) => !s.isViewed);
+          const bHasUnviewed = b.stories.some((s) => !s.isViewed);
+          if (aHasUnviewed !== bHasUnviewed) return aHasUnviewed ? -1 : 1;
           return 0;
         });
 
@@ -70,7 +63,7 @@ export function StoriesBar() {
     } finally {
       setLoading(false);
     }
-  };
+  }, [currentUser?.id]);
 
   useEffect(() => {
     loadStories();
@@ -82,9 +75,11 @@ export function StoriesBar() {
     return () => {
       window.removeEventListener("stories_updated", handleStoriesUpdated);
     };
-  }, [currentUser?.id]);
+  }, [loadStories]);
 
-  const currentUserHasStory = usersWithStories.some((u) => u.userId === currentUser?.id);
+  const hasCurrentUserStories = usersWithStories.some(
+    (u) => u.userId === currentUser?.id
+  );
   const otherStories = usersWithStories.filter((u) => u.userId !== currentUser?.id);
 
   const handleCreateStory = () => {
@@ -100,7 +95,10 @@ export function StoriesBar() {
       <div className="w-full py-1 overflow-hidden">
         <div className="flex gap-3.5 items-center">
           {[1, 2, 3, 4, 5, 6].map((i) => (
-            <div key={i} className="flex flex-col items-center gap-1.5 shrink-0 animate-pulse">
+            <div
+              key={i}
+              className="flex flex-col items-center gap-1.5 shrink-0 animate-pulse"
+            >
               <div className="w-[58px] h-[58px] rounded-full bg-[var(--md-sys-color-surface-container-high)]" />
               <div className="w-11 h-2 bg-[var(--md-sys-color-surface-container-high)] rounded-full" />
             </div>
@@ -117,23 +115,27 @@ export function StoriesBar() {
         aria-label="Hikayeler"
       >
         <div className="flex gap-3.5 items-center overflow-x-auto no-scrollbar overscroll-x-contain touch-pan-x snap-x px-0.5 py-0.5">
-          {/* 1. Current User Story Tile */}
+          {/* 1. Kendi Hikayen / Hikaye Oluştur */}
           <div className="flex flex-col items-center gap-1.5 shrink-0 snap-start">
             <div className="relative">
               <button
                 type="button"
                 onClick={() => {
-                  if (currentUserHasStory) {
-                    const idx = usersWithStories.findIndex((u) => u.userId === currentUser?.id);
-                    setViewerIndex(idx);
+                  if (hasCurrentUserStories) {
+                    const idx = usersWithStories.findIndex(
+                      (u) => u.userId === currentUser?.id
+                    );
+                    setSelectedUserIndex(idx);
                   } else {
                     handleCreateStory();
                   }
                 }}
-                aria-label={currentUserHasStory ? "Hikayeni görüntüle" : "Hikaye oluştur"}
+                aria-label={
+                  hasCurrentUserStories ? "Hikayeni görüntüle" : "Hikaye oluştur"
+                }
                 className={cn(
                   "relative rounded-full p-[2.5px] transition-transform duration-150 cursor-pointer active:scale-95",
-                  currentUserHasStory
+                  hasCurrentUserStories
                     ? "bg-gradient-to-tr from-[var(--md-sys-color-primary)] via-sky-400 to-indigo-500 hover:scale-[1.03]"
                     : "ring-1.5 ring-[var(--lg-border)] bg-white/40 dark:bg-white/[0.06] hover:ring-[var(--md-sys-color-primary)]"
                 )}
@@ -155,26 +157,28 @@ export function StoriesBar() {
                   handleCreateStory();
                 }}
                 aria-label="Yeni hikaye ekle"
-                title={currentUserHasStory ? "Başka hikaye ekle" : "Hikaye oluştur"}
+                title={hasCurrentUserStories ? "Başka hikaye ekle" : "Hikaye oluştur"}
                 className="absolute bottom-0 right-0 w-[22px] h-[22px] rounded-full bg-[var(--md-sys-color-primary)] text-[var(--md-sys-color-on-primary)] flex items-center justify-center ring-2 ring-[var(--md-sys-color-surface)] shadow-sm active:scale-90 transition-all cursor-pointer z-10"
               >
                 <Plus className="w-3.5 h-3.5 stroke-[2.75]" />
               </button>
             </div>
+
             <span className="text-[11.5px] font-medium text-[var(--md-sys-color-on-surface-variant)] truncate w-[62px] text-center leading-tight">
               Hikayen
             </span>
           </div>
 
-          {/* 2. Other Users' Stories */}
+          {/* 2. Diğer Kullanıcıların Hikayeleri */}
           {otherStories.map((u) => {
-            const viewerIdx = usersWithStories.findIndex((us) => us.userId === u.userId);
-            const shortName = (u.user.displayName || u.user.username).split(" ")[0];
+            const idx = usersWithStories.findIndex((us) => us.userId === u.userId);
+            const firstName = (u.user.displayName || u.user.username).split(" ")[0];
+
             return (
               <button
                 key={u.userId}
                 type="button"
-                onClick={() => setViewerIndex(viewerIdx)}
+                onClick={() => setSelectedUserIndex(idx)}
                 aria-label={`${u.user.displayName || u.user.username} kullanıcısının hikayesi`}
                 className="flex flex-col items-center gap-1.5 shrink-0 snap-start group cursor-pointer rounded-2xl"
               >
@@ -189,13 +193,13 @@ export function StoriesBar() {
                   </div>
                 </div>
                 <span className="text-[11.5px] font-medium text-[var(--md-sys-color-on-surface-variant)] group-hover:text-[var(--md-sys-color-primary)] truncate w-[62px] text-center leading-tight transition-colors">
-                  {shortName}
+                  {firstName}
                 </span>
               </button>
             );
           })}
 
-          {/* Subtle Liquid Glass Story Prompt when no active stories exist */}
+          {/* 3. Boş Durum: Anını paylaş — İlk hikayeyi sen ekle */}
           {usersWithStories.length === 0 && (
             <button
               type="button"
@@ -218,11 +222,11 @@ export function StoriesBar() {
         </div>
       </section>
 
-      {viewerIndex !== null && (
+      {selectedUserIndex !== null && (
         <StoryViewer
           usersWithStories={usersWithStories}
-          initialUserIndex={viewerIndex}
-          onClose={() => setViewerIndex(null)}
+          initialUserIndex={selectedUserIndex}
+          onClose={() => setSelectedUserIndex(null)}
           onStoryDeleted={() => {
             loadStories();
           }}

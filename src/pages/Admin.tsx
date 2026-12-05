@@ -22,6 +22,7 @@ import {
   Lock,
   Search,
   X,
+  Bot,
 } from 'lucide-react';
 import { Button } from '../components/ui/Button';
 import { Badge } from '../components/ui/Badge';
