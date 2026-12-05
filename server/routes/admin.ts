@@ -4,7 +4,7 @@ import net from "net";
 import { z } from "zod";
 import { db } from "../../src/db/index.js";
 import type { DbTransaction } from "../../src/db/index.js";
-import { users, profiles, verificationRequests, adminAuditLogs, securityAuditLogs, moderationLogs, posts, comments, projectComments, projects, reports, communities, systemSettings, recoveryCodes, refreshTokens, notifications, notificationPreferences, announcements, announcementViews, appeals } from "../../src/db/schema.js";
+import { users, profiles, verificationRequests, adminAuditLogs, securityAuditLogs, moderationLogs, posts, comments, projectComments, projects, reports, communities, systemSettings, recoveryCodes, refreshTokens, notifications, notificationPreferences, announcements, announcementViews, appeals, supportTickets, supportTicketMessages, parentalControls, ageVerificationLogs } from "../../src/db/schema.js";
 import { eq, ilike, or, desc, sql, and, inArray, isNull, gt, gte, ne } from "drizzle-orm";
 import { requireAuth, requireAuthContext, optionalAuthContext, requireRole } from "../middleware/auth.js";
 import {
@@ -22,6 +22,7 @@ import {
   sendSmtpTestEmail,
   sendAccountModerationEmail,
   sendPlatformAnnouncementEmail,
+  sendSupportTicketEmail,
   EMAIL_TEMPLATE_CATALOG,
   renderEmailTemplatePreview,
   sendPreviewTemplateTestEmail,
@@ -73,6 +74,8 @@ adminRouter.get("/stats", async (req: Request, res: Response): Promise<void> => 
       ipBlocklist,
       smtpRow,
       admin2faRes,
+      openSupportTicketsRes,
+      minorUsersCountRes,
     ] = await Promise.all([
       db.select({ count: sql<number>`cast(count(*) as integer)` }).from(users),
       db.select({ count: sql<number>`cast(count(*) as integer)` }).from(users).where(gte(users.createdAt, sevenDaysAgo)),
@@ -108,6 +111,8 @@ adminRouter.get("/stats", async (req: Request, res: Response): Promise<void> => 
       getIpBlocklist(),
       db.select().from(systemSettings).where(eq(systemSettings.key, "smtp_host")).limit(1),
       db.select({ count: sql<number>`cast(count(*) as integer)` }).from(users).where(and(eq(users.role, "ADMIN"), eq(users.twoFactorEnabled, true))),
+      db.select({ count: sql<number>`cast(count(*) as integer)` }).from(supportTickets).where(eq(supportTickets.status, "OPEN")),
+      db.select({ count: sql<number>`cast(count(*) as integer)` }).from(users).where(eq(users.isMinor, true)),
     ]);
 
     const totalUsers = totalUsersRes[0]?.count || 0;
@@ -148,6 +153,8 @@ adminRouter.get("/stats", async (req: Request, res: Response): Promise<void> => 
         openReports: pendingReports,
         pendingAppeals: pendingAppealsRes[0]?.count || 0,
         pendingModeration,
+        openSupportTickets: openSupportTicketsRes[0]?.count || 0,
+        minorUsersCount: minorUsersCountRes[0]?.count || 0,
         activeSessionsCount: activeSessionsRes[0]?.count || 0,
         securityScore,
         lockdownReadOnlyMode: securityPolicy.lockdownReadOnlyMode,
@@ -169,6 +176,7 @@ adminRouter.get("/users", async (req: Request, res: Response): Promise<void> => 
   try {
     const q = req.query.q as string;
     const statusFilter = req.query.status as string; // 'ALL', 'ACTIVE', 'BANNED'
+    const ageFilter = req.query.ageFilter as string; // 'ALL', 'MINOR', 'ADULT'
     const { limit, offset } = getPagination(req);
     
     let query = db.select({
@@ -183,12 +191,20 @@ adminRouter.get("/users", async (req: Request, res: Response): Promise<void> => 
       isOfficialAccount: users.isOfficialAccount,
       emailVerified: users.emailVerified,
       twoFactorEnabled: users.twoFactorEnabled,
+      isMinor: users.isMinor,
+      ageVerificationStatus: users.ageVerificationStatus,
+      ageVerifiedAt: users.ageVerifiedAt,
+      ageVerificationMethod: users.ageVerificationMethod,
       createdAt: users.createdAt,
       bannedAt: users.bannedAt,
       banReason: users.banReason,
       banExpiresAt: users.banExpiresAt,
       displayName: profiles.displayName,
-      avatarUrl: profiles.avatarUrl
+      avatarUrl: profiles.avatarUrl,
+      birthDate: profiles.birthDate,
+      isPrivate: profiles.isPrivate,
+      isScreenshotProtected: profiles.isScreenshotProtected,
+      dailyScreenTimeLimitMinutes: profiles.dailyScreenTimeLimitMinutes,
     })
     .from(users)
     .leftJoin(profiles, eq(users.id, profiles.userId));
@@ -211,6 +227,12 @@ adminRouter.get("/users", async (req: Request, res: Response): Promise<void> => 
     } else if (statusFilter === 'BANNED') {
       conditions.push(eq(users.isActive, false));
     }
+
+    if (ageFilter === 'MINOR') {
+      conditions.push(eq(users.isMinor, true));
+    } else if (ageFilter === 'ADULT') {
+      conditions.push(eq(users.isMinor, false));
+    }
     
     if (conditions.length > 0) {
       query = query.where(and(...conditions)) as any;
@@ -221,6 +243,182 @@ adminRouter.get("/users", async (req: Request, res: Response): Promise<void> => 
   } catch (error) {
     console.error("Admin users error:", error);
     res.status(500).json({ success: false, error: { message: "Sunucu hatası." } });
+  }
+});
+
+// PATCH /api/v1/admin/users/:id/age-restriction - Remove or configure user age restriction
+const adminAgeRestrictionSchema = z.object({
+  mode: z.enum(["ADULT_18_PLUS", "MINOR_15_18"]).default("ADULT_18_PLUS"),
+  birthDate: z.string().optional().nullable(),
+  unlockProfileRestrictions: z.boolean().default(true),
+  clearParentalControl: z.boolean().default(true),
+  adminNote: z.string().max(1000).optional(),
+});
+
+adminRouter.patch("/users/:id/age-restriction", requireAuth, requireRole("ADMIN"), async (req: Request, res: Response): Promise<void> => {
+  try {
+    const targetUserId = parseInt(req.params.id as string, 10);
+    if (isNaN(targetUserId)) {
+      res.status(400).json({ success: false, error: { message: "Geçersiz kullanıcı ID." } });
+      return;
+    }
+
+    const parsed = adminAgeRestrictionSchema.safeParse(req.body || {});
+    if (!parsed.success) {
+      res.status(400).json({ success: false, error: { message: parsed.error.issues[0].message } });
+      return;
+    }
+
+    const adminId = requireAuthContext(req);
+    const { mode, birthDate, unlockProfileRestrictions, clearParentalControl, adminNote } = parsed.data;
+
+    const [targetUser] = await db
+      .select({ id: users.id, username: users.username, email: users.email, isMinor: users.isMinor })
+      .from(users)
+      .where(eq(users.id, targetUserId))
+      .limit(1);
+
+    if (!targetUser) {
+      res.status(404).json({ success: false, error: { message: "Kullanıcı bulunamadı." } });
+      return;
+    }
+
+    const parsedBirthDate = birthDate && !isNaN(Date.parse(birthDate)) ? new Date(birthDate) : undefined;
+    const calculatedAge = parsedBirthDate
+      ? Math.max(0, Math.floor((Date.now() - parsedBirthDate.getTime()) / (365.25 * 24 * 60 * 60 * 1000)))
+      : mode === "ADULT_18_PLUS"
+        ? 18
+        : 16;
+
+    await db.transaction(async (tx: DbTransaction) => {
+      if (mode === "ADULT_18_PLUS") {
+        await tx
+          .update(users)
+          .set({
+            isMinor: false,
+            isActive: true,
+            ageVerificationStatus: "VERIFIED_ADULT",
+            ageVerifiedAt: new Date(),
+            ageVerificationMethod: "ADMIN_OVERRIDE",
+            updatedAt: new Date(),
+          })
+          .where(eq(users.id, targetUserId));
+
+        const profileUpdate: Record<string, any> = {
+          updatedAt: new Date(),
+        };
+        if (parsedBirthDate) {
+          profileUpdate.birthDate = parsedBirthDate;
+        }
+        if (unlockProfileRestrictions) {
+          profileUpdate.isPrivate = false;
+          profileUpdate.allowSearchEngineIndexing = true;
+          profileUpdate.messagePreference = "ANYONE";
+          profileUpdate.defaultPostVisibility = "PUBLIC";
+          profileUpdate.isScreenshotProtected = false;
+          profileUpdate.dailyScreenTimeLimitMinutes = null;
+        }
+
+        await tx.update(profiles).set(profileUpdate).where(eq(profiles.userId, targetUserId));
+
+        if (clearParentalControl) {
+          await tx.delete(parentalControls).where(eq(parentalControls.childUserId, targetUserId));
+        }
+
+        // Automatically approve any pending age verification appeals for this user
+        await tx
+          .update(appeals)
+          .set({
+            status: "APPROVED",
+            adminResponse: adminNote || "Yönetici tarafından yaş kısıtlamanız kaldırıldı ve hesabınız 18+ Yetişkin statüsüne geçirildi.",
+            humanReviewNotes: "Admin paneli üzerinden doğrudan yaş kısıtlaması kaldırıldı.",
+            reviewedBy: adminId,
+            reviewedAt: new Date(),
+            updatedAt: new Date(),
+          })
+          .where(and(eq(appeals.userId, targetUserId), eq(appeals.status, "PENDING")));
+
+        await tx.insert(ageVerificationLogs).values({
+          userId: targetUserId,
+          action: "ADMIN_REMOVED_AGE_RESTRICTION",
+          calculatedAge,
+          verificationMethod: "ADMIN_OVERRIDE",
+          notes: adminNote || "Yönetici tarafından yaş kısıtlaması kaldırıldı ve 18+ yetişkin statüsü tanımlandı.",
+        });
+
+        await tx.insert(notifications).values({
+          recipientId: targetUserId,
+          actorId: adminId,
+          type: "appeal_approved",
+          content: adminNote || "Hesabınızdaki yaş kısıtlaması yönetici incelemesi sonucunda kaldırıldı ve 18+ Yetişkin Hesabı olarak doğrulandı.",
+          isRead: false,
+          createdAt: new Date(),
+        });
+      } else {
+        await tx
+          .update(users)
+          .set({
+            isMinor: true,
+            ageVerificationStatus: "VERIFIED_CHILD",
+            ageVerifiedAt: new Date(),
+            ageVerificationMethod: "ADMIN_OVERRIDE",
+            updatedAt: new Date(),
+          })
+          .where(eq(users.id, targetUserId));
+
+        const profileUpdate: Record<string, any> = {
+          isPrivate: true,
+          allowSearchEngineIndexing: false,
+          messagePreference: "FOLLOWERS",
+          defaultPostVisibility: "FOLLOWERS",
+          isScreenshotProtected: true,
+          dailyScreenTimeLimitMinutes: 120,
+          updatedAt: new Date(),
+        };
+        if (parsedBirthDate) {
+          profileUpdate.birthDate = parsedBirthDate;
+        }
+        await tx.update(profiles).set(profileUpdate).where(eq(profiles.userId, targetUserId));
+
+        await tx.insert(ageVerificationLogs).values({
+          userId: targetUserId,
+          action: "ADMIN_ENFORCED_MINOR_PROTECTION",
+          calculatedAge,
+          verificationMethod: "ADMIN_OVERRIDE",
+          notes: adminNote || "Yönetici tarafından 15-18 Genç koruma kalkanı etkinleştirildi.",
+        });
+      }
+
+      await tx.insert(adminAuditLogs).values({
+        adminUserId: adminId,
+        action: mode === "ADULT_18_PLUS" ? "user_age_restriction_removed" : "user_age_restriction_enforced",
+        targetType: "user",
+        targetId: targetUserId.toString(),
+        metadata: {
+          mode,
+          birthDate: birthDate || null,
+          unlockProfileRestrictions,
+          clearParentalControl,
+          adminNote: adminNote || null,
+        },
+      });
+    });
+
+    res.json({
+      success: true,
+      data: {
+        userId: targetUserId,
+        isMinor: mode !== "ADULT_18_PLUS",
+        ageVerificationStatus: mode === "ADULT_18_PLUS" ? "VERIFIED_ADULT" : "VERIFIED_CHILD",
+        message:
+          mode === "ADULT_18_PLUS"
+            ? `@${targetUser.username} kullanıcısının yaş kısıtlaması kaldırıldı ve 18+ Yetişkin Hesabı olarak güncellendi.`
+            : `@${targetUser.username} kullanıcısı için 15-18 Genç koruma kısıtlamaları etkinleştirildi.`,
+      },
+    });
+  } catch (error) {
+    console.error("Admin age restriction update error:", error);
+    res.status(500).json({ success: false, error: { message: "Yaş kısıtlaması güncellenirken hata oluştu." } });
   }
 });
 
@@ -1081,10 +1279,12 @@ adminRouter.get("/appeals", requireAuth, requireRole("ADMIN"), async (req: Reque
     let query = db.select({
       id: appeals.id,
       userId: appeals.userId,
+      appealType: appeals.appealType,
       banReason: appeals.banReason,
       reason: appeals.reason,
       status: appeals.status,
       adminResponse: appeals.adminResponse,
+      humanReviewNotes: appeals.humanReviewNotes,
       reviewedBy: appeals.reviewedBy,
       reviewedAt: appeals.reviewedAt,
       createdAt: appeals.createdAt,
@@ -1094,11 +1294,15 @@ adminRouter.get("/appeals", requireAuth, requireRole("ADMIN"), async (req: Reque
         username: users.username,
         email: users.email,
         isActive: users.isActive,
+        isMinor: users.isMinor,
+        ageVerificationStatus: users.ageVerificationStatus,
         bannedAt: users.bannedAt,
         banReason: users.banReason,
         banExpiresAt: users.banExpiresAt,
         displayName: profiles.displayName,
         avatarUrl: profiles.avatarUrl,
+        birthDate: profiles.birthDate,
+        isPrivate: profiles.isPrivate,
       }
     })
     .from(appeals)
@@ -1130,7 +1334,7 @@ adminRouter.patch("/appeals/:id", requireAuth, requireRole("ADMIN"), async (req:
     }
 
     const adminId = requireAuthContext(req);
-    const { action, adminResponse, humanReviewNotes } = req.body;
+    const { action, adminResponse, humanReviewNotes, removeAgeRestriction, birthDate } = req.body;
 
     if (action !== "APPROVE" && action !== "REJECT") {
       res.status(400).json({ success: false, error: { message: "Geçersiz işlem. 'action' parametresi 'APPROVE' veya 'REJECT' olmalıdır." } });
@@ -1149,29 +1353,70 @@ adminRouter.patch("/appeals/:id", requireAuth, requireRole("ADMIN"), async (req:
     const sanitizedHumanNotes = typeof humanReviewNotes === "string" ? humanReviewNotes.trim() : null;
 
     if (action === "APPROVE") {
+      const shouldRemoveAgeRestriction = removeAgeRestriction !== false;
+      const declaredDateMatch = /\[Beyan Edilen Doğum Tarihi:\s*(\d{4}-\d{2}-\d{2})\]/i.exec(appeal.reason || "");
+      const candidateBirthDateStr = typeof birthDate === "string" && birthDate.trim() ? birthDate.trim() : declaredDateMatch?.[1];
+      const parsedBirthDate = candidateBirthDateStr && !isNaN(Date.parse(candidateBirthDateStr)) ? new Date(candidateBirthDateStr) : undefined;
+
       await db.transaction(async (tx: DbTransaction) => {
         // 1. Update appeal status with human review notes
         await tx.update(appeals).set({
           status: "APPROVED",
-          adminResponse: sanitizedResponse || "İtirazınız insan incelemesi neticesinde onaylandı ve hesabınız yeniden aktifleştirildi.",
+          adminResponse: sanitizedResponse || "İtirazınız insan incelemesi neticesinde onaylandı, yaş kısıtlamanız kaldırıldı ve hesabınız tam erişime açıldı.",
           humanReviewNotes: sanitizedHumanNotes || "İnceleme yetkili moderatör tarafından mevzuat kriterlerine göre onaylandı.",
           reviewedBy: adminId,
           reviewedAt: new Date(),
           updatedAt: new Date()
         }).where(eq(appeals.id, appealId));
 
-        // 2. Reactivate target user and reconcile age status if was underage-rejected
-        const [targetUserRec] = await tx.select({ ageVerificationStatus: users.ageVerificationStatus }).from(users).where(eq(users.id, targetUserId)).limit(1);
-        const resolvedAgeStatus = targetUserRec?.ageVerificationStatus === 'REJECTED_UNDERAGE' ? 'UNVERIFIED' : targetUserRec?.ageVerificationStatus;
+        // 2. Reactivate target user and remove age restriction if requested / applicable
+        const [targetUserRec] = await tx.select({ ageVerificationStatus: users.ageVerificationStatus, isMinor: users.isMinor }).from(users).where(eq(users.id, targetUserId)).limit(1);
+        const resolvedAgeStatus = shouldRemoveAgeRestriction
+          ? "VERIFIED_ADULT"
+          : targetUserRec?.ageVerificationStatus === 'REJECTED_UNDERAGE'
+            ? 'UNVERIFIED'
+            : targetUserRec?.ageVerificationStatus;
 
         await tx.update(users).set({
           isActive: true,
+          isMinor: shouldRemoveAgeRestriction ? false : targetUserRec?.isMinor,
           ageVerificationStatus: resolvedAgeStatus,
+          ageVerifiedAt: shouldRemoveAgeRestriction ? new Date() : undefined,
+          ageVerificationMethod: shouldRemoveAgeRestriction ? "ADMIN_APPEAL_APPROVED" : undefined,
           banReason: null,
           bannedAt: null,
           banExpiresAt: null,
           updatedAt: new Date()
         }).where(eq(users.id, targetUserId));
+
+        if (shouldRemoveAgeRestriction) {
+          const profileUpdate: Record<string, any> = {
+            isPrivate: false,
+            allowSearchEngineIndexing: true,
+            messagePreference: "ANYONE",
+            defaultPostVisibility: "PUBLIC",
+            isScreenshotProtected: false,
+            dailyScreenTimeLimitMinutes: null,
+            updatedAt: new Date(),
+          };
+          if (parsedBirthDate) {
+            profileUpdate.birthDate = parsedBirthDate;
+          }
+          await tx.update(profiles).set(profileUpdate).where(eq(profiles.userId, targetUserId));
+          await tx.delete(parentalControls).where(eq(parentalControls.childUserId, targetUserId));
+
+          const calculatedAge = parsedBirthDate
+            ? Math.max(18, Math.floor((Date.now() - parsedBirthDate.getTime()) / (365.25 * 24 * 60 * 60 * 1000)))
+            : 18;
+
+          await tx.insert(ageVerificationLogs).values({
+            userId: targetUserId,
+            action: "APPEAL_APPROVED_ADULT",
+            calculatedAge,
+            verificationMethod: "ADMIN_APPEAL_APPROVED",
+            notes: sanitizedResponse || "İtiraz onaylandı ve yaş kısıtlaması kaldırıldı.",
+          });
+        }
 
         // 3. Log admin audit action
         await tx.insert(adminAuditLogs).values({
@@ -1182,6 +1427,8 @@ adminRouter.patch("/appeals/:id", requireAuth, requireRole("ADMIN"), async (req:
           metadata: {
             userId: targetUserId,
             appealId,
+            removeAgeRestriction: shouldRemoveAgeRestriction,
+            birthDate: candidateBirthDateStr || null,
             adminResponse: sanitizedResponse
           }
         });
@@ -1191,7 +1438,7 @@ adminRouter.patch("/appeals/:id", requireAuth, requireRole("ADMIN"), async (req:
           recipientId: targetUserId,
           actorId: adminId,
           type: "appeal_approved",
-          content: sanitizedResponse || "İtirazınız onaylandı ve hesabınız yeniden aktifleştirildi.",
+          content: sanitizedResponse || "İtirazınız onaylandı, yaş kısıtlamanız kaldırıldı ve hesabınız yeniden aktifleştirildi.",
           isRead: false,
           createdAt: new Date()
         });
@@ -1211,7 +1458,7 @@ adminRouter.patch("/appeals/:id", requireAuth, requireRole("ADMIN"), async (req:
             to: u.email,
             displayName: u.displayName || u.username,
             action: "appeal_approved",
-            adminNote: sanitizedResponse || "İtirazınız onaylandı ve hesabınız yeniden aktifleştirildi.",
+            adminNote: sanitizedResponse || "İtirazınız onaylandı, yaş kısıtlamanız kaldırıldı ve hesabınız yeniden aktifleştirildi.",
           });
         } catch (err) {
           console.warn("[Admin Appeal] İtiraz onay e-postası gönderilemedi:", err);
@@ -1221,7 +1468,7 @@ adminRouter.patch("/appeals/:id", requireAuth, requireRole("ADMIN"), async (req:
       res.json({
         success: true,
         data: {
-          message: "İtiraz kabul edildi, kısıtlama kaldırıldı ve hesap aktifleştirildi."
+          message: "İtiraz kabul edildi, yaş kısıtlaması kaldırıldı ve hesap aktifleştirildi."
         }
       });
       return;
@@ -1294,6 +1541,353 @@ adminRouter.patch("/appeals/:id", requireAuth, requireRole("ADMIN"), async (req:
   } catch (error) {
     console.error("Admin appeal action error:", error);
     res.status(500).json({ success: false, error: { message: "İtiraz işlemi gerçekleştirilirken hata oluştu." } });
+  }
+});
+
+// --- SUPPORT TICKETS (DESTEK TALEPLERİ) MANAGEMENT ---
+
+// GET /api/v1/admin/support-tickets - List all support tickets with filtering and user details
+adminRouter.get("/support-tickets", requireAuth, requireRole("ADMIN"), async (req: Request, res: Response): Promise<void> => {
+  try {
+    const status = (req.query.status as string) || "ALL";
+    const category = (req.query.category as string) || "ALL";
+    const q = (req.query.q as string) || "";
+
+    const conditions = [];
+    if (status !== "ALL") {
+      conditions.push(eq(supportTickets.status, status));
+    }
+    if (category !== "ALL") {
+      conditions.push(eq(supportTickets.category, category));
+    }
+    if (q.trim().length > 0) {
+      const qTerm = `%${q.trim()}%`;
+      conditions.push(
+        or(
+          ilike(supportTickets.subject, qTerm),
+          ilike(supportTickets.description, qTerm),
+          ilike(users.username, qTerm),
+          ilike(users.email, qTerm),
+          ilike(profiles.displayName, qTerm)
+        )
+      );
+    }
+
+    let query = db
+      .select({
+        id: supportTickets.id,
+        userId: supportTickets.userId,
+        category: supportTickets.category,
+        subject: supportTickets.subject,
+        description: supportTickets.description,
+        status: supportTickets.status,
+        createdAt: supportTickets.createdAt,
+        updatedAt: supportTickets.updatedAt,
+        messageCount: sql<number>`cast((select count(*) from support_ticket_messages stm where stm.ticket_id = ${supportTickets.id}) as integer)`,
+        user: {
+          id: users.id,
+          username: users.username,
+          email: users.email,
+          isActive: users.isActive,
+          isMinor: users.isMinor,
+          ageVerificationStatus: users.ageVerificationStatus,
+          displayName: profiles.displayName,
+          avatarUrl: profiles.avatarUrl,
+          birthDate: profiles.birthDate,
+        },
+      })
+      .from(supportTickets)
+      .innerJoin(users, eq(supportTickets.userId, users.id))
+      .leftJoin(profiles, eq(users.id, profiles.userId))
+      .orderBy(desc(supportTickets.updatedAt), desc(supportTickets.createdAt));
+
+    if (conditions.length > 0) {
+      query = query.where(and(...conditions)) as any;
+    }
+
+    const tickets = await query.limit(100);
+    res.json({ success: true, data: tickets });
+  } catch (error) {
+    console.error("Admin support tickets list error:", error);
+    res.status(500).json({ success: false, error: { message: "Destek talepleri alınamadı." } });
+  }
+});
+
+// GET /api/v1/admin/support-tickets/:id - Get support ticket detail and conversation messages
+adminRouter.get("/support-tickets/:id", requireAuth, requireRole("ADMIN"), async (req: Request, res: Response): Promise<void> => {
+  try {
+    const ticketId = parseInt(req.params.id as string, 10);
+    if (isNaN(ticketId)) {
+      res.status(400).json({ success: false, error: { message: "Geçersiz talep ID." } });
+      return;
+    }
+
+    const [ticketRow] = await db
+      .select({
+        id: supportTickets.id,
+        userId: supportTickets.userId,
+        category: supportTickets.category,
+        subject: supportTickets.subject,
+        description: supportTickets.description,
+        status: supportTickets.status,
+        createdAt: supportTickets.createdAt,
+        updatedAt: supportTickets.updatedAt,
+        user: {
+          id: users.id,
+          username: users.username,
+          email: users.email,
+          isActive: users.isActive,
+          isMinor: users.isMinor,
+          ageVerificationStatus: users.ageVerificationStatus,
+          displayName: profiles.displayName,
+          avatarUrl: profiles.avatarUrl,
+          birthDate: profiles.birthDate,
+        },
+      })
+      .from(supportTickets)
+      .innerJoin(users, eq(supportTickets.userId, users.id))
+      .leftJoin(profiles, eq(users.id, profiles.userId))
+      .where(eq(supportTickets.id, ticketId))
+      .limit(1);
+
+    if (!ticketRow) {
+      res.status(404).json({ success: false, error: { message: "Destek talebi bulunamadı." } });
+      return;
+    }
+
+    const messages = await db
+      .select({
+        id: supportTicketMessages.id,
+        message: supportTicketMessages.message,
+        isAdmin: supportTicketMessages.isAdmin,
+        createdAt: supportTicketMessages.createdAt,
+        sender: {
+          id: users.id,
+          username: users.username,
+          displayName: profiles.displayName,
+          avatarUrl: profiles.avatarUrl,
+        },
+      })
+      .from(supportTicketMessages)
+      .innerJoin(users, eq(supportTicketMessages.userId, users.id))
+      .leftJoin(profiles, eq(users.id, profiles.userId))
+      .where(eq(supportTicketMessages.ticketId, ticketId))
+      .orderBy(supportTicketMessages.createdAt);
+
+    res.json({
+      success: true,
+      data: {
+        ticket: ticketRow,
+        messages,
+      },
+    });
+  } catch (error) {
+    console.error("Admin support ticket detail error:", error);
+    res.status(500).json({ success: false, error: { message: "Destek talebi detayı alınamadı." } });
+  }
+});
+
+// POST /api/v1/admin/support-tickets/:id/reply - Reply to a support ticket (and optionally remove age restriction)
+const adminTicketReplySchema = z.object({
+  message: z.string().min(1, "Yanıt mesajı boş olamaz.").max(4000),
+  status: z.enum(["OPEN", "ANSWERED", "CLOSED"]).default("ANSWERED"),
+  removeAgeRestriction: z.boolean().optional(),
+  birthDate: z.string().optional().nullable(),
+});
+
+adminRouter.post("/support-tickets/:id/reply", requireAuth, requireRole("ADMIN"), async (req: Request, res: Response): Promise<void> => {
+  try {
+    const ticketId = parseInt(req.params.id as string, 10);
+    if (isNaN(ticketId)) {
+      res.status(400).json({ success: false, error: { message: "Geçersiz talep ID." } });
+      return;
+    }
+
+    const parsed = adminTicketReplySchema.safeParse(req.body || {});
+    if (!parsed.success) {
+      res.status(400).json({ success: false, error: { message: parsed.error.issues[0].message } });
+      return;
+    }
+
+    const adminId = requireAuthContext(req);
+    const { message, status: nextStatus, removeAgeRestriction, birthDate } = parsed.data;
+
+    const [ticket] = await db.select().from(supportTickets).where(eq(supportTickets.id, ticketId)).limit(1);
+    if (!ticket) {
+      res.status(404).json({ success: false, error: { message: "Destek talebi bulunamadı." } });
+      return;
+    }
+
+    let createdMsg: any = null;
+
+    await db.transaction(async (tx: DbTransaction) => {
+      const [msgRow] = await tx
+        .insert(supportTicketMessages)
+        .values({
+          ticketId,
+          userId: adminId,
+          message: message.trim(),
+          isAdmin: true,
+        })
+        .returning();
+      createdMsg = msgRow;
+
+      await tx
+        .update(supportTickets)
+        .set({
+          status: nextStatus,
+          updatedAt: new Date(),
+        })
+        .where(eq(supportTickets.id, ticketId));
+
+      if (removeAgeRestriction) {
+        const parsedBirthDate = birthDate && !isNaN(Date.parse(birthDate)) ? new Date(birthDate) : undefined;
+        await tx
+          .update(users)
+          .set({
+            isMinor: false,
+            isActive: true,
+            ageVerificationStatus: "VERIFIED_ADULT",
+            ageVerifiedAt: new Date(),
+            ageVerificationMethod: "ADMIN_SUPPORT_TICKET",
+            updatedAt: new Date(),
+          })
+          .where(eq(users.id, ticket.userId));
+
+        const profileUpdate: Record<string, any> = {
+          isPrivate: false,
+          allowSearchEngineIndexing: true,
+          messagePreference: "ANYONE",
+          defaultPostVisibility: "PUBLIC",
+          isScreenshotProtected: false,
+          dailyScreenTimeLimitMinutes: null,
+          updatedAt: new Date(),
+        };
+        if (parsedBirthDate) {
+          profileUpdate.birthDate = parsedBirthDate;
+        }
+        await tx.update(profiles).set(profileUpdate).where(eq(profiles.userId, ticket.userId));
+        await tx.delete(parentalControls).where(eq(parentalControls.childUserId, ticket.userId));
+
+        await tx
+          .update(appeals)
+          .set({
+            status: "APPROVED",
+            adminResponse: message.trim(),
+            humanReviewNotes: `Destek talebi #${ticketId} üzerinden yaş kısıtlaması kaldırıldı.`,
+            reviewedBy: adminId,
+            reviewedAt: new Date(),
+            updatedAt: new Date(),
+          })
+          .where(and(eq(appeals.userId, ticket.userId), eq(appeals.status, "PENDING")));
+      }
+
+      await tx.insert(notifications).values({
+        recipientId: ticket.userId,
+        actorId: adminId,
+        type: "system",
+        content: `Destek talebinize (#${ticket.id} - ${ticket.subject}) yeni bir yönetici yanıtı eklendi.`,
+        isRead: false,
+        createdAt: new Date(),
+      });
+
+      await tx.insert(adminAuditLogs).values({
+        adminUserId: adminId,
+        action: "support_ticket_replied",
+        targetType: "support_ticket",
+        targetId: ticketId.toString(),
+        metadata: {
+          userId: ticket.userId,
+          status: nextStatus,
+          removeAgeRestriction: Boolean(removeAgeRestriction),
+        },
+      });
+    });
+
+    setImmediate(async () => {
+      try {
+        const [u] = await db
+          .select({ email: users.email, username: users.username, displayName: profiles.displayName })
+          .from(users)
+          .leftJoin(profiles, eq(users.id, profiles.userId))
+          .where(eq(users.id, ticket.userId))
+          .limit(1);
+        if (!u?.email) return;
+        await sendSupportTicketEmail({
+          to: u.email,
+          displayName: u.displayName || u.username,
+          ticketId: ticket.id,
+          subject: ticket.subject,
+          category: ticket.category,
+          mode: nextStatus === "CLOSED" ? "resolved" : "replied",
+          messagePreview: message.trim(),
+        });
+      } catch (err) {
+        console.warn("[Admin Support] Destek yanıt e-postası gönderilemedi:", err);
+      }
+    });
+
+    res.json({
+      success: true,
+      data: {
+        message: removeAgeRestriction
+          ? "Yanıt gönderildi ve kullanıcının yaş kısıtlaması kaldırıldı."
+          : "Destek talebine yanıt başarıyla gönderildi.",
+        reply: createdMsg,
+        status: nextStatus,
+      },
+    });
+  } catch (error) {
+    console.error("Admin support ticket reply error:", error);
+    res.status(500).json({ success: false, error: { message: "Destek yanıtı gönderilemedi." } });
+  }
+});
+
+// PATCH /api/v1/admin/support-tickets/:id/status - Update support ticket status
+adminRouter.patch("/support-tickets/:id/status", requireAuth, requireRole("ADMIN"), async (req: Request, res: Response): Promise<void> => {
+  try {
+    const ticketId = parseInt(req.params.id as string, 10);
+    if (isNaN(ticketId)) {
+      res.status(400).json({ success: false, error: { message: "Geçersiz talep ID." } });
+      return;
+    }
+
+    const { status } = req.body;
+    if (!["OPEN", "ANSWERED", "CLOSED"].includes(status)) {
+      res.status(400).json({ success: false, error: { message: "Geçersiz durum değeri." } });
+      return;
+    }
+
+    const adminId = requireAuthContext(req);
+    const [ticket] = await db
+      .update(supportTickets)
+      .set({ status, updatedAt: new Date() })
+      .where(eq(supportTickets.id, ticketId))
+      .returning();
+
+    if (!ticket) {
+      res.status(404).json({ success: false, error: { message: "Destek talebi bulunamadı." } });
+      return;
+    }
+
+    await db.insert(adminAuditLogs).values({
+      adminUserId: adminId,
+      action: `support_ticket_status_${status.toLowerCase()}`,
+      targetType: "support_ticket",
+      targetId: ticketId.toString(),
+      metadata: { userId: ticket.userId, status },
+    });
+
+    res.json({
+      success: true,
+      data: {
+        ticket,
+        message: `Destek talebi durumu ${status === "CLOSED" ? "Kapatıldı" : status === "ANSWERED" ? "Yanıtlandı" : "Açık"} olarak güncellendi.`,
+      },
+    });
+  } catch (error) {
+    console.error("Admin support ticket status error:", error);
+    res.status(500).json({ success: false, error: { message: "Durum güncellenemedi." } });
   }
 });
 

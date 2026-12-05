@@ -23,6 +23,7 @@ import {
   Search,
   X,
   Bot,
+  LifeBuoy,
 } from 'lucide-react';
 import { Button } from '../components/ui/Button';
 import { Badge } from '../components/ui/Badge';
@@ -34,6 +35,7 @@ import { AdminAutoFollow } from '../components/admin/AdminAutoFollow';
 import { AdminVerification } from '../components/admin/AdminVerification';
 import { AdminReports } from '../components/admin/AdminReports';
 import { AdminAppeals } from '../components/admin/AdminAppeals';
+import { AdminSupport } from '../components/admin/AdminSupport';
 import { AdminModeration } from '../components/admin/AdminModeration';
 import { AdminSmtp } from '../components/admin/AdminSmtp';
 import { AdminAuditLogs } from '../components/admin/AdminAuditLogs';
@@ -46,6 +48,7 @@ import { fadeInVariants, pageInVariants } from '../lib/motion';
 
 export type AdminTab =
   | 'stats'
+  | 'support'
   | 'security'
   | 'emergency'
   | 'teknofest'
@@ -79,6 +82,8 @@ interface AdminQuickCounters {
   openReports: number;
   pendingAppeals: number;
   pendingModeration: number;
+  openSupportTickets: number;
+  minorUsersCount: number;
   securityScore: number;
   lockdownReadOnlyMode: boolean;
   registrationsEnabled: boolean;
@@ -106,6 +111,8 @@ export function Admin() {
           openReports: json.data.openReports || 0,
           pendingAppeals: json.data.pendingAppeals || 0,
           pendingModeration: json.data.pendingModeration || 0,
+          openSupportTickets: json.data.openSupportTickets || 0,
+          minorUsersCount: json.data.minorUsersCount || 0,
           securityScore: json.data.securityScore ?? 0,
           lockdownReadOnlyMode: Boolean(json.data.lockdownReadOnlyMode),
           registrationsEnabled: json.data.registrationsEnabled !== false,
@@ -130,6 +137,16 @@ export function Admin() {
         group: 'command',
         keywords: 'ozet istatistik dashboard genel bakis',
         icon: <LayoutDashboard className="w-4 h-4" />,
+      },
+      {
+        id: 'support',
+        label: 'Destek Talepleri',
+        shortLabel: 'Destek',
+        group: 'command',
+        keywords: 'destek talep ticket yardim yas kisitlama cozum',
+        icon: <LifeBuoy className="w-4 h-4 text-sky-500" />,
+        badgeCount: counters?.openSupportTickets || undefined,
+        badgeVariant: 'danger',
       },
       {
         id: 'security',
@@ -171,20 +188,20 @@ export function Admin() {
       },
       {
         id: 'appeals',
-        label: 'Hesap İtirazları',
+        label: 'Hesap & Yaş İtirazları',
         shortLabel: 'İtirazlar',
         group: 'security',
-        keywords: 'itiraz yasak ban aski appeal',
+        keywords: 'itiraz yasak ban aski appeal yas kisitlama',
         icon: <Scale className="w-4 h-4" />,
         badgeCount: counters?.pendingAppeals || undefined,
         badgeVariant: 'warning',
       },
       {
         id: 'users',
-        label: 'Kullanıcılar',
+        label: 'Kullanıcılar & Yaş Yetkisi',
         shortLabel: 'Üyeler',
         group: 'command',
-        keywords: 'kullanici uye hesap rol ban',
+        keywords: 'kullanici uye hesap rol ban yas kisitlama 18',
         icon: <Users className="w-4 h-4" />,
       },
       {
@@ -456,6 +473,7 @@ export function Admin() {
             exit="exit"
           >
             {activeTab === 'stats' && <AdminDashboard onNavigateTab={setActiveTab} />}
+            {activeTab === 'support' && <AdminSupport onResolved={refreshCounters} />}
             {activeTab === 'security' && <AdminSecurityCenter onPolicyChanged={refreshCounters} />}
             {activeTab === 'emergency' && <AdminEmergencyAlerts onNavigateTab={setActiveTab} />}
             {activeTab === 'teknofest' && <AdminTeknofest />}

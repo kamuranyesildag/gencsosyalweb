@@ -6,12 +6,11 @@ import {
   XCircle, 
   RefreshCw, 
   Search, 
-  User, 
-  AlertCircle, 
-  Calendar, 
-  Send, 
-  FileText,
-  MessageSquare
+  MessageSquare,
+  ShieldAlert,
+  ShieldCheck,
+  Unlock,
+  Calendar
 } from 'lucide-react';
 import { fetchApi } from '../../lib/api';
 import { Button } from '../ui/Button';
@@ -25,6 +24,9 @@ interface AppealUser {
   username: string;
   email: string;
   isActive: boolean;
+  isMinor?: boolean;
+  ageVerificationStatus?: string;
+  birthDate?: string | null;
   bannedAt?: string | null;
   banReason?: string | null;
   banExpiresAt?: string | null;
@@ -35,10 +37,12 @@ interface AppealUser {
 interface AppealItem {
   id: number;
   userId: number;
+  appealType?: string;
   banReason: string | null;
   reason: string;
   status: 'PENDING' | 'APPROVED' | 'REJECTED';
   adminResponse?: string | null;
+  humanReviewNotes?: string | null;
   reviewedBy?: number | null;
   reviewedAt?: string | null;
   createdAt: string;
@@ -56,6 +60,8 @@ export function AdminAppeals() {
   const [selectedAppeal, setSelectedAppeal] = useState<AppealItem | null>(null);
   const [actionType, setActionType] = useState<'APPROVE' | 'REJECT'>('APPROVE');
   const [adminResponseNote, setAdminResponseNote] = useState('');
+  const [removeAgeRestriction, setRemoveAgeRestriction] = useState(true);
+  const [overrideBirthDate, setOverrideBirthDate] = useState('');
   const [submittingAction, setSubmittingAction] = useState(false);
   const [modalOpen, setModalOpen] = useState(false);
 
@@ -80,13 +86,24 @@ export function AdminAppeals() {
     fetchAppeals();
   }, [fetchAppeals]);
 
+  const extractDeclaredBirthDate = (reason: string): string | null => {
+    const match = /\[Beyan Edilen Doğum Tarihi:\s*(\d{4}-\d{2}-\d{2})\]/i.exec(reason || '');
+    return match ? match[1] : null;
+  };
+
   const handleOpenActionModal = (appeal: AppealItem, action: 'APPROVE' | 'REJECT') => {
     setSelectedAppeal(appeal);
     setActionType(action);
+    const declaredDate = extractDeclaredBirthDate(appeal.reason);
+    const existingBirth = appeal.user.birthDate
+      ? new Date(appeal.user.birthDate).toISOString().slice(0, 10)
+      : '';
+    setOverrideBirthDate(declaredDate || existingBirth);
+    setRemoveAgeRestriction(true);
     setAdminResponseNote(
       action === 'APPROVE'
-        ? 'İtirazınız haklı bulunmuş ve hesap kısıtlamanız kaldırılmıştır.'
-        : 'İtirazınız incelenmiş ancak tespit edilen kural ihlali nedeniyle kısıtlamanın devamına karar verilmiştir.'
+        ? 'İtirazınız yetkili moderatörlerimiz tarafından onaylanmış, hesabınızdaki yaş kısıtlaması kaldırılarak 18+ Yetişkin Hesabı statüsüne geçirilmiştir.'
+        : 'İtirazınız incelenmiş ancak mevzuat ve topluluk kuralları gereğince kısıtlamanın devamına karar verilmiştir.'
     );
     setModalOpen(true);
   };
@@ -102,6 +119,8 @@ export function AdminAppeals() {
         data: {
           action: actionType,
           adminResponse: adminResponseNote.trim(),
+          removeAgeRestriction: actionType === 'APPROVE' ? removeAgeRestriction : false,
+          birthDate: actionType === 'APPROVE' && overrideBirthDate ? overrideBirthDate : undefined,
         },
       });
 
@@ -109,7 +128,7 @@ export function AdminAppeals() {
       if (res.ok && json.success) {
         toast.success(
           actionType === 'APPROVE'
-            ? `@${selectedAppeal.user.username} kullanıcısının itirazı onaylandı ve yasağı kaldırıldı.`
+            ? `@${selectedAppeal.user.username} kullanıcısının itirazı onaylandı ve yaş/hesap kısıtlaması kaldırıldı.`
             : `@${selectedAppeal.user.username} kullanıcısının itirazı reddedildi.`
         );
         setModalOpen(false);
@@ -142,10 +161,10 @@ export function AdminAppeals() {
         <div>
           <h2 className="text-xl sm:text-2xl font-black text-slate-900 dark:text-slate-100 tracking-tight flex items-center gap-2.5">
             <Scale className="w-6 h-6 text-blue-600 dark:text-blue-400" />
-            <span>Hesap İtirazları</span>
+            <span>Hesap & Yaş Kısıtlaması İtirazları</span>
           </h2>
           <p className="text-xs sm:text-sm text-slate-500 dark:text-slate-400 font-medium mt-1">
-            Kısıtlanan veya askıya alınan hesapların yönetime sunduğu itiraz taleplerini inceleyin.
+            Yaş kısıtlamasına giren veya askıya alınan hesapların gönderdiği itirazları inceleyin ve yaş kısıtlamalarını kaldırın.
           </p>
         </div>
 
@@ -212,7 +231,7 @@ export function AdminAppeals() {
           <h3 className="font-bold text-slate-900 dark:text-white text-base">İtiraz Bulunamadı</h3>
           <p className="text-xs text-slate-500 dark:text-slate-400">
             {statusFilter === 'PENDING'
-              ? 'Şu anda incelenmeyi bekleyen aktif bir hesap itirazı bulunmuyor.'
+              ? 'Şu anda incelenmeyi bekleyen aktif bir hesap veya yaş itirazı bulunmuyor.'
               : 'Seçili filtreye uygun itiraz kaydı mevcut değil.'}
           </p>
         </div>
@@ -227,6 +246,11 @@ export function AdminAppeals() {
                   year: 'numeric',
                 })
               : null;
+            const declaredBirthDate = extractDeclaredBirthDate(appeal.reason);
+            const isAgeAppeal =
+              appeal.appealType === 'AGE_VERIFICATION_DISPUTE' ||
+              Boolean(declaredBirthDate) ||
+              (appeal.banReason || '').toLowerCase().includes('yaş');
 
             return (
               <div
@@ -242,11 +266,22 @@ export function AdminAppeals() {
                       size="md"
                     />
                     <div>
-                      <div className="flex items-center gap-2">
+                      <div className="flex items-center gap-2 flex-wrap">
                         <span className="font-bold text-slate-900 dark:text-white text-sm sm:text-base">
                           {appeal.user.displayName || appeal.user.username}
                         </span>
                         <span className="text-xs text-slate-400">@{appeal.user.username}</span>
+                        {appeal.user.isMinor ? (
+                          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-bold bg-rose-500/12 text-rose-600 dark:text-rose-300 border border-rose-500/25">
+                            <ShieldAlert className="w-3 h-3" />
+                            15-18 Yaş Kısıtlamalı
+                          </span>
+                        ) : (
+                          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-bold bg-emerald-500/12 text-emerald-700 dark:text-emerald-300 border border-emerald-500/25">
+                            <ShieldCheck className="w-3 h-3" />
+                            18+ Yetişkin
+                          </span>
+                        )}
                       </div>
                       <span className="text-xs text-slate-500 dark:text-slate-400">
                         {appeal.user.email}
@@ -254,7 +289,12 @@ export function AdminAppeals() {
                     </div>
                   </div>
 
-                  <div className="flex items-center gap-2 shrink-0">
+                  <div className="flex items-center gap-2 flex-wrap shrink-0">
+                    {isAgeAppeal && (
+                      <span className="px-3 py-1 rounded-full text-xs font-bold bg-indigo-500/12 text-indigo-700 dark:text-indigo-300 border border-indigo-500/25">
+                        Yaş Tespiti & Kısıtlama İtirazı
+                      </span>
+                    )}
                     {appeal.status === 'PENDING' && (
                       <span className="px-3 py-1 rounded-full text-xs font-bold bg-amber-50 dark:bg-amber-950/40 text-amber-700 dark:text-amber-300 border border-amber-200 dark:border-amber-800/60 flex items-center gap-1.5">
                         <Clock className="w-3.5 h-3.5" /> İnceleniyor
@@ -262,7 +302,7 @@ export function AdminAppeals() {
                     )}
                     {appeal.status === 'APPROVED' && (
                       <span className="px-3 py-1 rounded-full text-xs font-bold bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800/60 flex items-center gap-1.5">
-                        <CheckCircle2 className="w-3.5 h-3.5" /> Onaylandı (Kaldırıldı)
+                        <CheckCircle2 className="w-3.5 h-3.5" /> Onaylandı (Kısıtlama Kaldırıldı)
                       </span>
                     )}
                     {appeal.status === 'REJECTED' && (
@@ -273,20 +313,39 @@ export function AdminAppeals() {
                   </div>
                 </div>
 
-                {/* Suspension metadata context */}
-                <div className="p-3.5 bg-slate-50 dark:bg-slate-900/60 rounded-2xl border border-slate-200/60 dark:border-white/[0.05] grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
+                {/* Suspension / Age Restriction metadata context */}
+                <div className="p-3.5 bg-slate-50 dark:bg-slate-900/60 rounded-2xl border border-slate-200/60 dark:border-white/[0.05] grid grid-cols-1 sm:grid-cols-3 gap-3 text-xs">
                   <div>
                     <span className="text-slate-400 block text-[11px] font-semibold">
-                      Uygulanan Yasak Gerekçesi
+                      İtiraz / Kısıtlama Nedeni
                     </span>
                     <span className="font-semibold text-slate-800 dark:text-slate-200">
-                      {appeal.banReason || appeal.user.banReason || 'Belirtilmedi'}
+                      {appeal.banReason || appeal.user.banReason || 'Yaş Tespiti ve Çocuk Güvenliği Kısıtlaması'}
                     </span>
                   </div>
                   <div>
-                    <span className="text-slate-400 block text-[11px] font-semibold">Yasak Süresi</span>
+                    <span className="text-slate-400 block text-[11px] font-semibold">
+                      Beyan Edilen Doğum Tarihi
+                    </span>
+                    <span className="font-semibold text-slate-800 dark:text-slate-200 inline-flex items-center gap-1">
+                      <Calendar className="w-3.5 h-3.5 text-blue-500" />
+                      {declaredBirthDate
+                        ? new Date(declaredBirthDate).toLocaleDateString('tr-TR')
+                        : appeal.user.birthDate
+                          ? new Date(appeal.user.birthDate).toLocaleDateString('tr-TR')
+                          : 'Belirtilmedi'}
+                    </span>
+                  </div>
+                  <div>
+                    <span className="text-slate-400 block text-[11px] font-semibold">Hesap Durumu</span>
                     <span className="font-semibold text-slate-800 dark:text-slate-200">
-                      {isTemporary ? `Geçici (Bitiş: ${expiryDate})` : 'Kalıcı Yasak'}
+                      {!appeal.user.isActive
+                        ? isTemporary
+                          ? `Geçici Askıda (Bitiş: ${expiryDate})`
+                          : 'Askıda'
+                        : appeal.user.isMinor
+                          ? 'Aktif (15-18 Yaş Kısıtlamalı)'
+                          : 'Aktif (18+ Yetişkin)'}
                     </span>
                   </div>
                 </div>
@@ -340,10 +399,10 @@ export function AdminAppeals() {
                       variant="primary"
                       size="sm"
                       className="bg-emerald-600 hover:bg-emerald-700 text-white"
-                      leftIcon={<CheckCircle2 className="w-4 h-4" />}
+                      leftIcon={<Unlock className="w-4 h-4" />}
                       onClick={() => handleOpenActionModal(appeal, 'APPROVE')}
                     >
-                      Kabul Et & Yasağı Kaldır
+                      Kabul Et & Yaş Kısıtlamasını Kaldır
                     </Button>
                   </div>
                 )}
@@ -362,7 +421,7 @@ export function AdminAppeals() {
             {actionType === 'APPROVE' ? (
               <span className="text-emerald-600 flex items-center gap-2">
                 <CheckCircle2 className="w-5 h-5" />
-                İtirazı Kabul Et & Hesabı Aç
+                İtirazı Kabul Et & Kısıtlamayı Kaldır
               </span>
             ) : (
               <span className="text-rose-600 flex items-center gap-2">
@@ -374,7 +433,7 @@ export function AdminAppeals() {
         }
         description={
           actionType === 'APPROVE'
-            ? 'Bu işlem kullanıcının yasağını derhal kaldırır ve hesabını aktif hale getirir.'
+            ? 'Bu işlem kullanıcının yaş ve hesap kısıtlamalarını derhal kaldırır ve 18+ Yetişkin Hesabı olarak doğrular.'
             : 'Bu işlem kullanıcının itirazını reddeder ve kısıtlamayı sürdürür.'
         }
         size="md"
@@ -394,7 +453,7 @@ export function AdminAppeals() {
               isLoading={submittingAction}
               onClick={handleActionSubmit}
             >
-              {actionType === 'APPROVE' ? 'Onayla ve Yasağı Kaldır' : 'İtirazı Reddet'}
+              {actionType === 'APPROVE' ? 'Onayla ve Yaş Kısıtlamasını Kaldır' : 'İtirazı Reddet'}
             </Button>
           </div>
         }
@@ -415,6 +474,36 @@ export function AdminAppeals() {
               </div>
             </div>
 
+            {actionType === 'APPROVE' && (
+              <div className="p-3.5 rounded-2xl bg-emerald-500/10 border border-emerald-500/30 space-y-3">
+                <label className="flex items-start gap-2.5 cursor-pointer text-xs font-bold text-slate-800 dark:text-slate-100">
+                  <input
+                    type="checkbox"
+                    checked={removeAgeRestriction}
+                    onChange={(e) => setRemoveAgeRestriction(e.target.checked)}
+                    className="w-4 h-4 rounded accent-emerald-600 mt-0.5"
+                  />
+                  <span>
+                    Yaş Kısıtlamasını Kaldır (18+ Yetişkin Hesabı yap, zorunlu gizli profil ve mesajlaşma kısıtlamalarını aç)
+                  </span>
+                </label>
+
+                {removeAgeRestriction && (
+                  <div className="space-y-1">
+                    <label className="block text-[11px] font-bold text-slate-600 dark:text-slate-300">
+                      Güncellenecek Doğum Tarihi (İsteğe Bağlı)
+                    </label>
+                    <input
+                      type="date"
+                      value={overrideBirthDate}
+                      onChange={(e) => setOverrideBirthDate(e.target.value)}
+                      className="w-full sm:w-56 px-3 py-1.5 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-xs text-slate-900 dark:text-white"
+                    />
+                  </div>
+                )}
+              </div>
+            )}
+
             <div className="space-y-1.5">
               <label className="text-xs font-bold text-slate-700 dark:text-slate-300">
                 Kullanıcıya Gönderilecek Yanıt Notu
@@ -433,3 +522,4 @@ export function AdminAppeals() {
     </div>
   );
 }
+

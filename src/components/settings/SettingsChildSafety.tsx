@@ -379,24 +379,90 @@ export function SettingsChildSafety({ showMsg }: SettingsChildSafetyProps) {
 
       {/* 3. HUMAN MODERATOR APPEAL */}
       <section className="m3-card rounded-[24px] p-5 sm:p-6 space-y-4">
-        <div className="pb-3 border-b border-[var(--lg-border)]">
-          <h3 className="text-base font-bold text-[var(--md-sys-color-on-surface)] flex items-center gap-2">
-            <FileText className="w-4 h-4 text-[var(--md-sys-color-primary)]" />
-            Yaş Tespiti ve Kısıtlama İtirazı
-          </h3>
-          <p className="text-xs text-[var(--md-sys-color-on-surface-variant)] mt-0.5">
-            Yönetmeliğin 9. Maddesi uyarınca yaş tespiti itirazları otomatik
-            algoritmalar yerine yetkili insan moderatörler tarafından incelenir.
-          </p>
+        <div className="pb-3 border-b border-[var(--lg-border)] flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+          <div>
+            <h3 className="text-base font-bold text-[var(--md-sys-color-on-surface)] flex items-center gap-2">
+              <FileText className="w-4 h-4 text-[var(--md-sys-color-primary)]" />
+              Yaş Tespiti ve Kısıtlama İtirazı
+            </h3>
+            <p className="text-xs text-[var(--md-sys-color-on-surface-variant)] mt-0.5">
+              Yönetmeliğin 9. Maddesi uyarınca yaş tespiti itirazları otomatik
+              algoritmalar yerine yetkili insan moderatörler tarafından incelenir.
+            </p>
+          </div>
+          {safetyData?.latestAppeal && (
+            <span
+              className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold border shrink-0 ${
+                safetyData.latestAppeal.status === "APPROVED"
+                  ? "bg-emerald-500/12 text-emerald-700 dark:text-emerald-300 border-emerald-500/30"
+                  : safetyData.latestAppeal.status === "REJECTED"
+                  ? "bg-rose-500/12 text-rose-700 dark:text-rose-300 border-rose-500/30"
+                  : "bg-amber-500/12 text-amber-700 dark:text-amber-300 border-amber-500/30"
+              }`}
+            >
+              {safetyData.latestAppeal.status === "APPROVED"
+                ? "İtiraz Onaylandı"
+                : safetyData.latestAppeal.status === "REJECTED"
+                ? "İtiraz Reddedildi"
+                : "İnceleme Bekliyor"}
+            </span>
+          )}
         </div>
 
+        {safetyData?.latestAppeal && (
+          <div
+            className={`p-4 rounded-2xl border text-xs sm:text-sm space-y-2 ${
+              safetyData.latestAppeal.status === "APPROVED"
+                ? "bg-emerald-500/10 border-emerald-500/30 text-emerald-900 dark:text-emerald-200"
+                : safetyData.latestAppeal.status === "REJECTED"
+                ? "bg-rose-500/10 border-rose-500/30 text-rose-900 dark:text-rose-200"
+                : "bg-amber-500/10 border-amber-500/30 text-amber-900 dark:text-amber-200"
+            }`}
+          >
+            <div className="flex items-center justify-between gap-2 font-bold">
+              <span>
+                Son İtiraz Talebi (#{safetyData.latestAppeal.id}) —{" "}
+                {safetyData.latestAppeal.status === "APPROVED"
+                  ? "Onaylandı ve Yaş Kısıtlaması Kaldırıldı"
+                  : safetyData.latestAppeal.status === "REJECTED"
+                  ? "Reddedildi"
+                  : "Moderatör İncelemesinde"}
+              </span>
+              <span className="text-[11px] opacity-75">
+                {new Date(safetyData.latestAppeal.createdAt).toLocaleDateString("tr-TR")}
+              </span>
+            </div>
+            <p className="opacity-90 whitespace-pre-wrap text-xs">
+              {safetyData.latestAppeal.reason}
+            </p>
+            {safetyData.latestAppeal.adminResponse && (
+              <div className="pt-2 mt-2 border-t border-current/15 text-xs">
+                <strong className="block mb-0.5">Yönetici Yanıtı:</strong>
+                {safetyData.latestAppeal.adminResponse}
+              </div>
+            )}
+          </div>
+        )}
+
         {appealSubmitted ? (
-          <div className="p-4 rounded-2xl bg-emerald-500/10 border border-emerald-500/30 text-xs sm:text-sm text-emerald-800 dark:text-emerald-300 flex items-center gap-2.5">
-            <CheckCircle2 className="w-4 h-4 shrink-0" />
-            <span>
-              İtirazınız kaydedildi. Uzman incelemesi tamamlandığında bildirim
-              merkezi üzerinden bilgilendirileceksiniz.
-            </span>
+          <div className="p-4 rounded-2xl bg-emerald-500/10 border border-emerald-500/30 text-xs sm:text-sm text-emerald-800 dark:text-emerald-300 flex items-center justify-between gap-2.5">
+            <div className="flex items-center gap-2.5">
+              <CheckCircle2 className="w-4 h-4 shrink-0" />
+              <span>
+                İtirazınız kaydedildi. Uzman incelemesi tamamlandığında bildirim
+                merkezi üzerinden bilgilendirileceksiniz.
+              </span>
+            </div>
+            <button
+              type="button"
+              onClick={() => {
+                setAppealSubmitted(false);
+                loadSafetyStatus();
+              }}
+              className="px-3 py-1.5 rounded-lg bg-emerald-600/20 hover:bg-emerald-600/30 text-xs font-bold shrink-0 cursor-pointer"
+            >
+              Durumu Yenile
+            </button>
           </div>
         ) : (
           <form onSubmit={handleSubmitAppeal} className="space-y-4">
@@ -437,7 +503,9 @@ export function SettingsChildSafety({ showMsg }: SettingsChildSafetyProps) {
                 ) : (
                   <FileText className="w-4 h-4" />
                 )}
-                İtirazı İnsan İncelemesine Gönder
+                {safetyData?.latestAppeal?.status === "PENDING"
+                  ? "Mevcut İtirazı Güncelle ve Gönder"
+                  : "İtirazı İnsan İncelemesine Gönder"}
               </button>
             </div>
           </form>

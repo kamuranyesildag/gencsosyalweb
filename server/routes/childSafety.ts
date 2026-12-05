@@ -4,14 +4,14 @@ import { z } from "zod";
 import { db } from "../../src/db/index.js";
 import { users, profiles, parentalControls, ageVerificationLogs, appeals } from "../../src/db/schema.js";
 import { eq, and, desc, sql } from "drizzle-orm";
-import { requireAuth, requireAuthContext, optionalAuthContext } from "../middleware/auth.js";
+import { requireAuth, optionalAuth, requireAuthContext, optionalAuthContext } from "../middleware/auth.js";
 import { 
   classifyAge, 
   generateAgeVerificationToken, 
   isDigitalWellbeingNightHours, 
   hashIpForAudit 
 } from "../utils/childSafety.js";
-import { generateSuspensionToken, verifySuspensionToken } from "../utils/jwt.js";
+import { generateSuspensionToken, verifySuspensionToken, verifyAccessToken } from "../utils/jwt.js";
 import rateLimit from "express-rate-limit";
 
 export const childSafetyRouter = Router();
@@ -56,6 +56,22 @@ childSafetyRouter.get("/status", requireAuth, async (req: Request, res: Response
     // Check parental control pairing
     const [pc] = await db.select().from(parentalControls).where(eq(parentalControls.childUserId, userId)).limit(1);
 
+    // Check latest appeal status
+    const [latestAppeal] = await db
+      .select({
+        id: appeals.id,
+        appealType: appeals.appealType,
+        reason: appeals.reason,
+        status: appeals.status,
+        adminResponse: appeals.adminResponse,
+        createdAt: appeals.createdAt,
+        updatedAt: appeals.updatedAt,
+      })
+      .from(appeals)
+      .where(eq(appeals.userId, userId))
+      .orderBy(desc(appeals.createdAt))
+      .limit(1);
+
     res.json({
       success: true,
       data: {
@@ -68,6 +84,7 @@ childSafetyRouter.get("/status", requireAuth, async (req: Request, res: Response
         isPrivate: u.isPrivate,
         isScreenshotProtected: u.isScreenshotProtected,
         dailyScreenTimeLimitMinutes: u.dailyScreenTimeLimitMinutes,
+        latestAppeal: latestAppeal || null,
         digitalWellbeing: {
           isNightTime: isNight,
           recommendedSleepWindow: "22:00 - 06:00",
@@ -435,7 +452,7 @@ const childAppealSchema = z.object({
   suspensionToken: z.string().optional()
 });
 
-childSafetyRouter.post("/appeal", async (req: Request, res: Response) => {
+childSafetyRouter.post("/appeal", optionalAuth, safetyRateLimiter, async (req: Request, res: Response) => {
   try {
     const parsed = childAppealSchema.safeParse(req.body);
     if (!parsed.success) {
@@ -444,6 +461,22 @@ childSafetyRouter.post("/appeal", async (req: Request, res: Response) => {
     }
 
     let targetUserId: number | null = optionalAuthContext(req);
+
+    if (!targetUserId) {
+      const authHeader = req.headers.authorization;
+      const bearerToken = authHeader?.startsWith("Bearer ") ? authHeader.split(" ")[1] : null;
+      if (bearerToken) {
+        const accessDecoded = verifyAccessToken(bearerToken);
+        if (accessDecoded?.userId) {
+          targetUserId = accessDecoded.userId;
+        } else {
+          const suspDecoded = verifySuspensionToken(bearerToken);
+          if (suspDecoded?.userId) {
+            targetUserId = suspDecoded.userId;
+          }
+        }
+      }
+    }
 
     if (!targetUserId && parsed.data.suspensionToken) {
       const decoded = verifySuspensionToken(parsed.data.suspensionToken);
@@ -455,19 +488,7 @@ childSafetyRouter.post("/appeal", async (req: Request, res: Response) => {
     if (!targetUserId) {
       res.status(401).json({
         success: false,
-        error: { code: "UNAUTHORIZED", message: "İtiraz için geçerli bir kullanıcı kimliği veya askıya alma belirteci gereklidir." }
-      });
-      return;
-    }
-
-    const existingAppeal = await db.select().from(appeals)
-      .where(and(eq(appeals.userId, targetUserId), eq(appeals.status, 'PENDING')))
-      .limit(1);
-
-    if (existingAppeal.length > 0) {
-      res.status(400).json({
-        success: false,
-        error: { code: "DUPLICATE_APPEAL", message: "Zaten inceleme bekleyen bir itirazınız bulunmaktadır." }
+        error: { code: "UNAUTHORIZED", message: "İtiraz için geçerli bir kullanıcı oturumu veya askıya alma belirteci gereklidir. Lütfen hesabınıza yeniden giriş yapın." }
       });
       return;
     }
@@ -476,6 +497,32 @@ childSafetyRouter.post("/appeal", async (req: Request, res: Response) => {
     const fullReason = parsed.data.declaredBirthDate 
       ? `[Beyan Edilen Doğum Tarihi: ${parsed.data.declaredBirthDate}] ${parsed.data.reason}`
       : parsed.data.reason;
+
+    const existingAppeal = await db.select().from(appeals)
+      .where(and(eq(appeals.userId, targetUserId), eq(appeals.status, 'PENDING')))
+      .limit(1);
+
+    if (existingAppeal.length > 0) {
+      const [updatedAppeal] = await db.update(appeals)
+        .set({
+          appealType: 'AGE_VERIFICATION_DISPUTE',
+          banReason: banReasonStr,
+          reason: fullReason,
+          updatedAt: new Date()
+        })
+        .where(eq(appeals.id, existingAppeal[0].id))
+        .returning();
+
+      res.json({
+        success: true,
+        data: {
+          appealId: updatedAppeal.id,
+          status: 'PENDING',
+          message: "Mevcut itirazınız yeni bilgilerinizle güncellendi ve insan moderatör incelemesine iletildi."
+        }
+      });
+      return;
+    }
 
     const [createdAppeal] = await db.insert(appeals).values({
       userId: targetUserId,
