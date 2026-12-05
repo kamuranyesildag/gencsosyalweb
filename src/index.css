@@ -352,9 +352,18 @@ html.dark {
 .m3-card-outlined {
   background: var(--lg-bg);
   border: 1px solid var(--lg-border);
-  contain: layout style;
   box-shadow: var(--lg-shadow), inset 0 1px 0 0 var(--lg-specular-top);
   border-radius: 1.125rem;
+}
+
+.m3-card:has([aria-expanded="true"]),
+.m3-card-filled:has([aria-expanded="true"]),
+.m3-card-elevated:has([aria-expanded="true"]),
+.m3-card-outlined:has([aria-expanded="true"]),
+.glass-surface:has([aria-expanded="true"]),
+.glass-card:has([aria-expanded="true"]) {
+  position: relative;
+  z-index: 40;
 }
 
 .m3-card-elevated {
@@ -394,7 +403,6 @@ html.dark {
 .glass-card {
   background: var(--lg-bg);
   border: 1px solid var(--lg-border);
-  contain: layout style;
   box-shadow: var(--lg-shadow), inset 0 1px 0 0 var(--lg-specular-top);
 }
 

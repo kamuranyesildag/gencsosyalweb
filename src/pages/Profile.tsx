@@ -62,6 +62,8 @@ import {
   Layers,
   Copy,
   Check,
+  X,
+  UserPlus,
   BarChart2,
   Plus,
 } from "lucide-react";
@@ -90,6 +92,8 @@ export function Profile() {
   const [quizStats, setQuizStats] = useState<any>(null);
   const [userProjects, setUserProjects] = useState<Project[]>([]);
   const [copiedLink, setCopiedLink] = useState(false);
+  const [pendingFollowRequests, setPendingFollowRequests] = useState<any[]>([]);
+  const [processingReqId, setProcessingReqId] = useState<number | null>(null);
 
   useSEO({
     allowIndexing: loading
@@ -166,6 +170,60 @@ export function Profile() {
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [profile?.id, activeTab]);
+
+  useEffect(() => {
+    if (isAuthenticated && currentUser && profile && currentUser.id === profile.id) {
+      fetchApi("/users/me/follow-requests")
+        .then((r) => r.json())
+        .then((json) => {
+          if (json.success && Array.isArray(json.data)) {
+            setPendingFollowRequests(json.data);
+          }
+        })
+        .catch(() => {});
+    } else {
+      setPendingFollowRequests([]);
+    }
+  }, [isAuthenticated, currentUser, profile]);
+
+  const handleAcceptFollowRequest = async (followerId: number) => {
+    if (processingReqId === followerId) return;
+    setProcessingReqId(followerId);
+    try {
+      const res = await fetchApi(`/users/me/follow-requests/${followerId}/accept`, {
+        method: "POST",
+      });
+      if (res.ok) {
+        setPendingFollowRequests((prev) => prev.filter((r) => r.id !== followerId));
+        setProfile((prev: any) =>
+          prev ? { ...prev, followersCount: (prev.followersCount || 0) + 1 } : prev
+        );
+        toast.success("Takip isteği onaylandı.");
+      }
+    } catch {
+      toast.error("İstek onaylanamadı.");
+    } finally {
+      setProcessingReqId(null);
+    }
+  };
+
+  const handleRejectFollowRequest = async (followerId: number) => {
+    if (processingReqId === followerId) return;
+    setProcessingReqId(followerId);
+    try {
+      const res = await fetchApi(`/users/me/follow-requests/${followerId}/reject`, {
+        method: "POST",
+      });
+      if (res.ok) {
+        setPendingFollowRequests((prev) => prev.filter((r) => r.id !== followerId));
+        toast.info("Takip isteği reddedildi.");
+      }
+    } catch {
+      toast.error("İstek reddedilemedi.");
+    } finally {
+      setProcessingReqId(null);
+    }
+  };
 
   const handleFollow = async () => {
     if (!isAuthenticated) return openModal();
@@ -529,6 +587,20 @@ export function Profile() {
                   <>
                     <button
                       type="button"
+                      onClick={() => navigate("/notifications?tab=requests")}
+                      title="Hesap ve Takip İstekleri"
+                      className="inline-flex items-center gap-1.5 h-9 px-3.5 rounded-full border border-[var(--lg-border)] bg-[var(--md-sys-color-surface-container-low)] hover:bg-[var(--md-sys-color-surface-container-high)] text-xs font-semibold text-[var(--md-sys-color-on-surface)] transition-colors active:scale-95 cursor-pointer"
+                    >
+                      <UserPlus className="w-3.5 h-3.5 text-[var(--md-sys-color-primary)]" />
+                      <span>Hesap İstekleri</span>
+                      {pendingFollowRequests.length > 0 && (
+                        <span className="px-1.5 py-0.5 rounded-full text-[10px] font-bold leading-none tabular-nums bg-[var(--md-sys-color-error)] text-white">
+                          {pendingFollowRequests.length}
+                        </span>
+                      )}
+                    </button>
+                    <button
+                      type="button"
                       onClick={() => navigate("/settings?tab=genc-one")}
                       title="Genç One Hesaplar Merkezi"
                       className="inline-flex items-center gap-1.5 h-9 px-3.5 rounded-full border border-blue-500/30 bg-blue-500/10 hover:bg-blue-500/18 text-xs font-bold text-[var(--md-sys-color-primary)] transition-colors active:scale-95 cursor-pointer"
@@ -736,6 +808,75 @@ export function Profile() {
                     )}{" "}
                     takip ediyor
                   </p>
+                </div>
+              )}
+
+              {/* Pending Account / Follow Requests Strip for Profile Owner */}
+              {isMe && pendingFollowRequests.length > 0 && (
+                <div className="mt-3 rounded-2xl border border-blue-500/30 bg-blue-500/[0.06] p-3.5 space-y-2.5">
+                  <div className="flex items-center justify-between gap-2">
+                    <div className="flex items-center gap-2 min-w-0">
+                      <UserPlus className="w-4 h-4 text-[var(--md-sys-color-primary)] shrink-0" />
+                      <span className="text-xs sm:text-sm font-bold text-[var(--md-sys-color-on-surface)] truncate">
+                        Bekleyen Hesap &amp; Takip İstekleri ({pendingFollowRequests.length})
+                      </span>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => navigate("/notifications?tab=requests")}
+                      className="text-xs font-semibold text-[var(--md-sys-color-primary)] hover:underline shrink-0 cursor-pointer"
+                    >
+                      Tümünü Yönet →
+                    </button>
+                  </div>
+                  <div className="divide-y divide-[var(--lg-border)]">
+                    {pendingFollowRequests.slice(0, 3).map((req) => (
+                      <div
+                        key={req.id}
+                        className="py-2 first:pt-0.5 last:pb-0.5 flex items-center justify-between gap-3"
+                      >
+                        <div
+                          onClick={() => navigate(`/profile/${req.username}`)}
+                          className="flex items-center gap-2.5 min-w-0 cursor-pointer"
+                        >
+                          <Avatar
+                            url={req.avatarUrl}
+                            name={req.displayName || req.username}
+                            size="sm"
+                            className="w-8 h-8 shrink-0"
+                          />
+                          <div className="min-w-0">
+                            <div className="text-xs font-bold text-[var(--md-sys-color-on-surface)] truncate">
+                              {req.displayName || req.username}
+                            </div>
+                            <div className="text-[11px] text-[var(--md-sys-color-on-surface-variant)] truncate">
+                              @{req.username}
+                            </div>
+                          </div>
+                        </div>
+                        <div className="flex items-center gap-1.5 shrink-0">
+                          <button
+                            type="button"
+                            disabled={processingReqId === req.id}
+                            onClick={() => handleAcceptFollowRequest(req.id)}
+                            className="h-7 px-3 rounded-full bg-[var(--md-sys-color-primary)] text-[var(--md-sys-color-on-primary)] text-[11px] font-semibold inline-flex items-center gap-1 cursor-pointer disabled:opacity-50"
+                          >
+                            <Check className="w-3 h-3" />
+                            <span>Onayla</span>
+                          </button>
+                          <button
+                            type="button"
+                            disabled={processingReqId === req.id}
+                            onClick={() => handleRejectFollowRequest(req.id)}
+                            className="h-7 px-2.5 rounded-full bg-[var(--md-sys-color-surface-container-high)] text-[var(--md-sys-color-on-surface-variant)] hover:text-rose-600 text-[11px] font-semibold inline-flex items-center gap-1 cursor-pointer disabled:opacity-50"
+                          >
+                            <X className="w-3 h-3" />
+                            <span>Reddet</span>
+                          </button>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
                 </div>
               )}
 

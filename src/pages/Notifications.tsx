@@ -31,8 +31,19 @@ import { InfiniteScroll } from "../components/InfiniteScroll";
 import { EmptyState } from "../components/ui/EmptyState";
 import { Skeleton, SkeletonCircle } from "../components/ui/Skeleton";
 import { toast } from "../components/ui/Toast";
+import { useSearchParams } from "react-router";
+import { Check, X, UserCheck, Lock } from "lucide-react";
 
-type NotifFilter = "all" | "security" | "follow" | "like" | "comment" | "mention";
+type NotifFilter = "all" | "requests" | "security" | "follow" | "like" | "comment" | "mention";
+
+interface FollowRequestItem {
+  id: number;
+  username: string;
+  displayName?: string | null;
+  avatarUrl?: string | null;
+  isVerified?: boolean;
+  createdAt?: string;
+}
 
 interface NotificationDetails {
   icon: React.ReactNode;
@@ -77,14 +88,107 @@ export function Notifications() {
     loadMore,
     setData,
   } = usePagination("/notifications");
-  const [filter, setFilter] = useState<NotifFilter>("all");
+  const [searchParams, setSearchParams] = useSearchParams();
+  const initialTab = searchParams.get("tab") as NotifFilter | null;
+  const [filter, setFilter] = useState<NotifFilter>(() =>
+    initialTab &&
+    ["all", "requests", "security", "follow", "like", "comment", "mention"].includes(initialTab)
+      ? initialTab
+      : "all"
+  );
   const [isMarkingRead, setIsMarkingRead] = useState(false);
   const [followedBackIds, setFollowedBackIds] = useState<Set<number>>(new Set());
+  const [followRequests, setFollowRequests] = useState<FollowRequestItem[]>([]);
+  const [loadingRequests, setLoadingRequests] = useState(true);
+  const [processingRequestIds, setProcessingRequestIds] = useState<Set<number>>(new Set());
+  const [handledRequestNotifActors, setHandledRequestNotifActors] = useState<
+    Record<number, "accepted" | "rejected">
+  >({});
   const navigate = useNavigate();
+
+  const loadFollowRequests = async () => {
+    setLoadingRequests(true);
+    try {
+      const res = await fetchApi("/users/me/follow-requests");
+      const json = await res.json();
+      if (res.ok && json.success && Array.isArray(json.data)) {
+        setFollowRequests(json.data);
+      }
+    } catch {
+      // ignore if unauthenticated
+    } finally {
+      setLoadingRequests(false);
+    }
+  };
 
   useEffect(() => {
     loadInitial();
+    loadFollowRequests();
   }, [loadInitial]);
+
+  useEffect(() => {
+    const tabParam = searchParams.get("tab") as NotifFilter | null;
+    if (
+      tabParam &&
+      ["all", "requests", "security", "follow", "like", "comment", "mention"].includes(tabParam)
+    ) {
+      setFilter(tabParam);
+    }
+  }, [searchParams]);
+
+  const handleAcceptRequest = async (e: React.MouseEvent, followerId: number) => {
+    e.stopPropagation();
+    if (!followerId || processingRequestIds.has(followerId)) return;
+    setProcessingRequestIds((prev) => new Set(prev).add(followerId));
+    try {
+      const res = await fetchApi(`/users/me/follow-requests/${followerId}/accept`, {
+        method: "POST",
+      });
+      const json = await res.json().catch(() => ({}));
+      if (res.ok && json.success !== false) {
+        setFollowRequests((prev) => prev.filter((r) => r.id !== followerId));
+        setHandledRequestNotifActors((prev) => ({ ...prev, [followerId]: "accepted" }));
+        toast.success("Takip isteği onaylandı.");
+      } else {
+        toast.error(json?.error?.message || "İstek onaylanamadı.");
+      }
+    } catch {
+      toast.error("İstek onaylanırken bağlantı hatası oluştu.");
+    } finally {
+      setProcessingRequestIds((prev) => {
+        const next = new Set(prev);
+        next.delete(followerId);
+        return next;
+      });
+    }
+  };
+
+  const handleRejectRequest = async (e: React.MouseEvent, followerId: number) => {
+    e.stopPropagation();
+    if (!followerId || processingRequestIds.has(followerId)) return;
+    setProcessingRequestIds((prev) => new Set(prev).add(followerId));
+    try {
+      const res = await fetchApi(`/users/me/follow-requests/${followerId}/reject`, {
+        method: "POST",
+      });
+      const json = await res.json().catch(() => ({}));
+      if (res.ok && json.success !== false) {
+        setFollowRequests((prev) => prev.filter((r) => r.id !== followerId));
+        setHandledRequestNotifActors((prev) => ({ ...prev, [followerId]: "rejected" }));
+        toast.info("Takip isteği reddedildi.");
+      } else {
+        toast.error(json?.error?.message || "İstek reddedilemedi.");
+      }
+    } catch {
+      toast.error("İstek reddedilirken bağlantı hatası oluştu.");
+    } finally {
+      setProcessingRequestIds((prev) => {
+        const next = new Set(prev);
+        next.delete(followerId);
+        return next;
+      });
+    }
+  };
 
   const handleMarkAllAsRead = async () => {
     if (isMarkingRead) return;
@@ -517,9 +621,13 @@ export function Notifications() {
   };
 
   const unreadCount = notifications.filter((n) => !n.isRead).length;
+  const pendingRequestsCount = followRequests.length;
 
   const filteredNotifications = useMemo(() => {
     if (filter === "all") return notifications;
+    if (filter === "requests") {
+      return notifications.filter((n) => String(n.type || "").toLowerCase() === "follow_request");
+    }
     if (filter === "security") {
       return notifications.filter((n) => {
         const t = String(n.type || "").toLowerCase();
@@ -557,6 +665,16 @@ export function Notifications() {
     return notifications;
   }, [notifications, filter]);
 
+  const handleSelectTab = (tabId: NotifFilter) => {
+    setFilter(tabId);
+    if (tabId === "all") {
+      searchParams.delete("tab");
+      setSearchParams(searchParams, { replace: true });
+    } else {
+      setSearchParams({ tab: tabId }, { replace: true });
+    }
+  };
+
   return (
     <div className="flex flex-col h-full w-full max-w-[660px] mx-auto px-3 sm:px-2 pt-3 sm:pt-4 pb-24 gap-4">
       {/* 1. LIQUID GLASS HEADER CARD */}
@@ -568,12 +686,17 @@ export function Notifications() {
             </div>
             <div className="min-w-0">
               <h1 className="text-[19px] font-bold text-[var(--md-sys-color-on-surface)] tracking-tight leading-tight">
-                Bildirimler
+                Bildirimler &amp; Hesap İstekleri
               </h1>
               <p className="text-[12px] text-[var(--md-sys-color-on-surface-variant)] mt-0.5">
-                {unreadCount > 0
-                  ? `${unreadCount} okunmamış bildirim`
-                  : "Tüm bildirimlerin güncel"}
+                {unreadCount > 0 || pendingRequestsCount > 0
+                  ? [
+                      unreadCount > 0 ? `${unreadCount} okunmamış bildirim` : null,
+                      pendingRequestsCount > 0 ? `${pendingRequestsCount} bekleyen hesap isteği` : null,
+                    ]
+                      .filter(Boolean)
+                      .join(" · ")
+                  : "Tüm bildirimlerin ve hesap isteklerin güncel"}
               </p>
             </div>
           </div>
@@ -592,9 +715,9 @@ export function Notifications() {
 
             <button
               type="button"
-              onClick={() => navigate("/settings")}
-              title="Bildirim Ayarları"
-              aria-label="Bildirim ayarları"
+              onClick={() => navigate("/settings?tab=privacy")}
+              title="Gizlilik ve Bildirim Ayarları"
+              aria-label="Gizlilik ve bildirim ayarları"
               className="w-9 h-9 rounded-full hover:bg-[var(--glass-tint-hover)] text-[var(--md-sys-color-on-surface)] flex items-center justify-center transition-colors cursor-pointer"
             >
               <Settings className="w-[19px] h-[19px]" />
@@ -610,6 +733,11 @@ export function Notifications() {
         >
           {[
             { id: "all" as NotifFilter, label: "Tümü", count: unreadCount },
+            {
+              id: "requests" as NotifFilter,
+              label: "Hesap İstekleri",
+              count: pendingRequestsCount,
+            },
             { id: "security" as NotifFilter, label: "Duyuru & Güvenlik" },
             { id: "follow" as NotifFilter, label: "Takip" },
             { id: "like" as NotifFilter, label: "Beğeni" },
@@ -623,7 +751,7 @@ export function Notifications() {
                 type="button"
                 role="tab"
                 aria-selected={isSelected}
-                onClick={() => setFilter(tab.id)}
+                onClick={() => handleSelectTab(tab.id)}
                 className={cn(
                   "inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full text-[12.5px] font-semibold whitespace-nowrap transition-all cursor-pointer",
                   isSelected
@@ -649,6 +777,155 @@ export function Notifications() {
           })}
         </div>
       </header>
+
+      {/* 1.5 ACCOUNT / FOLLOW REQUESTS DEDICATED SECTION */}
+      {(filter === "requests" ||
+        ((filter === "all" || filter === "follow") && followRequests.length > 0)) && (
+        <section
+          aria-label="Gelen Hesap ve Takip İstekleri"
+          className="m3-card rounded-[24px] overflow-hidden"
+        >
+          <div className="px-4 sm:px-5 py-3.5 border-b border-[var(--lg-border)] flex items-center justify-between gap-3">
+            <div className="flex items-center gap-2.5 min-w-0">
+              <div className="w-9 h-9 rounded-xl bg-blue-500/12 text-[var(--md-sys-color-primary)] flex items-center justify-center shrink-0">
+                <UserPlus className="w-4.5 h-4.5" />
+              </div>
+              <div className="min-w-0">
+                <div className="flex items-center gap-2">
+                  <h2 className="text-sm sm:text-[15px] font-bold text-[var(--md-sys-color-on-surface)] truncate">
+                    Hesap &amp; Takip İstekleri
+                  </h2>
+                  <span className="px-2 py-0.5 rounded-full text-[11px] font-bold tabular-nums bg-[var(--md-sys-color-primary)]/12 text-[var(--md-sys-color-primary)]">
+                    {followRequests.length}
+                  </span>
+                </div>
+                <p className="text-[11.5px] text-[var(--md-sys-color-on-surface-variant)] truncate">
+                  Seni takip etmek isteyen hesapları onayla veya reddet
+                </p>
+              </div>
+            </div>
+
+            {filter !== "requests" && (
+              <button
+                type="button"
+                onClick={() => handleSelectTab("requests")}
+                className="text-xs font-semibold text-[var(--md-sys-color-primary)] hover:underline shrink-0 cursor-pointer"
+              >
+                Tümünü Gör →
+              </button>
+            )}
+          </div>
+
+          {loadingRequests ? (
+            <div className="divide-y divide-[var(--lg-border)]">
+              {[1, 2].map((i) => (
+                <div key={i} className="flex items-center gap-3 px-4 py-3.5">
+                  <SkeletonCircle size="md" />
+                  <div className="flex-1 space-y-1.5">
+                    <Skeleton className="h-3.5 w-36 rounded-md" />
+                    <Skeleton className="h-3 w-24 rounded-md" />
+                  </div>
+                </div>
+              ))}
+            </div>
+          ) : followRequests.length > 0 ? (
+            <div className="divide-y divide-[var(--lg-border)]">
+              {followRequests.map((req) => {
+                const isBusy = processingRequestIds.has(req.id);
+                const fullName = req.displayName || req.username;
+                return (
+                  <div
+                    key={req.id}
+                    onClick={() => navigate(`/profile/${req.username}`)}
+                    className="flex items-center justify-between gap-3 px-4 sm:px-5 py-3.5 hover:bg-[var(--glass-tint-hover)] transition-colors cursor-pointer"
+                  >
+                    <div className="flex items-center gap-3 min-w-0 flex-1">
+                      <Avatar
+                        url={req.avatarUrl || undefined}
+                        name={fullName}
+                        size="md"
+                        className="w-11 h-11 ring-1 ring-[var(--lg-border)] shrink-0"
+                      />
+                      <div className="min-w-0 flex-1">
+                        <div className="flex items-center gap-1">
+                          <span className="text-sm font-bold text-[var(--md-sys-color-on-surface)] truncate">
+                            {fullName}
+                          </span>
+                          {req.isVerified && (
+                            <VerifiedBadge iconClassName="w-3.5 h-3.5" withModal={false} />
+                          )}
+                        </div>
+                        <div className="flex items-center gap-1.5 text-xs text-[var(--md-sys-color-on-surface-variant)] truncate">
+                          <span>@{req.username}</span>
+                          {req.createdAt && (
+                            <>
+                              <span aria-hidden="true">·</span>
+                              <span>{formatTimeAgo(req.createdAt)}</span>
+                            </>
+                          )}
+                        </div>
+                      </div>
+                    </div>
+
+                    <div className="flex items-center gap-2 shrink-0">
+                      <button
+                        type="button"
+                        disabled={isBusy}
+                        onClick={(e) => handleAcceptRequest(e, req.id)}
+                        className="h-9 px-3.5 rounded-full bg-[var(--md-sys-color-primary)] text-[var(--md-sys-color-on-primary)] hover:brightness-110 text-xs font-semibold inline-flex items-center gap-1.5 transition-all active:scale-95 cursor-pointer disabled:opacity-50"
+                      >
+                        <Check className="w-3.5 h-3.5" />
+                        <span>Onayla</span>
+                      </button>
+                      <button
+                        type="button"
+                        disabled={isBusy}
+                        onClick={(e) => handleRejectRequest(e, req.id)}
+                        className="h-9 px-3.5 rounded-full bg-[var(--md-sys-color-surface-container-high)] hover:bg-rose-500/15 text-[var(--md-sys-color-on-surface-variant)] hover:text-rose-600 dark:hover:text-rose-400 text-xs font-semibold inline-flex items-center gap-1.5 transition-all active:scale-95 cursor-pointer disabled:opacity-50"
+                      >
+                        <X className="w-3.5 h-3.5" />
+                        <span>Reddet</span>
+                      </button>
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          ) : (
+            <div className="p-6 text-center space-y-2.5">
+              <div className="w-11 h-11 rounded-2xl bg-[var(--md-sys-color-surface-container)] text-[var(--md-sys-color-on-surface-variant)] flex items-center justify-center mx-auto">
+                <UserCheck className="w-5 h-5" />
+              </div>
+              <div className="space-y-1">
+                <p className="text-sm font-bold text-[var(--md-sys-color-on-surface)]">
+                  Bekleyen hesap takip isteği yok
+                </p>
+                <p className="text-xs text-[var(--md-sys-color-on-surface-variant)] max-w-md mx-auto leading-relaxed">
+                  Gizli hesap modunuz aktif olduğunda size gönderilen tüm takip istekleri bu alanda listelenir ve onayınıza sunulur.
+                </p>
+              </div>
+              <div className="pt-1 flex items-center justify-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => navigate("/settings?tab=privacy")}
+                  className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-full bg-[var(--md-sys-color-surface-container)] hover:bg-[var(--md-sys-color-surface-container-high)] text-xs font-semibold text-[var(--md-sys-color-on-surface)] transition-colors cursor-pointer"
+                >
+                  <Lock className="w-3.5 h-3.5 text-[var(--md-sys-color-primary)]" />
+                  <span>Gizli Hesap Ayarları</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => navigate("/settings?tab=invites")}
+                  className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-full bg-[var(--md-sys-color-surface-container)] hover:bg-[var(--md-sys-color-surface-container-high)] text-xs font-semibold text-[var(--md-sys-color-on-surface)] transition-colors cursor-pointer"
+                >
+                  <Users className="w-3.5 h-3.5 text-[var(--md-sys-color-primary)]" />
+                  <span>İş Birliği Davetleri</span>
+                </button>
+              </div>
+            </div>
+          )}
+        </section>
+      )}
 
       {/* 2. LIQUID GLASS ACTIVITY LIST */}
       <div className="flex flex-col flex-1">
@@ -840,7 +1117,39 @@ export function Notifications() {
                     </div>
 
                     {/* Right Action Button & Unread Dot */}
-                    <div className="flex items-center gap-2.5 shrink-0 pt-0.5">
+                    <div className="flex items-center gap-2 shrink-0 pt-0.5">
+                      {String(notif.type || "").toLowerCase() === "follow_request" &&
+                        notif.actor?.id && (
+                          <>
+                            {handledRequestNotifActors[Number(notif.actor.id)] ? (
+                              <span className="px-3 py-1 rounded-full text-xs font-semibold bg-[var(--md-sys-color-surface-container-high)] text-[var(--md-sys-color-on-surface-variant)]">
+                                {handledRequestNotifActors[Number(notif.actor.id)] === "accepted"
+                                  ? "Onaylandı"
+                                  : "Reddedildi"}
+                              </span>
+                            ) : (
+                              <div className="flex items-center gap-1.5">
+                                <button
+                                  type="button"
+                                  disabled={processingRequestIds.has(Number(notif.actor.id))}
+                                  onClick={(e) => handleAcceptRequest(e, Number(notif.actor.id))}
+                                  className="px-3.5 py-1.5 rounded-full text-xs font-semibold bg-[var(--md-sys-color-primary)] text-[var(--md-sys-color-on-primary)] hover:brightness-110 transition-all active:scale-95 cursor-pointer disabled:opacity-50"
+                                >
+                                  Onayla
+                                </button>
+                                <button
+                                  type="button"
+                                  disabled={processingRequestIds.has(Number(notif.actor.id))}
+                                  onClick={(e) => handleRejectRequest(e, Number(notif.actor.id))}
+                                  className="px-3 py-1.5 rounded-full text-xs font-semibold bg-[var(--md-sys-color-surface-container-high)] text-[var(--md-sys-color-on-surface-variant)] hover:bg-rose-500/15 hover:text-rose-600 dark:hover:text-rose-400 transition-all active:scale-95 cursor-pointer disabled:opacity-50"
+                                >
+                                  Reddet
+                                </button>
+                              </div>
+                            )}
+                          </>
+                        )}
+
                       {String(notif.type || "").toLowerCase() === "follow" && notif.actor?.id && (
                         <button
                           type="button"
@@ -865,7 +1174,7 @@ export function Notifications() {
               }}
             />
           </div>
-        ) : (
+        ) : filter === "requests" ? null : (
           <div className="m3-card rounded-[24px] p-6">
             <EmptyState
               icon={<Bell className="w-8 h-8" />}

@@ -1,4 +1,5 @@
 import React from 'react';
+import { createPortal } from 'react-dom';
 import { create } from 'zustand';
 import { motion, AnimatePresence } from 'motion/react';
 import { CheckCircle2, AlertCircle, Info, AlertTriangle, X } from 'lucide-react';
@@ -168,11 +169,13 @@ const toastConfig: Record<
 export function ToastContainer() {
   const { toasts, removeToast } = useToastStore();
 
-  return (
+  if (typeof document === 'undefined') return null;
+
+  return createPortal(
     <div
       aria-live="polite"
       aria-label="Bildirimler"
-      className="fixed bottom-20 md:bottom-6 right-4 md:right-6 z-[9999] flex flex-col gap-2.5 pointer-events-none max-w-sm sm:max-w-md w-[calc(100%-2rem)] sm:w-full"
+      className="fixed bottom-20 md:bottom-6 right-4 md:right-6 z-[100060] flex flex-col gap-2.5 pointer-events-none max-w-sm sm:max-w-md w-[calc(100%-2rem)] sm:w-full"
     >
       <AnimatePresence mode="sync">
         {toasts.map((t) => {
@@ -222,6 +225,7 @@ export function ToastContainer() {
           );
         })}
       </AnimatePresence>
-    </div>
+    </div>,
+    document.body
   );
 }

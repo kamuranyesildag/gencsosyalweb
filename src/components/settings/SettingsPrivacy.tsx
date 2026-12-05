@@ -1,10 +1,13 @@
 import React, { useState, useEffect } from "react";
-import { Link } from "react-router";
+import { Link, useNavigate } from "react-router";
 import {
   EyeOff,
   Save,
   Shield,
   UserX,
+  UserPlus,
+  Check,
+  X,
   Lock,
   Globe,
   FileText,
@@ -16,6 +19,7 @@ import {
 } from "lucide-react";
 import { fetchApi } from "../../lib/api";
 import { Avatar } from "../ui/Avatar";
+import { VerifiedBadge } from "../VerifiedBadge";
 
 interface SettingsPrivacyProps {
   profileData: any;
@@ -28,13 +32,71 @@ export function SettingsPrivacy({
   setProfileData,
   showMsg,
 }: SettingsPrivacyProps) {
+  const navigate = useNavigate();
   const [blockedUsers, setBlockedUsers] = useState<any[]>([]);
+  const [followRequests, setFollowRequests] = useState<any[]>([]);
+  const [loadingRequests, setLoadingRequests] = useState(true);
+  const [processingReqId, setProcessingReqId] = useState<number | null>(null);
   const [loading, setLoading] = useState(false);
   const [unblockingId, setUnblockingId] = useState<number | null>(null);
 
   useEffect(() => {
     loadBlockedUsers();
+    loadFollowRequests();
   }, []);
+
+  const loadFollowRequests = async () => {
+    setLoadingRequests(true);
+    try {
+      const res = await fetchApi("/users/me/follow-requests");
+      const json = await res.json();
+      if (json.success && Array.isArray(json.data)) {
+        setFollowRequests(json.data);
+      }
+    } catch (e) {
+      console.error(e);
+    } finally {
+      setLoadingRequests(false);
+    }
+  };
+
+  const handleAcceptRequest = async (id: number) => {
+    setProcessingReqId(id);
+    try {
+      const res = await fetchApi(`/users/me/follow-requests/${id}/accept`, {
+        method: "POST",
+      });
+      if (res.ok) {
+        setFollowRequests((prev) => prev.filter((r) => r.id !== id));
+        showMsg("Takip isteği onaylandı.");
+      } else {
+        showMsg("Takip isteği onaylanamadı.", "error");
+      }
+    } catch {
+      showMsg("Bağlantı hatası.", "error");
+    } finally {
+      setProcessingReqId(null);
+    }
+  };
+
+  const handleRejectRequest = async (id: number) => {
+    setProcessingReqId(id);
+    try {
+      const res = await fetchApi(`/users/me/follow-requests/${id}/reject`, {
+        method: "POST",
+      });
+      if (res.ok) {
+        setFollowRequests((prev) => prev.filter((r) => r.id !== id));
+        showMsg("Takip isteği reddedildi.");
+      } else {
+        showMsg("Takip isteği reddedilemedi.", "error");
+      }
+    } catch {
+      showMsg("Bağlantı hatası.", "error");
+    } finally {
+      setProcessingReqId(null);
+    }
+  };
 
   const loadBlockedUsers = async () => {
     try {
@@ -266,6 +328,87 @@ export function SettingsPrivacy({
           </button>
         </div>
       </form>
+
+      {/* 1.5 INCOMING ACCOUNT / FOLLOW REQUESTS */}
+      <section className="m3-card rounded-[24px] p-5 sm:p-6 space-y-4">
+        <div className="flex items-center justify-between gap-2 pb-3 border-b border-[var(--lg-border)]">
+          <div>
+            <h3 className="text-base font-bold text-[var(--md-sys-color-on-surface)] flex items-center gap-2">
+              <UserPlus className="w-4 h-4 text-[var(--md-sys-color-primary)]" />
+              Gelen Hesap &amp; Takip İstekleri
+            </h3>
+            <p className="text-xs text-[var(--md-sys-color-on-surface-variant)] mt-0.5">
+              Hesabınızı takip etmek isteyen kullanıcıların bekleyen isteklerini buradan onaylayabilir veya reddedebilirsiniz.
+            </p>
+          </div>
+          <span className="px-2.5 py-1 rounded-full text-xs font-bold tabular-nums bg-[var(--md-sys-color-primary)]/12 text-[var(--md-sys-color-primary)] shrink-0">
+            {followRequests.length} istek
+          </span>
+        </div>
+
+        {loadingRequests ? (
+          <div className="p-6 rounded-2xl bg-[var(--md-sys-color-surface-container)] border border-[var(--lg-border)] flex items-center justify-center gap-2 text-xs text-[var(--md-sys-color-on-surface-variant)]">
+            <Loader2 className="w-4 h-4 animate-spin" />
+            <span>Hesap istekleri yükleniyor...</span>
+          </div>
+        ) : followRequests.length === 0 ? (
+          <div className="p-6 rounded-2xl bg-[var(--md-sys-color-surface-container)] border border-[var(--lg-border)] text-center text-xs sm:text-sm text-[var(--md-sys-color-on-surface-variant)]">
+            Şu anda bekleyen bir hesap / takip isteğiniz bulunmuyor.
+          </div>
+        ) : (
+          <div className="divide-y divide-[var(--lg-border)]">
+            {followRequests.map((req) => (
+              <div
+                key={req.id}
+                className="py-3 flex items-center justify-between gap-4"
+              >
+                <div
+                  onClick={() => navigate(`/profile/${req.username}`)}
+                  className="flex items-center gap-3 min-w-0 cursor-pointer"
+                >
+                  <Avatar
+                    url={req.avatarUrl}
+                    name={req.displayName || req.username}
+                    size="md"
+                  />
+                  <div className="min-w-0">
+                    <div className="font-bold text-[var(--md-sys-color-on-surface)] text-sm truncate flex items-center gap-1">
+                      <span>{req.displayName || req.username}</span>
+                      {req.isVerified && (
+                        <VerifiedBadge iconClassName="w-3.5 h-3.5" withModal={false} />
+                      )}
+                    </div>
+                    <div className="text-xs text-[var(--md-sys-color-on-surface-variant)] truncate">
+                      @{req.username}
+                    </div>
+                  </div>
+                </div>
+
+                <div className="flex items-center gap-2 shrink-0">
+                  <button
+                    type="button"
+                    disabled={processingReqId === req.id}
+                    onClick={() => handleAcceptRequest(req.id)}
+                    className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl bg-[var(--md-sys-color-primary)] text-[var(--md-sys-color-on-primary)] hover:opacity-95 text-xs font-semibold transition-all cursor-pointer disabled:opacity-50"
+                  >
+                    <Check className="w-3.5 h-3.5" />
+                    <span>Onayla</span>
+                  </button>
+                  <button
+                    type="button"
+                    disabled={processingReqId === req.id}
+                    onClick={() => handleRejectRequest(req.id)}
+                    className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl bg-[var(--md-sys-color-surface-container)] hover:bg-rose-500/10 text-[var(--md-sys-color-on-surface)] hover:text-rose-600 dark:hover:text-rose-400 border border-[var(--lg-border)] text-xs font-semibold transition-colors cursor-pointer disabled:opacity-50"
+                  >
+                    <X className="w-3.5 h-3.5" />
+                    <span>Reddet</span>
+                  </button>
+                </div>
+              </div>
+            ))}
+          </div>
+        )}
+      </section>
 
       {/* 2. BLOCKED USERS */}
       <section className="m3-card rounded-[24px] p-5 sm:p-6 space-y-4">
