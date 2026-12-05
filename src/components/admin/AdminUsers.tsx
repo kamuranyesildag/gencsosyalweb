@@ -53,6 +53,7 @@ export function AdminUsers() {
   const [roleFilter, setRoleFilter] = useState<string>('ALL');
   const [statusFilter, setStatusFilter] = useState<string>('ALL'); // 'ALL' | 'ACTIVE' | 'BANNED'
   const [verifiedFilter, setVerifiedFilter] = useState<string>('ALL');
+  const [ageFilter, setAgeFilter] = useState<string>('ALL'); // 'ALL' | 'MINOR' | 'ADULT'
   const [actionLoadingId, setActionLoadingId] = useState<number | null>(null);
   const [error, setError] = useState<string | null>(null);
 
@@ -87,6 +88,15 @@ export function AdminUsers() {
   const [broadcastMessage, setBroadcastMessage] = useState('');
   const [broadcastSubmitting, setBroadcastSubmitting] = useState(false);
 
+  // Age Restriction Management Modal
+  const [ageModalOpen, setAgeModalOpen] = useState(false);
+  const [ageMode, setAgeMode] = useState<'ADULT_18_PLUS' | 'MINOR_15_18'>('ADULT_18_PLUS');
+  const [ageBirthDate, setAgeBirthDate] = useState('');
+  const [ageUnlockRestrictions, setAgeUnlockRestrictions] = useState(true);
+  const [ageClearParental, setAgeClearParental] = useState(true);
+  const [ageAdminNote, setAgeAdminNote] = useState('');
+  const [ageSubmitting, setAgeSubmitting] = useState(false);
+
   // Active action menu row id
   const [openMenuId, setOpenMenuId] = useState<number | null>(null);
 
@@ -97,6 +107,9 @@ export function AdminUsers() {
       let url = `/admin/users?q=${encodeURIComponent(searchTerm)}&limit=100`;
       if (statusFilter !== 'ALL') {
         url += `&status=${statusFilter}`;
+      }
+      if (ageFilter !== 'ALL') {
+        url += `&ageFilter=${ageFilter}`;
       }
       const res = await fetchApi(url);
       const json = await res.json();
@@ -115,7 +128,7 @@ export function AdminUsers() {
 
   useEffect(() => {
     loadUsers(search);
-  }, [statusFilter]);
+  }, [statusFilter, ageFilter]);
 
   const handleSearchSubmit = (e: React.FormEvent) => {
     e.preventDefault();
@@ -423,6 +436,97 @@ export function AdminUsers() {
     }
   };
 
+  // 10. Age Restriction Management (Yaş Kısıtlamasını Kaldır / Düzenle)
+  const openAgeModal = (user: any) => {
+    setSelectedUser(user);
+    setAgeMode('ADULT_18_PLUS');
+    setAgeBirthDate(user.birthDate ? new Date(user.birthDate).toISOString().slice(0, 10) : '');
+    setAgeUnlockRestrictions(true);
+    setAgeClearParental(true);
+    setAgeAdminNote('Yönetici incelemesi sonucunda yaş kısıtlamanız kaldırıldı ve hesabınız 18+ Yetişkin Hesabı statüsüne geçirildi.');
+    setAgeModalOpen(true);
+    setOpenMenuId(null);
+  };
+
+  const handleAgeSubmit = async () => {
+    if (!selectedUser) return;
+    setAgeSubmitting(true);
+    try {
+      const res = await fetchApi(`/admin/users/${selectedUser.id}/age-restriction`, {
+        method: 'PATCH',
+        data: {
+          mode: ageMode,
+          birthDate: ageBirthDate || undefined,
+          unlockProfileRestrictions: ageUnlockRestrictions,
+          clearParentalControl: ageClearParental,
+          adminNote: ageAdminNote.trim() || undefined,
+        },
+      });
+      const json = await res.json();
+      if (json.success) {
+        setUsers((prev) =>
+          prev.map((u) =>
+            u.id === selectedUser.id
+              ? {
+                  ...u,
+                  isMinor: ageMode !== 'ADULT_18_PLUS',
+                  ageVerificationStatus: ageMode === 'ADULT_18_PLUS' ? 'VERIFIED_ADULT' : 'VERIFIED_CHILD',
+                  birthDate: ageBirthDate || u.birthDate,
+                  isPrivate: ageMode === 'ADULT_18_PLUS' && ageUnlockRestrictions ? false : u.isPrivate,
+                }
+              : u
+          )
+        );
+        toast.success(json.data?.message || 'Kullanıcının yaş kısıtlama durumu güncellendi.');
+        setAgeModalOpen(false);
+      } else {
+        toast.error(json.error?.message || 'Yaş kısıtlaması güncellenemedi.');
+      }
+    } catch (err: any) {
+      toast.error(err.message || 'Bir hata oluştu.');
+    } finally {
+      setAgeSubmitting(false);
+    }
+  };
+
+  const quickRemoveAgeRestriction = async (user: any) => {
+    setActionLoadingId(user.id);
+    try {
+      const res = await fetchApi(`/admin/users/${user.id}/age-restriction`, {
+        method: 'PATCH',
+        data: {
+          mode: 'ADULT_18_PLUS',
+          unlockProfileRestrictions: true,
+          clearParentalControl: true,
+          adminNote: 'Yönetici tarafından yaş kısıtlamanız doğrudan kaldırıldı ve hesabınız 18+ Yetişkin Hesabı olarak doğrulandı.',
+        },
+      });
+      const json = await res.json();
+      if (json.success) {
+        setUsers((prev) =>
+          prev.map((u) =>
+            u.id === user.id
+              ? {
+                  ...u,
+                  isMinor: false,
+                  ageVerificationStatus: 'VERIFIED_ADULT',
+                  isPrivate: false,
+                }
+              : u
+          )
+        );
+        toast.success(json.data?.message || `@${user.username} kullanıcısının yaş kısıtlaması kaldırıldı.`);
+      } else {
+        toast.error(json.error?.message || 'Yaş kısıtlaması kaldırılamadı.');
+      }
+    } catch (err: any) {
+      toast.error(err.message || 'Bir hata oluştu.');
+    } finally {
+      setActionLoadingId(null);
+      setOpenMenuId(null);
+    }
+  };
+
   // Local filter for quick UI responsiveness
   const filteredUsers = users.filter((u) => {
     if (roleFilter !== 'ALL' && u.role !== roleFilter) return false;
@@ -430,6 +534,8 @@ export function AdminUsers() {
     if (verifiedFilter === 'UNVERIFIED' && u.isVerified) return false;
     if (statusFilter === 'ACTIVE' && u.isActive === false) return false;
     if (statusFilter === 'BANNED' && u.isActive !== false) return false;
+    if (ageFilter === 'MINOR' && !u.isMinor) return false;
+    if (ageFilter === 'ADULT' && u.isMinor) return false;
     return true;
   });
 
@@ -445,10 +551,10 @@ export function AdminUsers() {
         <div>
           <h2 className="text-xl sm:text-2xl font-black text-slate-900 dark:text-slate-100 tracking-tight flex items-center gap-2.5">
             <Users className="w-6 h-6 text-slate-900 dark:text-slate-100" />
-            <span>Kullanıcı Yönetimi & Yetkilendirme</span>
+            <span>Kullanıcı Yönetimi, Yaş Kısıtlaması & Yetkilendirme</span>
           </h2>
           <p className="text-slate-500 dark:text-slate-400 text-xs sm:text-sm font-medium mt-0.5">
-            Kullanıcıları yasaklayın, yasağı kaldırın, rol ve yetkileri düzenleyin, şifre veya 2FA sıfırlayın.
+            Kullanıcıların yaş kısıtlamalarını tek tıkla kaldırın, yasaklayın, rol ve yetkileri düzenleyin.
           </p>
         </div>
 
@@ -501,41 +607,54 @@ export function AdminUsers() {
             </Button>
           </form>
 
-          {/* Status Filter */}
+          {/* Age Restriction Filter */}
           <div className="lg:col-span-3">
+            <Select
+              value={ageFilter}
+              onChange={(e) => setAgeFilter(e.target.value)}
+              options={[
+                { value: 'ALL', label: 'Tüm Yaş Statüleri' },
+                { value: 'MINOR', label: '🔞 15-18 Yaş Kısıtlamalı' },
+                { value: 'ADULT', label: '✅ 18+ Yetişkin (Kısıtsız)' },
+              ]}
+            />
+          </div>
+
+          {/* Status Filter */}
+          <div className="lg:col-span-2">
             <Select
               value={statusFilter}
               onChange={(e) => setStatusFilter(e.target.value)}
               options={[
-                { value: 'ALL', label: 'Tüm Hesap Durumları' },
-                { value: 'ACTIVE', label: '🟢 Yalnızca Aktifler' },
-                { value: 'BANNED', label: '🔴 Yasaklı / Askıda Olanlar' },
+                { value: 'ALL', label: 'Tüm Durumlar' },
+                { value: 'ACTIVE', label: '🟢 Aktifler' },
+                { value: 'BANNED', label: '🔴 Yasaklılar' },
               ]}
             />
           </div>
 
           {/* Role Filter */}
-          <div className="lg:col-span-3">
+          <div className="lg:col-span-2">
             <Select
               value={roleFilter}
               onChange={(e) => setRoleFilter(e.target.value)}
               options={[
                 { value: 'ALL', label: 'Tüm Roller' },
-                { value: 'ADMIN', label: '🛡️ Yöneticiler (ADMIN)' },
-                { value: 'MODERATOR', label: '⚖️ Moderatörler (MOD)' },
-                { value: 'USER', label: '👤 Standart Kullanıcılar' },
+                { value: 'ADMIN', label: '🛡️ Admin' },
+                { value: 'MODERATOR', label: '⚖️ Moderatör' },
+                { value: 'USER', label: '👤 Üye' },
               ]}
             />
           </div>
 
           {/* Verified Filter */}
-          <div className="lg:col-span-2">
+          <div className="lg:col-span-1">
             <Select
               value={verifiedFilter}
               onChange={(e) => setVerifiedFilter(e.target.value)}
               options={[
-                { value: 'ALL', label: 'Tüm Rozetler' },
-                { value: 'VERIFIED', label: 'Mavi Tikli' },
+                { value: 'ALL', label: 'Rozet' },
+                { value: 'VERIFIED', label: 'Tikli' },
                 { value: 'UNVERIFIED', label: 'Standart' },
               ]}
             />
@@ -545,6 +664,14 @@ export function AdminUsers() {
         <div className="flex flex-wrap items-center justify-between pt-2.5 border-t border-slate-100 dark:border-slate-800 text-xs text-slate-500 dark:text-slate-400 font-medium gap-3">
           <span>Toplam <strong>{filteredUsers.length}</strong> kullanıcı listeleniyor</span>
           <div className="flex items-center gap-4 flex-wrap">
+            <button
+              type="button"
+              onClick={() => setAgeFilter(ageFilter === 'MINOR' ? 'ALL' : 'MINOR')}
+              className="flex items-center gap-1 text-amber-600 dark:text-amber-400 font-bold hover:underline cursor-pointer"
+            >
+              <ShieldAlert className="w-3.5 h-3.5" />
+              {users.filter((u) => u.isMinor).length} Yaş Kısıtlamalı (15-18)
+            </button>
             <span className="flex items-center gap-1 text-emerald-600">
               <CheckCircle2 className="w-3.5 h-3.5" />
               {users.filter((u) => u.isActive !== false).length} Aktif
@@ -627,7 +754,7 @@ export function AdminUsers() {
                   <thead>
                     <tr className="bg-slate-50 dark:bg-slate-900/80 border-b border-slate-200 dark:border-slate-800/80 text-xs font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider">
                       <th className="py-3.5 px-6">Kullanıcı</th>
-                      <th className="py-3.5 px-4">Durum</th>
+                      <th className="py-3.5 px-4">Durum & Yaş</th>
                       <th className="py-3.5 px-4">Rol</th>
                       <th className="py-3.5 px-4">Doğrulama</th>
                       <th className="py-3.5 px-4">Kayıt Tarihi</th>
@@ -673,32 +800,48 @@ export function AdminUsers() {
                             </div>
                           </td>
 
-                          {/* Durum */}
+                          {/* Durum & Yaş */}
                           <td className="py-4 px-4">
-                            {isBanned ? (
-                              <div className="space-y-1">
-                                <Badge variant="danger" size="sm" dot>
-                                  {u.banExpiresAt ? 'Geçici Yasaklı' : 'Kalıcı Yasaklı'}
+                            <div className="space-y-1.5">
+                              {isBanned ? (
+                                <div className="space-y-1">
+                                  <Badge variant="danger" size="sm" dot>
+                                    {u.banExpiresAt ? 'Geçici Yasaklı' : 'Kalıcı Yasaklı'}
+                                  </Badge>
+                                  {u.banExpiresAt && (
+                                    <div className="text-[11px] text-slate-500 dark:text-slate-400 font-medium">
+                                      Bitiş: {new Date(u.banExpiresAt).toLocaleDateString('tr-TR', { day: 'numeric', month: 'short', year: 'numeric' })}
+                                    </div>
+                                  )}
+                                  {u.banReason && (
+                                    <div
+                                      className="text-[11px] text-rose-600 dark:text-rose-400 max-w-[170px] truncate"
+                                      title={u.banReason}
+                                    >
+                                      {u.banReason}
+                                    </div>
+                                  )}
+                                </div>
+                              ) : (
+                                <Badge variant="success" size="sm" dot>
+                                  Aktif
                                 </Badge>
-                                {u.banExpiresAt && (
-                                  <div className="text-[11px] text-slate-500 dark:text-slate-400 font-medium">
-                                    Bitiş: {new Date(u.banExpiresAt).toLocaleDateString('tr-TR', { day: 'numeric', month: 'short', year: 'numeric' })}
-                                  </div>
-                                )}
-                                {u.banReason && (
-                                  <div
-                                    className="text-[11px] text-rose-600 dark:text-rose-400 max-w-[170px] truncate"
-                                    title={u.banReason}
-                                  >
-                                    {u.banReason}
-                                  </div>
+                              )}
+
+                              <div>
+                                {u.isMinor ? (
+                                  <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[11px] font-bold bg-amber-500/15 text-amber-700 dark:text-amber-300 border border-amber-500/30">
+                                    <ShieldAlert className="w-3 h-3" />
+                                    15-18 Yaş Kısıtlı
+                                  </span>
+                                ) : (
+                                  <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[11px] font-semibold bg-emerald-500/12 text-emerald-700 dark:text-emerald-300">
+                                    <ShieldCheck className="w-3 h-3" />
+                                    18+ Yetişkin
+                                  </span>
                                 )}
                               </div>
-                            ) : (
-                              <Badge variant="success" size="sm" dot>
-                                Aktif
-                              </Badge>
-                            )}
+                            </div>
                           </td>
 
                           {/* Rol */}
@@ -754,6 +897,20 @@ export function AdminUsers() {
                                 <ExternalLink className="w-4 h-4" />
                               </Link>
 
+                              {/* Yaş Kısıtlamasını Kaldır (1-Click) */}
+                              {u.isMinor && (
+                                <Button
+                                  variant="primary"
+                                  size="sm"
+                                  isLoading={isActioning}
+                                  onClick={() => quickRemoveAgeRestriction(u)}
+                                  className="bg-emerald-600 hover:bg-emerald-700 text-white"
+                                  title="Kullanıcının yaş kısıtlamasını ve çocuk güvenlik kalkanını kaldır (18+ Yetişkin yap)"
+                                >
+                                  Yaş Kısıtını Kaldır
+                                </Button>
+                              )}
+
                               {/* Mavi Tik Butonu */}
                               <Button
                                 variant={u.isVerified ? 'outline' : 'secondary'}
@@ -806,12 +963,21 @@ export function AdminUsers() {
                                       className="fixed inset-0 z-20" 
                                       onClick={() => setOpenMenuId(null)} 
                                     />
-                                    <div className="absolute right-0 top-full mt-1 w-52 bg-white dark:bg-slate-900 rounded-2xl shadow-xl border border-slate-200 dark:border-slate-800 py-1.5 z-30 divide-y divide-slate-100 dark:divide-slate-800 text-left">
+                                    <div className="absolute right-0 top-full mt-1 w-60 bg-white dark:bg-slate-900 rounded-2xl shadow-xl border border-slate-200 dark:border-slate-800 py-1.5 z-30 divide-y divide-slate-100 dark:divide-slate-800 text-left">
                                       <div className="px-3 py-1.5 text-[11px] font-bold uppercase tracking-wider text-slate-400">
-                                        Yetki & Hesap
+                                        Yetki, Yaş & Hesap
                                       </div>
 
                                       <div className="py-1">
+                                        <button
+                                          type="button"
+                                          onClick={() => openAgeModal(u)}
+                                          className="w-full flex items-center gap-2 px-3 py-2 text-xs font-semibold text-emerald-700 dark:text-emerald-400 hover:bg-emerald-50 dark:hover:bg-emerald-950/30 transition-colors cursor-pointer"
+                                        >
+                                          <ShieldCheck className="w-4 h-4 text-emerald-600" />
+                                          Yaş Kısıtlaması & Doğum Tarihi
+                                        </button>
+
                                         <button
                                           type="button"
                                           onClick={() => openRoleModal(u)}
@@ -915,6 +1081,16 @@ export function AdminUsers() {
                               Aktif
                             </Badge>
                           )}
+                          {u.isMinor ? (
+                            <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[10px] font-bold bg-amber-500/15 text-amber-700 dark:text-amber-300 border border-amber-500/30">
+                              <ShieldAlert className="w-3 h-3" />
+                              15-18 Yaş Kısıtlı
+                            </span>
+                          ) : (
+                            <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[10px] font-semibold bg-emerald-500/12 text-emerald-700 dark:text-emerald-300">
+                              18+ Yetişkin
+                            </span>
+                          )}
                           <Badge 
                             variant={u.role === 'ADMIN' ? 'danger' : u.role === 'MODERATOR' ? 'warning' : 'secondary'} 
                             size="sm"
@@ -925,7 +1101,19 @@ export function AdminUsers() {
                       </div>
 
                       <div className="flex items-center justify-between pt-2.5 border-t border-slate-100 dark:border-slate-800 gap-2 flex-wrap">
-                        <div className="flex items-center gap-1.5">
+                        <div className="flex items-center gap-1.5 flex-wrap">
+                          {u.isMinor && (
+                            <Button
+                              variant="primary"
+                              size="sm"
+                              isLoading={isActioning}
+                              onClick={() => quickRemoveAgeRestriction(u)}
+                              className="bg-emerald-600 hover:bg-emerald-700 text-white"
+                            >
+                              Yaş Kısıtını Kaldır
+                            </Button>
+                          )}
+
                           {/* Mavi Tik */}
                           <Button
                             variant={u.isVerified ? 'outline' : 'secondary'}
@@ -962,6 +1150,13 @@ export function AdminUsers() {
                         </div>
 
                         <div className="flex items-center gap-1.5">
+                          <Button
+                            variant="outline"
+                            size="sm"
+                            onClick={() => openAgeModal(u)}
+                          >
+                            Yaş Ayarı
+                          </Button>
                           <Button
                             variant="outline"
                             size="sm"
@@ -1487,6 +1682,152 @@ export function AdminUsers() {
             </span>
           </div>
         </div>
+      </Modal>
+
+      {/* 7. YAŞ KISITLAMASI & ÇOCUK KORUMA YÖNETİMİ MODALI */}
+      <Modal
+        isOpen={ageModalOpen}
+        onClose={() => setAgeModalOpen(false)}
+        title={
+          <div className="flex items-center gap-2 text-emerald-600">
+            <ShieldCheck className="w-5 h-5" />
+            <span>Yaş Kısıtlaması ve Çocuk Güvenliği Yönetimi</span>
+          </div>
+        }
+        description="Kullanıcının yaş kısıtlamasını kaldırarak 18+ Yetişkin Hesabı statüsüne geçirebilir veya çocuk koruma kalkanını yönetebilirsiniz."
+        size="md"
+        footer={
+          <div className="flex items-center justify-end gap-2.5 w-full">
+            <Button
+              variant="outline"
+              size="md"
+              onClick={() => setAgeModalOpen(false)}
+              disabled={ageSubmitting}
+            >
+              Vazgeç
+            </Button>
+            <Button
+              variant="primary"
+              size="md"
+              isLoading={ageSubmitting}
+              className="bg-emerald-600 hover:bg-emerald-700 text-white"
+              onClick={handleAgeSubmit}
+            >
+              {ageMode === 'ADULT_18_PLUS' ? 'Yaş Kısıtlamasını Kaldır (18+)' : '15-18 Genç Korumasını Uygula'}
+            </Button>
+          </div>
+        }
+      >
+        {selectedUser && (
+          <div className="space-y-4 pt-2">
+            <div className="p-3.5 rounded-2xl bg-slate-50 dark:bg-slate-900 flex items-center justify-between gap-3">
+              <div className="flex items-center gap-3">
+                <Avatar url={selectedUser.avatarUrl} size="md" />
+                <div>
+                  <p className="font-bold text-slate-900 dark:text-slate-100 text-sm">
+                    {selectedUser.displayName || selectedUser.username}
+                  </p>
+                  <p className="text-xs text-slate-500">@{selectedUser.username} • {selectedUser.email}</p>
+                </div>
+              </div>
+              {selectedUser.isMinor ? (
+                <span className="px-2.5 py-1 rounded-full text-xs font-bold bg-amber-500/15 text-amber-700 dark:text-amber-300 border border-amber-500/30">
+                  15-18 Yaş Kısıtlı
+                </span>
+              ) : (
+                <span className="px-2.5 py-1 rounded-full text-xs font-bold bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 border border-emerald-500/30">
+                  18+ Yetişkin
+                </span>
+              )}
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+              <button
+                type="button"
+                onClick={() => setAgeMode('ADULT_18_PLUS')}
+                className={`p-3.5 rounded-2xl border text-left transition-all cursor-pointer ${
+                  ageMode === 'ADULT_18_PLUS'
+                    ? 'border-emerald-500 bg-emerald-500/10 ring-2 ring-emerald-500/20'
+                    : 'border-slate-200 dark:border-slate-800 hover:bg-slate-50 dark:hover:bg-slate-900'
+                }`}
+              >
+                <div className="font-bold text-xs text-emerald-700 dark:text-emerald-300 flex items-center gap-1.5">
+                  <ShieldCheck className="w-4 h-4" />
+                  18+ Yetişkin (Kısıtlamayı Kaldır)
+                </div>
+                <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-1">
+                  Yaş kısıtlamalarını, zorunlu gizli profili, DM engelini ve ekran süresi sınırını kaldırır.
+                </p>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => setAgeMode('MINOR_15_18')}
+                className={`p-3.5 rounded-2xl border text-left transition-all cursor-pointer ${
+                  ageMode === 'MINOR_15_18'
+                    ? 'border-amber-500 bg-amber-500/10 ring-2 ring-amber-500/20'
+                    : 'border-slate-200 dark:border-slate-800 hover:bg-slate-50 dark:hover:bg-slate-900'
+                }`}
+              >
+                <div className="font-bold text-xs text-amber-700 dark:text-amber-300 flex items-center gap-1.5">
+                  <ShieldAlert className="w-4 h-4" />
+                  15-18 Genç Koruması Uygula
+                </div>
+                <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-1">
+                  Hesabı çocuk güvenlik kalkanına alır (gizli profil, DM kısıtlaması, ekran süresi limiti).
+                </p>
+              </button>
+            </div>
+
+            <div className="space-y-1.5">
+              <label className="block text-xs font-bold text-slate-700 dark:text-slate-300">
+                Doğum Tarihi Güncelle (İsteğe Bağlı)
+              </label>
+              <input
+                type="date"
+                value={ageBirthDate}
+                onChange={(e) => setAgeBirthDate(e.target.value)}
+                className="w-full sm:w-64 px-3 py-2 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-xs text-slate-900 dark:text-white"
+              />
+            </div>
+
+            {ageMode === 'ADULT_18_PLUS' && (
+              <div className="p-3.5 rounded-2xl bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-800 space-y-2.5 text-xs">
+                <label className="flex items-center gap-2.5 cursor-pointer font-semibold text-slate-800 dark:text-slate-200">
+                  <input
+                    type="checkbox"
+                    checked={ageUnlockRestrictions}
+                    onChange={(e) => setAgeUnlockRestrictions(e.target.checked)}
+                    className="w-4 h-4 rounded accent-emerald-600"
+                  />
+                  <span>Zorunlu gizli profil, DM kısıtlaması ve ekran süresi sınırını kaldır</span>
+                </label>
+
+                <label className="flex items-center gap-2.5 cursor-pointer font-semibold text-slate-800 dark:text-slate-200">
+                  <input
+                    type="checkbox"
+                    checked={ageClearParental}
+                    onChange={(e) => setAgeClearParental(e.target.checked)}
+                    className="w-4 h-4 rounded accent-emerald-600"
+                  />
+                  <span>Varsa ebeveyn/veli kontrolü eşleşmesini temizle ve bekleyen yaş itirazını onayla</span>
+                </label>
+              </div>
+            )}
+
+            <div className="space-y-1.5">
+              <label className="block text-xs font-bold text-slate-700 dark:text-slate-300">
+                Kullanıcıya Gönderilecek Bildirim Notu
+              </label>
+              <Textarea
+                rows={2}
+                value={ageAdminNote}
+                onChange={(e) => setAgeAdminNote(e.target.value)}
+                placeholder="Kullanıcıya bildirim olarak iletilecek açıklama..."
+              />
+            </div>
+          </div>
+        )}
       </Modal>
     </motion.div>
   );

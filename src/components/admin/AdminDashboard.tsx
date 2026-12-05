@@ -23,6 +23,7 @@ import {
   Layers,
   ShieldBan,
   CheckCircle2,
+  LifeBuoy,
 } from 'lucide-react';
 import { Card } from '../ui/Card';
 import { Button } from '../ui/Button';
@@ -62,6 +63,8 @@ interface StatsData {
   openReports: number;
   pendingAppeals: number;
   pendingModeration: number;
+  openSupportTickets?: number;
+  minorUsersCount?: number;
   activeSessionsCount: number;
   securityScore: number;
   lockdownReadOnlyMode: boolean;
@@ -125,7 +128,8 @@ export function AdminDashboard({ onNavigateTab }: AdminDashboardProps) {
     (stats?.pendingVerifications || 0) +
     (stats?.openReports || 0) +
     (stats?.pendingAppeals || 0) +
-    (stats?.pendingModeration || 0);
+    (stats?.pendingModeration || 0) +
+    (stats?.openSupportTickets || 0);
 
   const score = stats?.securityScore ?? 0;
   const scoreBadgeVariant = score >= 80 ? 'success' : score >= 60 ? 'warning' : 'danger';
@@ -137,19 +141,29 @@ export function AdminDashboard({ onNavigateTab }: AdminDashboardProps) {
       icon: <Users className="w-5 h-5" />,
       color: 'text-[var(--md-sys-color-primary)]',
       bg: 'bg-[var(--md-sys-color-primary-container)]/70',
-      badge: stats?.newUsers7d ? `+${stats.newUsers7d} (7 gün)` : 'Platform Geneli',
+      badge: stats?.minorUsersCount ? `${stats.minorUsersCount} Yaş Kısıtlı` : stats?.newUsers7d ? `+${stats.newUsers7d} (7 gün)` : 'Platform Geneli',
       badgeVariant: 'primary' as const,
       tab: 'users' as AdminTab,
     },
     {
-      title: 'Güvenlik Skoru',
-      value: `${score}/100`,
-      icon: <ShieldCheck className="w-5 h-5" />,
-      color: score >= 80 ? 'text-emerald-600 dark:text-emerald-400' : 'text-amber-600 dark:text-amber-400',
-      bg: score >= 80 ? 'bg-emerald-500/15' : 'bg-amber-500/15',
-      badge: `${stats?.twoFactorEnabledUsers ?? 0} hesap 2FA`,
-      badgeVariant: scoreBadgeVariant as 'success' | 'warning' | 'danger',
-      tab: 'security' as AdminTab,
+      title: 'Açık Destek Talepleri',
+      value: stats?.openSupportTickets ?? 0,
+      icon: <LifeBuoy className="w-5 h-5" />,
+      color: 'text-sky-600 dark:text-sky-400',
+      bg: 'bg-sky-500/15',
+      badge: stats?.openSupportTickets ? 'Yanıt Bekliyor' : 'Tümü Yanıtlandı',
+      badgeVariant: stats?.openSupportTickets ? ('warning' as const) : ('success' as const),
+      tab: 'support' as AdminTab,
+    },
+    {
+      title: 'Hesap & Yaş İtirazları',
+      value: stats?.pendingAppeals ?? 0,
+      icon: <Scale className="w-5 h-5" />,
+      color: 'text-indigo-600 dark:text-indigo-400',
+      bg: 'bg-indigo-500/15',
+      badge: stats?.pendingAppeals ? `${stats.pendingAppeals} İncelemede` : 'İtiraz Yok',
+      badgeVariant: stats?.pendingAppeals ? ('warning' as const) : ('success' as const),
+      tab: 'appeals' as AdminTab,
     },
     {
       title: 'Açık Şikayetler',
@@ -172,24 +186,14 @@ export function AdminDashboard({ onNavigateTab }: AdminDashboardProps) {
       tab: 'verifications' as AdminTab,
     },
     {
-      title: 'Aktif Oturumlar',
-      value: stats?.activeSessionsCount ?? 0,
-      icon: <Monitor className="w-5 h-5" />,
-      color: 'text-sky-600 dark:text-sky-400',
-      bg: 'bg-sky-500/15',
-      badge: `${stats?.blockedIpCount ?? 0} Engelli IP`,
-      badgeVariant: (stats?.blockedIpCount || 0) > 0 ? ('warning' as const) : ('info' as const),
+      title: 'Güvenlik Skoru',
+      value: `${score}/100`,
+      icon: <ShieldCheck className="w-5 h-5" />,
+      color: score >= 80 ? 'text-emerald-600 dark:text-emerald-400' : 'text-amber-600 dark:text-amber-400',
+      bg: score >= 80 ? 'bg-emerald-500/15' : 'bg-amber-500/15',
+      badge: `${stats?.activeSessionsCount ?? 0} Aktif Oturum`,
+      badgeVariant: scoreBadgeVariant as 'success' | 'warning' | 'danger',
       tab: 'security' as AdminTab,
-    },
-    {
-      title: 'Askıdaki Hesaplar',
-      value: stats?.bannedUsers ?? 0,
-      icon: <ShieldAlert className="w-5 h-5" />,
-      color: 'text-rose-600 dark:text-rose-400',
-      bg: 'bg-rose-500/15',
-      badge: stats?.pendingAppeals ? `${stats.pendingAppeals} İtiraz` : 'İtiraz Yok',
-      badgeVariant: stats?.pendingAppeals ? ('warning' as const) : ('secondary' as const),
-      tab: stats?.pendingAppeals ? ('appeals' as AdminTab) : ('users' as AdminTab),
     },
   ];
 
@@ -401,6 +405,27 @@ export function AdminDashboard({ onNavigateTab }: AdminDashboardProps) {
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             {[
               {
+                tab: 'support' as AdminTab,
+                title: 'Destek Talepleri & Çözüm Merkezi',
+                desc: `${stats?.openSupportTickets ?? 0} açık destek talebi ve tek tıkla yaş kısıtı kaldırma`,
+                icon: <LifeBuoy className="w-4 h-4" />,
+                iconBg: 'bg-sky-500/15 text-sky-600 dark:text-sky-400',
+              },
+              {
+                tab: 'appeals' as AdminTab,
+                title: 'Hesap & Yaş Kısıtlaması İtirazları',
+                desc: `${stats?.pendingAppeals ?? 0} yaş ve hesap itirazını değerlendir`,
+                icon: <Scale className="w-4 h-4" />,
+                iconBg: 'bg-indigo-500/15 text-indigo-600 dark:text-indigo-400',
+              },
+              {
+                tab: 'users' as AdminTab,
+                title: 'Kullanıcılar & Yaş Kısıtlaması Yetkisi',
+                desc: `${stats?.minorUsersCount ?? 0} yaş kısıtlamalı hesabı yönet veya 18+ yap`,
+                icon: <Users className="w-4 h-4" />,
+                iconBg: 'bg-emerald-500/15 text-emerald-600 dark:text-emerald-400',
+              },
+              {
                 tab: 'security' as AdminTab,
                 title: 'Güvenlik & Erişim Merkezi',
                 desc: 'Kilit modu, IP güvenlik duvarı ve aktif oturum kontrolü',
@@ -422,32 +447,11 @@ export function AdminDashboard({ onNavigateTab }: AdminDashboardProps) {
                 iconBg: 'bg-amber-500/15 text-amber-600 dark:text-amber-400',
               },
               {
-                tab: 'appeals' as AdminTab,
-                title: 'Hesap İtirazları',
-                desc: `${stats?.pendingAppeals ?? 0} askı/yasak itirazını değerlendir`,
-                icon: <Scale className="w-4 h-4" />,
-                iconBg: 'bg-indigo-500/15 text-indigo-600 dark:text-indigo-400',
-              },
-              {
                 tab: 'announcements' as AdminTab,
                 title: 'Duyurular & Popup',
                 desc: 'Platform geneli duyuru ve bilgilendirme yayınla',
                 icon: <Megaphone className="w-4 h-4" />,
                 iconBg: 'bg-sky-500/15 text-sky-600 dark:text-sky-400',
-              },
-              {
-                tab: 'teknofest' as AdminTab,
-                title: 'TEKNOFEST Köşesi',
-                desc: 'Etkinlik duyuruları ve proje başvurularını yönet',
-                icon: <Sparkles className="w-4 h-4" />,
-                iconBg: 'bg-cyan-500/15 text-cyan-600 dark:text-cyan-400',
-              },
-              {
-                tab: 'autofollow' as AdminTab,
-                title: 'Otomatik Takip',
-                desc: 'Yeni üyelerin otomatik takip edeceği hesaplar',
-                icon: <UserCheck className="w-4 h-4" />,
-                iconBg: 'bg-teal-500/15 text-teal-600 dark:text-teal-400',
               },
               {
                 tab: 'smtp' as AdminTab,

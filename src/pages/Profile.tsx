@@ -880,6 +880,75 @@ export function Profile() {
                 </div>
               )}
 
+              {/* Pending Account / Follow Requests Strip for Profile Owner */}
+              {isMe && pendingFollowRequests.length > 0 && (
+                <div className="mt-3 rounded-2xl border border-blue-500/30 bg-blue-500/[0.06] p-3.5 space-y-2.5">
+                  <div className="flex items-center justify-between gap-2">
+                    <div className="flex items-center gap-2 min-w-0">
+                      <UserPlus className="w-4 h-4 text-[var(--md-sys-color-primary)] shrink-0" />
+                      <span className="text-xs sm:text-sm font-bold text-[var(--md-sys-color-on-surface)] truncate">
+                        Bekleyen Hesap &amp; Takip İstekleri ({pendingFollowRequests.length})
+                      </span>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => navigate("/notifications?tab=requests")}
+                      className="text-xs font-semibold text-[var(--md-sys-color-primary)] hover:underline shrink-0 cursor-pointer"
+                    >
+                      Tümünü Yönet →
+                    </button>
+                  </div>
+                  <div className="divide-y divide-[var(--lg-border)]">
+                    {pendingFollowRequests.slice(0, 3).map((req) => (
+                      <div
+                        key={req.id}
+                        className="py-2 first:pt-0.5 last:pb-0.5 flex items-center justify-between gap-3"
+                      >
+                        <div
+                          onClick={() => navigate(`/profile/${req.username}`)}
+                          className="flex items-center gap-2.5 min-w-0 cursor-pointer"
+                        >
+                          <Avatar
+                            url={req.avatarUrl}
+                            name={req.displayName || req.username}
+                            size="sm"
+                            className="w-8 h-8 shrink-0"
+                          />
+                          <div className="min-w-0">
+                            <div className="text-xs font-bold text-[var(--md-sys-color-on-surface)] truncate">
+                              {req.displayName || req.username}
+                            </div>
+                            <div className="text-[11px] text-[var(--md-sys-color-on-surface-variant)] truncate">
+                              @{req.username}
+                            </div>
+                          </div>
+                        </div>
+                        <div className="flex items-center gap-1.5 shrink-0">
+                          <button
+                            type="button"
+                            disabled={processingReqId === req.id}
+                            onClick={() => handleAcceptFollowRequest(req.id)}
+                            className="h-7 px-3 rounded-full bg-[var(--md-sys-color-primary)] text-[var(--md-sys-color-on-primary)] text-[11px] font-semibold inline-flex items-center gap-1 cursor-pointer disabled:opacity-50"
+                          >
+                            <Check className="w-3 h-3" />
+                            <span>Onayla</span>
+                          </button>
+                          <button
+                            type="button"
+                            disabled={processingReqId === req.id}
+                            onClick={() => handleRejectFollowRequest(req.id)}
+                            className="h-7 px-2.5 rounded-full bg-[var(--md-sys-color-surface-container-high)] text-[var(--md-sys-color-on-surface-variant)] hover:text-rose-600 text-[11px] font-semibold inline-flex items-center gap-1 cursor-pointer disabled:opacity-50"
+                          >
+                            <X className="w-3 h-3" />
+                            <span>Reddet</span>
+                          </button>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              )}
+
               {/* Compact Owner Share / Invite Strip */}
               {isMe && (
                 <div className="mt-3 rounded-2xl border border-[var(--lg-border)] bg-[var(--md-sys-color-surface-container-low)] px-4 py-3 flex items-center justify-between gap-3">

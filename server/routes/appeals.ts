@@ -2,8 +2,8 @@ import { Router, Request, Response } from "express";
 import { db } from "../../src/db/index.js";
 import { users, appeals } from "../../src/db/schema.js";
 import { eq, desc } from "drizzle-orm";
-import { optionalAuthContext } from "../middleware/auth.js";
-import { verifySuspensionToken } from "../utils/jwt.js";
+import { optionalAuth, optionalAuthContext } from "../middleware/auth.js";
+import { verifySuspensionToken, verifyAccessToken } from "../utils/jwt.js";
 
 export const appealsRouter = Router();
 
@@ -22,7 +22,7 @@ const resolveUserFromRequest = async (req: Request): Promise<{ id: number; usern
     if (userRec.length > 0) return userRec[0];
   }
 
-  // 2. Try suspension token
+  // 2. Try Bearer access token or suspension token
   const authHeader = req.headers.authorization;
   let token = authHeader?.startsWith("Bearer ") ? authHeader.split(" ")[1] : null;
   if (!token && typeof req.body?.suspensionToken === "string") {
@@ -34,7 +34,8 @@ const resolveUserFromRequest = async (req: Request): Promise<{ id: number; usern
 
   if (token) {
     try {
-      const decoded = verifySuspensionToken(token);
+      const accessDecoded = verifyAccessToken(token);
+      const decoded = accessDecoded?.userId ? accessDecoded : verifySuspensionToken(token);
       if (decoded && decoded.userId) {
         const userRec = await db.select({
           id: users.id,
@@ -54,7 +55,7 @@ const resolveUserFromRequest = async (req: Request): Promise<{ id: number; usern
 };
 
 // POST /api/v1/appeals - Submit an appeal for suspended account
-appealsRouter.post("/", async (req: Request, res: Response): Promise<void> => {
+appealsRouter.post("/", optionalAuth, async (req: Request, res: Response): Promise<void> => {
   try {
     const user = await resolveUserFromRequest(req);
     if (!user) {
@@ -136,7 +137,7 @@ appealsRouter.post("/", async (req: Request, res: Response): Promise<void> => {
 });
 
 // GET /api/v1/appeals/my - Get user's current/latest appeal
-appealsRouter.get("/my", async (req: Request, res: Response): Promise<void> => {
+appealsRouter.get("/my", optionalAuth, async (req: Request, res: Response): Promise<void> => {
   try {
     const user = await resolveUserFromRequest(req);
     if (!user) {
