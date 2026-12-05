@@ -40,6 +40,8 @@ export interface Story {
   mediaUrl: string;
   mediaType: string;
   caption?: string;
+  isCloseFriends?: boolean;
+  musicTitle?: string;
   sharedPost?: {
     postId: number;
     username: string;
@@ -755,11 +757,19 @@ export function StoryViewer({
                   />
                   <div className="min-w-0">
                     <div className="flex items-center gap-1.5">
-                      <span className="font-bold text-white text-sm tracking-tight truncate max-w-[165px] sm:max-w-[200px] group-hover:underline">
+                      <span className="font-bold text-white text-sm tracking-tight truncate max-w-[150px] sm:max-w-[190px] group-hover:underline">
                         {isOwner
                           ? "Hikâyen"
                           : currentUserStories.user.displayName || currentUserStories.user.username}
                       </span>
+                      {currentStory.isCloseFriends && (
+                        <span
+                          title="Yakın Arkadaşlar"
+                          className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-full bg-[#22c55e] text-white text-[10px] font-extrabold shadow shrink-0"
+                        >
+                          ★ Yakın Arkadaşlar
+                        </span>
+                      )}
                       {currentUserStories.stories.length > 1 && (
                         <span className="text-[11px] text-white/75 font-mono tabular-nums shrink-0">
                           · {currentStoryIndex + 1}/{currentUserStories.stories.length}
@@ -770,7 +780,15 @@ export function StoryViewer({
                       <span>@{currentUserStories.user.username}</span>
                       <span aria-hidden="true">·</span>
                       <span>{formatTimeAgo(currentStory.createdAt)}</span>
-                      {isOwner && (
+                      {currentStory.musicTitle && (
+                        <>
+                          <span aria-hidden="true">·</span>
+                          <span className="text-sky-300 font-semibold truncate max-w-[140px]">
+                            🎵 {currentStory.musicTitle}
+                          </span>
+                        </>
+                      )}
+                      {isOwner && !currentStory.musicTitle && (
                         <>
                           <span aria-hidden="true">·</span>
                           <span className="text-sky-300 font-medium">{remainingHoursLabel}</span>
@@ -1116,6 +1134,23 @@ export function StoryViewer({
                     </button>
                   </div>
                 )}
+                {/* Story Caption Overlay (if present and distinct from music title) */}
+                {currentStory.caption &&
+                  !mediaError &&
+                  !isCurrentStoryExpired &&
+                  !currentStory.caption.startsWith("🎵 ") && (
+                    <div
+                      onClick={(e) => e.stopPropagation()}
+                      className={cn(
+                        "absolute inset-x-4 z-30 flex justify-center pointer-events-none",
+                        currentStory.sharedPost ? "bottom-16" : "bottom-3"
+                      )}
+                    >
+                      <p className="max-w-[92%] px-3.5 py-2 rounded-2xl bg-black/65 backdrop-blur-md border border-white/15 text-white text-xs sm:text-sm font-medium text-center leading-snug shadow-xl">
+                        {currentStory.caption}
+                      </p>
+                    </div>
+                  )}
               </div>
 
               {/* Bottom Contrast Scrim */}

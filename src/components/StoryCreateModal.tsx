@@ -2,283 +2,379 @@ import React, { useState, useRef, useEffect, useCallback } from "react";
 import { createPortal } from "react-dom";
 import { motion, AnimatePresence } from "motion/react";
 import {
-  X,
-  Upload,
+  ArrowLeft,
+  ChevronRight,
+  ChevronDown,
+  ChevronUp,
   Image as ImageIcon,
-  Film,
-  Type,
+  Camera,
   Sparkles,
-  Loader2,
+  Type,
+  Smile,
+  Music,
   Check,
+  Loader2,
+  Trash2,
   RotateCcw,
+  Download,
+  Maximize2,
+  Minimize2,
   AlignLeft,
   AlignCenter,
   AlignRight,
-  ShieldCheck,
-  SlidersHorizontal,
+  MapPin,
+  Clock,
+  AtSign,
+  Hash,
+  Share2,
+  Star,
   Volume2,
   VolumeX,
-  Clock,
-  CheckCircle2,
-  AlertCircle,
-  Eye,
-  ArrowLeft,
-  ArrowRight,
-  Play,
-  Pause,
-  Maximize2,
-  Minimize2,
-  RefreshCw,
-  Users,
+  Undo2,
+  PenTool,
   Palette,
-  Wand2,
-  Share2,
-  Heart,
-  MessageCircle,
-  Terminal,
-  Quote,
-  Layout,
-  ExternalLink,
+  Search,
+  CheckCircle2,
+  X,
+  Film,
+  Sliders,
 } from "lucide-react";
-import { useAuthStore, sanitizeToken } from "../context/useAuth";
+import { fetchApi } from "../lib/api";
+import { useAuthStore } from "../context/useAuth";
 import {
   useStoryCreateModalStore,
   type SharedPostForStory,
 } from "../context/useStoryCreateModal";
-import { fetchApi } from "../lib/api";
-import { toast } from "./ui/Toast";
-import { confirmDialog, useConfirmStore } from "./ui/ConfirmDialog";
 import { Avatar } from "./ui/Avatar";
-import { backdropVariants, modalVariants } from "../lib/motion";
+import { toast } from "./ui/Toast";
+import { confirmDialog } from "./ui/ConfirmDialog";
+import { cn } from "../lib/utils";
 
-const MAX_IMAGE_BYTES = 15 * 1024 * 1024; // 15MB
-const MAX_VIDEO_BYTES = 60 * 1024 * 1024; // 60MB
-const MAX_VIDEO_SECONDS = 60;
+interface StoryCreateModalProps {
+  onClose?: () => void;
+  onSuccess?: () => void;
+}
 
-const BLOCKED_EXTENSIONS = [
-  ".svg",
-  ".svgz",
-  ".html",
-  ".htm",
-  ".xhtml",
-  ".xml",
-  ".js",
-  ".mjs",
-  ".cjs",
-  ".php",
-  ".exe",
-  ".sh",
-  ".bat",
-  ".cmd",
-];
+type ActiveTool =
+  | null
+  | "text"
+  | "stickers"
+  | "music"
+  | "effects"
+  | "draw_bg"
+  | "more"
+  | "post_picker";
 
-const GRADIENTS = [
-  {
-    id: "sunset",
-    name: "Gün Batımı",
-    css: "from-rose-500 via-pink-600 to-amber-500",
-    canvas: ["#f43f5e", "#db2777", "#f59e0b"],
-  },
-  {
-    id: "aurora",
-    name: "Aurora",
-    css: "from-sky-500 via-indigo-500 to-fuchsia-500",
-    canvas: ["#0ea5e9", "#6366f1", "#d946ef"],
-  },
-  {
-    id: "ocean",
-    name: "Okyanus",
-    css: "from-blue-600 via-cyan-600 to-teal-500",
-    canvas: ["#2563eb", "#0891b2", "#14b8a6"],
-  },
-  {
-    id: "emerald",
-    name: "Zümrüt",
-    css: "from-emerald-600 via-teal-700 to-slate-900",
-    canvas: ["#059669", "#0f766e", "#0f172a"],
-  },
-  {
-    id: "cosmic",
-    name: "Kozmik",
-    css: "from-indigo-600 via-purple-600 to-pink-500",
-    canvas: ["#4f46e5", "#9333ea", "#ec4899"],
-  },
-  {
-    id: "neon",
-    name: "Neon Ateş",
-    css: "from-amber-500 via-orange-600 to-rose-600",
-    canvas: ["#f59e0b", "#ea580c", "#e11d48"],
-  },
-  {
-    id: "lavender",
-    name: "Lavanta",
-    css: "from-violet-500 via-purple-500 to-sky-400",
-    canvas: ["#8b5cf6", "#a855f7", "#38bdf8"],
-  },
-  {
-    id: "midnight",
-    name: "Gece Yarısı",
-    css: "from-slate-900 via-slate-800 to-black",
-    canvas: ["#0f172a", "#1e293b", "#020617"],
-  },
-];
+type FontStyleId = "modern" | "serif" | "mono" | "display";
+type TextBgMode = "glass" | "solid" | "accent" | "none";
+type TextAlignMode = "left" | "center" | "right";
+type FilterPresetId =
+  | "none"
+  | "cinema"
+  | "warm"
+  | "cool"
+  | "vivid"
+  | "mono"
+  | "cyber"
+  | "vintage";
+type PostCardThemeId = "glass" | "terminal" | "showcase" | "editorial";
 
-const PHOTO_FILTERS = [
-  { id: "none", label: "Doğal", css: "none" },
-  { id: "cinematic", label: "Sinematik", css: "contrast(1.12) saturate(1.15) brightness(0.96)" },
-  { id: "warm", label: "Sıcak", css: "sepia(0.22) saturate(1.25) brightness(1.03)" },
-  { id: "cool", label: "Soğuk", css: "hue-rotate(-12deg) saturate(1.1) contrast(1.06)" },
-  { id: "vivid", label: "Canlı", css: "saturate(1.42) contrast(1.08)" },
-  { id: "mono", label: "Siyah-Beyaz", css: "grayscale(1) contrast(1.16)" },
-];
+interface CanvasStickerItem {
+  id: string;
+  kind: "location" | "time" | "mention" | "hashtag" | "badge" | "emoji";
+  label: string;
+  x: number; // 0.1 to 0.9 normalized canvas width
+  y: number; // 0.1 to 0.85 normalized canvas height
+  color?: string;
+}
 
-const FONT_STYLES = [
+interface MusicTrackPreset {
+  id: string;
+  title: string;
+  artist: string;
+  coverColor: string;
+  freq: number;
+}
+
+interface DrawStroke {
+  color: string;
+  size: number; // in 1080x1920 coordinate space
+  neon: boolean;
+  points: Array<{ x: number; y: number }>; // normalized 0..1
+}
+
+interface CommunityPostOption {
+  id: number;
+  content: string;
+  createdAt: string;
+  mediaUrl?: string | null;
+  mediaType?: "image" | "video" | null;
+  user: {
+    id: number;
+    username: string;
+    displayName: string;
+    avatarUrl?: string | null;
+    isVerified?: boolean;
+  };
+}
+
+const MAX_IMAGE_BYTES = 10 * 1024 * 1024; // 10 MB
+const MAX_VIDEO_BYTES = 35 * 1024 * 1024; // 35 MB
+const MAX_VIDEO_DURATION_SECONDS = 60;
+const OUTPUT_CANVAS_WIDTH = 1080;
+const OUTPUT_CANVAS_HEIGHT = 1920;
+
+const FONT_STYLES: Array<{
+  id: FontStyleId;
+  label: string;
+  cssFont: string;
+  canvasFont: (px: number) => string;
+}> = [
   {
-    id: "sans",
+    id: "modern",
     label: "Modern",
-    fontClass: "font-sans font-bold",
-    family: "bold {size}px system-ui, -apple-system, sans-serif",
+    cssFont: "font-sans font-bold tracking-tight",
+    canvasFont: (px) => `800 ${px}px system-ui, -apple-system, BlinkMacSystemFont, sans-serif`,
   },
   {
     id: "display",
     label: "Vurgulu",
-    fontClass: "font-sans font-black tracking-tight",
-    family: "900 {size}px system-ui, -apple-system, sans-serif",
+    cssFont: "font-sans font-black uppercase tracking-wider",
+    canvasFont: (px) => `900 ${px}px system-ui, -apple-system, BlinkMacSystemFont, sans-serif`,
   },
   {
     id: "serif",
     label: "Klasik",
-    fontClass: "font-serif font-semibold italic",
-    family: "italic 600 {size}px Georgia, serif",
+    cssFont: "font-serif font-bold italic",
+    canvasFont: (px) => `italic 700 ${px}px Georgia, Cambria, "Times New Roman", serif`,
   },
   {
     id: "mono",
     label: "Daktilo",
-    fontClass: "font-mono font-medium",
-    family: "600 {size}px ui-monospace, monospace",
+    cssFont: "font-mono font-bold tracking-tight",
+    canvasFont: (px) => `700 ${px}px ui-monospace, SFMono-Regular, Menlo, monospace`,
   },
 ];
 
-const TEXT_SCALES = [
-  {
-    id: "sm",
-    label: "Küçük",
-    previewClass: "text-sm leading-relaxed",
-    canvasSize: 48,
-    lineHeight: 68,
-  },
-  {
-    id: "md",
-    label: "Orta",
-    previewClass: "text-base sm:text-lg leading-relaxed",
-    canvasSize: 60,
-    lineHeight: 82,
-  },
-  {
-    id: "lg",
-    label: "Büyük",
-    previewClass: "text-xl sm:text-2xl leading-snug",
-    canvasSize: 74,
-    lineHeight: 96,
-  },
-] as const;
+const TEXT_COLORS = [
+  { id: "white", hex: "#FFFFFF", label: "Beyaz" },
+  { id: "sky", hex: "#38BDF8", label: "Gök Mavisi" },
+  { id: "amber", hex: "#FACC15", label: "Kehribar" },
+  { id: "emerald", hex: "#34D399", label: "Zümrüt" },
+  { id: "rose", hex: "#FB7185", label: "Mercan" },
+  { id: "violet", hex: "#A78BFA", label: "Mor" },
+  { id: "orange", hex: "#FB923C", label: "Turuncu" },
+  { id: "lime", hex: "#A3E635", label: "Limon" },
+  { id: "dark", hex: "#0F172A", label: "Gece" },
+];
 
-const POST_CARD_STYLES = [
+const FILTER_PRESETS: Array<{
+  id: FilterPresetId;
+  label: string;
+  cssFilter: string;
+}> = [
+  { id: "none", label: "Doğal", cssFilter: "none" },
   {
-    id: "glass",
-    label: "Liquid Cam",
-    desc: "Buzlu cam yüzey ve modern rozet",
+    id: "cinema",
+    label: "Sinematik",
+    cssFilter: "contrast(1.16) saturate(1.12) brightness(0.95)",
   },
   {
-    id: "developer",
-    label: "Geliştirici",
-    desc: "Terminal başlığı ve kod estetiği",
+    id: "warm",
+    label: "Sıcak",
+    cssFilter: "sepia(0.24) saturate(1.32) brightness(1.03)",
   },
   {
-    id: "spotlight",
-    label: "Vitrin",
-    desc: "Yüksek kontrastlı koyu vitrin kartı",
+    id: "cool",
+    label: "Soğuk",
+    cssFilter: "hue-rotate(-14deg) saturate(1.15) contrast(1.06)",
   },
   {
-    id: "quote",
-    label: "Editoryal Alıntı",
-    desc: "Büyük tırnak ve yazar imzası",
+    id: "vivid",
+    label: "Canlı",
+    cssFilter: "saturate(1.5) contrast(1.12)",
   },
-] as const;
+  {
+    id: "mono",
+    label: "S&B",
+    cssFilter: "grayscale(1) contrast(1.22)",
+  },
+  {
+    id: "cyber",
+    label: "Siber",
+    cssFilter: "hue-rotate(18deg) saturate(1.45) contrast(1.18)",
+  },
+  {
+    id: "vintage",
+    label: "Retro",
+    cssFilter: "sepia(0.42) contrast(0.95) brightness(1.04)",
+  },
+];
 
-const POST_REACTION_BADGES = [
-  "",
+const CANVAS_BACKGROUNDS: Array<{
+  id: string;
+  label: string;
+  css: string;
+  stops: [string, string, string];
+}> = [
+  {
+    id: "olive_dark",
+    label: "Koyu Zeytin",
+    css: "linear-gradient(180deg, #1b1f14 0%, #12140d 55%, #0c0d09 100%)",
+    stops: ["#1b1f14", "#12140d", "#0c0d09"],
+  },
+  {
+    id: "midnight",
+    label: "Gece Mavisi",
+    css: "linear-gradient(160deg, #020617 0%, #0f172a 50%, #1e1b4b 100%)",
+    stops: ["#020617", "#0f172a", "#1e1b4b"],
+  },
+  {
+    id: "cyber",
+    label: "Siber İndigo",
+    css: "linear-gradient(160deg, #090d16 0%, #1e1b4b 48%, #0369a1 100%)",
+    stops: ["#090d16", "#1e1b4b", "#0369a1"],
+  },
+  {
+    id: "aurora",
+    label: "Kuzey Işıkları",
+    css: "linear-gradient(160deg, #022c22 0%, #0f172a 52%, #1d4ed8 100%)",
+    stops: ["#022c22", "#0f172a", "#1d4ed8"],
+  },
+  {
+    id: "sunset",
+    label: "Gün Batımı",
+    css: "linear-gradient(160deg, #4c0519 0%, #881337 48%, #c2410c 100%)",
+    stops: ["#4c0519", "#881337", "#c2410c"],
+  },
+  {
+    id: "violet",
+    label: "Kozmik Mor",
+    css: "linear-gradient(160deg, #1e1b4b 0%, #4c1d95 50%, #701a75 100%)",
+    stops: ["#1e1b4b", "#4c1d95", "#701a75"],
+  },
+  {
+    id: "ocean",
+    label: "Okyanus",
+    css: "linear-gradient(160deg, #082f49 0%, #0369a1 52%, #0d9488 100%)",
+    stops: ["#082f49", "#0369a1", "#0d9488"],
+  },
+  {
+    id: "pitch",
+    label: "Saf Siyah",
+    css: "linear-gradient(180deg, #09090b 0%, #000000 50%, #09090b 100%)",
+    stops: ["#09090b", "#000000", "#09090b"],
+  },
+];
+
+const POST_CARD_THEMES: Array<{
+  id: PostCardThemeId;
+  label: string;
+  badgeText: string;
+}> = [
+  { id: "glass", label: "Liquid Cam", badgeText: "Topluluk Gönderisi" },
+  { id: "terminal", label: "Terminal", badgeText: "gencsosyal://post" },
+  { id: "showcase", label: "Vitrin", badgeText: "Öne Çıkan" },
+  { id: "editorial", label: "Alıntı", badgeText: "Günün Seçkisi" },
+];
+
+const MUSIC_PRESETS: MusicTrackPreset[] = [
+  {
+    id: "lofi_code",
+    title: "Gece Kodlama Ritmi",
+    artist: "Genç Sosyal Lo-Fi",
+    coverColor: "#38BDF8",
+    freq: 440,
+  },
+  {
+    id: "teknofest_pulse",
+    title: "Yüksek İrtifa & İnovasyon",
+    artist: "Teknofest Atmosferi",
+    coverColor: "#F43F5E",
+    freq: 523.25,
+  },
+  {
+    id: "synthwave_night",
+    title: "Neon Ufuklar 2026",
+    artist: "Synthwave Studio",
+    coverColor: "#A855F7",
+    freq: 392,
+  },
+  {
+    id: "deep_focus",
+    title: "Derin Odaklanma Akışı",
+    artist: "Ambient Lab",
+    coverColor: "#10B981",
+    freq: 329.63,
+  },
+  {
+    id: "acoustic_campus",
+    title: "Kampüs Sabahı",
+    artist: "Akustik Seçki",
+    coverColor: "#F59E0B",
+    freq: 493.88,
+  },
+];
+
+const BADGE_STICKERS = [
   "🚀 Mutlaka İnceleyin",
-  "🔥 Katılıyorum",
-  "💡 Sizin Fikriniz Ne?",
-  "👏 Emeğe Saygı",
-  "⚡ Günün Gönderisi",
+  "🔥 Kodlama Zamanı",
+  "💻 Yeni Proje",
+  "☕ Kahve & Kod",
+  "⚡ Günün Fikri",
+  "✨ İlham Verici",
+  "🎯 Hedef Tamam",
+  "🏆 TEKNOFEST Hazırlık",
 ];
 
-type CaptionPosition = "top" | "center" | "bottom";
-type CaptionTheme = "glass" | "dark" | "clean";
-type StudioStep = "select" | "design" | "preview";
-type CreationKind = "photo" | "video" | "text" | "post";
-type PhotoFitMode = "contain" | "cover";
-type PhotoEditTab = "visual" | "text";
-type TextEditTab = "content" | "background" | "style";
-type PostEditTab = "template" | "comment" | "background";
-type PostCardStyleId = (typeof POST_CARD_STYLES)[number]["id"];
-
-interface FileMeta {
-  sizeLabel: string;
-  dimensions?: string;
-  durationSec?: number;
-  signatureVerified: boolean;
-}
-
-const STUDIO_STEPS: { id: StudioStep; number: number; label: string }[] = [
-  { id: "select", number: 1, label: "Tür & Medya" },
-  { id: "design", number: 2, label: "Düzenle" },
-  { id: "preview", number: 3, label: "Önizle & Paylaş" },
-];
+const QUICK_EMOJIS = ["🔥", "🚀", "❤️", "👏", "✨", "💡", "💻", "🎯", "⚡", "🎉", "🙌", "💯"];
 
 async function verifyFileMagicBytes(file: File): Promise<"image" | "video" | null> {
   try {
     const slice = file.slice(0, 16);
-    const buf = new Uint8Array(await slice.arrayBuffer());
-    if (buf.length < 4) return null;
+    const buffer = await slice.arrayBuffer();
+    const bytes = new Uint8Array(buffer);
+    if (bytes.length < 4) return null;
 
-    if (buf[0] === 0xff && buf[1] === 0xd8 && buf[2] === 0xff) return "image";
-    if (buf[0] === 0x89 && buf[1] === 0x50 && buf[2] === 0x4e && buf[3] === 0x47) return "image";
-    if (buf[0] === 0x47 && buf[1] === 0x49 && buf[2] === 0x46 && buf[3] === 0x38) return "image";
+    if (bytes[0] === 0xff && bytes[1] === 0xd8 && bytes[2] === 0xff) return "image";
     if (
-      buf.length >= 12 &&
-      buf[0] === 0x52 &&
-      buf[1] === 0x49 &&
-      buf[2] === 0x46 &&
-      buf[3] === 0x46 &&
-      buf[8] === 0x57 &&
-      buf[9] === 0x45 &&
-      buf[10] === 0x42 &&
-      buf[11] === 0x50
+      bytes[0] === 0x89 &&
+      bytes[1] === 0x50 &&
+      bytes[2] === 0x4e &&
+      bytes[3] === 0x47
+    ) {
+      return "image";
+    }
+    if (bytes[0] === 0x47 && bytes[1] === 0x49 && bytes[2] === 0x46 && bytes[3] === 0x38) {
+      return "image";
+    }
+    if (
+      bytes[0] === 0x52 &&
+      bytes[1] === 0x49 &&
+      bytes[2] === 0x46 &&
+      bytes[3] === 0x46 &&
+      bytes.length >= 12 &&
+      bytes[8] === 0x57 &&
+      bytes[9] === 0x45 &&
+      bytes[10] === 0x42 &&
+      bytes[11] === 0x50
     ) {
       return "image";
     }
     if (
-      buf.length >= 8 &&
-      buf[4] === 0x66 &&
-      buf[5] === 0x74 &&
-      buf[6] === 0x79 &&
-      buf[7] === 0x70
+      bytes.length >= 8 &&
+      bytes[4] === 0x66 &&
+      bytes[5] === 0x74 &&
+      bytes[6] === 0x79 &&
+      bytes[7] === 0x70
     ) {
       return "video";
     }
-    if (buf[0] === 0x1a && buf[1] === 0x45 && buf[2] === 0xdf && buf[3] === 0xa3) return "video";
     if (
-      buf.length >= 11 &&
-      buf[0] === 0x52 &&
-      buf[1] === 0x49 &&
-      buf[2] === 0x46 &&
-      buf[3] === 0x46 &&
-      buf[8] === 0x41 &&
-      buf[9] === 0x56 &&
-      buf[10] === 0x49
+      bytes[0] === 0x1a &&
+      bytes[1] === 0x45 &&
+      bytes[2] === 0xdf &&
+      bytes[3] === 0xa3
     ) {
       return "video";
     }
@@ -288,55 +384,122 @@ async function verifyFileMagicBytes(file: File): Promise<"image" | "video" | nul
   }
 }
 
-function formatBytes(bytes: number): string {
-  if (bytes < 1024 * 1024) return `${Math.max(1, Math.round(bytes / 1024))} KB`;
-  return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
+function uploadStoryMediaWithProgress(
+  fileOrBlob: File | Blob,
+  filename: string,
+  onProgress: (percent: number) => void
+): Promise<string> {
+  return new Promise((resolve, reject) => {
+    const xhr = new XMLHttpRequest();
+    xhr.open("POST", "/api/v1/upload", true);
+    xhr.withCredentials = true;
+
+    const token = localStorage.getItem("token");
+    if (token) {
+      xhr.setRequestHeader("Authorization", `Bearer ${token}`);
+    }
+
+    xhr.upload.onprogress = (event) => {
+      if (event.lengthComputable && event.total > 0) {
+        const pct = Math.min(95, Math.max(5, Math.round((event.loaded / event.total) * 90)));
+        onProgress(pct);
+      }
+    };
+
+    xhr.onload = () => {
+      try {
+        const parsed = JSON.parse(xhr.responseText || "{}");
+        if (xhr.status >= 200 && xhr.status < 300 && parsed?.data?.url) {
+          onProgress(98);
+          resolve(parsed.data.url as string);
+        } else {
+          const msg =
+            parsed?.error?.message ||
+            parsed?.message ||
+            `Medya yüklenemedi (HTTP ${xhr.status}).`;
+          reject(new Error(msg));
+        }
+      } catch {
+        reject(new Error("Sunucudan geçersiz yanıt alındı."));
+      }
+    };
+
+    xhr.onerror = () => {
+      reject(new Error("Ağ bağlantısı kesildi. Lütfen bağlantınızı kontrol edin."));
+    };
+
+    xhr.ontimeout = () => {
+      reject(new Error("Yükleme zaman aşımına uğradı."));
+    };
+
+    xhr.timeout = 90_000;
+    const formData = new FormData();
+    formData.append("file", fileOrBlob, filename);
+    xhr.send(formData);
+  });
 }
 
 function drawRoundedRect(
   ctx: CanvasRenderingContext2D,
   x: number,
   y: number,
-  w: number,
-  h: number,
-  r: number
+  width: number,
+  height: number,
+  radius: number
 ) {
+  const r = Math.min(radius, width / 2, height / 2);
   ctx.beginPath();
   ctx.moveTo(x + r, y);
-  ctx.lineTo(x + w - r, y);
-  ctx.quadraticCurveTo(x + w, y, x + w, y + r);
-  ctx.lineTo(x + w, y + h - r);
-  ctx.quadraticCurveTo(x + w, y + h, x + w - r, y + h);
-  ctx.lineTo(x + r, y + h);
-  ctx.quadraticCurveTo(x, y + h, x, y + h - r);
-  ctx.lineTo(x, y + r);
-  ctx.quadraticCurveTo(x, y, x + r, y);
+  ctx.arcTo(x + width, y, x + width, y + height, r);
+  ctx.arcTo(x + width, y + height, x, y + height, r);
+  ctx.arcTo(x, y + height, x, y, r);
+  ctx.arcTo(x, y, x + width, y, r);
   ctx.closePath();
 }
 
-function wrapCanvasLines(ctx: CanvasRenderingContext2D, text: string, maxWidth: number): string[] {
-  const paragraphs = text.split("\n");
+function wrapCanvasLines(
+  ctx: CanvasRenderingContext2D,
+  text: string,
+  maxWidth: number
+): string[] {
+  const rawParagraphs = text.split("\n");
   const lines: string[] = [];
 
-  for (const para of paragraphs) {
-    const words = para.split(/\s+/).filter(Boolean);
-    if (words.length === 0) {
+  for (const paragraph of rawParagraphs) {
+    const trimmed = paragraph.trim();
+    if (!trimmed) {
       lines.push("");
       continue;
     }
+    const words = trimmed.split(/\s+/);
     let currentLine = "";
+
     for (const word of words) {
-      const testLine = currentLine ? `${currentLine} ${word}` : word;
-      if (ctx.measureText(testLine).width > maxWidth && currentLine) {
-        lines.push(currentLine);
-        currentLine = word;
+      const candidate = currentLine ? `${currentLine} ${word}` : word;
+      if (ctx.measureText(candidate).width <= maxWidth) {
+        currentLine = candidate;
       } else {
-        currentLine = testLine;
+        if (currentLine) lines.push(currentLine);
+        if (ctx.measureText(word).width > maxWidth) {
+          let chunk = "";
+          for (const ch of word) {
+            if (ctx.measureText(chunk + ch).width <= maxWidth) {
+              chunk += ch;
+            } else {
+              if (chunk) lines.push(chunk);
+              chunk = ch;
+            }
+          }
+          currentLine = chunk;
+        } else {
+          currentLine = word;
+        }
       }
     }
     if (currentLine) lines.push(currentLine);
   }
-  return lines;
+
+  return lines.slice(0, 8);
 }
 
 function loadImageSafe(url: string): Promise<HTMLImageElement | null> {
@@ -349,2831 +512,2473 @@ function loadImageSafe(url: string): Promise<HTMLImageElement | null> {
   });
 }
 
-async function uploadStoryMediaWithProgress(
-  formData: FormData,
-  onProgress: (percent: number) => void
-): Promise<{ url: string }> {
-  const token =
-    sanitizeToken(useAuthStore.getState().accessToken) ||
-    sanitizeToken(localStorage.getItem("gencsosyal_token"));
-  const refreshToken =
-    sanitizeToken(useAuthStore.getState().refreshToken) ||
-    sanitizeToken(localStorage.getItem("gencsosyal_refresh_token"));
+export function StoryCreateModal({ onClose, onSuccess }: StoryCreateModalProps = {}) {
+  const { user: currentUser } = useAuthStore();
+  const isModalOpen = useStoryCreateModalStore((s) => s.isOpen);
+  const closeStoryCreate = useStoryCreateModalStore((s) => s.closeStoryCreate);
+  const initialSharedPost = useStoryCreateModalStore((s) => s.sharedPost);
+  const [sharedPost, setSharedPost] = useState<SharedPostForStory | null>(initialSharedPost);
 
-  return new Promise((resolve, reject) => {
-    const xhr = new XMLHttpRequest();
-    xhr.open("POST", "/api/v1/media/upload?context=story", true);
-    xhr.withCredentials = true;
-
-    if (token) {
-      xhr.setRequestHeader("Authorization", `Bearer ${token}`);
-    }
-    if (refreshToken) {
-      xhr.setRequestHeader("x-refresh-token", refreshToken);
-    }
-
-    xhr.upload.onprogress = (event) => {
-      if (event.lengthComputable && event.total > 0) {
-        const pct = Math.min(99, Math.max(1, Math.round((event.loaded / event.total) * 100)));
-        onProgress(pct);
-      }
-    };
-
-    xhr.onload = () => {
-      try {
-        const json = JSON.parse(xhr.responseText || "{}");
-        if (xhr.status >= 200 && xhr.status < 300 && json.success && json.data?.url) {
-          onProgress(100);
-          resolve({ url: json.data.url });
-        } else {
-          reject(
-            new Error(
-              json?.error?.message || "Medya yüklenirken sunucu tarafında bir hata oluştu."
-            )
-          );
-        }
-      } catch {
-        reject(new Error("Sunucu yanıtı okunamadı. Lütfen tekrar deneyin."));
-      }
-    };
-
-    xhr.onerror = () => {
-      reject(new Error("Ağ bağlantısı kesildi. Lütfen internet bağlantınızı kontrol edin."));
-    };
-
-    xhr.ontimeout = () => {
-      reject(new Error("Yükleme süresi zaman aşımına uğradı. Lütfen tekrar deneyin."));
-    };
-
-    xhr.send(formData);
-  });
-}
-
-export function StoryCreateModal() {
-  const { isOpen, sharedPost, setSharedPost, closeStoryCreate } = useStoryCreateModalStore();
-  const { user } = useAuthStore();
-
-  const [step, setStep] = useState<StudioStep>("select");
-  const [kind, setKind] = useState<CreationKind>("photo");
-  const [photoEditTab, setPhotoEditTab] = useState<PhotoEditTab>("visual");
-  const [textEditTab, setTextEditTab] = useState<TextEditTab>("content");
-  const [postEditTab, setPostEditTab] = useState<PostEditTab>("template");
-
-  // Media Studio state
-  const [selectedFile, setSelectedFile] = useState<File | null>(null);
-  const [previewUrl, setPreviewUrl] = useState<string | null>(null);
-  const [mediaType, setMediaType] = useState<"image" | "video">("image");
-  const [fileMeta, setFileMeta] = useState<FileMeta | null>(null);
-  const [photoFitMode, setPhotoFitMode] = useState<PhotoFitMode>("contain");
-  const [selectedFilter, setSelectedFilter] = useState(PHOTO_FILTERS[0]);
-  const [mediaCaption, setMediaCaption] = useState("");
-  const [captionPos, setCaptionPos] = useState<CaptionPosition>("bottom");
-  const [captionTheme, setCaptionTheme] = useState<CaptionTheme>("glass");
-  const [captionAlign, setCaptionAlign] = useState<"left" | "center" | "right">("center");
-  const [captionScale, setCaptionScale] = useState<(typeof TEXT_SCALES)[number]>(TEXT_SCALES[0]);
-  const [previewMuted, setPreviewMuted] = useState(false);
-  const [videoPlaying, setVideoPlaying] = useState(true);
-
-  const photoInputRef = useRef<HTMLInputElement>(null);
-  const videoInputRef = useRef<HTMLInputElement>(null);
-  const anyMediaInputRef = useRef<HTMLInputElement>(null);
-  const videoPreviewRef = useRef<HTMLVideoElement>(null);
-
-  // Text Studio state
-  const [textContent, setTextContent] = useState("");
-  const [selectedGradient, setSelectedGradient] = useState(GRADIENTS[1]); // Aurora default
-  const [selectedFont, setSelectedFont] = useState(FONT_STYLES[0]);
-  const [textScale, setTextScale] = useState<(typeof TEXT_SCALES)[number]>(TEXT_SCALES[1]);
-  const [textAlign, setTextAlign] = useState<"left" | "center" | "right">("center");
-  const [textPos, setTextPos] = useState<CaptionPosition>("center");
-
-  // Post-to-Story Studio state
-  const [postCardStyle, setPostCardStyle] = useState<PostCardStyleId>("glass");
-  const [postComment, setPostComment] = useState("");
-  const [postReactionBadge, setPostReactionBadge] = useState<string>("🚀 Mutlaka İnceleyin");
-  const [showPostStats, setShowPostStats] = useState(true);
-  const [showPostPicker, setShowPostPicker] = useState(false);
-  const [recentPosts, setRecentPosts] = useState<SharedPostForStory[]>([]);
-  const [loadingRecentPosts, setLoadingRecentPosts] = useState(false);
-
-  // Pipeline state
-  const [isSubmitting, setIsSubmitting] = useState(false);
-  const [uploadPercent, setUploadPercent] = useState<number>(0);
-  const [publishStep, setPublishStep] = useState<string>("");
-  const [isDragging, setIsDragging] = useState(false);
-  const [validationError, setValidationError] = useState<string | null>(null);
-  const [publishError, setPublishError] = useState<string | null>(null);
-
-  // When opened with a sharedPost from PostCard/PostDetail, jump directly into Step 2 (Design)
   useEffect(() => {
-    if (isOpen) {
-      document.body.style.overflow = "hidden";
-      if (sharedPost) {
-        setKind("post");
-        setPostEditTab("template");
-        setStep("design");
-      }
-    } else {
-      document.body.style.overflow = "";
-      if (previewUrl && previewUrl.startsWith("blob:")) {
-        URL.revokeObjectURL(previewUrl);
-      }
-      setStep("select");
-      setKind("photo");
-      setPhotoEditTab("visual");
-      setTextEditTab("content");
-      setPostEditTab("template");
-      setSelectedFile(null);
-      setPreviewUrl(null);
-      setFileMeta(null);
-      setPhotoFitMode("contain");
-      setMediaCaption("");
-      setSelectedFilter(PHOTO_FILTERS[0]);
-      setCaptionPos("bottom");
-      setCaptionTheme("glass");
-      setCaptionAlign("center");
-      setCaptionScale(TEXT_SCALES[0]);
-      setTextContent("");
-      setTextPos("center");
-      setPostCardStyle("glass");
-      setPostComment("");
-      setPostReactionBadge("🚀 Mutlaka İnceleyin");
-      setShowPostStats(true);
-      setShowPostPicker(false);
-      setValidationError(null);
-      setPublishError(null);
-      setIsSubmitting(false);
-      setUploadPercent(0);
-      setPublishStep("");
+    setSharedPost(initialSharedPost);
+    if (initialSharedPost) {
+      setBgGradientId("cyber");
     }
-    return () => {
-      document.body.style.overflow = "";
-    };
-  }, [isOpen, sharedPost]);
+  }, [initialSharedPost]);
 
-  const loadRecentCommunityPosts = useCallback(async () => {
-    setLoadingRecentPosts(true);
+  const closeAndResetModal = useCallback(() => {
+    setFile(null);
+    setPreviewUrl((prev) => {
+      if (prev) URL.revokeObjectURL(prev);
+      return null;
+    });
+    setMediaType(null);
+    setOverlayText("");
+    setStickers([]);
+    setStrokes([]);
+    setSelectedMusic(null);
+    setCaption("");
+    setFilterId("none");
+    setActiveTool(null);
+    setIsDrawingMode(false);
+    closeStoryCreate();
+    onClose?.();
+  }, [closeStoryCreate, onClose]);
+
+  // Media state
+  const [file, setFile] = useState<File | null>(null);
+  const [previewUrl, setPreviewUrl] = useState<string | null>(null);
+  const [mediaType, setMediaType] = useState<"image" | "video" | null>(null);
+  const [videoDurationSec, setVideoDurationSec] = useState<number | null>(null);
+  const [videoMuted, setVideoMuted] = useState(false);
+  const [imageFitMode, setImageFitMode] = useState<"cover" | "contain">("cover");
+  const [isDraggingOver, setIsDraggingOver] = useState(false);
+
+  // Active Instagram right-rail tool
+  const [activeTool, setActiveTool] = useState<ActiveTool>(null);
+
+  // Text overlay (`Aa`) state
+  const [overlayText, setOverlayText] = useState("");
+  const [fontStyleId, setFontStyleId] = useState<FontStyleId>("modern");
+  const [textColorHex, setTextColorHex] = useState<string>("#FFFFFF");
+  const [textBgMode, setTextBgMode] = useState<TextBgMode>("glass");
+  const [textAlign, setTextAlign] = useState<TextAlignMode>("center");
+  const [textSizeScale, setTextSizeScale] = useState<number>(30); // 18..52
+  const [textPos, setTextPos] = useState<{ x: number; y: number }>({ x: 0.5, y: 0.45 });
+
+  // Filter & background state
+  const [filterId, setFilterId] = useState<FilterPresetId>("none");
+  const [bgGradientId, setBgGradientId] = useState<string>(
+    initialSharedPost ? "cyber" : "olive_dark"
+  );
+
+  // Stickers state
+  const [stickers, setStickers] = useState<CanvasStickerItem[]>([]);
+  const [customStickerInput, setCustomStickerInput] = useState("");
+  const [customStickerMode, setCustomStickerMode] = useState<
+    "location" | "mention" | "hashtag" | null
+  >(null);
+
+  // Music state
+  const [selectedMusic, setSelectedMusic] = useState<MusicTrackPreset | null>(null);
+  const [musicPos, setMusicPos] = useState<{ x: number; y: number }>({ x: 0.5, y: 0.16 });
+
+  // Shared post card customization & position
+  const [postCardTheme, setPostCardTheme] = useState<PostCardThemeId>("glass");
+  const [postCardPos, setPostCardPos] = useState<{ x: number; y: number }>({ x: 0.5, y: 0.52 });
+  const [communityPosts, setCommunityPosts] = useState<CommunityPostOption[]>([]);
+  const [postsLoading, setPostsLoading] = useState(false);
+  const [postSearchQuery, setPostSearchQuery] = useState("");
+
+  // Freehand drawing (`Çizim`) state
+  const [drawSubMode, setDrawSubMode] = useState<"bg" | "brush">("bg");
+  const [isDrawingMode, setIsDrawingMode] = useState(false);
+  const [brushColor, setBrushColor] = useState("#FFFFFF");
+  const [brushSize, setBrushSize] = useState(14);
+  const [brushNeon, setBrushNeon] = useState(true);
+  const [strokes, setStrokes] = useState<DrawStroke[]>([]);
+  const currentStrokeRef = useRef<DrawStroke | null>(null);
+  const drawCanvasRef = useRef<HTMLCanvasElement | null>(null);
+
+  // Dragging canvas items state
+  const storyStageRef = useRef<HTMLDivElement | null>(null);
+  const draggingItemRef = useRef<{
+    type: "text" | "music" | "post" | "sticker";
+    id?: string;
+    offsetX: number;
+    offsetY: number;
+  } | null>(null);
+
+  // Bottom caption ("Bir açıklama ekle...") & audience ("PUBLIC" | "CLOSE_FRIENDS")
+  const [caption, setCaption] = useState("");
+  const [audience, setAudience] = useState<"PUBLIC" | "CLOSE_FRIENDS">("PUBLIC");
+
+  // Upload & publish state
+  const [loading, setLoading] = useState(false);
+  const [uploadProgress, setUploadProgress] = useState(0);
+  const [statusMessage, setStatusMessage] = useState<string | null>(null);
+
+  const fileInputRef = useRef<HTMLInputElement>(null);
+  const cameraInputRef = useRef<HTMLInputElement>(null);
+  const textInputRef = useRef<HTMLTextAreaElement>(null);
+
+  const activeFont = FONT_STYLES.find((f) => f.id === fontStyleId) || FONT_STYLES[0];
+  const activeFilter = FILTER_PRESETS.find((f) => f.id === filterId) || FILTER_PRESETS[0];
+  const activeBgGradient =
+    CANVAS_BACKGROUNDS.find((g) => g.id === bgGradientId) || CANVAS_BACKGROUNDS[0];
+  const activePostTheme =
+    POST_CARD_THEMES.find((t) => t.id === postCardTheme) || POST_CARD_THEMES[0];
+
+  const hasAnyContent = Boolean(
+    file ||
+      sharedPost ||
+      overlayText.trim().length > 0 ||
+      stickers.length > 0 ||
+      strokes.length > 0 ||
+      selectedMusic ||
+      caption.trim().length > 0
+  );
+
+  // Body scroll lock when modal is open
+  const isActuallyOpen = Boolean(onClose || isModalOpen);
+
+  useEffect(() => {
+    if (!isActuallyOpen) return;
+    const prevOverflow = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    return () => {
+      document.body.style.overflow = prevOverflow || "";
+    };
+  }, [isActuallyOpen]);
+
+  // Revoke object URL on unmount
+  useEffect(() => {
+    return () => {
+      if (previewUrl) URL.revokeObjectURL(previewUrl);
+    };
+  }, [previewUrl]);
+
+  // Focus text input when opening `Aa` tool
+  useEffect(() => {
+    if (activeTool === "text") {
+      setTimeout(() => {
+        textInputRef.current?.focus();
+      }, 60);
+    }
+  }, [activeTool]);
+
+  // Fetch community posts when user opens post picker
+  useEffect(() => {
+    if (activeTool !== "post_picker" || communityPosts.length > 0) return;
+    let cancelled = false;
+    setPostsLoading(true);
+    fetchApi("/posts?limit=15")
+      .then(async (res) => {
+        if (!res.ok) return;
+        const json = await res.json();
+        if (cancelled) return;
+        const list = Array.isArray(json?.data)
+          ? json.data
+          : Array.isArray(json?.data?.posts)
+          ? json.data.posts
+          : [];
+        setCommunityPosts(list);
+      })
+      .catch(() => {})
+      .finally(() => {
+        if (!cancelled) setPostsLoading(false);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [activeTool, communityPosts.length]);
+
+  // Redraw freehand strokes on the live overlay canvas
+  const redrawLiveStrokes = useCallback(() => {
+    const canvas = drawCanvasRef.current;
+    if (!canvas) return;
+    const ctx = canvas.getContext("2d");
+    if (!ctx) return;
+    ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+    const allStrokes = currentStrokeRef.current
+      ? [...strokes, currentStrokeRef.current]
+      : strokes;
+
+    for (const stroke of allStrokes) {
+      if (stroke.points.length === 0) continue;
+      ctx.save();
+      ctx.lineCap = "round";
+      ctx.lineJoin = "round";
+      ctx.strokeStyle = stroke.color;
+      ctx.lineWidth = stroke.size;
+      if (stroke.neon) {
+        ctx.shadowColor = stroke.color;
+        ctx.shadowBlur = stroke.size * 1.3;
+      }
+      ctx.beginPath();
+      const first = stroke.points[0];
+      ctx.moveTo(first.x * canvas.width, first.y * canvas.height);
+      for (let i = 1; i < stroke.points.length; i++) {
+        const pt = stroke.points[i];
+        ctx.lineTo(pt.x * canvas.width, pt.y * canvas.height);
+      }
+      if (stroke.points.length === 1) {
+        ctx.lineTo(first.x * canvas.width + 0.5, first.y * canvas.height + 0.5);
+      }
+      ctx.stroke();
+      ctx.restore();
+    }
+  }, [strokes]);
+
+  useEffect(() => {
+    redrawLiveStrokes();
+  }, [redrawLiveStrokes]);
+
+  // Gentle Web Audio preview when selecting a music preset
+  const playMusicPreviewTone = useCallback((freq: number) => {
     try {
-      const res = await fetchApi("/feed?page=1&limit=8");
-      const json = await res.json();
-      const rawList = Array.isArray(json.data)
-        ? json.data
-        : Array.isArray(json.data?.posts)
-        ? json.data.posts
-        : [];
-      const mapped: SharedPostForStory[] = rawList
-        .filter((p: any) => p && p.visibility !== "PRIVATE")
-        .map((p: any) => {
-          const firstMedia =
-            Array.isArray(p.media) && p.media.length > 0 ? p.media[0] : null;
-          const rawUrl =
-            typeof firstMedia === "string"
-              ? firstMedia
-              : firstMedia?.url || firstMedia?.mediaUrl || null;
-          const isVid =
-            typeof firstMedia === "object" &&
-            (firstMedia?.type === "video" ||
-              firstMedia?.mediaType === "video" ||
-              (typeof rawUrl === "string" && /\.(mp4|webm|mov)(\?|$)/i.test(rawUrl)));
-          return {
-            id: p.id,
-            content: p.content || "",
-            createdAt: p.createdAt,
-            visibility: p.visibility,
-            likeCount: p.likeCount || 0,
-            commentCount: p.commentCount || 0,
-            mediaUrl: rawUrl,
-            mediaType: rawUrl ? (isVid ? "video" : "image") : null,
-            communityName: p.community?.name || null,
-            projectTitle: p.project?.title || null,
-            user: {
-              id: p.user?.id || p.userId,
-              username: p.user?.username || "kullanici",
-              displayName: p.user?.displayName || p.user?.username || "Kullanıcı",
-              avatarUrl: p.user?.avatarUrl || null,
-              isVerified: Boolean(p.user?.isVerified),
-            },
-          };
-        });
-      setRecentPosts(mapped);
+      const AudioCtx = window.AudioContext || (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
+      if (!AudioCtx) return;
+      const ctx = new AudioCtx();
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.type = "sine";
+      osc.frequency.setValueAtTime(freq, ctx.currentTime);
+      osc.frequency.exponentialRampToValueAtTime(freq * 1.25, ctx.currentTime + 0.22);
+      gain.gain.setValueAtTime(0.06, ctx.currentTime);
+      gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.45);
+      osc.connect(gain);
+      gain.connect(ctx.destination);
+      osc.start();
+      osc.stop(ctx.currentTime + 0.46);
+      setTimeout(() => {
+        ctx.close().catch(() => {});
+      }, 600);
     } catch {
-      toast.error("Gönderiler yüklenemedi.");
-    } finally {
-      setLoadingRecentPosts(false);
+      // Ignore audio context restrictions
     }
   }, []);
 
-  const hasUnsavedWork = Boolean(
-    selectedFile || textContent.trim() || (kind === "post" && sharedPost)
-  );
-
-  const handleClose = useCallback(async () => {
-    if (isSubmitting) return;
-    if (hasUnsavedWork) {
-      const confirmed = await confirmDialog({
-        title: "Hikâyeden Çıkılsın mı?",
-        message:
-          "Hazırladığınız hikâye henüz paylaşılmadı. Çıkarsanız yaptığınız düzenlemeler kaybolacak.",
-        confirmLabel: "Çık",
-        cancelLabel: "Düzenlemeye Dön",
-        variant: "warning",
-      });
-      if (!confirmed) return;
+  const handleBackOrClose = useCallback(async () => {
+    if (loading) return;
+    if (isDrawingMode) {
+      setIsDrawingMode(false);
+      setActiveTool(null);
+      return;
     }
-    closeStoryCreate();
-  }, [isSubmitting, hasUnsavedWork, closeStoryCreate]);
+    if (activeTool !== null) {
+      setActiveTool(null);
+      setCustomStickerMode(null);
+      return;
+    }
+    if (hasAnyContent) {
+      const shouldDiscard = await confirmDialog({
+        title: "Hikâyeden Çıkılsın mı?",
+        message: "Paylaşmadan çıkarsanız hikâye üzerindeki düzenlemeleriniz silinecektir.",
+        confirmLabel: "Taslağı Sil ve Çık",
+        cancelLabel: "Düzenlemeye Dön",
+        variant: "danger",
+      });
+      if (!shouldDiscard) return;
+    }
+    closeAndResetModal();
+  }, [loading, isDrawingMode, activeTool, hasAnyContent, closeAndResetModal]);
 
+  // Escape shortcut
   useEffect(() => {
-    const handleKeyDown = (e: KeyboardEvent) => {
-      if (useConfirmStore.getState().isOpen) return;
-      if (e.key === "Escape" && isOpen && !isSubmitting) {
-        if (step === "preview") {
-          setStep("design");
-        } else if (step === "design") {
-          setStep("select");
-        } else {
-          handleClose();
-        }
+    if (!isActuallyOpen) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape") {
+        e.preventDefault();
+        handleBackOrClose();
       }
     };
-    window.addEventListener("keydown", handleKeyDown);
-    return () => window.removeEventListener("keydown", handleKeyDown);
-  }, [isOpen, isSubmitting, step, handleClose]);
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [isActuallyOpen, handleBackOrClose]);
 
-  const handleResetEdits = async () => {
-    const confirmed = await confirmDialog({
+  const validateAndLoadFile = async (selected: File) => {
+    const detectedType = await verifyFileMagicBytes(selected);
+    if (!detectedType) {
+      toast.error(
+        "Seçilen dosya geçerli bir görsel (JPEG, PNG, WEBP) veya video (MP4, WEBM) değil."
+      );
+      return;
+    }
+
+    if (detectedType === "image" && selected.size > MAX_IMAGE_BYTES) {
+      toast.error("Görsel boyutu en fazla 10 MB olabilir.");
+      return;
+    }
+
+    if (detectedType === "video" && selected.size > MAX_VIDEO_BYTES) {
+      toast.error("Video boyutu en fazla 35 MB olabilir.");
+      return;
+    }
+
+    const nextObjectUrl = URL.createObjectURL(selected);
+
+    if (detectedType === "video") {
+      try {
+        const duration = await new Promise<number>((resolve, reject) => {
+          const tempVideo = document.createElement("video");
+          tempVideo.preload = "metadata";
+          tempVideo.onloadedmetadata = () => resolve(tempVideo.duration || 0);
+          tempVideo.onerror = () => reject(new Error("Video okunamadı."));
+          tempVideo.src = nextObjectUrl;
+        });
+
+        if (duration > MAX_VIDEO_DURATION_SECONDS) {
+          URL.revokeObjectURL(nextObjectUrl);
+          toast.error(`Hikâye videoları en fazla ${MAX_VIDEO_DURATION_SECONDS} saniye olabilir.`);
+          return;
+        }
+        setVideoDurationSec(Math.max(1, Math.round(duration)));
+      } catch {
+        URL.revokeObjectURL(nextObjectUrl);
+        toast.error("Video dosyası doğrulanamadı.");
+        return;
+      }
+    } else {
+      setVideoDurationSec(null);
+    }
+
+    if (previewUrl) URL.revokeObjectURL(previewUrl);
+    setFile(selected);
+    setMediaType(detectedType);
+    setPreviewUrl(nextObjectUrl);
+    setActiveTool(null);
+  };
+
+  const handleFileInputChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const selected = e.target.files?.[0];
+    if (selected) validateAndLoadFile(selected);
+    e.target.value = "";
+  };
+
+  const handleDrop = (e: React.DragEvent<HTMLDivElement>) => {
+    e.preventDefault();
+    e.stopPropagation();
+    setIsDraggingOver(false);
+    const dropped = e.dataTransfer.files?.[0];
+    if (dropped) validateAndLoadFile(dropped);
+  };
+
+  const addStickerItem = (
+    kind: CanvasStickerItem["kind"],
+    label: string,
+    color?: string
+  ) => {
+    const count = stickers.length;
+    const offset = (count % 4) * 0.06;
+    const newItem: CanvasStickerItem = {
+      id: `${kind}_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+      kind,
+      label,
+      x: Math.min(0.78, Math.max(0.22, 0.5 + (count % 2 === 0 ? offset : -offset))),
+      y: Math.min(0.78, Math.max(0.2, 0.3 + offset)),
+      color,
+    };
+    setStickers((prev) => [...prev, newItem]);
+    setActiveTool(null);
+    setCustomStickerMode(null);
+    setCustomStickerInput("");
+  };
+
+  const removeStickerItem = (id: string) => {
+    setStickers((prev) => prev.filter((s) => s.id !== id));
+  };
+
+  const resetAllEdits = async () => {
+    const ok = await confirmDialog({
       title: "Düzenlemeler Sıfırlansın mı?",
-      message:
-        "Bu hikâyede yaptığınız filtre, yazı, renk ve şablon ayarları varsayılan değerlere döndürülecek.",
+      message: "Eklediğiniz metin, çıkartma, çizim ve filtreler sıfırlanacaktır.",
       confirmLabel: "Sıfırla",
       cancelLabel: "Vazgeç",
-      variant: "warning",
+      variant: "danger",
     });
-    if (!confirmed) return;
-
-    if (kind === "text") {
-      setSelectedGradient(GRADIENTS[1]);
-      setSelectedFont(FONT_STYLES[0]);
-      setTextScale(TEXT_SCALES[1]);
-      setTextAlign("center");
-      setTextPos("center");
-    } else if (kind === "post") {
-      setPostCardStyle("glass");
-      setPostComment("");
-      setPostReactionBadge("🚀 Mutlaka İnceleyin");
-      setSelectedGradient(GRADIENTS[1]);
-      setShowPostStats(true);
-    } else {
-      setPhotoFitMode("contain");
-      setSelectedFilter(PHOTO_FILTERS[0]);
-      setMediaCaption("");
-      setCaptionPos("bottom");
-      setCaptionTheme("glass");
-      setCaptionAlign("center");
-      setCaptionScale(TEXT_SCALES[0]);
-    }
-    toast.info("Düzenleme ayarları sıfırlandı.");
+    if (!ok) return;
+    setOverlayText("");
+    setStickers([]);
+    setStrokes([]);
+    setSelectedMusic(null);
+    setFilterId("none");
+    setTextPos({ x: 0.5, y: 0.45 });
+    setActiveTool(null);
+    toast.info("Tüm hikâye düzenlemeleri sıfırlandı.");
   };
 
-  const handleFileSelect = async (file: File, expectedKind?: "image" | "video") => {
-    if (!file) return;
-    setValidationError(null);
-    setPublishError(null);
+  // Pointer dragging for canvas elements
+  const startDraggingElement = (
+    e: React.PointerEvent,
+    type: "text" | "music" | "post" | "sticker",
+    currentPos: { x: number; y: number },
+    id?: string
+  ) => {
+    if (isDrawingMode) return;
+    e.stopPropagation();
+    const stage = storyStageRef.current;
+    if (!stage) return;
+    const rect = stage.getBoundingClientRect();
+    const pointerX = (e.clientX - rect.left) / rect.width;
+    const pointerY = (e.clientY - rect.top) / rect.height;
+    draggingItemRef.current = {
+      type,
+      id,
+      offsetX: pointerX - currentPos.x,
+      offsetY: pointerY - currentPos.y,
+    };
+    (e.currentTarget as HTMLElement).setPointerCapture?.(e.pointerId);
+  };
 
-    const lowerName = file.name.toLowerCase();
-    const lowerMime = (file.type || "").toLowerCase();
+  const handleStagePointerMove = (e: React.PointerEvent) => {
+    const stage = storyStageRef.current;
+    if (!stage) return;
+    const rect = stage.getBoundingClientRect();
+    const normX = Math.min(0.92, Math.max(0.08, (e.clientX - rect.left) / rect.width));
+    const normY = Math.min(0.88, Math.max(0.1, (e.clientY - rect.top) / rect.height));
 
-    if (
-      BLOCKED_EXTENSIONS.some((ext) => lowerName.endsWith(ext)) ||
-      lowerMime.includes("svg") ||
-      lowerMime.includes("html") ||
-      lowerMime.includes("xml")
-    ) {
-      const msg =
-        "Güvenlik nedeniyle SVG, HTML veya çalıştırılabilir dosya türleri hikâyelerde kullanılamaz.";
-      setValidationError(msg);
-      toast.error(msg);
+    if (isDrawingMode && currentStrokeRef.current) {
+      currentStrokeRef.current.points.push({ x: normX, y: normY });
+      redrawLiveStrokes();
       return;
     }
 
-    const detectedType = await verifyFileMagicBytes(file);
-    if (!detectedType) {
-      const msg =
-        "Dosya türü desteklenmiyor veya dosya bozuk. Lütfen geçerli bir fotoğraf (JPG, PNG, WebP, GIF) veya video (MP4, MOV, WebM) seçin.";
-      setValidationError(msg);
-      toast.error(msg);
-      return;
+    const drag = draggingItemRef.current;
+    if (!drag) return;
+    const targetX = Math.min(0.88, Math.max(0.12, normX - drag.offsetX));
+    const targetY = Math.min(0.85, Math.max(0.12, normY - drag.offsetY));
+
+    if (drag.type === "text") {
+      setTextPos({ x: targetX, y: targetY });
+    } else if (drag.type === "music") {
+      setMusicPos({ x: targetX, y: targetY });
+    } else if (drag.type === "post") {
+      setPostCardPos({ x: targetX, y: targetY });
+    } else if (drag.type === "sticker" && drag.id) {
+      setStickers((prev) =>
+        prev.map((s) => (s.id === drag.id ? { ...s, x: targetX, y: targetY } : s))
+      );
     }
+  };
 
-    if (expectedKind && detectedType !== expectedKind) {
-      const msg =
-        expectedKind === "image"
-          ? "Lütfen fotoğraf formatında (JPG, PNG, WebP, GIF) bir dosya seçin."
-          : "Lütfen video formatında (MP4, MOV, WebM) bir dosya seçin.";
-      setValidationError(msg);
-      toast.error(msg);
-      return;
-    }
-
-    if (detectedType === "image" && file.size > MAX_IMAGE_BYTES) {
-      const msg = `Fotoğraf boyutu sınırı aşıldı (En fazla 15 MB, seçilen: ${formatBytes(file.size)}).`;
-      setValidationError(msg);
-      toast.error(msg);
-      return;
-    }
-    if (detectedType === "video" && file.size > MAX_VIDEO_BYTES) {
-      const msg = `Video boyutu sınırı aşıldı (En fazla 60 MB, seçilen: ${formatBytes(file.size)}).`;
-      setValidationError(msg);
-      toast.error(msg);
-      return;
-    }
-
-    const objectUrl = URL.createObjectURL(file);
-
-    if (detectedType === "image") {
-      try {
-        const dims = await new Promise<{ w: number; h: number }>((resolve, reject) => {
-          const img = new Image();
-          img.onload = () => resolve({ w: img.naturalWidth, h: img.naturalHeight });
-          img.onerror = () => reject(new Error("Görsel okunamadı."));
-          img.src = objectUrl;
-        });
-        if (dims.w > 8000 || dims.h > 8000 || dims.w < 16 || dims.h < 16) {
-          URL.revokeObjectURL(objectUrl);
-          const msg = "Görsel çözünürlüğü 16×16 ile 8000×8000 piksel arasında olmalıdır.";
-          setValidationError(msg);
-          toast.error(msg);
-          return;
-        }
-        if (previewUrl && previewUrl.startsWith("blob:")) URL.revokeObjectURL(previewUrl);
-        setSelectedFile(file);
-        setMediaType("image");
-        setKind("photo");
-        setPhotoEditTab("visual");
-        setPreviewUrl(objectUrl);
-        setSelectedFilter(PHOTO_FILTERS[0]);
-        setFileMeta({
-          sizeLabel: formatBytes(file.size),
-          dimensions: `${dims.w}×${dims.h}`,
-          signatureVerified: true,
-        });
-        setStep("design");
-      } catch {
-        URL.revokeObjectURL(objectUrl);
-        const msg = "Görsel yüklenemedi veya dosya bozuk. Lütfen başka bir fotoğraf seçin.";
-        setValidationError(msg);
-        toast.error(msg);
-      }
-    } else {
-      try {
-        const vidInfo = await new Promise<{ duration: number; w: number; h: number }>(
-          (resolve, reject) => {
-            const video = document.createElement("video");
-            video.preload = "metadata";
-            video.muted = true;
-            video.onloadedmetadata = () => {
-              resolve({
-                duration: Math.round(video.duration || 0),
-                w: video.videoWidth,
-                h: video.videoHeight,
-              });
-            };
-            video.onerror = () => reject(new Error("Video çözümlenemedi."));
-            video.src = objectUrl;
-          }
-        );
-
-        if (vidInfo.duration > MAX_VIDEO_SECONDS) {
-          URL.revokeObjectURL(objectUrl);
-          const msg = `Hikâye videoları en fazla ${MAX_VIDEO_SECONDS} saniye olabilir (Seçilen video: ${vidInfo.duration} saniye).`;
-          setValidationError(msg);
-          toast.error(msg);
-          return;
-        }
-
-        if (previewUrl && previewUrl.startsWith("blob:")) URL.revokeObjectURL(previewUrl);
-        setSelectedFile(file);
-        setMediaType("video");
-        setKind("video");
-        setPreviewUrl(objectUrl);
-        setVideoPlaying(true);
-        setFileMeta({
-          sizeLabel: formatBytes(file.size),
-          dimensions: vidInfo.w && vidInfo.h ? `${vidInfo.w}×${vidInfo.h}` : undefined,
-          durationSec: vidInfo.duration,
-          signatureVerified: true,
-        });
-        setStep("design");
-      } catch {
-        URL.revokeObjectURL(objectUrl);
-        const msg = "Video önizlemesi oluşturulamadı. Lütfen geçerli bir MP4, MOV veya WebM seçin.";
-        setValidationError(msg);
-        toast.error(msg);
+  const handleStagePointerUp = () => {
+    if (isDrawingMode && currentStrokeRef.current) {
+      const finished = currentStrokeRef.current;
+      currentStrokeRef.current = null;
+      if (finished.points.length > 0) {
+        setStrokes((prev) => [...prev, finished]);
       }
     }
+    draggingItemRef.current = null;
   };
 
-  const handleDrop = (e: React.DragEvent) => {
-    e.preventDefault();
-    setIsDragging(false);
-    if (e.dataTransfer.files?.[0]) {
-      handleFileSelect(e.dataTransfer.files[0]);
-    }
+  const handleStagePointerDown = (e: React.PointerEvent<HTMLCanvasElement>) => {
+    if (!isDrawingMode) return;
+    e.stopPropagation();
+    const stage = storyStageRef.current;
+    if (!stage) return;
+    const rect = stage.getBoundingClientRect();
+    const normX = Math.min(0.98, Math.max(0.02, (e.clientX - rect.left) / rect.width));
+    const normY = Math.min(0.98, Math.max(0.02, (e.clientY - rect.top) / rect.height));
+    currentStrokeRef.current = {
+      color: brushColor,
+      size: brushSize,
+      neon: brushNeon,
+      points: [{ x: normX, y: normY }],
+    };
+    e.currentTarget.setPointerCapture?.(e.pointerId);
+    redrawLiveStrokes();
   };
 
-  const renderStyledPhotoBlob = async (sourceUrl: string): Promise<Blob> => {
-    return new Promise((resolve, reject) => {
-      const img = new Image();
-      img.onload = () => {
-        const canvas = document.createElement("canvas");
-        canvas.width = 1080;
-        canvas.height = 1920;
-        const ctx = canvas.getContext("2d");
-        if (!ctx) {
-          reject(new Error("Görsel işleme alanı başlatılamadı."));
-          return;
-        }
+  /**
+   * Renders the entire 9:16 story composition onto a high-DPI 1080x1920 canvas:
+   * - Background gradient / olive dark backdrop
+   * - Photo with selected filter & fit/cover mode
+   * - Freehand brush strokes
+   * - Shared Post Card (if attached)
+   * - Music track badge (if selected)
+   * - All interactive stickers (Location, Time, Mention, Hashtag, Badges, Emojis)
+   * - Main `Aa` text overlay
+   */
+  const generateCompositeStoryBlob = useCallback(async (): Promise<Blob | null> => {
+    try {
+      const canvas = document.createElement("canvas");
+      canvas.width = OUTPUT_CANVAS_WIDTH;
+      canvas.height = OUTPUT_CANVAS_HEIGHT;
+      const ctx = canvas.getContext("2d");
+      if (!ctx) return null;
 
-        ctx.fillStyle = "#05070d";
-        ctx.fillRect(0, 0, 1080, 1920);
+      // 1. Background gradient
+      const bgGrad = ctx.createLinearGradient(0, 0, OUTPUT_CANVAS_WIDTH, OUTPUT_CANVAS_HEIGHT);
+      bgGrad.addColorStop(0, activeBgGradient.stops[0]);
+      bgGrad.addColorStop(0.55, activeBgGradient.stops[1]);
+      bgGrad.addColorStop(1, activeBgGradient.stops[2]);
+      ctx.fillStyle = bgGrad;
+      ctx.fillRect(0, 0, OUTPUT_CANVAS_WIDTH, OUTPUT_CANVAS_HEIGHT);
 
-        if (photoFitMode === "contain") {
-          const bgScale = Math.max(1080 / img.naturalWidth, 1920 / img.naturalHeight);
-          const bgW = img.naturalWidth * bgScale;
-          const bgH = img.naturalHeight * bgScale;
-          ctx.save();
-          ctx.filter = "blur(36px) brightness(0.42)";
-          ctx.drawImage(img, (1080 - bgW) / 2, (1920 - bgH) / 2, bgW, bgH);
-          ctx.restore();
-        }
+      // 2. Photo layer (if image is loaded)
+      if (mediaType === "image" && previewUrl) {
+        const img = await loadImageSafe(previewUrl);
+        if (img) {
+          const imgW = img.naturalWidth || img.width;
+          const imgH = img.naturalHeight || img.height;
 
-        const scale =
-          photoFitMode === "contain"
-            ? Math.min(1080 / img.naturalWidth, 1920 / img.naturalHeight)
-            : Math.max(1080 / img.naturalWidth, 1920 / img.naturalHeight);
-        const drawW = img.naturalWidth * scale;
-        const drawH = img.naturalHeight * scale;
-        const dx = (1080 - drawW) / 2;
-        const dy = (1920 - drawH) / 2;
-
-        ctx.save();
-        if (selectedFilter.css !== "none") {
-          ctx.filter = selectedFilter.css;
-        }
-        ctx.drawImage(img, dx, dy, drawW, drawH);
-        ctx.restore();
-
-        const trimmedCaption = mediaCaption.trim();
-        if (trimmedCaption) {
-          const fontPx = captionScale.canvasSize;
-          const lineH = captionScale.lineHeight;
-          ctx.font = `600 ${fontPx}px system-ui, -apple-system, sans-serif`;
-          ctx.textBaseline = "middle";
-          const maxTextW = 860;
-          const lines = wrapCanvasLines(ctx, trimmedCaption, maxTextW);
-          const padX = 48;
-          const padY = 28;
-          const widest = Math.min(
-            maxTextW,
-            Math.max(...lines.map((l) => ctx.measureText(l).width), 180)
-          );
-          const boxW = widest + padX * 2;
-          const boxH = lines.length * lineH + padY * 2;
-          const boxX = (1080 - boxW) / 2;
-          const boxY =
-            captionPos === "top"
-              ? 260
-              : captionPos === "center"
-              ? (1920 - boxH) / 2
-              : 1920 - boxH - 230;
-
-          if (captionTheme !== "clean") {
+          if (imageFitMode === "contain") {
             ctx.save();
-            drawRoundedRect(ctx, boxX, boxY, boxW, boxH, 32);
-            ctx.fillStyle =
-              captionTheme === "glass"
-                ? "rgba(255, 255, 255, 0.24)"
-                : "rgba(10, 14, 24, 0.78)";
-            ctx.fill();
-            ctx.lineWidth = 2;
-            ctx.strokeStyle =
-              captionTheme === "glass"
-                ? "rgba(255, 255, 255, 0.45)"
-                : "rgba(255, 255, 255, 0.18)";
-            ctx.stroke();
+            ctx.filter = "blur(42px) brightness(0.45)";
+            const bgScale = Math.max(OUTPUT_CANVAS_WIDTH / imgW, OUTPUT_CANVAS_HEIGHT / imgH) * 1.1;
+            const bgW = imgW * bgScale;
+            const bgH = imgH * bgScale;
+            ctx.drawImage(
+              img,
+              (OUTPUT_CANVAS_WIDTH - bgW) / 2,
+              (OUTPUT_CANVAS_HEIGHT - bgH) / 2,
+              bgW,
+              bgH
+            );
             ctx.restore();
           }
 
           ctx.save();
-          ctx.fillStyle = "#ffffff";
-          ctx.textAlign = captionAlign;
-          ctx.shadowColor = "rgba(0, 0, 0, 0.55)";
-          ctx.shadowBlur = 12;
-          ctx.shadowOffsetY = 3;
-          const textX =
-            captionAlign === "center"
-              ? 540
-              : captionAlign === "left"
-              ? boxX + padX
-              : boxX + boxW - padX;
-          lines.forEach((line, idx) => {
-            const y = boxY + padY + lineH / 2 + idx * lineH;
-            ctx.fillText(line, textX, y);
-          });
+          if (activeFilter.cssFilter !== "none") {
+            ctx.filter = activeFilter.cssFilter;
+          }
+
+          const scale =
+            imageFitMode === "cover"
+              ? Math.max(OUTPUT_CANVAS_WIDTH / imgW, OUTPUT_CANVAS_HEIGHT / imgH)
+              : Math.min(OUTPUT_CANVAS_WIDTH / imgW, OUTPUT_CANVAS_HEIGHT / imgH);
+
+          const drawW = imgW * scale;
+          const drawH = imgH * scale;
+          const drawX = (OUTPUT_CANVAS_WIDTH - drawW) / 2;
+          const drawY = (OUTPUT_CANVAS_HEIGHT - drawH) / 2;
+          ctx.drawImage(img, drawX, drawY, drawW, drawH);
           ctx.restore();
         }
-
-        canvas.toBlob(
-          (blob) => {
-            if (blob) resolve(blob);
-            else reject(new Error("Görsel dışa aktarılamadı."));
-          },
-          "image/jpeg",
-          0.93
-        );
-      };
-      img.onerror = () => reject(new Error("Görsel işlenirken hata oluştu."));
-      img.src = sourceUrl;
-    });
-  };
-
-  const generateTextStoryBlob = async (): Promise<Blob> => {
-    return new Promise((resolve, reject) => {
-      const canvas = document.createElement("canvas");
-      canvas.width = 1080;
-      canvas.height = 1920;
-      const ctx = canvas.getContext("2d");
-      if (!ctx) {
-        reject(new Error("Canvas oluşturulamadı."));
-        return;
       }
 
-      const grad = ctx.createLinearGradient(0, 0, 1080, 1920);
-      const colors = selectedGradient.canvas;
-      grad.addColorStop(0, colors[0]);
-      grad.addColorStop(0.5, colors[1]);
-      grad.addColorStop(1, colors[2]);
-      ctx.fillStyle = grad;
-      ctx.fillRect(0, 0, 1080, 1920);
-
-      const radial = ctx.createRadialGradient(540, 880, 40, 540, 880, 760);
-      radial.addColorStop(0, "rgba(255, 255, 255, 0.16)");
-      radial.addColorStop(1, "rgba(0, 0, 0, 0.24)");
-      ctx.fillStyle = radial;
-      ctx.fillRect(0, 0, 1080, 1920);
-
-      ctx.fillStyle = "#ffffff";
-      ctx.font = selectedFont.family.replace("{size}", String(textScale.canvasSize));
-      ctx.textAlign = textAlign;
-      ctx.shadowColor = "rgba(0, 0, 0, 0.42)";
-      ctx.shadowBlur = 18;
-      ctx.shadowOffsetX = 0;
-      ctx.shadowOffsetY = 4;
-
-      const lines = wrapCanvasLines(ctx, textContent.trim(), 880);
-      const totalHeight = lines.length * textScale.lineHeight;
-      const baseCenterY =
-        textPos === "top"
-          ? 460 + totalHeight / 2
-          : textPos === "bottom"
-          ? 1480 - totalHeight / 2
-          : 960;
-      const startY = baseCenterY - totalHeight / 2 + textScale.lineHeight / 2;
-      const xPos = textAlign === "center" ? 540 : textAlign === "left" ? 100 : 980;
-
-      lines.forEach((line, index) => {
-        ctx.fillText(line, xPos, startY + index * textScale.lineHeight);
-      });
-
-      canvas.toBlob(
-        (blob) => {
-          if (blob) resolve(blob);
-          else reject(new Error("Metin hikâyesi görsele dönüştürülemedi."));
-        },
-        "image/png",
-        0.95
-      );
-    });
-  };
-
-  /**
-   * Renders a Genç Sosyal Shared Post Card story onto a 1080×1920 high-DPI canvas.
-   */
-  const generatePostStoryBlob = async (postItem: SharedPostForStory): Promise<Blob> => {
-    const postImg =
-      postItem.mediaUrl && postItem.mediaType === "image"
-        ? await loadImageSafe(postItem.mediaUrl)
-        : null;
-    const avatarImg = postItem.user.avatarUrl
-      ? await loadImageSafe(postItem.user.avatarUrl)
-      : null;
-
-    return new Promise((resolve, reject) => {
-      const canvas = document.createElement("canvas");
-      canvas.width = 1080;
-      canvas.height = 1920;
-      const ctx = canvas.getContext("2d");
-      if (!ctx) {
-        reject(new Error("Canvas başlatılamadı."));
-        return;
+      // 3. Freehand brush strokes layer
+      for (const stroke of strokes) {
+        if (stroke.points.length === 0) continue;
+        ctx.save();
+        ctx.lineCap = "round";
+        ctx.lineJoin = "round";
+        ctx.strokeStyle = stroke.color;
+        ctx.lineWidth = stroke.size;
+        if (stroke.neon) {
+          ctx.shadowColor = stroke.color;
+          ctx.shadowBlur = stroke.size * 1.4;
+        }
+        ctx.beginPath();
+        const first = stroke.points[0];
+        ctx.moveTo(first.x * OUTPUT_CANVAS_WIDTH, first.y * OUTPUT_CANVAS_HEIGHT);
+        for (let i = 1; i < stroke.points.length; i++) {
+          const pt = stroke.points[i];
+          ctx.lineTo(pt.x * OUTPUT_CANVAS_WIDTH, pt.y * OUTPUT_CANVAS_HEIGHT);
+        }
+        if (stroke.points.length === 1) {
+          ctx.lineTo(
+            first.x * OUTPUT_CANVAS_WIDTH + 1,
+            first.y * OUTPUT_CANVAS_HEIGHT + 1
+          );
+        }
+        ctx.stroke();
+        ctx.restore();
       }
 
-      // 1. Gradient Background
-      const grad = ctx.createLinearGradient(0, 0, 1080, 1920);
-      const colors = selectedGradient.canvas;
-      grad.addColorStop(0, colors[0]);
-      grad.addColorStop(0.5, colors[1]);
-      grad.addColorStop(1, colors[2]);
-      ctx.fillStyle = grad;
-      ctx.fillRect(0, 0, 1080, 1920);
-
-      // Ambient radial depth
-      const radial = ctx.createRadialGradient(540, 960, 80, 540, 960, 880);
-      radial.addColorStop(0, "rgba(255, 255, 255, 0.14)");
-      radial.addColorStop(1, "rgba(0, 0, 0, 0.34)");
-      ctx.fillStyle = radial;
-      ctx.fillRect(0, 0, 1080, 1920);
-
-      // 2. Calculate Post Content Wrapping
-      ctx.font =
-        postCardStyle === "quote"
-          ? "italic 600 42px Georgia, serif"
-          : postCardStyle === "developer"
-          ? "600 36px ui-monospace, monospace"
-          : "600 40px system-ui, -apple-system, sans-serif";
-      const rawContent =
-        (postItem.content || "").trim() ||
-        (postItem.mediaType === "video" ? "🎬 Video Paylaşımı" : "📸 Medya Paylaşımı");
-      const wrappedContent = wrapCanvasLines(ctx, rawContent, 780).slice(0, 6);
-      const lineH = 56;
-      const textBlockH = wrappedContent.length * lineH;
-
-      const hasImageBlock = Boolean(postImg);
-      const imgBlockH = hasImageBlock ? 420 : 0;
-      const devHeaderH = postCardStyle === "developer" ? 64 : 0;
-      const cardW = 900;
-      const cardH = 220 + devHeaderH + textBlockH + (hasImageBlock ? imgBlockH + 28 : 0);
-
-      // Reaction Badge + User Commentary above card
-      const trimmedComment = postComment.trim();
-      const hasBadge = Boolean(postReactionBadge);
-      const topExtraH = (hasBadge ? 76 : 0) + (trimmedComment ? 110 : 0);
-
-      const cardX = (1080 - cardW) / 2;
-      const cardY = Math.max(250, Math.round((1920 - cardH + topExtraH) / 2));
-
-      // 3. Draw Reaction Sticker Badge & User Comment Above Card
-      let cursorAboveY = cardY - 28;
-      if (trimmedComment) {
-        ctx.font = "700 38px system-ui, -apple-system, sans-serif";
-        const commentLines = wrapCanvasLines(ctx, trimmedComment, 820).slice(0, 2);
-        const cBoxH = commentLines.length * 50 + 36;
-        const cBoxW = Math.min(
-          880,
-          Math.max(...commentLines.map((l) => ctx.measureText(l).width), 240) + 72
+      // 4. Shared Post Card (if attached)
+      if (sharedPost) {
+        const cardW = 860;
+        const hasPostImage = Boolean(
+          sharedPost.mediaUrl && sharedPost.mediaType !== "video"
         );
-        const cBoxX = (1080 - cBoxW) / 2;
-        const cBoxY = cursorAboveY - cBoxH;
+        const postMediaImg =
+          hasPostImage && sharedPost.mediaUrl
+            ? await loadImageSafe(sharedPost.mediaUrl)
+            : null;
+        const authorAvatarImg = sharedPost.user.avatarUrl
+          ? await loadImageSafe(sharedPost.user.avatarUrl)
+          : null;
+
+        ctx.font = `600 32px system-ui, -apple-system, BlinkMacSystemFont, sans-serif`;
+        const contentLines = wrapCanvasLines(
+          ctx,
+          sharedPost.content || "Topluluk gönderisi",
+          cardW - 110
+        ).slice(0, 5);
+
+        const mediaBlockH = postMediaImg ? 420 : 0;
+        const textBlockH = Math.max(1, contentLines.length) * 44;
+        const cardH = 140 + mediaBlockH + textBlockH + 100;
+        const centerX = postCardPos.x * OUTPUT_CANVAS_WIDTH;
+        const centerY = postCardPos.y * OUTPUT_CANVAS_HEIGHT;
+        const cardX = Math.min(
+          OUTPUT_CANVAS_WIDTH - cardW - 30,
+          Math.max(30, centerX - cardW / 2)
+        );
+        const cardY = Math.min(
+          OUTPUT_CANVAS_HEIGHT - cardH - 120,
+          Math.max(120, centerY - cardH / 2)
+        );
 
         ctx.save();
-        drawRoundedRect(ctx, cBoxX, cBoxY, cBoxW, cBoxH, 28);
-        ctx.fillStyle = "rgba(10, 14, 26, 0.82)";
+        ctx.shadowColor = "rgba(0, 0, 0, 0.55)";
+        ctx.shadowBlur = 44;
+        ctx.shadowOffsetY = 18;
+
+        drawRoundedRect(ctx, cardX, cardY, cardW, cardH, 42);
+        if (postCardTheme === "terminal") {
+          ctx.fillStyle = "rgba(9, 13, 22, 0.94)";
+        } else if (postCardTheme === "editorial") {
+          ctx.fillStyle = "rgba(24, 24, 27, 0.92)";
+        } else {
+          ctx.fillStyle = "rgba(15, 23, 42, 0.88)";
+        }
         ctx.fill();
-        ctx.lineWidth = 2;
+
+        ctx.lineWidth = 3;
+        ctx.strokeStyle =
+          postCardTheme === "terminal"
+            ? "rgba(52, 211, 153, 0.45)"
+            : "rgba(255, 255, 255, 0.24)";
+        ctx.stroke();
+        ctx.restore();
+
+        const avX = cardX + 46;
+        const avY = cardY + 38;
+        const avSize = 64;
+
+        ctx.save();
+        ctx.beginPath();
+        ctx.arc(avX + avSize / 2, avY + avSize / 2, avSize / 2, 0, Math.PI * 2);
+        ctx.closePath();
+        ctx.clip();
+        if (authorAvatarImg) {
+          ctx.drawImage(authorAvatarImg, avX, avY, avSize, avSize);
+        } else {
+          ctx.fillStyle = "#0284c7";
+          ctx.fillRect(avX, avY, avSize, avSize);
+        }
+        ctx.restore();
+
+        ctx.save();
+        ctx.textAlign = "left";
+        ctx.textBaseline = "top";
+        ctx.fillStyle = "#FFFFFF";
+        ctx.font = `800 30px system-ui, -apple-system, sans-serif`;
+        const dispName = (sharedPost.user.displayName || sharedPost.user.username).slice(
+          0,
+          26
+        );
+        ctx.fillText(dispName, avX + avSize + 20, avY + 4);
+
+        ctx.fillStyle = "rgba(148, 163, 184, 0.95)";
+        ctx.font = `600 23px system-ui, -apple-system, sans-serif`;
+        ctx.fillText(`@${sharedPost.user.username}`, avX + avSize + 20, avY + 38);
+
+        ctx.textAlign = "right";
+        ctx.fillStyle = postCardTheme === "terminal" ? "#34d399" : "#38bdf8";
+        ctx.font = `700 20px ui-monospace, SFMono-Regular, monospace`;
+        ctx.fillText(activePostTheme.badgeText, cardX + cardW - 46, avY + 18);
+        ctx.restore();
+
+        let cursorY = cardY + 124;
+
+        if (postMediaImg) {
+          const mX = cardX + 42;
+          const mW = cardW - 84;
+          const mH = 390;
+          ctx.save();
+          drawRoundedRect(ctx, mX, cursorY, mW, mH, 28);
+          ctx.clip();
+          const mScale = Math.max(
+            mW / (postMediaImg.naturalWidth || 1),
+            mH / (postMediaImg.naturalHeight || 1)
+          );
+          const dW = (postMediaImg.naturalWidth || mW) * mScale;
+          const dH = (postMediaImg.naturalHeight || mH) * mScale;
+          ctx.drawImage(
+            postMediaImg,
+            mX + (mW - dW) / 2,
+            cursorY + (mH - dH) / 2,
+            dW,
+            dH
+          );
+          ctx.restore();
+          cursorY += mH + 28;
+        }
+
+        ctx.save();
+        ctx.textAlign = "left";
+        ctx.textBaseline = "top";
+        ctx.fillStyle = "#F8FAFC";
+        ctx.font =
+          postCardTheme === "editorial"
+            ? `italic 600 32px Georgia, serif`
+            : `600 31px system-ui, -apple-system, sans-serif`;
+
+        for (const line of contentLines) {
+          ctx.fillText(line, cardX + 52, cursorY);
+          cursorY += 44;
+        }
+        ctx.restore();
+
+        const footerY = cardY + cardH - 64;
+        ctx.save();
+        ctx.fillStyle = "rgba(56, 189, 248, 0.92)";
+        ctx.font = `700 22px system-ui, -apple-system, sans-serif`;
+        ctx.textAlign = "left";
+        ctx.fillText("Genç Sosyal • Gönderiyi İncele →", cardX + 52, footerY);
+        ctx.restore();
+      }
+
+      // 5. Music badge pill (if selected)
+      if (selectedMusic) {
+        const mText = `${selectedMusic.title} • ${selectedMusic.artist}`;
+        ctx.save();
+        ctx.font = `700 28px system-ui, -apple-system, sans-serif`;
+        const textW = Math.min(720, ctx.measureText(mText).width);
+        const pillW = textW + 130;
+        const pillH = 78;
+        const pillX = Math.min(
+          OUTPUT_CANVAS_WIDTH - pillW - 30,
+          Math.max(30, musicPos.x * OUTPUT_CANVAS_WIDTH - pillW / 2)
+        );
+        const pillY = Math.min(
+          OUTPUT_CANVAS_HEIGHT - pillH - 120,
+          Math.max(80, musicPos.y * OUTPUT_CANVAS_HEIGHT - pillH / 2)
+        );
+
+        drawRoundedRect(ctx, pillX, pillY, pillW, pillH, 39);
+        ctx.fillStyle = "rgba(15, 23, 42, 0.85)";
+        ctx.fill();
+        ctx.lineWidth = 2.5;
         ctx.strokeStyle = "rgba(255, 255, 255, 0.25)";
         ctx.stroke();
 
-        ctx.fillStyle = "#ffffff";
+        // Vinyl disc icon
+        ctx.beginPath();
+        ctx.arc(pillX + 44, pillY + pillH / 2, 22, 0, Math.PI * 2);
+        ctx.fillStyle = selectedMusic.coverColor;
+        ctx.fill();
+        ctx.beginPath();
+        ctx.arc(pillX + 44, pillY + pillH / 2, 7, 0, Math.PI * 2);
+        ctx.fillStyle = "#0F172A";
+        ctx.fill();
+
+        ctx.fillStyle = "#FFFFFF";
+        ctx.textAlign = "left";
+        ctx.textBaseline = "middle";
+        ctx.fillText(mText.slice(0, 38), pillX + 82, pillY + pillH / 2);
+        ctx.restore();
+      }
+
+      // 6. All placed Stickers
+      for (const st of stickers) {
+        ctx.save();
+        const isEmoji = st.kind === "emoji";
+        ctx.font = isEmoji
+          ? `74px system-ui, -apple-system, sans-serif`
+          : `800 32px system-ui, -apple-system, sans-serif`;
+        const stW = ctx.measureText(st.label).width + (isEmoji ? 20 : 64);
+        const stH = isEmoji ? 90 : 72;
+        const stX = Math.min(
+          OUTPUT_CANVAS_WIDTH - stW - 24,
+          Math.max(24, st.x * OUTPUT_CANVAS_WIDTH - stW / 2)
+        );
+        const stY = Math.min(
+          OUTPUT_CANVAS_HEIGHT - stH - 120,
+          Math.max(70, st.y * OUTPUT_CANVAS_HEIGHT - stH / 2)
+        );
+
+        if (!isEmoji) {
+          drawRoundedRect(ctx, stX, stY, stW, stH, 36);
+          ctx.fillStyle = st.color || "rgba(15, 23, 42, 0.86)";
+          ctx.fill();
+          ctx.lineWidth = 2.5;
+          ctx.strokeStyle = "rgba(255, 255, 255, 0.28)";
+          ctx.stroke();
+        }
+
+        ctx.fillStyle = "#FFFFFF";
         ctx.textAlign = "center";
         ctx.textBaseline = "middle";
-        commentLines.forEach((line, i) => {
-          ctx.fillText(line, 540, cBoxY + 18 + 25 + i * 50);
+        ctx.fillText(st.label, stX + stW / 2, stY + stH / 2);
+        ctx.restore();
+      }
+
+      // 7. Main `Aa` Text Overlay
+      const cleanOverlay = overlayText.trim();
+      if (cleanOverlay.length > 0) {
+        const fontPx = Math.round(textSizeScale * 1.85);
+        const lineHeight = Math.round(fontPx * 1.32);
+        const maxBoxWidth = Math.round(OUTPUT_CANVAS_WIDTH * 0.84);
+
+        ctx.save();
+        ctx.font = activeFont.canvasFont(fontPx);
+        ctx.textBaseline = "top";
+
+        const wrappedLines = wrapCanvasLines(ctx, cleanOverlay, maxBoxWidth - 64);
+        const measuredWidths = wrappedLines.map((l) => ctx.measureText(l).width);
+        const widestLine = Math.max(...measuredWidths, 120);
+
+        const padX = 36;
+        const padY = 24;
+        const boxW = Math.min(OUTPUT_CANVAS_WIDTH - 64, widestLine + padX * 2);
+        const boxH = wrappedLines.length * lineHeight + padY * 2;
+
+        const boxX = Math.min(
+          OUTPUT_CANVAS_WIDTH - boxW - 32,
+          Math.max(32, textPos.x * OUTPUT_CANVAS_WIDTH - boxW / 2)
+        );
+        const boxY = Math.min(
+          OUTPUT_CANVAS_HEIGHT - boxH - 130,
+          Math.max(80, textPos.y * OUTPUT_CANVAS_HEIGHT - boxH / 2)
+        );
+
+        if (textBgMode !== "none") {
+          drawRoundedRect(ctx, boxX, boxY, boxW, boxH, 32);
+          if (textBgMode === "glass") {
+            ctx.fillStyle = "rgba(15, 23, 42, 0.68)";
+          } else if (textBgMode === "solid") {
+            ctx.fillStyle =
+              textColorHex === "#0F172A"
+                ? "rgba(255, 255, 255, 0.95)"
+                : "rgba(9, 13, 22, 0.94)";
+          } else if (textBgMode === "accent") {
+            ctx.fillStyle = textColorHex === "#FFFFFF" ? "#0284C7" : textColorHex;
+          }
+          ctx.fill();
+        }
+
+        ctx.fillStyle =
+          textBgMode === "accent"
+            ? textColorHex === "#FACC15" || textColorHex === "#34D399" || textColorHex === "#A3E635"
+              ? "#0F172A"
+              : "#FFFFFF"
+            : textColorHex;
+
+        if (textBgMode === "none") {
+          ctx.shadowColor = "rgba(0, 0, 0, 0.78)";
+          ctx.shadowBlur = 16;
+          ctx.shadowOffsetY = 4;
+        }
+
+        wrappedLines.forEach((line, index) => {
+          const lineY = boxY + padY + index * lineHeight;
+          if (textAlign === "left") {
+            ctx.textAlign = "left";
+            ctx.fillText(line, boxX + padX, lineY);
+          } else if (textAlign === "right") {
+            ctx.textAlign = "right";
+            ctx.fillText(line, boxX + boxW - padX, lineY);
+          } else {
+            ctx.textAlign = "center";
+            ctx.fillText(line, boxX + boxW / 2, lineY);
+          }
         });
-        ctx.restore();
-        cursorAboveY = cBoxY - 18;
-      }
 
-      if (hasBadge) {
-        ctx.save();
-        ctx.font = "800 32px system-ui, -apple-system, sans-serif";
-        const bW = ctx.measureText(postReactionBadge).width + 64;
-        const bH = 60;
-        const bX = (1080 - bW) / 2;
-        const bY = cursorAboveY - bH;
-        drawRoundedRect(ctx, bX, bY, bW, bH, 30);
-        ctx.fillStyle = "rgba(255, 255, 255, 0.24)";
-        ctx.fill();
-        ctx.lineWidth = 2;
-        ctx.strokeStyle = "rgba(255, 255, 255, 0.45)";
-        ctx.stroke();
-
-        ctx.fillStyle = "#ffffff";
-        ctx.textAlign = "center";
-        ctx.textBaseline = "middle";
-        ctx.fillText(postReactionBadge, 540, bY + bH / 2);
         ctx.restore();
       }
 
-      // 4. Draw Post Card Shell
-      ctx.save();
-      ctx.shadowColor = "rgba(0, 0, 0, 0.45)";
-      ctx.shadowBlur = 42;
-      ctx.shadowOffsetY = 18;
-      drawRoundedRect(ctx, cardX, cardY, cardW, cardH, 44);
-      if (postCardStyle === "developer") {
-        ctx.fillStyle = "rgba(9, 13, 24, 0.95)";
-      } else if (postCardStyle === "spotlight") {
-        ctx.fillStyle = "rgba(15, 23, 42, 0.90)";
-      } else if (postCardStyle === "quote") {
-        ctx.fillStyle = "rgba(15, 23, 42, 0.84)";
-      } else {
-        ctx.fillStyle = "rgba(255, 255, 255, 0.18)";
-      }
-      ctx.fill();
-      ctx.restore();
-
-      ctx.save();
-      drawRoundedRect(ctx, cardX, cardY, cardW, cardH, 44);
-      ctx.lineWidth = 2.5;
-      ctx.strokeStyle =
-        postCardStyle === "developer"
-          ? "rgba(56, 189, 248, 0.45)"
-          : "rgba(255, 255, 255, 0.35)";
-      ctx.stroke();
-      ctx.restore();
-
-      let innerY = cardY + 36;
-
-      // Developer terminal header bar
-      if (postCardStyle === "developer") {
-        ctx.save();
-        ctx.fillStyle = "#f43f5e";
-        ctx.beginPath();
-        ctx.arc(cardX + 48, innerY + 12, 10, 0, Math.PI * 2);
-        ctx.fill();
-        ctx.fillStyle = "#f59e0b";
-        ctx.beginPath();
-        ctx.arc(cardX + 80, innerY + 12, 10, 0, Math.PI * 2);
-        ctx.fill();
-        ctx.fillStyle = "#10b981";
-        ctx.beginPath();
-        ctx.arc(cardX + 112, innerY + 12, 10, 0, Math.PI * 2);
-        ctx.fill();
-
-        ctx.font = "600 24px ui-monospace, monospace";
-        ctx.fillStyle = "rgba(148, 163, 184, 0.9)";
-        ctx.textAlign = "right";
-        ctx.fillText(`gencsosyal://post/${postItem.id}`, cardX + cardW - 44, innerY + 20);
-        ctx.restore();
-        innerY += 64;
-      }
-
-      // 5. Author Avatar + Name + @username
-      const avX = cardX + 44;
-      const avY = innerY;
-      const avSize = 76;
-
-      ctx.save();
-      ctx.beginPath();
-      ctx.arc(avX + avSize / 2, avY + avSize / 2, avSize / 2, 0, Math.PI * 2);
-      ctx.closePath();
-      ctx.clip();
-      if (avatarImg) {
-        ctx.drawImage(avatarImg, avX, avY, avSize, avSize);
-      } else {
-        ctx.fillStyle = "#2563eb";
-        ctx.fillRect(avX, avY, avSize, avSize);
-        ctx.fillStyle = "#ffffff";
-        ctx.font = "800 34px system-ui, sans-serif";
-        ctx.textAlign = "center";
-        ctx.textBaseline = "middle";
-        ctx.fillText(
-          (postItem.user.displayName || postItem.user.username || "G")
-            .charAt(0)
-            .toUpperCase(),
-          avX + avSize / 2,
-          avY + avSize / 2
+      return await new Promise<Blob | null>((resolve) => {
+        canvas.toBlob(
+          (blob) => resolve(blob),
+          "image/jpeg",
+          0.92
         );
-      }
-      ctx.restore();
-
-      ctx.save();
-      ctx.fillStyle = "#ffffff";
-      ctx.textAlign = "left";
-      ctx.font = "800 34px system-ui, -apple-system, sans-serif";
-      const authorLabel = (postItem.user.displayName || postItem.user.username).slice(0, 26);
-      ctx.fillText(authorLabel, avX + avSize + 22, avY + 34);
-
-      ctx.fillStyle = "rgba(255, 255, 255, 0.72)";
-      ctx.font = "600 26px system-ui, -apple-system, sans-serif";
-      const subLabel = `@${postItem.user.username}${
-        postItem.communityName
-          ? ` · ${postItem.communityName}`
-          : postItem.projectTitle
-          ? ` · ${postItem.projectTitle}`
-          : ""
-      }`;
-      ctx.fillText(subLabel.slice(0, 40), avX + avSize + 22, avY + 68);
-      ctx.restore();
-
-      innerY += avSize + 34;
-
-      // 6. Post Text Content
-      ctx.save();
-      ctx.fillStyle = "#ffffff";
-      ctx.textAlign = "left";
-      ctx.font =
-        postCardStyle === "quote"
-          ? "italic 600 42px Georgia, serif"
-          : postCardStyle === "developer"
-          ? "600 36px ui-monospace, monospace"
-          : "600 40px system-ui, -apple-system, sans-serif";
-      wrappedContent.forEach((line, idx) => {
-        ctx.fillText(line, cardX + 48, innerY + 36 + idx * lineH);
       });
-      ctx.restore();
+    } catch (err) {
+      console.error("Story canvas render error:", err);
+      return null;
+    }
+  }, [
+    activeBgGradient,
+    mediaType,
+    previewUrl,
+    imageFitMode,
+    activeFilter,
+    strokes,
+    sharedPost,
+    postCardPos,
+    postCardTheme,
+    activePostTheme,
+    selectedMusic,
+    musicPos,
+    stickers,
+    overlayText,
+    textSizeScale,
+    activeFont,
+    textPos,
+    textBgMode,
+    textColorHex,
+    textAlign,
+  ]);
 
-      innerY += textBlockH + 28;
-
-      // 7. Post Image Preview (if available)
-      if (postImg) {
-        const mediaX = cardX + 44;
-        const mediaW = cardW - 88;
-        const mediaH = imgBlockH;
-        ctx.save();
-        drawRoundedRect(ctx, mediaX, innerY, mediaW, mediaH, 28);
-        ctx.clip();
-        const scale = Math.max(mediaW / postImg.naturalWidth, mediaH / postImg.naturalHeight);
-        const dw = postImg.naturalWidth * scale;
-        const dh = postImg.naturalHeight * scale;
-        ctx.drawImage(
-          postImg,
-          mediaX + (mediaW - dw) / 2,
-          innerY + (mediaH - dh) / 2,
-          dw,
-          dh
-        );
-        ctx.restore();
-        innerY += mediaH + 24;
-      }
-
-      // 8. Footer Bar inside Card (Engagement Stats + Brand Callout)
-      ctx.save();
-      ctx.fillStyle = "rgba(255, 255, 255, 0.78)";
-      ctx.font = "700 26px system-ui, -apple-system, sans-serif";
-      ctx.textAlign = "left";
-      if (showPostStats) {
-        ctx.fillText(
-          `♥ ${postItem.likeCount || 0} beğeni   ·   💬 ${postItem.commentCount || 0} yorum`,
-          cardX + 48,
-          cardY + cardH - 36
-        );
-      } else {
-        ctx.fillText("Genç Sosyal Gönderisi", cardX + 48, cardY + cardH - 36);
-      }
-
-      ctx.fillStyle = "#38bdf8";
-      ctx.textAlign = "right";
-      ctx.fillText("Gönderiyi İncele →", cardX + cardW - 48, cardY + cardH - 36);
-      ctx.restore();
-
-      canvas.toBlob(
-        (blob) => {
-          if (blob) resolve(blob);
-          else reject(new Error("Gönderi hikâyesi oluşturulamadı."));
-        },
-        "image/jpeg",
-        0.93
-      );
-    });
+  const handleDownloadStoryImage = async () => {
+    if (mediaType === "video") {
+      toast.info("Video hikâyeler doğrudan paylaşılabilir.");
+      return;
+    }
+    const blob = await generateCompositeStoryBlob();
+    if (!blob) {
+      toast.error("Hikâye görseli oluşturulamadı.");
+      return;
+    }
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = `gencsosyal-hikaye-${Date.now()}.jpg`;
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    setTimeout(() => URL.revokeObjectURL(url), 1500);
+    setActiveTool(null);
+    toast.success("Hikâye görseli cihazınıza indirildi.");
   };
 
-  const handlePublish = async () => {
-    if (isSubmitting) return;
-
-    if (kind === "photo" || kind === "video") {
-      if (!selectedFile) {
-        toast.error("Lütfen paylaşmak için bir fotoğraf veya video seçin.");
-        return;
-      }
-    } else if (kind === "text") {
-      if (!textContent.trim()) {
-        toast.error("Lütfen hikâyeniz için bir metin yazın.");
-        return;
-      }
-    } else if (kind === "post") {
-      if (!sharedPost) {
-        toast.error("Lütfen hikâyede paylaşmak için bir gönderi seçin.");
-        return;
-      }
+  const handlePublish = async (targetAudience?: "PUBLIC" | "CLOSE_FRIENDS") => {
+    if (loading) return;
+    if (!hasAnyContent) {
+      toast.info("Paylaşmak için fotoğraf/video seçin, yazı yazın veya çıkartma ekleyin.");
+      return;
     }
+    const chosenAudience = targetAudience || audience;
+    setAudience(chosenAudience);
 
-    setIsSubmitting(true);
-    setUploadPercent(0);
-    setValidationError(null);
-    setPublishError(null);
+    setLoading(true);
+    setUploadProgress(8);
+    setStatusMessage("Hikâye hazırlanıyor...");
 
     try {
-      let finalFile: File | Blob;
-      let finalFileName = "story.jpg";
-      let finalType: "image" | "video" = "image";
-      let storyCaption = "";
-      let sharedPostIdToSave: number | undefined;
+      let uploadTarget: File | Blob | null = file;
+      let uploadFilename = file?.name || `story-${Date.now()}.jpg`;
+      let finalMediaType: "image" | "video" = mediaType === "video" ? "video" : "image";
 
-      if ((kind === "photo" || kind === "video") && selectedFile) {
-        finalType = mediaType;
-        storyCaption = mediaCaption.trim();
-
-        if (mediaType === "image" && previewUrl) {
-          setPublishStep("Görsel hazırlanıyor ve EXIF bilgileri temizleniyor...");
-          const needsCanvasBake =
-            photoFitMode === "contain" ||
-            selectedFilter.id !== "none" ||
-            storyCaption.length > 0;
-          if (needsCanvasBake) {
-            finalFile = await renderStyledPhotoBlob(previewUrl);
-            finalFileName = "story-photo.jpg";
-          } else {
-            finalFile = selectedFile;
-            finalFileName = selectedFile.name || "story-photo.jpg";
-          }
-        } else {
-          finalFile = selectedFile;
-          finalFileName = selectedFile.name || "story-video.mp4";
+      if (finalMediaType === "image") {
+        setStatusMessage("Görsel katmanları işleniyor...");
+        const compositeBlob = await generateCompositeStoryBlob();
+        if (compositeBlob) {
+          uploadTarget = compositeBlob;
+          uploadFilename = `story-${Date.now()}.jpg`;
         }
-      } else if (kind === "post" && sharedPost) {
-        setPublishStep("Gönderi kartı hikâyesi hazırlanıyor...");
-        finalFile = await generatePostStoryBlob(sharedPost);
-        finalFileName = `story-post-${sharedPost.id}.jpg`;
-        finalType = "image";
-        storyCaption = postComment.trim() || `@${sharedPost.user.username} gönderisi`;
-        sharedPostIdToSave = sharedPost.id;
-      } else {
-        setPublishStep("Metin hikâyesi oluşturuluyor...");
-        finalFile = await generateTextStoryBlob();
-        finalFileName = "story-text.png";
-        finalType = "image";
-        storyCaption = textContent.trim();
       }
 
-      setPublishStep(
-        finalType === "video"
-          ? "Video yükleniyor ve işleniyor..."
-          : "Hikâye medyası güvenli biçimde yükleniyor..."
+      if (!uploadTarget) {
+        throw new Error("Hikâye görseli oluşturulamadı.");
+      }
+
+      setStatusMessage("Hikâye sunucuya yükleniyor...");
+      const uploadedMediaUrl = await uploadStoryMediaWithProgress(
+        uploadTarget,
+        uploadFilename,
+        (pct) => setUploadProgress(pct)
       );
 
-      const formData = new FormData();
-      formData.append("file", finalFile, finalFileName);
+      setStatusMessage("Hikâyen yayınlanıyor...");
+      const finalCaption =
+        caption.trim() ||
+        overlayText.trim() ||
+        (selectedMusic ? `🎵 ${selectedMusic.title} - ${selectedMusic.artist}` : "") ||
+        (sharedPost ? `@${sharedPost.user.username} gönderisini paylaştı` : "");
 
-      const { url } = await uploadStoryMediaWithProgress(formData, (pct) => {
-        setUploadPercent(pct);
-      });
-
-      setPublishStep("Hikâyen yayınlanıyor...");
-      const storyRes = await fetchApi("/stories", {
+      const res = await fetchApi("/stories", {
         method: "POST",
-        data: {
-          mediaUrl: url,
-          mediaType: finalType,
-          ...(storyCaption ? { caption: storyCaption } : {}),
-          ...(sharedPostIdToSave ? { sharedPostId: sharedPostIdToSave } : {}),
-        },
+        body: JSON.stringify({
+          mediaUrl: uploadedMediaUrl,
+          mediaType: finalMediaType,
+          ...(finalCaption ? { caption: finalCaption.slice(0, 280) } : {}),
+          ...(sharedPost ? { sharedPostId: sharedPost.id } : {}),
+          audience: chosenAudience,
+          ...(selectedMusic
+            ? { musicTitle: `${selectedMusic.title} • ${selectedMusic.artist}`.slice(0, 120) }
+            : {}),
+        }),
       });
-      const storyJson = await storyRes.json();
 
-      if (!storyRes.ok || !storyJson.success) {
-        throw new Error(storyJson?.error?.message || "Hikâye kaydedilemedi.");
+      const payload = await res.json().catch(() => null);
+      if (!res.ok) {
+        throw new Error(
+          payload?.error?.message || payload?.message || "Hikâye kaydedilemedi."
+        );
       }
 
-      toast.success("Hikâyen başarıyla paylaşıldı!");
+      setUploadProgress(100);
+      toast.success(
+        chosenAudience === "CLOSE_FRIENDS"
+          ? "Hikâyen Yakın Arkadaşlar ile paylaşıldı!"
+          : "Hikâyen başarıyla paylaşıldı!"
+      );
       window.dispatchEvent(new CustomEvent("stories_updated"));
-      closeStoryCreate();
-    } catch (err: any) {
-      console.error("Story publish error:", err);
-      const msg = err?.message || "Hikâye paylaşılırken bir hata oluştu.";
-      setPublishError(msg);
+      onSuccess?.();
+      closeAndResetModal();
+    } catch (err: unknown) {
+      const msg =
+        err instanceof Error && err.message
+          ? err.message
+          : "Hikâye paylaşılırken bir hata oluştu.";
       toast.error(msg);
     } finally {
-      setIsSubmitting(false);
-      setPublishStep("");
+      setLoading(false);
+      setUploadProgress(0);
+      setStatusMessage(null);
     }
   };
 
-  const toggleVideoPlay = () => {
-    const vid = videoPreviewRef.current;
-    if (!vid) return;
-    if (vid.paused) {
-      vid.play().catch(() => {});
-      setVideoPlaying(true);
-    } else {
-      vid.pause();
-      setVideoPlaying(false);
-    }
-  };
+  const filteredCommunityPosts = communityPosts.filter((p) => {
+    if (!postSearchQuery.trim()) return true;
+    const q = postSearchQuery.toLowerCase();
+    return (
+      (p.content || "").toLowerCase().includes(q) ||
+      p.user.username.toLowerCase().includes(q) ||
+      (p.user.displayName || "").toLowerCase().includes(q)
+    );
+  });
 
-  if (!isOpen) return null;
+  if (typeof document === "undefined" || !isActuallyOpen) return null;
 
-  const captionPosClass =
-    captionPos === "top"
-      ? "top-14"
-      : captionPos === "center"
-      ? "top-1/2 -translate-y-1/2"
-      : "bottom-6";
+  return createPortal(
+    <div
+      role="dialog"
+      aria-modal="true"
+      aria-label="Hikâye Oluştur"
+      className="fixed inset-0 z-[105] bg-black flex flex-col items-center justify-between select-none overflow-hidden"
+    >
+      {/* Hidden File & Camera Inputs */}
+      <input
+        type="file"
+        ref={fileInputRef}
+        onChange={handleFileInputChange}
+        accept="image/jpeg,image/png,image/webp,image/gif,video/mp4,video/webm"
+        className="hidden"
+      />
+      <input
+        type="file"
+        ref={cameraInputRef}
+        onChange={handleFileInputChange}
+        accept="image/*,video/*"
+        capture="environment"
+        className="hidden"
+      />
 
-  const textPosClass =
-    textPos === "top"
-      ? "mb-auto mt-14"
-      : textPos === "bottom"
-      ? "mt-auto mb-10"
-      : "my-auto";
+      {/* =====================================================================
+          MAIN 9:16 INSTAGRAM-STYLE ROUNDED STORY CANVAS CONTAINER
+          ===================================================================== */}
+      <div className="relative w-full max-w-[440px] flex-1 min-h-0 flex flex-col px-1.5 pt-[max(0.5rem,env(safe-area-inset-top))] pb-2">
+        <div
+          ref={storyStageRef}
+          onDragOver={(e) => {
+            e.preventDefault();
+            setIsDraggingOver(true);
+          }}
+          onDragLeave={() => setIsDraggingOver(false)}
+          onDrop={handleDrop}
+          onPointerMove={handleStagePointerMove}
+          onPointerUp={handleStagePointerUp}
+          onClick={() => {
+            if (activeTool === "more") setActiveTool(null);
+          }}
+          style={{
+            touchAction: isDrawingMode ? "none" : "manipulation",
+          }}
+          className={cn(
+            "relative flex-1 w-full rounded-[28px] overflow-hidden shadow-2xl border border-white/[0.07] transition-all",
+            isDraggingOver && "ring-2 ring-sky-400"
+          )}
+        >
+          {/* 0. Filtered Background Gradient Layer */}
+          <div
+            aria-hidden="true"
+            style={{
+              background: activeBgGradient.css,
+              filter:
+                !previewUrl && activeFilter.cssFilter !== "none"
+                  ? activeFilter.cssFilter
+                  : undefined,
+            }}
+            className="absolute inset-0 pointer-events-none"
+          />
 
-  const captionThemeClass =
-    captionTheme === "glass"
-      ? "bg-white/25 backdrop-blur-md border border-white/40 text-white shadow-lg"
-      : captionTheme === "dark"
-      ? "bg-black/80 border border-white/15 text-white shadow-lg"
-      : "bg-transparent text-white drop-shadow-[0_2px_8px_rgba(0,0,0,0.9)] font-bold";
+          {/* 1. Photo / Video Media Layer */}
+          {previewUrl && mediaType === "image" && (
+            <>
+              {imageFitMode === "contain" && (
+                <img
+                  src={previewUrl}
+                  alt=""
+                  aria-hidden="true"
+                  style={{ filter: "blur(28px) brightness(0.45)" }}
+                  className="absolute inset-0 w-full h-full object-cover scale-110 pointer-events-none"
+                />
+              )}
+              <img
+                src={previewUrl}
+                alt="Hikâye görseli"
+                style={{
+                  filter:
+                    activeFilter.cssFilter !== "none" ? activeFilter.cssFilter : undefined,
+                }}
+                className={cn(
+                  "relative z-[1] w-full h-full transition-all duration-200 pointer-events-none",
+                  imageFitMode === "cover" ? "object-cover" : "object-contain"
+                )}
+              />
+            </>
+          )}
 
-  const canProceedToPreview =
-    kind === "text"
-      ? textContent.trim().length > 0
-      : kind === "post"
-      ? Boolean(sharedPost)
-      : Boolean(selectedFile && previewUrl);
-
-  const currentStepIndex = STUDIO_STEPS.findIndex((s) => s.id === step);
-
-  return typeof document !== "undefined"
-    ? createPortal(
-        <AnimatePresence>
-          <div className="fixed inset-0 z-[9999] flex items-end sm:items-center justify-center select-none p-0 sm:p-4 overflow-hidden">
-            <motion.div
-              variants={backdropVariants}
-              initial="hidden"
-              animate="visible"
-              exit="exit"
-              onClick={handleClose}
-              className="fixed inset-0 bg-black/75 backdrop-blur-xs"
+          {previewUrl && mediaType === "video" && (
+            <video
+              src={previewUrl}
+              className="relative z-[1] w-full h-full object-contain bg-black"
+              autoPlay
+              loop
+              muted={videoMuted}
+              playsInline
             />
+          )}
 
-            <motion.div
-              variants={modalVariants}
-              initial="hidden"
-              animate="visible"
-              exit="exit"
-              role="dialog"
-              aria-modal="true"
-              aria-label="Hikâye Stüdyosu"
-              className="relative z-10 w-full h-[100dvh] sm:h-auto sm:max-h-[92vh] sm:max-w-4xl liquid-glass-strong text-[var(--md-sys-color-on-surface)] sm:rounded-[32px] flex flex-col overflow-hidden will-change-transform"
+          {/* 2. Freehand Brush Drawing Overlay Canvas */}
+          <canvas
+            ref={drawCanvasRef}
+            width={540}
+            height={960}
+            onPointerDown={handleStagePointerDown}
+            className={cn(
+              "absolute inset-0 w-full h-full z-[6]",
+              isDrawingMode ? "cursor-crosshair pointer-events-auto" : "pointer-events-none"
+            )}
+          />
+
+          {/* 3. Subtle Top-Center Quick Media Pill (when no photo/video is loaded & no tool open) */}
+          {!previewUrl && !activeTool && !isDrawingMode && (
+            <div className="absolute top-4 left-16 right-16 z-[15] flex justify-center pointer-events-none">
+              <button
+                type="button"
+                onClick={(e) => {
+                  e.stopPropagation();
+                  fileInputRef.current?.click();
+                }}
+                className="pointer-events-auto inline-flex items-center gap-2 px-3.5 py-2 rounded-full bg-black/45 hover:bg-black/65 backdrop-blur-md border border-white/15 text-white/90 text-xs font-semibold shadow-lg transition-all active:scale-95 cursor-pointer"
+              >
+                <ImageIcon className="w-3.5 h-3.5 text-sky-400" />
+                <span>Galeriden Fotoğraf / Video Seç</span>
+              </button>
+            </div>
+          )}
+
+          {/* 4. Top-Left Floating Back Button (`←`) — Always above text overlay */}
+          <button
+            type="button"
+            onClick={(e) => {
+              e.stopPropagation();
+              handleBackOrClose();
+            }}
+            disabled={loading}
+            aria-label="Geri"
+            className="absolute top-3.5 left-3.5 z-[45] w-11 h-11 rounded-full bg-black/55 hover:bg-black/75 backdrop-blur-md text-white flex items-center justify-center shadow-lg transition-all active:scale-95 cursor-pointer"
+          >
+            <ArrowLeft className="w-5 h-5 stroke-[2.4]" />
+          </button>
+
+          {/* 5. Left-Edge Vertical Size Slider (`|`) — Always usable in text & draw mode */}
+          <div className="absolute left-3.5 top-1/2 -translate-y-1/2 z-[45] flex flex-col items-center">
+            {activeTool === "text" || isDrawingMode ? (
+              <div className="h-44 w-8 rounded-full bg-black/55 backdrop-blur-md border border-white/15 flex flex-col items-center justify-center py-3 shadow-lg">
+                <input
+                  type="range"
+                  min={isDrawingMode ? 4 : 18}
+                  max={isDrawingMode ? 36 : 52}
+                  value={isDrawingMode ? brushSize : textSizeScale}
+                  onChange={(e) => {
+                    const val = Number(e.target.value);
+                    if (isDrawingMode) setBrushSize(val);
+                    else setTextSizeScale(val);
+                  }}
+                  aria-label="Boyut ayarı"
+                  style={{
+                    writingMode: "vertical-lr",
+                    direction: "rtl",
+                  }}
+                  className="h-36 w-2 accent-white cursor-pointer"
+                />
+              </div>
+            ) : (
+              <button
+                type="button"
+                onClick={(e) => {
+                  e.stopPropagation();
+                  setActiveTool("text");
+                }}
+                title="Yazı boyutunu ayarla"
+                className="w-1.5 h-24 rounded-full bg-white/30 hover:bg-white/60 transition-colors cursor-pointer"
+              />
+            )}
+          </div>
+
+          {/* 6. Right-Side Vertical Floating Tool Rail — Always clickable above canvas overlays */}
+          <div
+            onClick={(e) => e.stopPropagation()}
+            className="absolute top-3.5 right-3.5 z-[45] flex flex-col items-center gap-2.5"
+          >
+            {/* Tool 1: Aa (Text) */}
+            <button
+              type="button"
+              onClick={() => {
+                setIsDrawingMode(false);
+                setActiveTool((t) => (t === "text" ? null : "text"));
+              }}
+              aria-label="Metin Ekle (Aa)"
+              className={cn(
+                "w-11 h-11 rounded-full backdrop-blur-md flex items-center justify-center text-white font-bold text-[17px] tracking-tight shadow-lg transition-all active:scale-95 cursor-pointer",
+                activeTool === "text"
+                  ? "bg-white text-black ring-2 ring-white"
+                  : "bg-black/55 hover:bg-black/75"
+              )}
             >
-              {/* Hidden File Inputs */}
-              <input
-                type="file"
-                ref={photoInputRef}
-                className="hidden"
-                accept="image/jpeg,image/png,image/webp,image/gif"
-                onChange={(e) => {
-                  if (e.target.files?.[0]) {
-                    handleFileSelect(e.target.files[0], "image");
-                  }
-                  e.target.value = "";
-                }}
-              />
-              <input
-                type="file"
-                ref={videoInputRef}
-                className="hidden"
-                accept="video/mp4,video/quicktime,video/webm"
-                onChange={(e) => {
-                  if (e.target.files?.[0]) {
-                    handleFileSelect(e.target.files[0], "video");
-                  }
-                  e.target.value = "";
-                }}
-              />
-              <input
-                type="file"
-                ref={anyMediaInputRef}
-                className="hidden"
-                accept="image/jpeg,image/png,image/webp,image/gif,video/mp4,video/quicktime,video/webm"
-                onChange={(e) => {
-                  if (e.target.files?.[0]) {
-                    handleFileSelect(e.target.files[0]);
-                  }
-                  e.target.value = "";
-                }}
-              />
+              Aa
+            </button>
 
-              {/* =================================================================
-                  1. SEQUENTIAL TOP HEADER WITH STEP PROGRESS STEPPER
-                  ================================================================= */}
-              <div className="px-4 sm:px-6 pt-3 pb-2.5 border-b border-[var(--lg-border)] shrink-0 space-y-2.5">
-                <div className="flex items-center justify-between gap-2">
-                  <div className="flex items-center gap-2.5 min-w-0">
-                    {step !== "select" ? (
-                      <button
-                        type="button"
-                        disabled={isSubmitting}
-                        onClick={() => setStep(step === "preview" ? "design" : "select")}
-                        aria-label="Önceki adıma dön"
-                        className="w-9 h-9 rounded-full bg-[var(--md-sys-color-surface-container)] hover:bg-[var(--md-sys-color-surface-container-high)] flex items-center justify-center text-[var(--md-sys-color-on-surface)] transition-colors cursor-pointer shrink-0 active:scale-95"
-                      >
-                        <ArrowLeft className="w-4.5 h-4.5" />
-                      </button>
-                    ) : (
-                      <div className="w-9 h-9 rounded-full bg-[var(--md-sys-color-primary-container)] text-[var(--md-sys-color-on-primary-container)] flex items-center justify-center shrink-0">
-                        <Sparkles className="w-4.5 h-4.5 stroke-[2]" />
-                      </div>
-                    )}
+            {/* Tool 2: Sticker / Emoji / Post Share */}
+            <button
+              type="button"
+              onClick={() => {
+                setIsDrawingMode(false);
+                setActiveTool((t) => (t === "stickers" ? null : "stickers"));
+              }}
+              aria-label="Çıkartmalar ve Gönderi Kartı"
+              className={cn(
+                "w-11 h-11 rounded-full backdrop-blur-md flex items-center justify-center text-white shadow-lg transition-all active:scale-95 cursor-pointer",
+                activeTool === "stickers" || activeTool === "post_picker"
+                  ? "bg-white text-black ring-2 ring-white"
+                  : "bg-black/55 hover:bg-black/75"
+              )}
+            >
+              <Smile className="w-5 h-5 stroke-[2.2]" />
+            </button>
 
+            {/* Tool 3: Music / Audio */}
+            <button
+              type="button"
+              onClick={() => {
+                setIsDrawingMode(false);
+                setActiveTool((t) => (t === "music" ? null : "music"));
+              }}
+              aria-label="Müzik ve Ses"
+              className={cn(
+                "relative w-11 h-11 rounded-full backdrop-blur-md flex items-center justify-center text-white shadow-lg transition-all active:scale-95 cursor-pointer",
+                activeTool === "music"
+                  ? "bg-white text-black ring-2 ring-white"
+                  : selectedMusic
+                  ? "bg-sky-500/85 text-white"
+                  : "bg-black/55 hover:bg-black/75"
+              )}
+            >
+              <Music className="w-5 h-5 stroke-[2.2]" />
+            </button>
+
+            {/* Tool 4: Sparkles (Filters & Visual Effects) */}
+            <button
+              type="button"
+              onClick={() => {
+                setIsDrawingMode(false);
+                setActiveTool((t) => (t === "effects" ? null : "effects"));
+              }}
+              aria-label="Filtreler ve Efektler"
+              className={cn(
+                "w-11 h-11 rounded-full backdrop-blur-md flex items-center justify-center text-white shadow-lg transition-all active:scale-95 cursor-pointer",
+                activeTool === "effects"
+                  ? "bg-white text-black ring-2 ring-white"
+                  : filterId !== "none"
+                  ? "bg-amber-500/85 text-white"
+                  : "bg-black/55 hover:bg-black/75"
+              )}
+            >
+              <Sparkles className="w-5 h-5 stroke-[2.2]" />
+            </button>
+
+            {/* Tool 5: Circle (`◯` Background Gradient & Freehand Brush) */}
+            <button
+              type="button"
+              onClick={() => {
+                if (activeTool === "draw_bg") {
+                  setActiveTool(null);
+                  setIsDrawingMode(false);
+                } else {
+                  setActiveTool("draw_bg");
+                }
+              }}
+              aria-label="Arka Plan ve Çizim Aracı"
+              className={cn(
+                "w-11 h-11 rounded-full backdrop-blur-md flex items-center justify-center text-white shadow-lg transition-all active:scale-95 cursor-pointer",
+                activeTool === "draw_bg" || isDrawingMode
+                  ? "bg-white text-black ring-2 ring-white"
+                  : "bg-black/55 hover:bg-black/75"
+              )}
+            >
+              <span
+                className={cn(
+                  "w-5 h-5 rounded-full border-[2.4px]",
+                  activeTool === "draw_bg" || isDrawingMode ? "border-black" : "border-white"
+                )}
+              />
+            </button>
+
+            {/* Tool 6: Chevron Down (`⌄` More Options) */}
+            <button
+              type="button"
+              onClick={() => {
+                setIsDrawingMode(false);
+                setActiveTool((t) => (t === "more" ? null : "more"));
+              }}
+              aria-label="Daha Fazla Seçenek"
+              className={cn(
+                "w-11 h-8 rounded-full backdrop-blur-md flex items-center justify-center text-white shadow-lg transition-all active:scale-95 cursor-pointer",
+                activeTool === "more"
+                  ? "bg-white text-black"
+                  : "bg-black/55 hover:bg-black/75"
+              )}
+            >
+              {activeTool === "more" ? (
+                <ChevronUp className="w-4 h-4 stroke-[2.5]" />
+              ) : (
+                <ChevronDown className="w-4 h-4 stroke-[2.5]" />
+              )}
+            </button>
+          </div>
+
+          {/* =================================================================
+              ON-CANVAS DRAGGABLE INTERACTIVE ELEMENTS
+              ================================================================= */}
+
+          {/* A. Music Sticker Pill on Canvas */}
+          {selectedMusic && (
+            <div
+              onPointerDown={(e) => startDraggingElement(e, "music", musicPos)}
+              style={{
+                left: `${musicPos.x * 100}%`,
+                top: `${musicPos.y * 100}%`,
+                transform: "translate(-50%, -50%)",
+              }}
+              className="absolute z-[18] inline-flex items-center gap-2.5 pl-2.5 pr-3 py-2 rounded-full bg-slate-950/85 backdrop-blur-xl border border-white/25 text-white shadow-2xl cursor-grab active:cursor-grabbing max-w-[85%]"
+            >
+              <span
+                style={{ backgroundColor: selectedMusic.coverColor }}
+                className="w-7 h-7 rounded-full flex items-center justify-center shrink-0 animate-spin"
+              >
+                <span className="w-2 h-2 rounded-full bg-slate-950" />
+              </span>
+              <div className="min-w-0 text-left">
+                <p className="text-xs font-bold leading-tight truncate max-w-[175px]">
+                  {selectedMusic.title}
+                </p>
+                <p className="text-[10px] text-white/70 truncate max-w-[175px]">
+                  {selectedMusic.artist}
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={(e) => {
+                  e.stopPropagation();
+                  setSelectedMusic(null);
+                }}
+                aria-label="Müziği kaldır"
+                className="w-5 h-5 rounded-full bg-white/15 hover:bg-rose-500/80 flex items-center justify-center text-white/80 hover:text-white transition-colors cursor-pointer"
+              >
+                <X className="w-3 h-3" />
+              </button>
+            </div>
+          )}
+
+          {/* B. Shared Community Post Card on Canvas */}
+          {sharedPost && (
+            <div
+              onPointerDown={(e) => startDraggingElement(e, "post", postCardPos)}
+              style={{
+                left: `${postCardPos.x * 100}%`,
+                top: `${postCardPos.y * 100}%`,
+                transform: "translate(-50%, -50%)",
+              }}
+              className="absolute z-[17] w-[82%] max-w-[310px] cursor-grab active:cursor-grabbing"
+            >
+              <div
+                className={cn(
+                  "rounded-3xl p-4 shadow-2xl backdrop-blur-2xl border transition-all text-left relative group",
+                  postCardTheme === "terminal"
+                    ? "bg-slate-950/95 border-emerald-400/40"
+                    : postCardTheme === "editorial"
+                    ? "bg-zinc-900/95 border-white/20"
+                    : "bg-slate-900/88 border-white/25"
+                )}
+              >
+                {/* Remove or cycle style quick controls */}
+                <div className="absolute -top-3 right-2 flex items-center gap-1 opacity-90">
+                  <button
+                    type="button"
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      const idx = POST_CARD_THEMES.findIndex((t) => t.id === postCardTheme);
+                      const next = POST_CARD_THEMES[(idx + 1) % POST_CARD_THEMES.length];
+                      setPostCardTheme(next.id);
+                    }}
+                    className="px-2.5 py-0.5 rounded-full bg-sky-500 text-slate-950 text-[10px] font-bold shadow cursor-pointer"
+                  >
+                    {activePostTheme.label}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      setSharedPost(null);
+                    }}
+                    aria-label="Gönderi kartını kaldır"
+                    className="w-5 h-5 rounded-full bg-rose-500 text-white flex items-center justify-center shadow cursor-pointer"
+                  >
+                    <X className="w-3 h-3" />
+                  </button>
+                </div>
+
+                <div className="flex items-center justify-between gap-2 mb-2.5">
+                  <div className="flex items-center gap-2 min-w-0">
+                    <Avatar
+                      url={sharedPost.user.avatarUrl || undefined}
+                      name={sharedPost.user.displayName || sharedPost.user.username}
+                      size="xs"
+                      className="w-8 h-8 ring-1 ring-white/30 shrink-0"
+                    />
                     <div className="min-w-0">
-                      <h2 className="text-sm sm:text-base font-bold text-[var(--md-sys-color-on-surface)] tracking-tight leading-tight truncate">
-                        {step === "select"
-                          ? "Hikâye Oluştur"
-                          : step === "design"
-                          ? kind === "photo"
-                            ? "Fotoğrafı Düzenle"
-                            : kind === "video"
-                            ? "Videoyu Düzenle"
-                            : kind === "post"
-                            ? "Gönderiyi Hikâyeye Uyarla"
-                            : "Metin Hikâyesi Tasarla"
-                          : "Önizle ve Paylaş"}
-                      </h2>
-                      <p className="text-[11px] text-[var(--md-sys-color-on-surface-variant)] truncate">
-                        Adım {currentStepIndex + 1}/3 ·{" "}
-                        {step === "select"
-                          ? "Paylaşım türünü seç"
-                          : step === "design"
-                          ? kind === "post"
-                            ? "Kart stilini, yorumunu ve arka planı özelleştir"
-                            : "Görünümü özelleştir"
-                          : "Paylaşmadan önce son kontrol"}
+                      <p className="text-xs font-bold text-white truncate">
+                        {sharedPost.user.displayName || sharedPost.user.username}
+                      </p>
+                      <p className="text-[10px] text-slate-400 truncate">
+                        @{sharedPost.user.username}
                       </p>
                     </div>
                   </div>
-
-                  <div className="flex items-center gap-1.5 shrink-0">
-                    {step === "design" && (
-                      <button
-                        type="button"
-                        disabled={isSubmitting}
-                        onClick={handleResetEdits}
-                        title="Düzenlemeleri Sıfırla"
-                        className="h-9 px-3 rounded-full bg-[var(--md-sys-color-surface-container)] hover:bg-[var(--md-sys-color-surface-container-high)] text-xs font-semibold text-[var(--md-sys-color-on-surface-variant)] hover:text-[var(--md-sys-color-on-surface)] inline-flex items-center gap-1.5 transition-colors cursor-pointer"
-                      >
-                        <RotateCcw className="w-3.5 h-3.5" />
-                        <span className="hidden sm:inline">Sıfırla</span>
-                      </button>
+                  <span
+                    className={cn(
+                      "text-[9px] font-mono font-bold px-2 py-0.5 rounded-md shrink-0",
+                      postCardTheme === "terminal"
+                        ? "bg-emerald-500/15 text-emerald-300"
+                        : "bg-sky-500/15 text-sky-300"
                     )}
+                  >
+                    {activePostTheme.badgeText}
+                  </span>
+                </div>
 
+                {sharedPost.mediaUrl && sharedPost.mediaType !== "video" && (
+                  <div className="w-full h-32 rounded-2xl overflow-hidden mb-2.5 bg-black/40 border border-white/10">
+                    <img
+                      src={sharedPost.mediaUrl}
+                      alt=""
+                      className="w-full h-full object-cover pointer-events-none"
+                    />
+                  </div>
+                )}
+
+                <p
+                  className={cn(
+                    "text-xs text-slate-100 line-clamp-3 leading-relaxed",
+                    postCardTheme === "editorial" ? "font-serif italic text-[13px]" : "font-medium"
+                  )}
+                >
+                  {sharedPost.content || "Topluluk gönderisi"}
+                </p>
+
+                <div className="mt-2.5 pt-2 border-t border-white/10 flex items-center justify-between text-[10px] text-sky-300 font-semibold">
+                  <span>Genç Sosyal</span>
+                  <span>Gönderiyi İncele &rarr;</span>
+                </div>
+              </div>
+            </div>
+          )}
+
+          {/* C. Interactive Stickers on Canvas */}
+          {stickers.map((st) => (
+            <div
+              key={st.id}
+              onPointerDown={(e) =>
+                startDraggingElement(e, "sticker", { x: st.x, y: st.y }, st.id)
+              }
+              style={{
+                left: `${st.x * 100}%`,
+                top: `${st.y * 100}%`,
+                transform: "translate(-50%, -50%)",
+              }}
+              className="absolute z-[19] group cursor-grab active:cursor-grabbing"
+            >
+              {st.kind === "emoji" ? (
+                <div className="relative text-4xl drop-shadow-xl select-none">
+                  <span>{st.label}</span>
+                  <button
+                    type="button"
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      removeStickerItem(st.id);
+                    }}
+                    className="absolute -top-2 -right-2 w-4 h-4 rounded-full bg-black/80 text-white flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity cursor-pointer"
+                  >
+                    <X className="w-2.5 h-2.5" />
+                  </button>
+                </div>
+              ) : (
+                <div
+                  style={{ backgroundColor: st.color || "rgba(15, 23, 42, 0.85)" }}
+                  className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full backdrop-blur-xl border border-white/25 text-white text-xs font-extrabold shadow-xl"
+                >
+                  <span>{st.label}</span>
+                  <button
+                    type="button"
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      removeStickerItem(st.id);
+                    }}
+                    aria-label="Çıkartmayı kaldır"
+                    className="w-4 h-4 rounded-full bg-white/15 hover:bg-rose-500 flex items-center justify-center text-white/80 hover:text-white transition-colors cursor-pointer"
+                  >
+                    <X className="w-2.5 h-2.5" />
+                  </button>
+                </div>
+              )}
+            </div>
+          ))}
+
+          {/* D. Main `Aa` Text Layer on Canvas */}
+          {overlayText.trim().length > 0 && activeTool !== "text" && (
+            <div
+              onPointerDown={(e) => startDraggingElement(e, "text", textPos)}
+              onDoubleClick={() => setActiveTool("text")}
+              style={{
+                left: `${textPos.x * 100}%`,
+                top: `${textPos.y * 100}%`,
+                transform: "translate(-50%, -50%)",
+              }}
+              className="absolute z-[20] max-w-[86%] cursor-grab active:cursor-grabbing"
+            >
+              <div
+                onClick={() => setActiveTool("text")}
+                style={{
+                  fontSize: `${Math.max(15, Math.round(textSizeScale * 0.72))}px`,
+                  textAlign,
+                  color:
+                    textBgMode === "accent"
+                      ? textColorHex === "#FACC15" ||
+                        textColorHex === "#34D399" ||
+                        textColorHex === "#A3E635"
+                        ? "#0F172A"
+                        : "#FFFFFF"
+                      : textColorHex,
+                  backgroundColor:
+                    textBgMode === "glass"
+                      ? "rgba(15, 23, 42, 0.68)"
+                      : textBgMode === "solid"
+                      ? textColorHex === "#0F172A"
+                        ? "rgba(255, 255, 255, 0.95)"
+                        : "rgba(9, 13, 22, 0.94)"
+                      : textBgMode === "accent"
+                      ? textColorHex === "#FFFFFF"
+                        ? "#0284C7"
+                        : textColorHex
+                      : "transparent",
+                }}
+                className={cn(
+                  "px-4 py-2.5 rounded-2xl break-words whitespace-pre-wrap leading-snug transition-all",
+                  activeFont.cssFont,
+                  textBgMode === "glass" && "backdrop-blur-md border border-white/15 shadow-xl",
+                  textBgMode === "none" && "drop-shadow-[0_2px_10px_rgba(0,0,0,0.9)]"
+                )}
+              >
+                {overlayText}
+              </div>
+            </div>
+          )}
+
+          {/* =================================================================
+              TOOL OVERLAYS & DRAWERS INSIDE THE 9:16 CANVAS
+              ================================================================= */}
+
+          {/* TOOL 1 OVERLAY: `Aa` Full-Canvas Instagram Text Editor */}
+          <AnimatePresence>
+            {activeTool === "text" && (
+              <motion.div
+                initial={{ opacity: 0 }}
+                animate={{ opacity: 1 }}
+                exit={{ opacity: 0 }}
+                className="absolute inset-0 z-[35] bg-black/75 backdrop-blur-md flex flex-col justify-between p-4"
+              >
+                {/* Top Formatting Controls Bar */}
+                <div className="flex items-center justify-between gap-2 pl-14 pr-14">
+                  <div className="flex items-center gap-1.5">
+                    {/* Alignment Toggle */}
                     <button
                       type="button"
-                      onClick={handleClose}
-                      disabled={isSubmitting}
-                      aria-label="Kapat"
-                      className="w-9 h-9 rounded-full flex items-center justify-center text-[var(--md-sys-color-on-surface-variant)] hover:text-[var(--md-sys-color-on-surface)] hover:bg-[var(--md-sys-color-surface-container-high)] transition-colors cursor-pointer"
+                      onClick={() =>
+                        setTextAlign((a) =>
+                          a === "center" ? "left" : a === "left" ? "right" : "center"
+                        )
+                      }
+                      className="w-9 h-9 rounded-full bg-white/15 hover:bg-white/25 text-white flex items-center justify-center cursor-pointer"
+                      title="Hizalama"
                     >
-                      <X className="w-5 h-5" />
+                      {textAlign === "left" ? (
+                        <AlignLeft className="w-4 h-4" />
+                      ) : textAlign === "right" ? (
+                        <AlignRight className="w-4 h-4" />
+                      ) : (
+                        <AlignCenter className="w-4 h-4" />
+                      )}
                     </button>
+
+                    {/* Background Pill Style Toggle */}
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setTextBgMode((m) =>
+                          m === "glass"
+                            ? "solid"
+                            : m === "solid"
+                            ? "accent"
+                            : m === "accent"
+                            ? "none"
+                            : "glass"
+                        )
+                      }
+                      className="px-3 h-9 rounded-full bg-white/15 hover:bg-white/25 text-white text-xs font-bold cursor-pointer"
+                    >
+                      {textBgMode === "glass"
+                        ? "Buzlu Cam"
+                        : textBgMode === "solid"
+                        ? "Koyu Kutu"
+                        : textBgMode === "accent"
+                        ? "Renkli Kutu"
+                        : "Şeffaf"}
+                    </button>
+                  </div>
+
+                  <button
+                    type="button"
+                    onClick={() => setActiveTool(null)}
+                    className="px-4 h-9 rounded-full bg-white text-black text-xs font-extrabold shadow cursor-pointer"
+                  >
+                    Bitti
+                  </button>
+                </div>
+
+                {/* Center Live Textarea */}
+                <div className="flex-1 flex items-center justify-center px-6">
+                  <textarea
+                    ref={textInputRef}
+                    rows={4}
+                    maxLength={220}
+                    value={overlayText}
+                    onChange={(e) => setOverlayText(e.target.value)}
+                    placeholder="Bir şeyler yaz..."
+                    style={{
+                      fontSize: `${Math.max(18, Math.round(textSizeScale * 0.78))}px`,
+                      textAlign,
+                      color: textColorHex,
+                    }}
+                    className={cn(
+                      "w-full bg-transparent focus:outline-none resize-none placeholder:text-white/35 leading-snug",
+                      activeFont.cssFont
+                    )}
+                  />
+                </div>
+
+                {/* Bottom Font & Color Swatch Bar */}
+                <div className="space-y-3 pb-2">
+                  {/* Font Pills */}
+                  <div className="flex items-center justify-center gap-1.5 overflow-x-auto no-scrollbar">
+                    {FONT_STYLES.map((f) => (
+                      <button
+                        key={f.id}
+                        type="button"
+                        onClick={() => setFontStyleId(f.id)}
+                        className={cn(
+                          "px-3.5 py-1.5 rounded-full text-xs font-bold transition-all cursor-pointer shrink-0",
+                          fontStyleId === f.id
+                            ? "bg-white text-black shadow"
+                            : "bg-white/15 text-white/80 hover:bg-white/25"
+                        )}
+                      >
+                        {f.label}
+                      </button>
+                    ))}
+                  </div>
+
+                  {/* Color Palette */}
+                  <div className="flex items-center justify-center gap-2 overflow-x-auto no-scrollbar py-1">
+                    {TEXT_COLORS.map((c) => (
+                      <button
+                        key={c.id}
+                        type="button"
+                        onClick={() => setTextColorHex(c.hex)}
+                        aria-label={c.label}
+                        style={{ backgroundColor: c.hex }}
+                        className={cn(
+                          "w-7 h-7 rounded-full border-2 transition-transform cursor-pointer shrink-0",
+                          textColorHex === c.hex
+                            ? "border-white scale-115 ring-2 ring-sky-400"
+                            : "border-white/30 hover:scale-105"
+                        )}
+                      />
+                    ))}
+                  </div>
+                </div>
+              </motion.div>
+            )}
+          </AnimatePresence>
+
+          {/* TOOL 2 OVERLAY: Stickers & Community Post Share Drawer */}
+          <AnimatePresence>
+            {activeTool === "stickers" && (
+              <motion.div
+                initial={{ opacity: 0, y: 40 }}
+                animate={{ opacity: 1, y: 0 }}
+                exit={{ opacity: 0, y: 40 }}
+                className="absolute inset-x-0 bottom-0 top-16 z-[48] bg-zinc-950/95 backdrop-blur-2xl rounded-t-3xl border-t border-white/15 p-4 flex flex-col gap-4 overflow-y-auto"
+              >
+                <div className="flex items-center justify-between">
+                  <h3 className="text-sm font-extrabold text-white">
+                    Çıkartmalar ve Etkileşim
+                  </h3>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setActiveTool(null);
+                      setCustomStickerMode(null);
+                    }}
+                    className="w-8 h-8 rounded-full bg-white/10 text-white flex items-center justify-center cursor-pointer"
+                  >
+                    <X className="w-4 h-4" />
+                  </button>
+                </div>
+
+                {/* Custom Sticker Input (when Konum / @Bahset / #Etiket clicked) */}
+                {customStickerMode && (
+                  <div className="p-3 rounded-2xl bg-white/10 border border-white/15 flex items-center gap-2">
+                    <input
+                      type="text"
+                      value={customStickerInput}
+                      onChange={(e) => setCustomStickerInput(e.target.value)}
+                      placeholder={
+                        customStickerMode === "location"
+                          ? "Konum yaz (örn. İstanbul, Teknofest)..."
+                          : customStickerMode === "mention"
+                          ? "Kullanıcı adı yaz (örn. gencsosyal)..."
+                          : "Etiket yaz (örn. Teknofest2026)..."
+                      }
+                      className="flex-1 bg-transparent text-xs text-white placeholder:text-white/40 focus:outline-none"
+                      autoFocus
+                    />
+                    <button
+                      type="button"
+                      onClick={() => {
+                        const raw = customStickerInput.trim();
+                        if (!raw) return;
+                        if (customStickerMode === "location") {
+                          addStickerItem("location", `📍 ${raw}`, "rgba(3, 105, 161, 0.9)");
+                        } else if (customStickerMode === "mention") {
+                          addStickerItem(
+                            "mention",
+                            `@${raw.replace(/^@/, "")}`,
+                            "rgba(124, 58, 237, 0.9)"
+                          );
+                        } else {
+                          addStickerItem(
+                            "hashtag",
+                            `#${raw.replace(/^#/, "")}`,
+                            "rgba(5, 150, 105, 0.9)"
+                          );
+                        }
+                      }}
+                      className="px-3 py-1.5 rounded-xl bg-sky-500 text-slate-950 text-xs font-extrabold cursor-pointer"
+                    >
+                      Ekle
+                    </button>
+                  </div>
+                )}
+
+                {/* Quick Media & Post Share Action Cards */}
+                <div className="grid grid-cols-2 gap-2">
+                  <button
+                    type="button"
+                    onClick={() => fileInputRef.current?.click()}
+                    className="p-3 rounded-2xl bg-white/[0.08] hover:bg-white/[0.14] border border-white/10 flex items-center gap-2.5 text-left transition-colors cursor-pointer"
+                  >
+                    <div className="w-9 h-9 rounded-xl bg-sky-500/20 text-sky-400 flex items-center justify-center shrink-0">
+                      <ImageIcon className="w-5 h-5" />
+                    </div>
+                    <div>
+                      <p className="text-xs font-extrabold text-white">Fotoğraf / Video</p>
+                      <p className="text-[10px] text-white/60">Galeriden seç</p>
+                    </div>
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() => setActiveTool("post_picker")}
+                    className="p-3 rounded-2xl bg-white/[0.08] hover:bg-white/[0.14] border border-white/10 flex items-center gap-2.5 text-left transition-colors cursor-pointer"
+                  >
+                    <div className="w-9 h-9 rounded-xl bg-emerald-500/20 text-emerald-400 flex items-center justify-center shrink-0">
+                      <Share2 className="w-5 h-5" />
+                    </div>
+                    <div>
+                      <p className="text-xs font-extrabold text-white">Gönderi Paylaş</p>
+                      <p className="text-[10px] text-white/60">Hikâyeye kart ekle</p>
+                    </div>
+                  </button>
+                </div>
+
+                {/* Interactive Sticker Pills (Konum, Saat, @Bahset, #Etiket) */}
+                <div className="grid grid-cols-2 gap-2">
+                  <button
+                    type="button"
+                    onClick={() => setCustomStickerMode("location")}
+                    className="px-3 py-2.5 rounded-2xl bg-sky-500/20 hover:bg-sky-500/30 border border-sky-400/30 text-sky-300 text-xs font-extrabold flex items-center justify-center gap-1.5 cursor-pointer"
+                  >
+                    <MapPin className="w-4 h-4" />
+                    <span>📍 Konum</span>
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const nowStr = new Date().toLocaleTimeString("tr-TR", {
+                        hour: "2-digit",
+                        minute: "2-digit",
+                      });
+                      addStickerItem("time", `🕒 ${nowStr}`, "rgba(15, 23, 42, 0.9)");
+                    }}
+                    className="px-3 py-2.5 rounded-2xl bg-amber-500/20 hover:bg-amber-500/30 border border-amber-400/30 text-amber-300 text-xs font-extrabold flex items-center justify-center gap-1.5 cursor-pointer"
+                  >
+                    <Clock className="w-4 h-4" />
+                    <span>🕒 Saat Etiketi</span>
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() => setCustomStickerMode("mention")}
+                    className="px-3 py-2.5 rounded-2xl bg-violet-500/20 hover:bg-violet-500/30 border border-violet-400/30 text-violet-300 text-xs font-extrabold flex items-center justify-center gap-1.5 cursor-pointer"
+                  >
+                    <AtSign className="w-4 h-4" />
+                    <span>@Bahset</span>
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() => setCustomStickerMode("hashtag")}
+                    className="px-3 py-2.5 rounded-2xl bg-emerald-500/20 hover:bg-emerald-500/30 border border-emerald-400/30 text-emerald-300 text-xs font-extrabold flex items-center justify-center gap-1.5 cursor-pointer"
+                  >
+                    <Hash className="w-4 h-4" />
+                    <span>#Etiket</span>
+                  </button>
+                </div>
+
+                {/* Status & Vibe Badges */}
+                <div>
+                  <p className="text-[11px] font-bold text-white/60 uppercase tracking-wider mb-2">
+                    Durum Rozetleri
+                  </p>
+                  <div className="flex flex-wrap gap-1.5">
+                    {BADGE_STICKERS.map((badge) => (
+                      <button
+                        key={badge}
+                        type="button"
+                        onClick={() => addStickerItem("badge", badge)}
+                        className="px-3 py-1.5 rounded-full bg-white/10 hover:bg-white/20 text-white text-xs font-bold transition-colors cursor-pointer"
+                      >
+                        {badge}
+                      </button>
+                    ))}
                   </div>
                 </div>
 
-                {/* Sequential 3-Step Indicator Bar */}
-                <div
-                  aria-label="Hikâye oluşturma adımları"
-                  className="grid grid-cols-3 gap-1.5"
-                >
-                  {STUDIO_STEPS.map((s, idx) => {
-                    const isCompleted = idx < currentStepIndex;
-                    const isCurrent = idx === currentStepIndex;
-                    const isClickable =
-                      !isSubmitting &&
-                      ((idx === 0 && step !== "select") ||
-                        (idx === 1 && (step === "preview" || canProceedToPreview)) ||
-                        (idx === 2 && canProceedToPreview));
+                {/* Quick Emoji Stickers */}
+                <div>
+                  <p className="text-[11px] font-bold text-white/60 uppercase tracking-wider mb-2">
+                    Hızlı Emojiler
+                  </p>
+                  <div className="grid grid-cols-6 gap-2">
+                    {QUICK_EMOJIS.map((em) => (
+                      <button
+                        key={em}
+                        type="button"
+                        onClick={() => addStickerItem("emoji", em)}
+                        className="h-11 rounded-2xl bg-white/5 hover:bg-white/15 flex items-center justify-center text-2xl transition-transform active:scale-90 cursor-pointer"
+                      >
+                        {em}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              </motion.div>
+            )}
+          </AnimatePresence>
 
+          {/* TOOL 2B OVERLAY: Community Post Picker for Story */}
+          <AnimatePresence>
+            {activeTool === "post_picker" && (
+              <motion.div
+                initial={{ opacity: 0, y: 40 }}
+                animate={{ opacity: 1, y: 0 }}
+                exit={{ opacity: 0, y: 40 }}
+                className="absolute inset-x-0 bottom-0 top-16 z-[49] bg-zinc-950/95 backdrop-blur-2xl rounded-t-3xl border-t border-white/15 p-4 flex flex-col gap-3 overflow-hidden"
+              >
+                <div className="flex items-center justify-between">
+                  <div>
+                    <h3 className="text-sm font-extrabold text-white">
+                      Gönderiyi Hikâyeye Ekle
+                    </h3>
+                    <p className="text-[11px] text-white/60">
+                      Seçtiğin gönderi etkileşimli kart olarak hikâyene eklenir
+                    </p>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => setActiveTool(null)}
+                    className="w-8 h-8 rounded-full bg-white/10 text-white flex items-center justify-center cursor-pointer"
+                  >
+                    <X className="w-4 h-4" />
+                  </button>
+                </div>
+
+                <div className="relative">
+                  <Search className="w-4 h-4 text-white/40 absolute left-3 top-1/2 -translate-y-1/2" />
+                  <input
+                    type="text"
+                    value={postSearchQuery}
+                    onChange={(e) => setPostSearchQuery(e.target.value)}
+                    placeholder="Gönderi veya @kullanıcı ara..."
+                    className="w-full pl-9 pr-3 py-2 rounded-xl bg-white/10 border border-white/10 text-xs text-white placeholder:text-white/40 focus:outline-none"
+                  />
+                </div>
+
+                <div className="flex-1 overflow-y-auto space-y-2 pr-1">
+                  {postsLoading ? (
+                    <div className="py-12 flex flex-col items-center justify-center gap-2 text-white/60">
+                      <Loader2 className="w-6 h-6 animate-spin" />
+                      <span className="text-xs">Gönderiler yükleniyor...</span>
+                    </div>
+                  ) : filteredCommunityPosts.length === 0 ? (
+                    <div className="py-10 text-center text-xs text-white/50">
+                      Paylaşılabilecek gönderi bulunamadı.
+                    </div>
+                  ) : (
+                    filteredCommunityPosts.map((p) => (
+                      <button
+                        key={p.id}
+                        type="button"
+                        onClick={() => {
+                          setSharedPost({
+                            id: p.id,
+                            content: p.content || "",
+                            createdAt: p.createdAt,
+                            mediaUrl: p.mediaUrl || null,
+                            mediaType: p.mediaType || null,
+                            user: {
+                              id: p.user.id,
+                              username: p.user.username,
+                              displayName: p.user.displayName || p.user.username,
+                              avatarUrl: p.user.avatarUrl || null,
+                              isVerified: p.user.isVerified,
+                            },
+                          });
+                          setActiveTool(null);
+                          toast.success("Gönderi kartı hikâyene eklendi!");
+                        }}
+                        className="w-full p-3 rounded-2xl bg-white/[0.06] hover:bg-white/[0.14] border border-white/10 text-left flex items-start gap-2.5 transition-colors cursor-pointer"
+                      >
+                        <Avatar
+                          url={p.user.avatarUrl || undefined}
+                          name={p.user.displayName || p.user.username}
+                          size="xs"
+                          className="w-8 h-8 shrink-0 mt-0.5"
+                        />
+                        <div className="min-w-0 flex-1">
+                          <div className="flex items-center gap-1.5">
+                            <span className="text-xs font-bold text-white truncate">
+                              {p.user.displayName || p.user.username}
+                            </span>
+                            <span className="text-[10px] text-white/50 truncate">
+                              @{p.user.username}
+                            </span>
+                          </div>
+                          <p className="text-xs text-white/80 line-clamp-2 mt-0.5">
+                            {p.content || "Görsel gönderi"}
+                          </p>
+                        </div>
+                      </button>
+                    ))
+                  )}
+                </div>
+              </motion.div>
+            )}
+          </AnimatePresence>
+
+          {/* TOOL 3 OVERLAY: Music & Audio Sheet */}
+          <AnimatePresence>
+            {activeTool === "music" && (
+              <motion.div
+                initial={{ opacity: 0, y: 40 }}
+                animate={{ opacity: 1, y: 0 }}
+                exit={{ opacity: 0, y: 40 }}
+                className="absolute inset-x-0 bottom-0 top-20 z-[48] bg-zinc-950/95 backdrop-blur-2xl rounded-t-3xl border-t border-white/15 p-4 flex flex-col gap-3 overflow-y-auto"
+              >
+                <div className="flex items-center justify-between">
+                  <div>
+                    <h3 className="text-sm font-extrabold text-white">Müzik ve Ses</h3>
+                    <p className="text-[11px] text-white/60">
+                      Hikâyene atmosferik müzik rozeti ekle
+                    </p>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => setActiveTool(null)}
+                    className="w-8 h-8 rounded-full bg-white/10 text-white flex items-center justify-center cursor-pointer"
+                  >
+                    <X className="w-4 h-4" />
+                  </button>
+                </div>
+
+                {mediaType === "video" && (
+                  <button
+                    type="button"
+                    onClick={() => setVideoMuted((m) => !m)}
+                    className="p-3 rounded-2xl bg-white/10 border border-white/15 flex items-center justify-between text-white text-xs font-bold cursor-pointer"
+                  >
+                    <span className="flex items-center gap-2">
+                      {videoMuted ? (
+                        <VolumeX className="w-4 h-4 text-rose-400" />
+                      ) : (
+                        <Volume2 className="w-4 h-4 text-emerald-400" />
+                      )}
+                      <span>Video Orijinal Sesi</span>
+                    </span>
+                    <span className="px-2.5 py-0.5 rounded-full bg-white/15 text-[11px]">
+                      {videoMuted ? "Kapalı" : "Açık"}
+                    </span>
+                  </button>
+                )}
+
+                <div className="space-y-2">
+                  {MUSIC_PRESETS.map((track) => {
+                    const isSelected = selectedMusic?.id === track.id;
                     return (
                       <button
-                        key={s.id}
+                        key={track.id}
                         type="button"
-                        disabled={!isClickable}
                         onClick={() => {
-                          if (isClickable) setStep(s.id);
+                          setSelectedMusic(isSelected ? null : track);
+                          if (!isSelected) {
+                            playMusicPreviewTone(track.freq);
+                            setActiveTool(null);
+                          }
                         }}
-                        className={`flex items-center gap-2 px-2.5 py-1.5 rounded-xl text-left transition-all border ${
-                          isCurrent
-                            ? "bg-[var(--md-sys-color-primary-container)]/50 border-[var(--md-sys-color-primary)]/45 text-[var(--md-sys-color-on-surface)]"
-                            : isCompleted
-                            ? "bg-emerald-500/10 border-emerald-500/25 text-emerald-700 dark:text-emerald-300 cursor-pointer"
-                            : "bg-[var(--md-sys-color-surface-container-low)] border-transparent text-[var(--md-sys-color-on-surface-variant)] opacity-60"
-                        }`}
+                        className={cn(
+                          "w-full p-3 rounded-2xl border flex items-center justify-between transition-all cursor-pointer",
+                          isSelected
+                            ? "bg-sky-500/20 border-sky-400 text-white"
+                            : "bg-white/[0.06] hover:bg-white/[0.12] border-white/10 text-white"
+                        )}
                       >
-                        <span
-                          className={`w-5 h-5 rounded-full text-[11px] font-bold flex items-center justify-center shrink-0 ${
-                            isCurrent
-                              ? "bg-[var(--md-sys-color-primary)] text-[var(--md-sys-color-on-primary)]"
-                              : isCompleted
-                              ? "bg-emerald-500 text-white"
-                              : "bg-[var(--md-sys-color-surface-container-high)] text-[var(--md-sys-color-on-surface-variant)]"
-                          }`}
-                        >
-                          {isCompleted ? <Check className="w-3 h-3 stroke-[3]" /> : s.number}
-                        </span>
-                        <span className="text-[11.5px] font-semibold truncate">{s.label}</span>
+                        <div className="flex items-center gap-3 min-w-0">
+                          <span
+                            style={{ backgroundColor: track.coverColor }}
+                            className="w-10 h-10 rounded-xl flex items-center justify-center text-slate-950 font-black shrink-0 shadow"
+                          >
+                            <Music className="w-5 h-5" />
+                          </span>
+                          <div className="min-w-0 text-left">
+                            <p className="text-xs font-extrabold truncate">{track.title}</p>
+                            <p className="text-[11px] text-white/60 truncate">{track.artist}</p>
+                          </div>
+                        </div>
+                        {isSelected ? (
+                          <Check className="w-4 h-4 text-sky-400 shrink-0" />
+                        ) : (
+                          <span className="text-[11px] font-bold text-sky-400 shrink-0">
+                            Seç
+                          </span>
+                        )}
                       </button>
                     );
                   })}
                 </div>
-              </div>
+              </motion.div>
+            )}
+          </AnimatePresence>
 
-              {/* =================================================================
-                  2. MAIN SEQUENTIAL WORKSPACE
-                  ================================================================= */}
-              <div className="flex-1 overflow-y-auto px-4 sm:px-6 py-4">
-                {/* Validation or Publish Error Banner */}
-                {(validationError || publishError) && (
-                  <div className="mb-3.5 p-3 rounded-2xl bg-rose-500/12 border border-rose-500/30 text-rose-700 dark:text-rose-300 flex items-center justify-between gap-3">
-                    <div className="flex items-start gap-2.5 min-w-0">
-                      <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" />
-                      <div className="text-xs font-medium leading-relaxed">
-                        {publishError || validationError}
-                      </div>
-                    </div>
-                    {publishError && !isSubmitting && (
-                      <button
-                        type="button"
-                        onClick={handlePublish}
-                        className="h-8 px-3 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs font-bold inline-flex items-center gap-1.5 shrink-0 cursor-pointer"
-                      >
-                        <RefreshCw className="w-3.5 h-3.5" />
-                        <span>Tekrar Dene</span>
-                      </button>
-                    )}
-                  </div>
-                )}
-
-                {step === "select" ? (
-                  /* =============================================================
-                     STEP 1: SOCIAL MEDIA CREATION MODE SELECTOR (4 OPTIONS)
-                     ============================================================= */
-                  <div
-                    onDragOver={(e) => {
-                      e.preventDefault();
-                      setIsDragging(true);
-                    }}
-                    onDragLeave={() => setIsDragging(false)}
-                    onDrop={handleDrop}
-                    className="max-w-2xl mx-auto space-y-4"
-                  >
-                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                      {/* 1. Photo Story */}
-                      <button
-                        type="button"
-                        onClick={() => photoInputRef.current?.click()}
-                        className="group relative overflow-hidden rounded-[22px] p-4 bg-gradient-to-br from-blue-500/12 via-sky-500/5 to-transparent hover:from-blue-500/20 border border-[var(--lg-border)] hover:border-[var(--md-sys-color-primary)]/50 text-left flex items-center gap-3.5 transition-all active:scale-[0.98] cursor-pointer"
-                      >
-                        <div className="w-11 h-11 rounded-2xl bg-blue-500/15 text-[var(--md-sys-color-primary)] flex items-center justify-center shrink-0 group-hover:scale-105 transition-transform">
-                          <ImageIcon className="w-5.5 h-5.5" />
-                        </div>
-                        <div className="flex-1 min-w-0">
-                          <div className="flex items-center justify-between gap-2">
-                            <h3 className="text-sm font-bold text-[var(--md-sys-color-on-surface)]">
-                              Fotoğraf Hikâyesi
-                            </h3>
-                            <ArrowRight className="w-4 h-4 text-[var(--md-sys-color-primary)] opacity-70 group-hover:translate-x-0.5 transition-transform shrink-0" />
-                          </div>
-                          <p className="text-xs text-[var(--md-sys-color-on-surface-variant)] mt-0.5 leading-snug">
-                            Oran koruyucu fotoğraf, filtre ve yazı katmanı
-                          </p>
-                        </div>
-                      </button>
-
-                      {/* 2. Video Story */}
-                      <button
-                        type="button"
-                        onClick={() => videoInputRef.current?.click()}
-                        className="group relative overflow-hidden rounded-[22px] p-4 bg-gradient-to-br from-indigo-500/12 via-purple-500/5 to-transparent hover:from-indigo-500/20 border border-[var(--lg-border)] hover:border-indigo-500/50 text-left flex items-center gap-3.5 transition-all active:scale-[0.98] cursor-pointer"
-                      >
-                        <div className="w-11 h-11 rounded-2xl bg-indigo-500/15 text-indigo-500 flex items-center justify-center shrink-0 group-hover:scale-105 transition-transform">
-                          <Film className="w-5.5 h-5.5" />
-                        </div>
-                        <div className="flex-1 min-w-0">
-                          <div className="flex items-center justify-between gap-2">
-                            <h3 className="text-sm font-bold text-[var(--md-sys-color-on-surface)]">
-                              Video Hikâyesi
-                            </h3>
-                            <ArrowRight className="w-4 h-4 text-indigo-500 opacity-70 group-hover:translate-x-0.5 transition-transform shrink-0" />
-                          </div>
-                          <p className="text-xs text-[var(--md-sys-color-on-surface-variant)] mt-0.5 leading-snug">
-                            Ses ve oynatma önizlemeli video (Maks. 60 sn)
-                          </p>
-                        </div>
-                      </button>
-
-                      {/* 3. Text Story */}
-                      <button
-                        type="button"
-                        onClick={() => {
-                          setKind("text");
-                          setTextEditTab("content");
-                          setValidationError(null);
-                          setStep("design");
-                        }}
-                        className="group relative overflow-hidden rounded-[22px] p-4 bg-gradient-to-br from-emerald-500/12 via-teal-500/5 to-transparent hover:from-emerald-500/20 border border-[var(--lg-border)] hover:border-emerald-500/50 text-left flex items-center gap-3.5 transition-all active:scale-[0.98] cursor-pointer"
-                      >
-                        <div className="w-11 h-11 rounded-2xl bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 flex items-center justify-center shrink-0 group-hover:scale-105 transition-transform">
-                          <Type className="w-5.5 h-5.5" />
-                        </div>
-                        <div className="flex-1 min-w-0">
-                          <div className="flex items-center justify-between gap-2">
-                            <h3 className="text-sm font-bold text-[var(--md-sys-color-on-surface)]">
-                              Metin Hikâyesi
-                            </h3>
-                            <ArrowRight className="w-4 h-4 text-emerald-600 dark:text-emerald-400 opacity-70 group-hover:translate-x-0.5 transition-transform shrink-0" />
-                          </div>
-                          <p className="text-xs text-[var(--md-sys-color-on-surface-variant)] mt-0.5 leading-snug">
-                            Canlı arka plan degradeleri ve özel yazı tipleri
-                          </p>
-                        </div>
-                      </button>
-
-                      {/* 4. Share a Post to Story */}
-                      <button
-                        type="button"
-                        onClick={() => {
-                          setShowPostPicker((v) => {
-                            const next = !v;
-                            if (next && recentPosts.length === 0) {
-                              loadRecentCommunityPosts();
-                            }
-                            return next;
-                          });
-                        }}
-                        className="group relative overflow-hidden rounded-[22px] p-4 bg-gradient-to-br from-amber-500/12 via-rose-500/5 to-transparent hover:from-amber-500/20 border border-[var(--lg-border)] hover:border-amber-500/50 text-left flex items-center gap-3.5 transition-all active:scale-[0.98] cursor-pointer"
-                      >
-                        <div className="w-11 h-11 rounded-2xl bg-amber-500/15 text-amber-600 dark:text-amber-400 flex items-center justify-center shrink-0 group-hover:scale-105 transition-transform">
-                          <Share2 className="w-5.5 h-5.5" />
-                        </div>
-                        <div className="flex-1 min-w-0">
-                          <div className="flex items-center justify-between gap-2">
-                            <h3 className="text-sm font-bold text-[var(--md-sys-color-on-surface)]">
-                              Gönderiyi Hikâyeye Taşı
-                            </h3>
-                            <ArrowRight className="w-4 h-4 text-amber-600 dark:text-amber-400 opacity-70 group-hover:translate-x-0.5 transition-transform shrink-0" />
-                          </div>
-                          <p className="text-xs text-[var(--md-sys-color-on-surface-variant)] mt-0.5 leading-snug">
-                            Akıştaki bir gönderiyi etkileşimli kartla paylaş
-                          </p>
-                        </div>
-                      </button>
-                    </div>
-
-                    {/* Inline Community Post Picker when "Gönderiyi Hikâyeye Taşı" is clicked */}
-                    <AnimatePresence>
-                      {showPostPicker && (
-                        <motion.div
-                          initial={{ opacity: 0, y: -6 }}
-                          animate={{ opacity: 1, y: 0 }}
-                          exit={{ opacity: 0, y: -6 }}
-                          className="p-3.5 rounded-2xl bg-[var(--md-sys-color-surface-container-low)] border border-[var(--lg-border)] space-y-2.5"
-                        >
-                          <div className="flex items-center justify-between">
-                            <span className="text-xs font-bold text-[var(--md-sys-color-on-surface)]">
-                              Hikâyede Paylaşılacak Gönderiyi Seç
-                            </span>
-                            <button
-                              type="button"
-                              onClick={loadRecentCommunityPosts}
-                              className="text-[11px] font-semibold text-[var(--md-sys-color-primary)] hover:underline cursor-pointer"
-                            >
-                              Yenile
-                            </button>
-                          </div>
-
-                          {loadingRecentPosts ? (
-                            <div className="py-6 flex items-center justify-center gap-2 text-xs text-[var(--md-sys-color-on-surface-variant)]">
-                              <Loader2 className="w-4 h-4 animate-spin text-[var(--md-sys-color-primary)]" />
-                              <span>Gönderiler yükleniyor...</span>
-                            </div>
-                          ) : recentPosts.length === 0 ? (
-                            <p className="text-xs text-[var(--md-sys-color-on-surface-variant)] py-3 text-center">
-                              Henüz paylaşılabilir herkese açık gönderi bulunamadı.
-                            </p>
-                          ) : (
-                            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 max-h-52 overflow-y-auto pr-1">
-                              {recentPosts.map((p) => (
-                                <button
-                                  key={p.id}
-                                  type="button"
-                                  onClick={() => {
-                                    setSharedPost(p);
-                                    setKind("post");
-                                    setPostEditTab("template");
-                                    setStep("design");
-                                  }}
-                                  className="p-2.5 rounded-xl bg-[var(--md-sys-color-surface)] hover:bg-[var(--md-sys-color-surface-container-high)] border border-[var(--lg-border)] text-left flex items-start gap-2.5 transition-colors cursor-pointer"
-                                >
-                                  <Avatar
-                                    url={p.user.avatarUrl || undefined}
-                                    name={p.user.displayName || p.user.username}
-                                    size="xs"
-                                    className="w-7 h-7 shrink-0 mt-0.5"
-                                  />
-                                  <div className="min-w-0 flex-1">
-                                    <div className="flex items-center justify-between gap-1">
-                                      <span className="text-xs font-bold text-[var(--md-sys-color-on-surface)] truncate">
-                                        {p.user.displayName}
-                                      </span>
-                                      <span className="text-[10.5px] text-[var(--md-sys-color-primary)] font-semibold shrink-0">
-                                        Seç &rarr;
-                                      </span>
-                                    </div>
-                                    <p className="text-[11px] text-[var(--md-sys-color-on-surface-variant)] line-clamp-2 mt-0.5 leading-snug">
-                                      {p.content || "Medya paylaşımı"}
-                                    </p>
-                                  </div>
-                                </button>
-                              ))}
-                            </div>
-                          )}
-                        </motion.div>
-                      )}
-                    </AnimatePresence>
-
-                    {/* Unified Quick Drop / File Picker Strip */}
-                    <div
-                      onClick={() => anyMediaInputRef.current?.click()}
-                      className={`p-4 rounded-[22px] border-2 border-dashed text-center transition-colors cursor-pointer ${
-                        isDragging
-                          ? "border-[var(--md-sys-color-primary)] bg-[var(--md-sys-color-primary)]/10"
-                          : "border-[var(--lg-border)] bg-[var(--md-sys-color-surface-container-low)]/60 hover:border-[var(--md-sys-color-primary)]/40"
-                      }`}
-                    >
-                      <div className="inline-flex items-center justify-center w-9 h-9 rounded-full bg-[var(--md-sys-color-primary-container)]/60 text-[var(--md-sys-color-primary)] mb-1">
-                        <Upload className="w-4 h-4" />
-                      </div>
-                      <p className="text-xs font-semibold text-[var(--md-sys-color-on-surface)]">
-                        Cihazından fotoğraf veya video seçmek için dokun ya da sürükle bırak
-                      </p>
-                      <p className="text-[11px] text-[var(--md-sys-color-on-surface-variant)] mt-0.5">
-                        Otomatik format doğrulaması ve güvenli EXIF temizleme aktif
-                      </p>
-                    </div>
-
-                    {/* Resume Draft Banner */}
-                    {canProceedToPreview && (
-                      <div className="p-3.5 rounded-2xl bg-[var(--md-sys-color-primary-container)]/35 border border-[var(--md-sys-color-primary)]/30 flex items-center justify-between gap-3">
-                        <div className="min-w-0">
-                          <p className="text-xs font-bold text-[var(--md-sys-color-on-surface)] truncate">
-                            Hazırlanan hikâye taslağın hazır
-                          </p>
-                          <p className="text-[11px] text-[var(--md-sys-color-on-surface-variant)] truncate">
-                            {kind === "text"
-                              ? `"${textContent.slice(0, 45)}${textContent.length > 45 ? "..." : ""}"`
-                              : kind === "post" && sharedPost
-                              ? `@${sharedPost.user.username} gönderisi`
-                              : selectedFile?.name}
-                          </p>
-                        </div>
-                        <button
-                          type="button"
-                          onClick={() => setStep("design")}
-                          className="h-9 px-3.5 rounded-xl bg-[var(--md-sys-color-primary)] text-[var(--md-sys-color-on-primary)] text-xs font-bold inline-flex items-center gap-1.5 shrink-0 cursor-pointer"
-                        >
-                          <span>Düzenlemeye Devam Et</span>
-                          <ArrowRight className="w-3.5 h-3.5" />
-                        </button>
-                      </div>
-                    )}
-
-                    {/* Compact Privacy Footer Pill */}
-                    <div className="px-3.5 py-2.5 rounded-2xl bg-[var(--md-sys-color-surface-container-low)] border border-[var(--lg-border)] flex items-center justify-between gap-2 text-[11.5px] text-[var(--md-sys-color-on-surface-variant)]">
-                      <span className="inline-flex items-center gap-1.5 font-medium">
-                        <ShieldCheck className="w-4 h-4 text-emerald-600 dark:text-emerald-400 shrink-0" />
-                        <span>Konum (EXIF) verileri otomatik temizlenir</span>
-                      </span>
-                      <span className="inline-flex items-center gap-1 font-semibold text-[var(--md-sys-color-on-surface)] shrink-0">
-                        <Clock className="w-3.5 h-3.5 text-[var(--md-sys-color-primary)]" />
-                        <span>24 Saat</span>
-                      </span>
-                    </div>
-                  </div>
-                ) : (
-                  /* =============================================================
-                     STEP 2 (DESIGN) & STEP 3 (PREVIEW)
-                     ============================================================= */
-                  <div className="flex flex-col lg:flex-row items-center lg:items-start justify-center gap-4 sm:gap-6">
-                    {/* 9:16 Live Social Media Story Canvas */}
-                    <div className="flex flex-col items-center gap-1.5 shrink-0">
-                      <div
-                        className={`relative ${
-                          step === "preview"
-                            ? "w-[236px] sm:w-[290px]"
-                            : "w-[210px] sm:w-[272px]"
-                        } aspect-[9/16] rounded-[26px] overflow-hidden shadow-2xl border border-white/20 dark:border-white/10 flex flex-col bg-slate-950 transition-all`}
-                      >
-                        {/* Simulated Story Progress Bar in Preview Mode */}
-                        {step === "preview" && (
-                          <div className="absolute top-2.5 inset-x-3 z-30 flex gap-1 pointer-events-none">
-                            <div className="h-1 flex-1 bg-white/35 rounded-full overflow-hidden">
-                              <div className="h-full w-2/3 bg-white rounded-full" />
-                            </div>
-                          </div>
-                        )}
-
-                        {kind === "photo" || kind === "video" ? (
-                          previewUrl ? (
-                            <div className="relative w-full h-full flex items-center justify-center bg-black overflow-hidden">
-                              {mediaType === "image" && photoFitMode === "contain" && (
-                                <img
-                                  src={previewUrl}
-                                  alt=""
-                                  aria-hidden="true"
-                                  className="absolute inset-0 w-full h-full object-cover scale-110 blur-2xl opacity-45 pointer-events-none"
-                                />
-                              )}
-
-                              {mediaType === "video" ? (
-                                <video
-                                  ref={videoPreviewRef}
-                                  src={previewUrl}
-                                  className="relative z-10 w-full h-full object-contain"
-                                  autoPlay
-                                  loop
-                                  muted={previewMuted}
-                                  playsInline
-                                  onPlay={() => setVideoPlaying(true)}
-                                  onPause={() => setVideoPlaying(false)}
-                                />
-                              ) : (
-                                <img
-                                  src={previewUrl}
-                                  alt="Hikâye önizleme"
-                                  style={{ filter: selectedFilter.css }}
-                                  className={`relative z-10 w-full h-full transition-[filter] duration-200 ${
-                                    photoFitMode === "contain" ? "object-contain" : "object-cover"
-                                  }`}
-                                />
-                              )}
-
-                              <div className="absolute top-0 inset-x-0 h-20 bg-gradient-to-b from-black/75 to-transparent z-20 pointer-events-none" />
-                              <div
-                                className={`absolute ${
-                                  step === "preview" ? "top-5" : "top-3"
-                                } left-3 right-20 flex items-center gap-2 z-20 pointer-events-none`}
-                              >
-                                <Avatar
-                                  url={user?.avatarUrl}
-                                  name={user?.displayName || user?.username || "Sen"}
-                                  size="xs"
-                                  className="ring-1 ring-white/75"
-                                />
-                                <div className="min-w-0">
-                                  <span className="block text-white text-[11px] font-bold tracking-tight truncate drop-shadow">
-                                    {user?.displayName || user?.username}
-                                  </span>
-                                  <span className="block text-white/75 text-[9.5px] font-medium truncate">
-                                    {step === "preview"
-                                      ? "Şimdi · Önizleme"
-                                      : fileMeta
-                                      ? `${fileMeta.sizeLabel}${
-                                          fileMeta.durationSec ? ` · ${fileMeta.durationSec} sn` : ""
-                                        }`
-                                      : "Hazırlanıyor"}
-                                  </span>
-                                </div>
-                              </div>
-
-                              <div
-                                className={`absolute ${
-                                  step === "preview" ? "top-5" : "top-3"
-                                } right-3 flex items-center gap-1.5 z-30`}
-                              >
-                                {mediaType === "video" && (
-                                  <>
-                                    <button
-                                      type="button"
-                                      onClick={toggleVideoPlay}
-                                      aria-label={videoPlaying ? "Videoyu Duraklat" : "Videoyu Oynat"}
-                                      className="w-8 h-8 rounded-full bg-black/60 hover:bg-black/80 text-white flex items-center justify-center transition-colors cursor-pointer"
-                                    >
-                                      {videoPlaying ? (
-                                        <Pause className="w-3.5 h-3.5" />
-                                      ) : (
-                                        <Play className="w-3.5 h-3.5 fill-white" />
-                                      )}
-                                    </button>
-                                    <button
-                                      type="button"
-                                      onClick={() => setPreviewMuted((m) => !m)}
-                                      aria-label={previewMuted ? "Sesi Aç" : "Sesi Kapat"}
-                                      className="w-8 h-8 rounded-full bg-black/60 hover:bg-black/80 text-white flex items-center justify-center transition-colors cursor-pointer"
-                                    >
-                                      {previewMuted ? (
-                                        <VolumeX className="w-3.5 h-3.5" />
-                                      ) : (
-                                        <Volume2 className="w-3.5 h-3.5" />
-                                      )}
-                                    </button>
-                                  </>
-                                )}
-                                {mediaType === "image" && step === "design" && (
-                                  <button
-                                    type="button"
-                                    onClick={() =>
-                                      setPhotoFitMode((m) => (m === "contain" ? "cover" : "contain"))
-                                    }
-                                    title={
-                                      photoFitMode === "contain"
-                                        ? "Tam Ekran Doldur"
-                                        : "Orijinal Oranı Koru"
-                                    }
-                                    aria-label={
-                                      photoFitMode === "contain"
-                                        ? "Tam Ekran Doldur"
-                                        : "Orijinal Oranı Koru"
-                                    }
-                                    className="w-8 h-8 rounded-full bg-black/60 hover:bg-black/80 text-white flex items-center justify-center transition-colors cursor-pointer"
-                                  >
-                                    {photoFitMode === "contain" ? (
-                                      <Maximize2 className="w-3.5 h-3.5" />
-                                    ) : (
-                                      <Minimize2 className="w-3.5 h-3.5" />
-                                    )}
-                                  </button>
-                                )}
-                              </div>
-
-                              {mediaType === "image" && mediaCaption.trim() && (
-                                <div
-                                  className={`absolute ${captionPosClass} inset-x-3 z-20 pointer-events-none ${
-                                    captionAlign === "left"
-                                      ? "text-left"
-                                      : captionAlign === "right"
-                                      ? "text-right"
-                                      : "text-center"
-                                  }`}
-                                >
-                                  <span
-                                    className={`inline-block px-3.5 py-2 rounded-2xl font-semibold max-w-full break-words whitespace-pre-wrap transition-all ${captionScale.previewClass} ${captionThemeClass}`}
-                                  >
-                                    {mediaCaption}
-                                  </span>
-                                </div>
-                              )}
-                            </div>
-                          ) : (
-                            <div
-                              onClick={() =>
-                                (kind === "video" ? videoInputRef : photoInputRef).current?.click()
-                              }
-                              className="w-full h-full flex flex-col items-center justify-center p-5 text-center cursor-pointer bg-slate-900 text-white"
-                            >
-                              <Upload className="w-7 h-7 text-sky-400 mb-2" />
-                              <p className="text-xs font-bold">
-                                {kind === "video" ? "Video Seç" : "Fotoğraf Seç"}
-                              </p>
-                            </div>
-                          )
-                        ) : kind === "post" && sharedPost ? (
-                          /* ===================================================
-                             POST-TO-STORY LIVE 9:16 INTERACTIVE STAGE
-                             =================================================== */
-                          <div
-                            className={`relative w-full h-full flex flex-col justify-between p-3.5 bg-gradient-to-br ${selectedGradient.css} transition-all duration-300 overflow-hidden`}
-                          >
-                            {/* Top Story Author Identity */}
-                            <div
-                              className={`flex items-center gap-2 z-10 ${
-                                step === "preview" ? "mt-2" : ""
-                              }`}
-                            >
-                              <Avatar
-                                url={user?.avatarUrl}
-                                name={user?.displayName || user?.username || "Sen"}
-                                size="xs"
-                                className="ring-1 ring-white/75"
-                              />
-                              <div className="min-w-0">
-                                <span className="block text-white text-[11px] font-bold tracking-tight leading-none truncate drop-shadow-sm">
-                                  {user?.displayName || user?.username}
-                                </span>
-                                <span className="block text-white/75 text-[9px] drop-shadow-sm mt-0.5 truncate">
-                                  @{sharedPost.user.username} gönderisini paylaştı
-                                </span>
-                              </div>
-                            </div>
-
-                            {/* Center Sticker Stack: Reaction Pill + User Comment + Styled Post Card */}
-                            <div className="my-auto flex flex-col items-center gap-2 z-10 w-full">
-                              {postReactionBadge && (
-                                <span className="px-2.5 py-1 rounded-full bg-white/25 backdrop-blur-md border border-white/40 text-white text-[10px] font-extrabold shadow-md">
-                                  {postReactionBadge}
-                                </span>
-                              )}
-
-                              {postComment.trim() && (
-                                <div className="px-3 py-1.5 rounded-2xl bg-slate-950/85 border border-white/20 text-white text-[11px] font-semibold text-center max-w-full break-words shadow-lg">
-                                  {postComment}
-                                </div>
-                              )}
-
-                              {/* Styled Post Card Preview */}
-                              <div
-                                className={`w-full rounded-[20px] p-3 transition-all shadow-2xl border ${
-                                  postCardStyle === "developer"
-                                    ? "bg-slate-950/95 border-sky-400/45 text-white font-mono"
-                                    : postCardStyle === "spotlight"
-                                    ? "bg-slate-900/90 border-white/25 text-white"
-                                    : postCardStyle === "quote"
-                                    ? "bg-slate-900/85 border-white/30 text-white font-serif"
-                                    : "bg-white/20 backdrop-blur-xl border-white/40 text-white"
-                                }`}
-                              >
-                                {postCardStyle === "developer" && (
-                                  <div className="flex items-center justify-between pb-2 mb-2 border-b border-white/10">
-                                    <div className="flex items-center gap-1">
-                                      <span className="w-2 h-2 rounded-full bg-rose-500" />
-                                      <span className="w-2 h-2 rounded-full bg-amber-400" />
-                                      <span className="w-2 h-2 rounded-full bg-emerald-400" />
-                                    </div>
-                                    <span className="text-[8.5px] text-slate-400">
-                                      post/#{sharedPost.id}
-                                    </span>
-                                  </div>
-                                )}
-
-                                {/* Post Author Header */}
-                                <div className="flex items-center gap-2 mb-2">
-                                  <Avatar
-                                    url={sharedPost.user.avatarUrl || undefined}
-                                    name={
-                                      sharedPost.user.displayName || sharedPost.user.username
-                                    }
-                                    size="xs"
-                                    className="w-6 h-6 ring-1 ring-white/50 shrink-0"
-                                  />
-                                  <div className="min-w-0 flex-1 font-sans">
-                                    <div className="text-[11px] font-bold text-white truncate leading-tight">
-                                      {sharedPost.user.displayName || sharedPost.user.username}
-                                    </div>
-                                    <div className="text-[9px] text-white/75 truncate leading-tight">
-                                      @{sharedPost.user.username}
-                                      {sharedPost.communityName
-                                        ? ` · ${sharedPost.communityName}`
-                                        : sharedPost.projectTitle
-                                        ? ` · ${sharedPost.projectTitle}`
-                                        : ""}
-                                    </div>
-                                  </div>
-                                </div>
-
-                                {/* Post Content Snippet */}
-                                <p
-                                  className={`text-[11px] leading-snug text-white line-clamp-4 break-words ${
-                                    postCardStyle === "quote" ? "italic" : ""
-                                  }`}
-                                >
-                                  {sharedPost.content ||
-                                    (sharedPost.mediaType === "video"
-                                      ? "🎬 Video Paylaşımı"
-                                      : "📸 Medya Paylaşımı")}
-                                </p>
-
-                                {/* Post Media Preview */}
-                                {sharedPost.mediaUrl && sharedPost.mediaType === "image" && (
-                                  <div className="mt-2 h-24 w-full rounded-xl overflow-hidden bg-black/30 border border-white/15">
-                                    <img
-                                      src={sharedPost.mediaUrl}
-                                      alt=""
-                                      className="w-full h-full object-cover"
-                                    />
-                                  </div>
-                                )}
-
-                                {/* Card Footer */}
-                                <div className="mt-2.5 pt-2 border-t border-white/15 flex items-center justify-between text-[9px] font-sans font-semibold">
-                                  {showPostStats ? (
-                                    <span className="text-white/80 tabular-nums">
-                                      ♥ {sharedPost.likeCount || 0} · 💬{" "}
-                                      {sharedPost.commentCount || 0}
-                                    </span>
-                                  ) : (
-                                    <span className="text-white/75">Genç Sosyal</span>
-                                  )}
-                                  <span className="text-sky-300 font-bold">
-                                    Gönderiyi İncele &rarr;
-                                  </span>
-                                </div>
-                              </div>
-                            </div>
-
-                            {/* Bottom Interactive Sticker Preview Hint */}
-                            <div className="text-center z-10">
-                              <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-black/45 text-white/90 text-[9px] font-semibold border border-white/15">
-                                <ExternalLink className="w-2.5 h-2.5 text-sky-400" />
-                                <span>İzleyiciler dokunarak gönderiye gidebilir</span>
-                              </span>
-                            </div>
-                          </div>
-                        ) : (
-                          /* Text Story Live 9:16 Stage */
-                          <div
-                            className={`relative w-full h-full flex flex-col justify-between p-4 bg-gradient-to-br ${selectedGradient.css} transition-all duration-300`}
-                          >
-                            <div
-                              className={`flex items-center gap-2 ${
-                                step === "preview" ? "mt-2" : ""
-                              }`}
-                            >
-                              <Avatar
-                                url={user?.avatarUrl}
-                                name={user?.displayName || user?.username || "Sen"}
-                                size="xs"
-                                className="ring-1 ring-white/70"
-                              />
-                              <div className="min-w-0">
-                                <span className="block text-white text-[11px] font-bold tracking-tight leading-none truncate drop-shadow-sm">
-                                  {user?.displayName || user?.username}
-                                </span>
-                                <span className="block text-white/75 text-[9.5px] drop-shadow-sm mt-0.5">
-                                  @{user?.username}
-                                </span>
-                              </div>
-                            </div>
-
-                            <div
-                              className={`${textPosClass} text-white drop-shadow-md break-words whitespace-pre-wrap px-1 ${
-                                selectedFont.fontClass
-                              } ${textScale.previewClass} ${
-                                textAlign === "center"
-                                  ? "text-center"
-                                  : textAlign === "left"
-                                  ? "text-left"
-                                  : "text-right"
-                              }`}
-                            >
-                              {textContent || (
-                                <span className="opacity-60 italic font-normal text-sm">
-                                  Hikâye metnini yazmaya başla...
-                                </span>
-                              )}
-                            </div>
-
-                            <div className="text-center opacity-50 text-[10px] font-bold tracking-wider text-white">
-                              Genç Sosyal
-                            </div>
-                          </div>
-                        )}
-                      </div>
-                    </div>
-
-                    {/* Right / Bottom Sequential Controls Panel */}
-                    {step === "preview" ? (
-                      /* =========================================================
-                         STEP 3: PRE-PUBLISH FINAL CHECK & UPLOAD PROGRESS
-                         ========================================================= */
-                      <div className="flex-1 w-full max-w-md space-y-3.5">
-                        <div className="p-4 rounded-2xl bg-[var(--md-sys-color-surface-container-low)] border border-[var(--lg-border)] space-y-3">
-                          <div className="flex items-center gap-2 text-xs font-bold text-emerald-600 dark:text-emerald-400">
-                            <CheckCircle2 className="w-4 h-4 shrink-0" />
-                            <span>Hikâyen Paylaşıma Hazır</span>
-                          </div>
-                          <p className="text-xs text-[var(--md-sys-color-on-surface-variant)] leading-relaxed">
-                            {kind === "post" && sharedPost
-                              ? `@${sharedPost.user.username} kullanıcısının gönderisi etkileşimli bağlantı düğmesiyle birlikte hikâyende yayınlanacak.`
-                              : "Hikâyen önizlemede göründüğü 9:16 oranıyla takipçilerinle paylaşılacak."}
-                          </p>
-
-                          <div className="pt-2.5 border-t border-[var(--lg-border)] space-y-2 text-xs">
-                            <div className="flex items-center justify-between">
-                              <span className="text-[var(--md-sys-color-on-surface-variant)]">
-                                Hikâye Türü
-                              </span>
-                              <span className="font-semibold text-[var(--md-sys-color-on-surface)]">
-                                {kind === "photo"
-                                  ? `Fotoğraf (${selectedFilter.label})`
-                                  : kind === "video"
-                                  ? "Video Hikâyesi"
-                                  : kind === "post"
-                                  ? `Gönderi Kartı (${
-                                      POST_CARD_STYLES.find((s) => s.id === postCardStyle)?.label
-                                    })`
-                                  : `Metin (${selectedGradient.name})`}
-                              </span>
-                            </div>
-                            {kind === "post" && sharedPost && (
-                              <div className="flex items-center justify-between">
-                                <span className="text-[var(--md-sys-color-on-surface-variant)]">
-                                  Etkileşimli Gönderi Bağlantısı
-                                </span>
-                                <span className="font-semibold text-emerald-600 dark:text-emerald-400">
-                                  Aktif (@{sharedPost.user.username})
-                                </span>
-                              </div>
-                            )}
-                            {fileMeta && (
-                              <div className="flex items-center justify-between">
-                                <span className="text-[var(--md-sys-color-on-surface-variant)]">
-                                  Medya Boyutu & Kalite
-                                </span>
-                                <span className="font-semibold text-[var(--md-sys-color-on-surface)] tabular-nums">
-                                  {fileMeta.sizeLabel}
-                                  {fileMeta.dimensions ? ` · ${fileMeta.dimensions}` : ""}
-                                  {fileMeta.durationSec ? ` · ${fileMeta.durationSec} sn` : ""}
-                                </span>
-                              </div>
-                            )}
-                            <div className="flex items-center justify-between">
-                              <span className="text-[var(--md-sys-color-on-surface-variant)]">
-                                Görünürlük & Süre
-                              </span>
-                              <span className="font-semibold text-[var(--md-sys-color-on-surface)] inline-flex items-center gap-1">
-                                <Users className="w-3.5 h-3.5 text-[var(--md-sys-color-primary)]" />
-                                <span>Takipçiler · 24 Saat</span>
-                              </span>
-                            </div>
-                          </div>
-                        </div>
-
-                        {isSubmitting && (
-                          <div className="p-4 rounded-2xl bg-[var(--md-sys-color-primary-container)]/35 border border-[var(--md-sys-color-primary)]/30 space-y-2">
-                            <div className="flex items-center justify-between text-xs font-bold text-[var(--md-sys-color-on-surface)]">
-                              <span className="flex items-center gap-2">
-                                <Loader2 className="w-4 h-4 animate-spin text-[var(--md-sys-color-primary)]" />
-                                <span>{publishStep || "Yükleniyor..."}</span>
-                              </span>
-                              <span className="tabular-nums">{uploadPercent}%</span>
-                            </div>
-                            <div className="h-2 w-full rounded-full bg-[var(--md-sys-color-surface-container-high)] overflow-hidden">
-                              <div
-                                className="h-full bg-[var(--md-sys-color-primary)] rounded-full transition-all duration-150"
-                                style={{ width: `${uploadPercent}%` }}
-                              />
-                            </div>
-                          </div>
-                        )}
-                      </div>
-                    ) : (
-                      /* =========================================================
-                         STEP 2: TABBED SOCIAL MEDIA STUDIO TOOLS
-                         ========================================================= */
-                      <div className="flex-1 w-full max-w-md flex flex-col gap-3">
-                        {kind === "photo" ? (
-                          <>
-                            <div className="flex items-center justify-between gap-2 p-2 rounded-2xl bg-[var(--md-sys-color-surface-container-low)] border border-[var(--lg-border)]">
-                              <div className="flex items-center gap-1 flex-1">
-                                <button
-                                  type="button"
-                                  onClick={() => setPhotoEditTab("visual")}
-                                  className={`flex-1 py-2 px-3 rounded-xl text-xs font-bold inline-flex items-center justify-center gap-1.5 transition-all cursor-pointer ${
-                                    photoEditTab === "visual"
-                                      ? "bg-[var(--md-sys-color-primary)] text-[var(--md-sys-color-on-primary)] shadow-xs"
-                                      : "text-[var(--md-sys-color-on-surface-variant)] hover:text-[var(--md-sys-color-on-surface)]"
-                                  }`}
-                                >
-                                  <Wand2 className="w-3.5 h-3.5" />
-                                  <span>Oran & Filtre</span>
-                                </button>
-                                <button
-                                  type="button"
-                                  onClick={() => setPhotoEditTab("text")}
-                                  className={`flex-1 py-2 px-3 rounded-xl text-xs font-bold inline-flex items-center justify-center gap-1.5 transition-all cursor-pointer ${
-                                    photoEditTab === "text"
-                                      ? "bg-[var(--md-sys-color-primary)] text-[var(--md-sys-color-on-primary)] shadow-xs"
-                                      : "text-[var(--md-sys-color-on-surface-variant)] hover:text-[var(--md-sys-color-on-surface)]"
-                                  }`}
-                                >
-                                  <Type className="w-3.5 h-3.5" />
-                                  <span>Metin Ekle</span>
-                                  {mediaCaption.trim() && (
-                                    <span className="w-2 h-2 rounded-full bg-emerald-400" />
-                                  )}
-                                </button>
-                              </div>
-
-                              <button
-                                type="button"
-                                disabled={isSubmitting}
-                                onClick={() => photoInputRef.current?.click()}
-                                className="h-8 px-2.5 rounded-xl text-[11.5px] font-bold bg-[var(--md-sys-color-surface-container)] hover:bg-[var(--md-sys-color-surface-container-high)] text-[var(--md-sys-color-primary)] shrink-0 cursor-pointer"
-                              >
-                                Değiştir
-                              </button>
-                            </div>
-
-                            {photoEditTab === "visual" ? (
-                              <div className="space-y-3 p-3.5 rounded-2xl bg-[var(--md-sys-color-surface-container-low)] border border-[var(--lg-border)]">
-                                <div className="space-y-1.5">
-                                  <label className="text-xs font-bold text-[var(--md-sys-color-on-surface)]">
-                                    1. Görsel Oranı ve Yerleşim
-                                  </label>
-                                  <div className="grid grid-cols-2 gap-1.5 p-1 rounded-xl bg-[var(--md-sys-color-surface)] border border-[var(--lg-border)]">
-                                    <button
-                                      type="button"
-                                      onClick={() => setPhotoFitMode("contain")}
-                                      className={`py-2 px-3 rounded-lg text-xs font-semibold inline-flex items-center justify-center gap-1.5 cursor-pointer transition-all ${
-                                        photoFitMode === "contain"
-                                          ? "bg-[var(--md-sys-color-primary)] text-[var(--md-sys-color-on-primary)]"
-                                          : "text-[var(--md-sys-color-on-surface-variant)]"
-                                      }`}
-                                    >
-                                      <Minimize2 className="w-3.5 h-3.5" />
-                                      <span>Oranı Koru (Sığdır)</span>
-                                    </button>
-                                    <button
-                                      type="button"
-                                      onClick={() => setPhotoFitMode("cover")}
-                                      className={`py-2 px-3 rounded-lg text-xs font-semibold inline-flex items-center justify-center gap-1.5 cursor-pointer transition-all ${
-                                        photoFitMode === "cover"
-                                          ? "bg-[var(--md-sys-color-primary)] text-[var(--md-sys-color-on-primary)]"
-                                          : "text-[var(--md-sys-color-on-surface-variant)]"
-                                      }`}
-                                    >
-                                      <Maximize2 className="w-3.5 h-3.5" />
-                                      <span>Tam Ekran Doldur</span>
-                                    </button>
-                                  </div>
-                                </div>
-
-                                <div className="space-y-1.5">
-                                  <label className="text-xs font-bold text-[var(--md-sys-color-on-surface)] flex items-center gap-1.5">
-                                    <SlidersHorizontal className="w-3.5 h-3.5 text-[var(--md-sys-color-primary)]" />
-                                    <span>2. Renk Filtresi Seç</span>
-                                  </label>
-                                  <div className="grid grid-cols-3 gap-1.5">
-                                    {PHOTO_FILTERS.map((f) => {
-                                      const active = selectedFilter.id === f.id;
-                                      return (
-                                        <button
-                                          key={f.id}
-                                          type="button"
-                                          onClick={() => setSelectedFilter(f)}
-                                          className={`py-2 px-2.5 rounded-xl text-xs font-semibold transition-all cursor-pointer border ${
-                                            active
-                                              ? "bg-[var(--md-sys-color-primary)] text-[var(--md-sys-color-on-primary)] border-transparent"
-                                              : "bg-[var(--md-sys-color-surface)] text-[var(--md-sys-color-on-surface-variant)] border-[var(--lg-border)] hover:text-[var(--md-sys-color-on-surface)]"
-                                          }`}
-                                        >
-                                          {f.label}
-                                        </button>
-                                      );
-                                    })}
-                                  </div>
-                                </div>
-                              </div>
-                            ) : (
-                              <div className="space-y-3 p-3.5 rounded-2xl bg-[var(--md-sys-color-surface-container-low)] border border-[var(--lg-border)]">
-                                <div>
-                                  <div className="flex items-center justify-between mb-1.5">
-                                    <label className="text-xs font-bold text-[var(--md-sys-color-on-surface)]">
-                                      Fotoğraf Üzeri Yazı
-                                    </label>
-                                    <span className="text-[11px] font-mono tabular-nums text-[var(--md-sys-color-on-surface-variant)]">
-                                      {mediaCaption.length}/140
-                                    </span>
-                                  </div>
-                                  <textarea
-                                    rows={2}
-                                    value={mediaCaption}
-                                    onChange={(e) => setMediaCaption(e.target.value)}
-                                    placeholder="Fotoğrafın üzerine eklenecek metni yaz..."
-                                    maxLength={140}
-                                    className="w-full px-3.5 py-2.5 rounded-xl bg-[var(--md-sys-color-surface)] border border-[var(--lg-border)] text-sm text-[var(--md-sys-color-on-surface)] placeholder:text-[var(--md-sys-color-on-surface-variant)]/60 focus:outline-none focus:ring-2 focus:ring-[var(--md-sys-color-primary)]/40 resize-none"
-                                  />
-                                </div>
-
-                                <div className="grid grid-cols-2 gap-2">
-                                  <div>
-                                    <span className="block text-[10.5px] font-bold text-[var(--md-sys-color-on-surface-variant)] mb-1">
-                                      Konum
-                                    </span>
-                                    <div className="flex p-1 rounded-xl bg-[var(--md-sys-color-surface)] border border-[var(--lg-border)]">
-                                      {(
-                                        [
-                                          { id: "top", label: "Üst" },
-                                          { id: "center", label: "Orta" },
-                                          { id: "bottom", label: "Alt" },
-                                        ] as const
-                                      ).map((pos) => (
-                                        <button
-                                          key={pos.id}
-                                          type="button"
-                                          onClick={() => setCaptionPos(pos.id)}
-                                          className={`flex-1 py-1 rounded-lg text-[11px] font-bold cursor-pointer transition-all ${
-                                            captionPos === pos.id
-                                              ? "bg-[var(--md-sys-color-primary)] text-[var(--md-sys-color-on-primary)]"
-                                              : "text-[var(--md-sys-color-on-surface-variant)]"
-                                          }`}
-                                        >
-                                          {pos.label}
-                                        </button>
-                                      ))}
-                                    </div>
-                                  </div>
-
-                                  <div>
-                                    <span className="block text-[10.5px] font-bold text-[var(--md-sys-color-on-surface-variant)] mb-1">
-                                      Arka Plan Stili
-                                    </span>
-                                    <div className="flex p-1 rounded-xl bg-[var(--md-sys-color-surface)] border border-[var(--lg-border)]">
-                                      {(
-                                        [
-                                          { id: "glass", label: "Cam" },
-                                          { id: "dark", label: "Koyu" },
-                                          { id: "clean", label: "Sade" },
-                                        ] as const
-                                      ).map((th) => (
-                                        <button
-                                          key={th.id}
-                                          type="button"
-                                          onClick={() => setCaptionTheme(th.id)}
-                                          className={`flex-1 py-1 rounded-lg text-[11px] font-bold cursor-pointer transition-all ${
-                                            captionTheme === th.id
-                                              ? "bg-[var(--md-sys-color-primary)] text-[var(--md-sys-color-on-primary)]"
-                                              : "text-[var(--md-sys-color-on-surface-variant)]"
-                                          }`}
-                                        >
-                                          {th.label}
-                                        </button>
-                                      ))}
-                                    </div>
-                                  </div>
-                                </div>
-
-                                <div className="grid grid-cols-2 gap-2">
-                                  <div>
-                                    <span className="block text-[10.5px] font-bold text-[var(--md-sys-color-on-surface-variant)] mb-1">
-                                      Yazı Boyutu
-                                    </span>
-                                    <div className="flex p-1 rounded-xl bg-[var(--md-sys-color-surface)] border border-[var(--lg-border)]">
-                                      {TEXT_SCALES.map((sc) => (
-                                        <button
-                                          key={sc.id}
-                                          type="button"
-                                          onClick={() => setCaptionScale(sc)}
-                                          className={`flex-1 py-1 rounded-lg text-[11px] font-bold cursor-pointer transition-all ${
-                                            captionScale.id === sc.id
-                                              ? "bg-[var(--md-sys-color-primary)] text-[var(--md-sys-color-on-primary)]"
-                                              : "text-[var(--md-sys-color-on-surface-variant)]"
-                                          }`}
-                                        >
-                                          {sc.label}
-                                        </button>
-                                      ))}
-                                    </div>
-                                  </div>
-
-                                  <div>
-                                    <span className="block text-[10.5px] font-bold text-[var(--md-sys-color-on-surface-variant)] mb-1">
-                                      Hizalama
-                                    </span>
-                                    <div className="flex p-1 rounded-xl bg-[var(--md-sys-color-surface)] border border-[var(--lg-border)]">
-                                      {(
-                                        [
-                                          {
-                                            id: "left",
-                                            icon: <AlignLeft className="w-3.5 h-3.5" />,
-                                            label: "Sola",
-                                          },
-                                          {
-                                            id: "center",
-                                            icon: <AlignCenter className="w-3.5 h-3.5" />,
-                                            label: "Ortala",
-                                          },
-                                          {
-                                            id: "right",
-                                            icon: <AlignRight className="w-3.5 h-3.5" />,
-                                            label: "Sağa",
-                                          },
-                                        ] as const
-                                      ).map((al) => (
-                                        <button
-                                          key={al.id}
-                                          type="button"
-                                          onClick={() => setCaptionAlign(al.id)}
-                                          aria-label={al.label}
-                                          className={`flex-1 py-1 rounded-lg flex items-center justify-center cursor-pointer transition-all ${
-                                            captionAlign === al.id
-                                              ? "bg-[var(--md-sys-color-primary)] text-[var(--md-sys-color-on-primary)]"
-                                              : "text-[var(--md-sys-color-on-surface-variant)]"
-                                          }`}
-                                        >
-                                          {al.icon}
-                                        </button>
-                                      ))}
-                                    </div>
-                                  </div>
-                                </div>
-                              </div>
-                            )}
-                          </>
-                        ) : kind === "video" ? (
-                          <div className="space-y-3 p-3.5 rounded-2xl bg-[var(--md-sys-color-surface-container-low)] border border-[var(--lg-border)]">
-                            {selectedFile && fileMeta && (
-                              <div className="flex items-center justify-between gap-2 pb-3 border-b border-[var(--lg-border)]">
-                                <div className="flex items-center gap-2.5 min-w-0">
-                                  <div className="w-9 h-9 rounded-xl bg-indigo-500/15 text-indigo-500 flex items-center justify-center shrink-0">
-                                    <Film className="w-4.5 h-4.5" />
-                                  </div>
-                                  <div className="min-w-0">
-                                    <p className="text-xs font-bold text-[var(--md-sys-color-on-surface)] truncate">
-                                      {selectedFile.name}
-                                    </p>
-                                    <p className="text-[11px] text-[var(--md-sys-color-on-surface-variant)] tabular-nums">
-                                      {fileMeta.sizeLabel}
-                                      {fileMeta.dimensions ? ` · ${fileMeta.dimensions}` : ""}
-                                      {fileMeta.durationSec ? ` · ${fileMeta.durationSec} sn` : ""}
-                                    </p>
-                                  </div>
-                                </div>
-                                <button
-                                  type="button"
-                                  disabled={isSubmitting}
-                                  onClick={() => videoInputRef.current?.click()}
-                                  className="h-8 px-3 rounded-xl text-xs font-bold bg-[var(--md-sys-color-surface)] hover:bg-[var(--md-sys-color-surface-container-high)] text-[var(--md-sys-color-primary)] shrink-0 cursor-pointer"
-                                >
-                                  Değiştir
-                                </button>
-                              </div>
-                            )}
-
-                            <div className="grid grid-cols-2 gap-2">
-                              <button
-                                type="button"
-                                onClick={toggleVideoPlay}
-                                className="py-2.5 px-3 rounded-xl bg-[var(--md-sys-color-surface)] border border-[var(--lg-border)] text-xs font-semibold text-[var(--md-sys-color-on-surface)] inline-flex items-center justify-center gap-2 cursor-pointer"
-                              >
-                                {videoPlaying ? (
-                                  <>
-                                    <Pause className="w-3.5 h-3.5 text-[var(--md-sys-color-primary)]" />
-                                    <span>Duraklat</span>
-                                  </>
-                                ) : (
-                                  <>
-                                    <Play className="w-3.5 h-3.5 text-[var(--md-sys-color-primary)]" />
-                                    <span>Oynat</span>
-                                  </>
-                                )}
-                              </button>
-                              <button
-                                type="button"
-                                onClick={() => setPreviewMuted((m) => !m)}
-                                className="py-2.5 px-3 rounded-xl bg-[var(--md-sys-color-surface)] border border-[var(--lg-border)] text-xs font-semibold text-[var(--md-sys-color-on-surface)] inline-flex items-center justify-center gap-2 cursor-pointer"
-                              >
-                                {previewMuted ? (
-                                  <>
-                                    <VolumeX className="w-3.5 h-3.5 text-rose-500" />
-                                    <span>Önizleme Sessiz</span>
-                                  </>
-                                ) : (
-                                  <>
-                                    <Volume2 className="w-3.5 h-3.5 text-emerald-500" />
-                                    <span>Önizleme Sesli</span>
-                                  </>
-                                )}
-                              </button>
-                            </div>
-
-                            <div>
-                              <div className="flex items-center justify-between mb-1.5">
-                                <label className="text-xs font-bold text-[var(--md-sys-color-on-surface)]">
-                                  Video Açıklaması (İsteğe Bağlı)
-                                </label>
-                                <span className="text-[11px] font-mono tabular-nums text-[var(--md-sys-color-on-surface-variant)]">
-                                  {mediaCaption.length}/140
-                                </span>
-                              </div>
-                              <textarea
-                                rows={2}
-                                value={mediaCaption}
-                                onChange={(e) => setMediaCaption(e.target.value)}
-                                placeholder="Videonun altında görünecek kısa bir not ekle..."
-                                maxLength={140}
-                                className="w-full px-3.5 py-2.5 rounded-xl bg-[var(--md-sys-color-surface)] border border-[var(--lg-border)] text-sm text-[var(--md-sys-color-on-surface)] placeholder:text-[var(--md-sys-color-on-surface-variant)]/60 focus:outline-none focus:ring-2 focus:ring-[var(--md-sys-color-primary)]/40 resize-none"
-                              />
-                            </div>
-                          </div>
-                        ) : kind === "post" ? (
-                          /* ===================================================
-                             POST-TO-STORY SEQUENTIAL 3-TAB STUDIO TOOLS
-                             =================================================== */
-                          <>
-                            <div className="grid grid-cols-3 gap-1 p-1.5 rounded-2xl bg-[var(--md-sys-color-surface-container-low)] border border-[var(--lg-border)]">
-                              <button
-                                type="button"
-                                onClick={() => setPostEditTab("template")}
-                                className={`py-2 px-2 rounded-xl text-xs font-bold inline-flex items-center justify-center gap-1.5 transition-all cursor-pointer ${
-                                  postEditTab === "template"
-                                    ? "bg-[var(--md-sys-color-primary)] text-[var(--md-sys-color-on-primary)]"
-                                    : "text-[var(--md-sys-color-on-surface-variant)]"
-                                }`}
-                              >
-                                <Layout className="w-3.5 h-3.5" />
-                                <span>1. Kart Stili</span>
-                              </button>
-                              <button
-                                type="button"
-                                onClick={() => setPostEditTab("comment")}
-                                className={`py-2 px-2 rounded-xl text-xs font-bold inline-flex items-center justify-center gap-1.5 transition-all cursor-pointer ${
-                                  postEditTab === "comment"
-                                    ? "bg-[var(--md-sys-color-primary)] text-[var(--md-sys-color-on-primary)]"
-                                    : "text-[var(--md-sys-color-on-surface-variant)]"
-                                }`}
-                              >
-                                <MessageCircle className="w-3.5 h-3.5" />
-                                <span>2. Yorumun</span>
-                              </button>
-                              <button
-                                type="button"
-                                onClick={() => setPostEditTab("background")}
-                                className={`py-2 px-2 rounded-xl text-xs font-bold inline-flex items-center justify-center gap-1.5 transition-all cursor-pointer ${
-                                  postEditTab === "background"
-                                    ? "bg-[var(--md-sys-color-primary)] text-[var(--md-sys-color-on-primary)]"
-                                    : "text-[var(--md-sys-color-on-surface-variant)]"
-                                }`}
-                              >
-                                <Palette className="w-3.5 h-3.5" />
-                                <span>3. Arka Plan</span>
-                              </button>
-                            </div>
-
-                            <div className="p-3.5 rounded-2xl bg-[var(--md-sys-color-surface-container-low)] border border-[var(--lg-border)] space-y-3">
-                              {postEditTab === "template" && (
-                                <div className="space-y-3">
-                                  <label className="block text-xs font-bold text-[var(--md-sys-color-on-surface)]">
-                                    Genç Sosyal Gönderi Kartı Tasarımı
-                                  </label>
-                                  <div className="grid grid-cols-2 gap-2">
-                                    {POST_CARD_STYLES.map((st) => {
-                                      const active = postCardStyle === st.id;
-                                      return (
-                                        <button
-                                          key={st.id}
-                                          type="button"
-                                          onClick={() => setPostCardStyle(st.id)}
-                                          className={`p-2.5 rounded-xl border text-left transition-all cursor-pointer ${
-                                            active
-                                              ? "border-[var(--md-sys-color-primary)] bg-[var(--md-sys-color-primary-container)]/40"
-                                              : "border-[var(--lg-border)] bg-[var(--md-sys-color-surface)] hover:bg-[var(--md-sys-color-surface-container)]"
-                                          }`}
-                                        >
-                                          <div className="flex items-center justify-between gap-1.5">
-                                            <span className="text-xs font-bold text-[var(--md-sys-color-on-surface)]">
-                                              {st.label}
-                                            </span>
-                                            {st.id === "developer" ? (
-                                              <Terminal className="w-3.5 h-3.5 text-sky-500" />
-                                            ) : st.id === "quote" ? (
-                                              <Quote className="w-3.5 h-3.5 text-amber-500" />
-                                            ) : (
-                                              <Sparkles className="w-3.5 h-3.5 text-[var(--md-sys-color-primary)]" />
-                                            )}
-                                          </div>
-                                          <p className="text-[10.5px] text-[var(--md-sys-color-on-surface-variant)] mt-0.5 leading-snug">
-                                            {st.desc}
-                                          </p>
-                                        </button>
-                                      );
-                                    })}
-                                  </div>
-
-                                  <div className="pt-2 border-t border-[var(--lg-border)] flex items-center justify-between">
-                                    <span className="text-xs font-semibold text-[var(--md-sys-color-on-surface)]">
-                                      Beğeni ve Yorum Sayılarını Göster
-                                    </span>
-                                    <button
-                                      type="button"
-                                      onClick={() => setShowPostStats((v) => !v)}
-                                      className={`px-3 py-1 rounded-full text-xs font-bold transition-colors cursor-pointer ${
-                                        showPostStats
-                                          ? "bg-[var(--md-sys-color-primary)] text-[var(--md-sys-color-on-primary)]"
-                                          : "bg-[var(--md-sys-color-surface)] text-[var(--md-sys-color-on-surface-variant)] border border-[var(--lg-border)]"
-                                      }`}
-                                    >
-                                      {showPostStats ? "Açık" : "Gizli"}
-                                    </button>
-                                  </div>
-                                </div>
-                              )}
-
-                              {postEditTab === "comment" && (
-                                <div className="space-y-3">
-                                  <div>
-                                    <label className="block text-xs font-bold text-[var(--md-sys-color-on-surface)] mb-1.5">
-                                      Hızlı Tepki Etiketi
-                                    </label>
-                                    <div className="flex flex-wrap gap-1.5">
-                                      {POST_REACTION_BADGES.map((badge) => {
-                                        const active = postReactionBadge === badge;
-                                        return (
-                                          <button
-                                            key={badge || "none"}
-                                            type="button"
-                                            onClick={() => setPostReactionBadge(badge)}
-                                            className={`px-2.5 py-1 rounded-full text-[11px] font-semibold border transition-all cursor-pointer ${
-                                              active
-                                                ? "bg-[var(--md-sys-color-primary)] text-[var(--md-sys-color-on-primary)] border-transparent"
-                                                : "bg-[var(--md-sys-color-surface)] text-[var(--md-sys-color-on-surface-variant)] border-[var(--lg-border)]"
-                                            }`}
-                                          >
-                                            {badge || "Etiketsiz"}
-                                          </button>
-                                        );
-                                      })}
-                                    </div>
-                                  </div>
-
-                                  <div>
-                                    <div className="flex items-center justify-between mb-1">
-                                      <label className="text-xs font-bold text-[var(--md-sys-color-on-surface)]">
-                                        Kendi Yorumunu Ekle (İsteğe Bağlı)
-                                      </label>
-                                      <span className="text-[11px] font-mono tabular-nums text-[var(--md-sys-color-on-surface-variant)]">
-                                        {postComment.length}/120
-                                      </span>
-                                    </div>
-                                    <textarea
-                                      rows={2}
-                                      value={postComment}
-                                      onChange={(e) => setPostComment(e.target.value)}
-                                      placeholder="Gönderinin üstünde görünecek kendi düşünceni yaz..."
-                                      maxLength={120}
-                                      className="w-full px-3.5 py-2.5 rounded-xl bg-[var(--md-sys-color-surface)] border border-[var(--lg-border)] text-sm text-[var(--md-sys-color-on-surface)] placeholder:text-[var(--md-sys-color-on-surface-variant)]/60 focus:outline-none focus:ring-2 focus:ring-[var(--md-sys-color-primary)]/40 resize-none"
-                                    />
-                                  </div>
-                                </div>
-                              )}
-
-                              {postEditTab === "background" && (
-                                <div>
-                                  <label className="block text-xs font-bold text-[var(--md-sys-color-on-surface)] mb-2.5">
-                                    Hikâye Arka Plan Teması ({selectedGradient.name})
-                                  </label>
-                                  <div className="grid grid-cols-4 gap-2">
-                                    {GRADIENTS.map((grad) => (
-                                      <button
-                                        key={grad.id}
-                                        type="button"
-                                        onClick={() => setSelectedGradient(grad)}
-                                        className={`p-2 rounded-xl border flex items-center gap-2 transition-all cursor-pointer ${
-                                          selectedGradient.id === grad.id
-                                            ? "border-[var(--md-sys-color-primary)] bg-[var(--md-sys-color-primary-container)]/35"
-                                            : "border-[var(--lg-border)] bg-[var(--md-sys-color-surface)]"
-                                        }`}
-                                      >
-                                        <span
-                                          className={`w-6 h-6 rounded-full bg-gradient-to-br ${grad.css} shrink-0 flex items-center justify-center`}
-                                        >
-                                          {selectedGradient.id === grad.id && (
-                                            <Check className="w-3.5 h-3.5 text-white stroke-[3]" />
-                                          )}
-                                        </span>
-                                        <span className="text-[11px] font-semibold text-[var(--md-sys-color-on-surface)] truncate">
-                                          {grad.name}
-                                        </span>
-                                      </button>
-                                    ))}
-                                  </div>
-                                </div>
-                              )}
-                            </div>
-                          </>
-                        ) : (
-                          /* Text Story Sequential Tabbed Tools */
-                          <>
-                            <div className="grid grid-cols-3 gap-1 p-1.5 rounded-2xl bg-[var(--md-sys-color-surface-container-low)] border border-[var(--lg-border)]">
-                              <button
-                                type="button"
-                                onClick={() => setTextEditTab("content")}
-                                className={`py-2 px-2.5 rounded-xl text-xs font-bold inline-flex items-center justify-center gap-1.5 transition-all cursor-pointer ${
-                                  textEditTab === "content"
-                                    ? "bg-[var(--md-sys-color-primary)] text-[var(--md-sys-color-on-primary)]"
-                                    : "text-[var(--md-sys-color-on-surface-variant)]"
-                                }`}
-                              >
-                                <Type className="w-3.5 h-3.5" />
-                                <span>1. Metin</span>
-                              </button>
-                              <button
-                                type="button"
-                                onClick={() => setTextEditTab("background")}
-                                className={`py-2 px-2.5 rounded-xl text-xs font-bold inline-flex items-center justify-center gap-1.5 transition-all cursor-pointer ${
-                                  textEditTab === "background"
-                                    ? "bg-[var(--md-sys-color-primary)] text-[var(--md-sys-color-on-primary)]"
-                                    : "text-[var(--md-sys-color-on-surface-variant)]"
-                                }`}
-                              >
-                                <Palette className="w-3.5 h-3.5" />
-                                <span>2. Arka Plan</span>
-                              </button>
-                              <button
-                                type="button"
-                                onClick={() => setTextEditTab("style")}
-                                className={`py-2 px-2.5 rounded-xl text-xs font-bold inline-flex items-center justify-center gap-1.5 transition-all cursor-pointer ${
-                                  textEditTab === "style"
-                                    ? "bg-[var(--md-sys-color-primary)] text-[var(--md-sys-color-on-primary)]"
-                                    : "text-[var(--md-sys-color-on-surface-variant)]"
-                                }`}
-                              >
-                                <SlidersHorizontal className="w-3.5 h-3.5" />
-                                <span>3. Stil</span>
-                              </button>
-                            </div>
-
-                            <div className="p-3.5 rounded-2xl bg-[var(--md-sys-color-surface-container-low)] border border-[var(--lg-border)] space-y-3">
-                              {textEditTab === "content" && (
-                                <div>
-                                  <div className="flex justify-between items-center mb-1.5">
-                                    <label className="text-xs font-bold text-[var(--md-sys-color-on-surface)]">
-                                      Hikâye Metni
-                                    </label>
-                                    <span className="text-[11px] text-[var(--md-sys-color-on-surface-variant)] font-mono tabular-nums">
-                                      {textContent.length}/280
-                                    </span>
-                                  </div>
-                                  <textarea
-                                    rows={3}
-                                    value={textContent}
-                                    onChange={(e) => setTextContent(e.target.value)}
-                                    placeholder="Düşünceni, sorunu veya duyurunu buraya yaz..."
-                                    maxLength={280}
-                                    autoFocus
-                                    className="w-full p-3.5 rounded-xl bg-[var(--md-sys-color-surface)] border border-[var(--lg-border)] text-sm text-[var(--md-sys-color-on-surface)] placeholder:text-[var(--md-sys-color-on-surface-variant)]/60 focus:outline-none focus:ring-2 focus:ring-[var(--md-sys-color-primary)]/40 resize-none"
-                                  />
-                                </div>
-                              )}
-
-                              {textEditTab === "background" && (
-                                <div>
-                                  <label className="block text-xs font-bold text-[var(--md-sys-color-on-surface)] mb-2.5">
-                                    Arka Plan Teması ({selectedGradient.name})
-                                  </label>
-                                  <div className="grid grid-cols-4 gap-2">
-                                    {GRADIENTS.map((grad) => (
-                                      <button
-                                        key={grad.id}
-                                        type="button"
-                                        onClick={() => setSelectedGradient(grad)}
-                                        className={`p-2 rounded-xl border flex items-center gap-2 transition-all cursor-pointer ${
-                                          selectedGradient.id === grad.id
-                                            ? "border-[var(--md-sys-color-primary)] bg-[var(--md-sys-color-primary-container)]/35"
-                                            : "border-[var(--lg-border)] bg-[var(--md-sys-color-surface)]"
-                                        }`}
-                                      >
-                                        <span
-                                          className={`w-6 h-6 rounded-full bg-gradient-to-br ${grad.css} shrink-0 flex items-center justify-center`}
-                                        >
-                                          {selectedGradient.id === grad.id && (
-                                            <Check className="w-3.5 h-3.5 text-white stroke-[3]" />
-                                          )}
-                                        </span>
-                                        <span className="text-[11px] font-semibold text-[var(--md-sys-color-on-surface)] truncate">
-                                          {grad.name}
-                                        </span>
-                                      </button>
-                                    ))}
-                                  </div>
-                                </div>
-                              )}
-
-                              {textEditTab === "style" && (
-                                <div className="space-y-3">
-                                  <div>
-                                    <label className="block text-xs font-bold text-[var(--md-sys-color-on-surface)] mb-1.5">
-                                      Yazı Tipi
-                                    </label>
-                                    <div className="grid grid-cols-4 gap-1.5 p-1 rounded-xl bg-[var(--md-sys-color-surface)] border border-[var(--lg-border)]">
-                                      {FONT_STYLES.map((f) => (
-                                        <button
-                                          key={f.id}
-                                          type="button"
-                                          onClick={() => setSelectedFont(f)}
-                                          className={`py-1.5 px-2 rounded-lg text-xs font-semibold transition-all cursor-pointer ${
-                                            selectedFont.id === f.id
-                                              ? "bg-[var(--md-sys-color-primary)] text-[var(--md-sys-color-on-primary)]"
-                                              : "text-[var(--md-sys-color-on-surface-variant)]"
-                                          }`}
-                                        >
-                                          {f.label}
-                                        </button>
-                                      ))}
-                                    </div>
-                                  </div>
-
-                                  <div className="grid grid-cols-3 gap-2">
-                                    <div>
-                                      <label className="block text-[10.5px] font-bold text-[var(--md-sys-color-on-surface-variant)] mb-1">
-                                        Boyut
-                                      </label>
-                                      <div className="flex p-1 rounded-xl bg-[var(--md-sys-color-surface)] border border-[var(--lg-border)]">
-                                        {TEXT_SCALES.map((sc) => (
-                                          <button
-                                            key={sc.id}
-                                            type="button"
-                                            onClick={() => setTextScale(sc)}
-                                            className={`flex-1 py-1 rounded-lg text-[11px] font-bold cursor-pointer transition-all ${
-                                              textScale.id === sc.id
-                                                ? "bg-[var(--md-sys-color-primary)] text-[var(--md-sys-color-on-primary)]"
-                                                : "text-[var(--md-sys-color-on-surface-variant)]"
-                                            }`}
-                                          >
-                                            {sc.label}
-                                          </button>
-                                        ))}
-                                      </div>
-                                    </div>
-
-                                    <div>
-                                      <label className="block text-[10.5px] font-bold text-[var(--md-sys-color-on-surface-variant)] mb-1">
-                                        Hizalama
-                                      </label>
-                                      <div className="flex p-1 rounded-xl bg-[var(--md-sys-color-surface)] border border-[var(--lg-border)]">
-                                        {(
-                                          [
-                                            {
-                                              id: "left",
-                                              icon: <AlignLeft className="w-3.5 h-3.5" />,
-                                              label: "Sola",
-                                            },
-                                            {
-                                              id: "center",
-                                              icon: <AlignCenter className="w-3.5 h-3.5" />,
-                                              label: "Ortala",
-                                            },
-                                            {
-                                              id: "right",
-                                              icon: <AlignRight className="w-3.5 h-3.5" />,
-                                              label: "Sağa",
-                                            },
-                                          ] as const
-                                        ).map((al) => (
-                                          <button
-                                            key={al.id}
-                                            type="button"
-                                            onClick={() => setTextAlign(al.id)}
-                                            aria-label={al.label}
-                                            className={`flex-1 py-1 rounded-lg flex items-center justify-center cursor-pointer transition-all ${
-                                              textAlign === al.id
-                                                ? "bg-[var(--md-sys-color-primary)] text-[var(--md-sys-color-on-primary)]"
-                                                : "text-[var(--md-sys-color-on-surface-variant)]"
-                                            }`}
-                                          >
-                                            {al.icon}
-                                          </button>
-                                        ))}
-                                      </div>
-                                    </div>
-
-                                    <div>
-                                      <label className="block text-[10.5px] font-bold text-[var(--md-sys-color-on-surface-variant)] mb-1">
-                                        Konum
-                                      </label>
-                                      <div className="flex p-1 rounded-xl bg-[var(--md-sys-color-surface)] border border-[var(--lg-border)]">
-                                        {(
-                                          [
-                                            { id: "top", label: "Üst" },
-                                            { id: "center", label: "Orta" },
-                                            { id: "bottom", label: "Alt" },
-                                          ] as const
-                                        ).map((pos) => (
-                                          <button
-                                            key={pos.id}
-                                            type="button"
-                                            onClick={() => setTextPos(pos.id)}
-                                            className={`flex-1 py-1 rounded-lg text-[11px] font-bold cursor-pointer transition-all ${
-                                              textPos === pos.id
-                                                ? "bg-[var(--md-sys-color-primary)] text-[var(--md-sys-color-on-primary)]"
-                                                : "text-[var(--md-sys-color-on-surface-variant)]"
-                                            }`}
-                                          >
-                                            {pos.label}
-                                          </button>
-                                        ))}
-                                      </div>
-                                    </div>
-                                  </div>
-                                </div>
-                              )}
-                            </div>
-                          </>
-                        )}
-
-                        {isSubmitting && (
-                          <div className="p-3.5 rounded-2xl bg-[var(--md-sys-color-primary-container)]/35 border border-[var(--md-sys-color-primary)]/30 space-y-2">
-                            <div className="flex items-center justify-between text-xs font-bold text-[var(--md-sys-color-on-surface)]">
-                              <span className="flex items-center gap-2">
-                                <Loader2 className="w-4 h-4 animate-spin text-[var(--md-sys-color-primary)]" />
-                                <span>{publishStep || "Yükleniyor..."}</span>
-                              </span>
-                              <span className="tabular-nums">{uploadPercent}%</span>
-                            </div>
-                            <div className="h-2 w-full rounded-full bg-[var(--md-sys-color-surface-container-high)] overflow-hidden">
-                              <div
-                                className="h-full bg-[var(--md-sys-color-primary)] rounded-full transition-all duration-150"
-                                style={{ width: `${uploadPercent}%` }}
-                              />
-                            </div>
-                          </div>
-                        )}
-                      </div>
-                    )}
-                  </div>
-                )}
-              </div>
-
-              {/* =================================================================
-                  3. SEQUENTIAL BOTTOM NAVIGATION FOOTER
-                  ================================================================= */}
-              <div className="flex items-center justify-between gap-2.5 px-4 sm:px-6 py-3 border-t border-[var(--lg-border)] shrink-0">
-                <button
-                  type="button"
-                  onClick={() => {
-                    if (step === "preview") setStep("design");
-                    else if (step === "design") setStep("select");
-                    else handleClose();
-                  }}
-                  disabled={isSubmitting}
-                  className="h-11 px-4 rounded-full text-xs sm:text-sm font-semibold text-[var(--md-sys-color-on-surface-variant)] hover:text-[var(--md-sys-color-on-surface)] hover:bg-[var(--md-sys-color-surface-container-high)] inline-flex items-center gap-1.5 transition-colors cursor-pointer"
-                >
-                  {step === "select" ? (
-                    <span>Vazgeç</span>
-                  ) : (
-                    <>
-                      <ArrowLeft className="w-4 h-4" />
-                      <span>{step === "preview" ? "Düzenlemeye Dön" : "Tür Seçimi"}</span>
-                    </>
-                  )}
-                </button>
-
-                {step === "design" && (
-                  <div className="flex items-center gap-2">
-                    <button
-                      type="button"
-                      onClick={() => setStep("preview")}
-                      disabled={isSubmitting || !canProceedToPreview}
-                      className="h-11 px-4 sm:px-5 rounded-full bg-[var(--md-sys-color-surface-container)] hover:bg-[var(--md-sys-color-surface-container-high)] text-[var(--md-sys-color-on-surface)] text-xs sm:text-sm font-bold inline-flex items-center gap-1.5 transition-colors cursor-pointer disabled:opacity-45"
-                    >
-                      <Eye className="w-4 h-4 text-[var(--md-sys-color-primary)]" />
-                      <span>İleri: Önizle</span>
-                      <ArrowRight className="w-3.5 h-3.5" />
-                    </button>
-
-                    <button
-                      type="button"
-                      onClick={handlePublish}
-                      disabled={isSubmitting || !canProceedToPreview}
-                      className="h-11 flex items-center gap-2 px-5 rounded-full bg-[var(--md-sys-color-primary)] hover:opacity-95 text-[var(--md-sys-color-on-primary)] text-xs sm:text-sm font-bold shadow-md active:scale-95 disabled:opacity-45 disabled:cursor-not-allowed transition-all cursor-pointer"
-                    >
-                      {isSubmitting ? (
-                        <>
-                          <Loader2 className="w-4 h-4 animate-spin" />
-                          <span>
-                            {uploadPercent > 0 && uploadPercent < 100
-                              ? `%${uploadPercent}`
-                              : "Paylaşılıyor..."}
-                          </span>
-                        </>
-                      ) : (
-                        <>
-                          <Sparkles className="w-4 h-4" />
-                          <span>Paylaş</span>
-                        </>
-                      )}
-                    </button>
-                  </div>
-                )}
-
-                {step === "preview" && (
+          {/* TOOL 4 OVERLAY: Visual Filters & Effects Bar */}
+          <AnimatePresence>
+            {activeTool === "effects" && (
+              <motion.div
+                initial={{ opacity: 0, y: 20 }}
+                animate={{ opacity: 1, y: 0 }}
+                exit={{ opacity: 0, y: 20 }}
+                className="absolute inset-x-3 bottom-14 z-[35] bg-zinc-950/90 backdrop-blur-2xl rounded-2xl border border-white/15 p-3 shadow-2xl"
+              >
+                <div className="flex items-center justify-between mb-2">
+                  <span className="text-xs font-extrabold text-white flex items-center gap-1.5">
+                    <Sparkles className="w-3.5 h-3.5 text-amber-400" />
+                    <span>Görsel Filtreler</span>
+                  </span>
                   <button
                     type="button"
-                    onClick={handlePublish}
-                    disabled={isSubmitting || !canProceedToPreview}
-                    className="h-11 flex items-center gap-2 px-6 rounded-full bg-[var(--md-sys-color-primary)] hover:opacity-95 text-[var(--md-sys-color-on-primary)] text-xs sm:text-sm font-bold shadow-md active:scale-95 disabled:opacity-45 disabled:cursor-not-allowed transition-all cursor-pointer"
+                    onClick={() => setActiveTool(null)}
+                    className="text-[11px] font-bold text-sky-400 cursor-pointer"
                   >
-                    {isSubmitting ? (
-                      <>
-                        <Loader2 className="w-4 h-4 animate-spin" />
-                        <span>
-                          {uploadPercent > 0 && uploadPercent < 100
-                            ? `Yükleniyor (%${uploadPercent})`
-                            : publishStep || "Paylaşılıyor..."}
-                        </span>
-                      </>
+                    Tamam
+                  </button>
+                </div>
+                <div className="flex items-center gap-2 overflow-x-auto no-scrollbar py-1">
+                  {FILTER_PRESETS.map((preset) => (
+                    <button
+                      key={preset.id}
+                      type="button"
+                      onClick={() => setFilterId(preset.id)}
+                      className={cn(
+                        "px-3.5 py-2 rounded-xl text-xs font-bold shrink-0 transition-all cursor-pointer",
+                        filterId === preset.id
+                          ? "bg-white text-black shadow"
+                          : "bg-white/10 text-white/80 hover:bg-white/20"
+                      )}
+                    >
+                      {preset.label}
+                    </button>
+                  ))}
+                </div>
+              </motion.div>
+            )}
+          </AnimatePresence>
+
+          {/* TOOL 5 OVERLAY: Background Gradient & Freehand Drawing Mode (`◯`) */}
+          <AnimatePresence>
+            {activeTool === "draw_bg" && (
+              <motion.div
+                initial={{ opacity: 0, y: 20 }}
+                animate={{ opacity: 1, y: 0 }}
+                exit={{ opacity: 0, y: 20 }}
+                className="absolute inset-x-3 bottom-14 z-[35] bg-zinc-950/90 backdrop-blur-2xl rounded-2xl border border-white/15 p-3 shadow-2xl space-y-3"
+              >
+                <div className="flex items-center justify-between gap-2">
+                  <div className="flex items-center gap-1.5">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setDrawSubMode("bg");
+                        setIsDrawingMode(false);
+                      }}
+                      className={cn(
+                        "px-3 py-1.5 rounded-xl text-xs font-bold flex items-center gap-1.5 cursor-pointer",
+                        drawSubMode === "bg"
+                          ? "bg-white text-black"
+                          : "bg-white/10 text-white/80"
+                      )}
+                    >
+                      <Palette className="w-3.5 h-3.5" />
+                      <span>Arka Plan</span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setDrawSubMode("brush");
+                        setIsDrawingMode(true);
+                      }}
+                      className={cn(
+                        "px-3 py-1.5 rounded-xl text-xs font-bold flex items-center gap-1.5 cursor-pointer",
+                        drawSubMode === "brush"
+                          ? "bg-white text-black"
+                          : "bg-white/10 text-white/80"
+                      )}
+                    >
+                      <PenTool className="w-3.5 h-3.5" />
+                      <span>Çizim Kalemi</span>
+                    </button>
+                  </div>
+
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setIsDrawingMode(false);
+                      setActiveTool(null);
+                    }}
+                    className="px-3 py-1.5 rounded-xl bg-sky-500 text-slate-950 text-xs font-extrabold cursor-pointer"
+                  >
+                    Bitti
+                  </button>
+                </div>
+
+                {drawSubMode === "bg" ? (
+                  <div className="flex items-center gap-2 overflow-x-auto no-scrollbar py-1">
+                    {CANVAS_BACKGROUNDS.map((bg) => (
+                      <button
+                        key={bg.id}
+                        type="button"
+                        onClick={() => setBgGradientId(bg.id)}
+                        style={{ background: bg.css }}
+                        className={cn(
+                          "px-3 py-2 rounded-xl text-[11px] font-bold text-white border shrink-0 transition-transform cursor-pointer",
+                          bgGradientId === bg.id
+                            ? "border-white scale-105 ring-2 ring-sky-400"
+                            : "border-white/20 opacity-80 hover:opacity-100"
+                        )}
+                      >
+                        {bg.label}
+                      </button>
+                    ))}
+                  </div>
+                ) : (
+                  <div className="flex items-center justify-between gap-2">
+                    <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar py-1">
+                      {TEXT_COLORS.map((c) => (
+                        <button
+                          key={c.id}
+                          type="button"
+                          onClick={() => setBrushColor(c.hex)}
+                          style={{ backgroundColor: c.hex }}
+                          className={cn(
+                            "w-6 h-6 rounded-full border-2 shrink-0 cursor-pointer",
+                            brushColor === c.hex
+                              ? "border-white scale-110 ring-2 ring-sky-400"
+                              : "border-white/30"
+                          )}
+                        />
+                      ))}
+                    </div>
+
+                    <div className="flex items-center gap-1.5 shrink-0">
+                      <button
+                        type="button"
+                        onClick={() => setBrushNeon((n) => !n)}
+                        className={cn(
+                          "px-2.5 py-1 rounded-lg text-[11px] font-bold cursor-pointer",
+                          brushNeon
+                            ? "bg-sky-500/30 text-sky-300 border border-sky-400/40"
+                            : "bg-white/10 text-white/70"
+                        )}
+                      >
+                        Neon
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setStrokes((prev) => prev.slice(0, -1))}
+                        disabled={strokes.length === 0}
+                        title="Geri Al"
+                        className="w-8 h-8 rounded-lg bg-white/10 hover:bg-white/20 disabled:opacity-40 text-white flex items-center justify-center cursor-pointer"
+                      >
+                        <Undo2 className="w-4 h-4" />
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setStrokes([])}
+                        disabled={strokes.length === 0}
+                        title="Çizimleri Temizle"
+                        className="w-8 h-8 rounded-lg bg-white/10 hover:bg-rose-500/30 disabled:opacity-40 text-rose-300 flex items-center justify-center cursor-pointer"
+                      >
+                        <Trash2 className="w-4 h-4" />
+                      </button>
+                    </div>
+                  </div>
+                )}
+              </motion.div>
+            )}
+          </AnimatePresence>
+
+          {/* TOOL 6 OVERLAY: More Options Floating Menu (`⌄`) */}
+          <AnimatePresence>
+            {activeTool === "more" && (
+              <motion.div
+                initial={{ opacity: 0, scale: 0.95, y: -8 }}
+                animate={{ opacity: 1, scale: 1, y: 0 }}
+                exit={{ opacity: 0, scale: 0.95, y: -8 }}
+                onClick={(e) => e.stopPropagation()}
+                className="absolute top-16 right-16 z-[48] w-60 rounded-2xl bg-zinc-950/95 backdrop-blur-2xl border border-white/15 shadow-2xl p-1.5 text-white"
+              >
+                <button
+                  type="button"
+                  onClick={() => fileInputRef.current?.click()}
+                  className="w-full px-3.5 py-2.5 rounded-xl hover:bg-white/10 flex items-center gap-2.5 text-xs font-bold text-left cursor-pointer"
+                >
+                  <ImageIcon className="w-4 h-4 text-sky-400" />
+                  <span>{previewUrl ? "Medyayı Değiştir" : "Fotoğraf / Video Yükle"}</span>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => cameraInputRef.current?.click()}
+                  className="w-full px-3.5 py-2.5 rounded-xl hover:bg-white/10 flex items-center gap-2.5 text-xs font-bold text-left cursor-pointer"
+                >
+                  <Camera className="w-4 h-4 text-emerald-400" />
+                  <span>Kameradan Çek</span>
+                </button>
+
+                {mediaType === "image" && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setImageFitMode((m) => (m === "cover" ? "contain" : "cover"));
+                      setActiveTool(null);
+                    }}
+                    className="w-full px-3.5 py-2.5 rounded-xl hover:bg-white/10 flex items-center gap-2.5 text-xs font-bold text-left cursor-pointer"
+                  >
+                    {imageFitMode === "cover" ? (
+                      <Minimize2 className="w-4 h-4 text-amber-400" />
                     ) : (
-                      <>
-                        <Sparkles className="w-4 h-4" />
-                        <span>Hikâyede Paylaş</span>
-                      </>
+                      <Maximize2 className="w-4 h-4 text-amber-400" />
                     )}
+                    <span>
+                      {imageFitMode === "cover" ? "Görseli Tam Sığdır" : "Ekranı Doldur"}
+                    </span>
                   </button>
                 )}
-              </div>
-            </motion.div>
+
+                <button
+                  type="button"
+                  onClick={handleDownloadStoryImage}
+                  className="w-full px-3.5 py-2.5 rounded-xl hover:bg-white/10 flex items-center gap-2.5 text-xs font-bold text-left cursor-pointer"
+                >
+                  <Download className="w-4 h-4 text-violet-400" />
+                  <span>Hikâyeyi Cihaza İndir</span>
+                </button>
+
+                {previewUrl && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      if (previewUrl) URL.revokeObjectURL(previewUrl);
+                      setFile(null);
+                      setPreviewUrl(null);
+                      setMediaType(null);
+                      setActiveTool(null);
+                    }}
+                    className="w-full px-3.5 py-2.5 rounded-xl hover:bg-white/10 flex items-center gap-2.5 text-xs font-bold text-left text-amber-300 cursor-pointer"
+                  >
+                    <Trash2 className="w-4 h-4" />
+                    <span>Medyayı Kaldır</span>
+                  </button>
+                )}
+
+                <div className="my-1 border-t border-white/10" />
+
+                <button
+                  type="button"
+                  onClick={resetAllEdits}
+                  className="w-full px-3.5 py-2.5 rounded-xl hover:bg-rose-500/15 flex items-center gap-2.5 text-xs font-bold text-left text-rose-400 cursor-pointer"
+                >
+                  <RotateCcw className="w-4 h-4" />
+                  <span>Tüm Düzenlemeleri Sıfırla</span>
+                </button>
+              </motion.div>
+            )}
+          </AnimatePresence>
+
+          {/* 7. Bottom-Left Inline Caption Input ("Bir açıklama ekle...") — Matches Screenshot 1:1 */}
+          <div className="absolute bottom-0 inset-x-0 z-[25] bg-gradient-to-t from-black/80 via-black/35 to-transparent pt-8 pb-3.5 px-4 flex items-center gap-2">
+            <input
+              type="text"
+              maxLength={280}
+              value={caption}
+              onChange={(e) => setCaption(e.target.value)}
+              placeholder="Bir açıklama ekle..."
+              disabled={loading}
+              className="w-full bg-transparent text-white/95 placeholder:text-white/60 text-[15px] font-medium focus:outline-none"
+            />
+            {caption.length > 0 && (
+              <span className="text-[11px] font-mono text-white/45 shrink-0">
+                {caption.length}/280
+              </span>
+            )}
           </div>
-        </AnimatePresence>,
-        document.body
-      )
-    : null;
+
+          {/* 8. Upload Progress Overlay */}
+          <AnimatePresence>
+            {loading && (
+              <motion.div
+                initial={{ opacity: 0 }}
+                animate={{ opacity: 1 }}
+                exit={{ opacity: 0 }}
+                className="absolute inset-0 z-[50] bg-black/80 backdrop-blur-md flex flex-col items-center justify-center p-6 text-center gap-3"
+              >
+                <Loader2 className="w-10 h-10 animate-spin text-sky-400" />
+                <p className="text-sm font-bold text-white">
+                  {statusMessage || "Hikâyen paylaşılıyor..."}
+                </p>
+                <div className="w-48 h-1.5 rounded-full bg-white/15 overflow-hidden">
+                  <div
+                    style={{ width: `${uploadProgress}%` }}
+                    className="h-full bg-sky-400 transition-all duration-200"
+                  />
+                </div>
+              </motion.div>
+            )}
+          </AnimatePresence>
+        </div>
+      </div>
+
+      {/* =====================================================================
+          BOTTOM PUBLISH BAR (OUTSIDE 9:16 CANVAS — MATCHES SCREENSHOT 1:1)
+          [ (Avatar) Hikayen ]   [ (★ Green) Yakın Arkadaşlar ]   [ (>) Blue ]
+          ===================================================================== */}
+      <div className="w-full max-w-[440px] px-3 pt-1 pb-[max(0.85rem,calc(env(safe-area-inset-bottom)+0.4rem))] flex items-center gap-2.5 shrink-0">
+        {/* Left Pill: Hikayen */}
+        <button
+          type="button"
+          disabled={loading}
+          onClick={() => handlePublish("PUBLIC")}
+          className={cn(
+            "flex-1 h-12 rounded-full bg-[#1c1e21] hover:bg-[#272a2e] active:scale-[0.98] px-3.5 flex items-center gap-2.5 text-white transition-all cursor-pointer border",
+            audience === "PUBLIC" ? "border-white/20" : "border-transparent"
+          )}
+        >
+          <Avatar
+            url={currentUser?.avatarUrl}
+            name={currentUser?.displayName || currentUser?.username || "H"}
+            size="xs"
+            className="w-7 h-7 ring-1 ring-white/50 shrink-0"
+          />
+          <span className="text-[13.5px] font-bold tracking-tight truncate">
+            Hikayen
+          </span>
+        </button>
+
+        {/* Middle Pill: Yakın Arkadaşlar */}
+        <button
+          type="button"
+          disabled={loading}
+          onClick={() => handlePublish("CLOSE_FRIENDS")}
+          className={cn(
+            "flex-1 h-12 rounded-full bg-[#1c1e21] hover:bg-[#272a2e] active:scale-[0.98] px-3.5 flex items-center gap-2.5 text-white transition-all cursor-pointer border",
+            audience === "CLOSE_FRIENDS" ? "border-emerald-400/50" : "border-transparent"
+          )}
+        >
+          <span className="w-7 h-7 rounded-full bg-[#22c55e] flex items-center justify-center shrink-0 shadow">
+            <Star className="w-4 h-4 text-white fill-white" />
+          </span>
+          <span className="text-[13.5px] font-bold tracking-tight truncate">
+            Yakın Arkadaşlar
+          </span>
+        </button>
+
+        {/* Right Primary Blue Send Circle (`>`) */}
+        <button
+          type="button"
+          disabled={loading}
+          onClick={() => handlePublish(audience)}
+          aria-label="Hikâyeyi Paylaş"
+          className="w-12 h-12 rounded-full bg-[#4f6ef7] hover:bg-[#3f5ee8] active:scale-95 text-white flex items-center justify-center shadow-lg transition-all shrink-0 cursor-pointer disabled:opacity-50"
+        >
+          {loading ? (
+            <Loader2 className="w-5 h-5 animate-spin" />
+          ) : (
+            <ChevronRight className="w-6 h-6 stroke-[2.6]" />
+          )}
+        </button>
+      </div>
+    </div>,
+    document.body
+  );
 }
