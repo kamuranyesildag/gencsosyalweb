@@ -598,6 +598,7 @@ export function StoryCreateModal({ onClose, onSuccess }: StoryCreateModalProps =
     setMediaType(null);
     setOverlayText("");
     setStickers([]);
+    setSelectedStickerId(null);
     setStrokes([]);
     setSelectedMusic(null);
     setCaption("");
@@ -637,6 +638,7 @@ export function StoryCreateModal({ onClose, onSuccess }: StoryCreateModalProps =
 
   // Stickers state
   const [stickers, setStickers] = useState<CanvasStickerItem[]>([]);
+  const [selectedStickerId, setSelectedStickerId] = useState<string | null>(null);
   const [customStickerInput, setCustomStickerInput] = useState("");
   const [customStickerMode, setCustomStickerMode] = useState<
     "location" | "mention" | "hashtag" | null
@@ -672,7 +674,13 @@ export function StoryCreateModal({ onClose, onSuccess }: StoryCreateModalProps =
     id?: string;
     offsetX: number;
     offsetY: number;
+    pointerId: number;
+    captureEl: HTMLElement | null;
+    startClientX: number;
+    startClientY: number;
+    moved: boolean;
   } | null>(null);
+  const suppressNextTapRef = useRef(false);
 
   // Bottom caption ("Bir açıklama ekle...") & audience ("PUBLIC" | "CLOSE_FRIENDS")
   const [caption, setCaption] = useState("");
@@ -988,18 +996,20 @@ export function StoryCreateModal({ onClose, onSuccess }: StoryCreateModalProps =
       kind,
       label,
       x: Math.min(0.78, Math.max(0.22, 0.5 + (count % 2 === 0 ? offset : -offset))),
-      y: Math.min(0.78, Math.max(0.2, 0.3 + offset)),
+      y: Math.min(0.72, Math.max(0.2, 0.32 + offset)),
       color,
     };
     setStickers((prev) => [...prev, newItem]);
+    setSelectedStickerId(newItem.id);
     setActiveTool(null);
     setCustomStickerMode(null);
     setCustomStickerInput("");
   };
 
-  const removeStickerItem = (id: string) => {
+  const removeStickerItem = useCallback((id: string) => {
     setStickers((prev) => prev.filter((s) => s.id !== id));
-  };
+    setSelectedStickerId((cur) => (cur === id ? null : cur));
+  }, []);
 
   const resetAllEdits = async () => {
     const ok = await confirmDialog({
@@ -1012,6 +1022,7 @@ export function StoryCreateModal({ onClose, onSuccess }: StoryCreateModalProps =
     if (!ok) return;
     setOverlayText("");
     setStickers([]);
+    setSelectedStickerId(null);
     setStrokes([]);
     setSelectedMusic(null);
     setFilterId("none");
@@ -1020,35 +1031,14 @@ export function StoryCreateModal({ onClose, onSuccess }: StoryCreateModalProps =
     toast.info("Tüm hikâye düzenlemeleri sıfırlandı.");
   };
 
-  // Pointer dragging for canvas elements
-  const startDraggingElement = (
-    e: React.PointerEvent,
-    type: "text" | "music" | "post" | "sticker",
-    currentPos: { x: number; y: number },
-    id?: string
-  ) => {
-    if (isDrawingMode) return;
-    e.stopPropagation();
+  const updateDragPositionFromClient = useCallback((clientX: number, clientY: number) => {
     const stage = storyStageRef.current;
     if (!stage) return;
     const rect = stage.getBoundingClientRect();
-    const pointerX = (e.clientX - rect.left) / rect.width;
-    const pointerY = (e.clientY - rect.top) / rect.height;
-    draggingItemRef.current = {
-      type,
-      id,
-      offsetX: pointerX - currentPos.x,
-      offsetY: pointerY - currentPos.y,
-    };
-    (e.currentTarget as HTMLElement).setPointerCapture?.(e.pointerId);
-  };
+    if (rect.width <= 0 || rect.height <= 0) return;
 
-  const handleStagePointerMove = (e: React.PointerEvent) => {
-    const stage = storyStageRef.current;
-    if (!stage) return;
-    const rect = stage.getBoundingClientRect();
-    const normX = Math.min(0.92, Math.max(0.08, (e.clientX - rect.left) / rect.width));
-    const normY = Math.min(0.88, Math.max(0.1, (e.clientY - rect.top) / rect.height));
+    const normX = Math.min(0.95, Math.max(0.05, (clientX - rect.left) / rect.width));
+    const normY = Math.min(0.9, Math.max(0.08, (clientY - rect.top) / rect.height));
 
     if (isDrawingMode && currentStrokeRef.current) {
       currentStrokeRef.current.points.push({ x: normX, y: normY });
@@ -1058,8 +1048,19 @@ export function StoryCreateModal({ onClose, onSuccess }: StoryCreateModalProps =
 
     const drag = draggingItemRef.current;
     if (!drag) return;
-    const targetX = Math.min(0.88, Math.max(0.12, normX - drag.offsetX));
-    const targetY = Math.min(0.85, Math.max(0.12, normY - drag.offsetY));
+
+    if (
+      !drag.moved &&
+      (Math.abs(clientX - drag.startClientX) > 4 || Math.abs(clientY - drag.startClientY) > 4)
+    ) {
+      drag.moved = true;
+      suppressNextTapRef.current = true;
+    }
+
+    const rawPointerX = (clientX - rect.left) / rect.width;
+    const rawPointerY = (clientY - rect.top) / rect.height;
+    const targetX = Math.min(0.88, Math.max(0.12, rawPointerX - drag.offsetX));
+    const targetY = Math.min(0.78, Math.max(0.12, rawPointerY - drag.offsetY));
 
     if (drag.type === "text") {
       setTextPos({ x: targetX, y: targetY });
@@ -1072,9 +1073,9 @@ export function StoryCreateModal({ onClose, onSuccess }: StoryCreateModalProps =
         prev.map((s) => (s.id === drag.id ? { ...s, x: targetX, y: targetY } : s))
       );
     }
-  };
+  }, [isDrawingMode, redrawLiveStrokes]);
 
-  const handleStagePointerUp = () => {
+  const finishActiveDrag = useCallback(() => {
     if (isDrawingMode && currentStrokeRef.current) {
       const finished = currentStrokeRef.current;
       currentStrokeRef.current = null;
@@ -1082,7 +1083,91 @@ export function StoryCreateModal({ onClose, onSuccess }: StoryCreateModalProps =
         setStrokes((prev) => [...prev, finished]);
       }
     }
+    const active = draggingItemRef.current;
+    if (active?.captureEl) {
+      try {
+        if (active.captureEl.hasPointerCapture?.(active.pointerId)) {
+          active.captureEl.releasePointerCapture(active.pointerId);
+        }
+      } catch {}
+    }
     draggingItemRef.current = null;
+    if (suppressNextTapRef.current) {
+      window.setTimeout(() => {
+        suppressNextTapRef.current = false;
+      }, 60);
+    }
+  }, [isDrawingMode]);
+
+  useEffect(() => {
+    if (!isActuallyOpen) return;
+    const onWinPointerMove = (e: PointerEvent) => {
+      if (!draggingItemRef.current) return;
+      updateDragPositionFromClient(e.clientX, e.clientY);
+    };
+    const onWinPointerUp = () => {
+      if (!draggingItemRef.current) return;
+      finishActiveDrag();
+    };
+    window.addEventListener("pointermove", onWinPointerMove);
+    window.addEventListener("pointerup", onWinPointerUp);
+    window.addEventListener("pointercancel", onWinPointerUp);
+    return () => {
+      window.removeEventListener("pointermove", onWinPointerMove);
+      window.removeEventListener("pointerup", onWinPointerUp);
+      window.removeEventListener("pointercancel", onWinPointerUp);
+    };
+  }, [isActuallyOpen, updateDragPositionFromClient, finishActiveDrag]);
+
+  // Pointer dragging for canvas elements
+  const startDraggingElement = (
+    e: React.PointerEvent<HTMLElement>,
+    type: "text" | "music" | "post" | "sticker",
+    currentPos: { x: number; y: number },
+    id?: string
+  ) => {
+    if (isDrawingMode) return;
+    if (e.pointerType === "mouse" && e.button !== 0) return;
+    e.stopPropagation();
+
+    if (type === "sticker" && id) {
+      setSelectedStickerId(id);
+    } else {
+      setSelectedStickerId(null);
+    }
+
+    const stage = storyStageRef.current;
+    if (!stage) return;
+    const rect = stage.getBoundingClientRect();
+    if (rect.width <= 0 || rect.height <= 0) return;
+
+    const pointerX = (e.clientX - rect.left) / rect.width;
+    const pointerY = (e.clientY - rect.top) / rect.height;
+    const captureEl = e.currentTarget as HTMLElement;
+
+    draggingItemRef.current = {
+      type,
+      id,
+      offsetX: pointerX - currentPos.x,
+      offsetY: pointerY - currentPos.y,
+      pointerId: e.pointerId,
+      captureEl,
+      startClientX: e.clientX,
+      startClientY: e.clientY,
+      moved: false,
+    };
+
+    try {
+      captureEl.setPointerCapture?.(e.pointerId);
+    } catch {}
+  };
+
+  const handleStagePointerMove = (e: React.PointerEvent) => {
+    updateDragPositionFromClient(e.clientX, e.clientY);
+  };
+
+  const handleStagePointerUp = () => {
+    finishActiveDrag();
   };
 
   const handleStagePointerDown = (e: React.PointerEvent<HTMLCanvasElement>) => {
@@ -1741,7 +1826,9 @@ export function StoryCreateModal({ onClose, onSuccess }: StoryCreateModalProps =
           onDrop={handleDrop}
           onPointerMove={handleStagePointerMove}
           onPointerUp={handleStagePointerUp}
+          onPointerCancel={handleStagePointerUp}
           onClick={() => {
+            setSelectedStickerId(null);
             if (activeTool === "more") setActiveTool(null);
           }}
           style={{
@@ -2029,27 +2116,30 @@ export function StoryCreateModal({ onClose, onSuccess }: StoryCreateModalProps =
                 left: `${musicPos.x * 100}%`,
                 top: `${musicPos.y * 100}%`,
                 transform: "translate(-50%, -50%)",
+                touchAction: "none",
               }}
-              className="absolute z-[18] inline-flex items-center gap-2.5 pl-2 pr-2.5 py-1.5 rounded-2xl bg-slate-950/88 backdrop-blur-xl border border-white/25 text-white shadow-2xl cursor-grab active:cursor-grabbing max-w-[88%]"
+              className="absolute z-[22] touch-none select-none inline-flex items-center gap-2.5 pl-2 pr-2.5 py-1.5 rounded-2xl bg-slate-950/88 backdrop-blur-xl border border-white/25 text-white shadow-2xl cursor-grab active:cursor-grabbing max-w-[88%]"
             >
               {selectedMusic.artworkUrl ? (
                 <img
                   src={selectedMusic.artworkUrl}
                   alt={selectedMusic.title}
                   referrerPolicy="no-referrer"
-                  className="w-8 h-8 rounded-xl object-cover shrink-0 shadow"
+                  className="w-8 h-8 rounded-xl object-cover shrink-0 shadow pointer-events-none"
                 />
               ) : (
                 <span
                   style={{ backgroundColor: selectedMusic.coverColor }}
-                  className="w-8 h-8 rounded-xl flex items-center justify-center shrink-0"
+                  className="w-8 h-8 rounded-xl flex items-center justify-center shrink-0 pointer-events-none"
                 >
                   <Music className="w-4 h-4 text-slate-950" />
                 </span>
               )}
               <div
+                onPointerDown={(e) => e.stopPropagation()}
                 onClick={(e) => {
                   e.stopPropagation();
+                  if (suppressNextTapRef.current) return;
                   stopStudioMusic();
                   setActiveTool("music");
                 }}
@@ -2065,12 +2155,13 @@ export function StoryCreateModal({ onClose, onSuccess }: StoryCreateModalProps =
               {selectedMusic.previewUrl && (
                 <button
                   type="button"
+                  onPointerDown={(e) => e.stopPropagation()}
                   onClick={(e) => {
                     e.stopPropagation();
                     toggleStudioMusicPlayback();
                   }}
                   aria-label={isStudioMusicPlaying ? "Müziği duraklat" : "Müziği çal"}
-                  className="w-7 h-7 rounded-full bg-white/15 hover:bg-sky-500/80 flex items-center justify-center text-white transition-colors shrink-0 cursor-pointer"
+                  className="w-8 h-8 rounded-full bg-white/15 hover:bg-sky-500/80 flex items-center justify-center text-white transition-colors shrink-0 cursor-pointer"
                 >
                   {isStudioMusicPlaying ? (
                     <Pause className="w-3.5 h-3.5 fill-current" />
@@ -2081,13 +2172,14 @@ export function StoryCreateModal({ onClose, onSuccess }: StoryCreateModalProps =
               )}
               <button
                 type="button"
+                onPointerDown={(e) => e.stopPropagation()}
                 onClick={(e) => {
                   e.stopPropagation();
                   stopStudioMusic();
                   setSelectedMusic(null);
                 }}
                 aria-label="Müziği kaldır"
-                className="w-7 h-7 rounded-full bg-white/15 hover:bg-rose-500/80 flex items-center justify-center text-white/80 hover:text-white transition-colors shrink-0 cursor-pointer"
+                className="w-8 h-8 rounded-full bg-white/15 hover:bg-rose-500/80 flex items-center justify-center text-white/80 hover:text-white transition-colors shrink-0 cursor-pointer"
               >
                 <X className="w-3.5 h-3.5" />
               </button>
@@ -2102,8 +2194,9 @@ export function StoryCreateModal({ onClose, onSuccess }: StoryCreateModalProps =
                 left: `${postCardPos.x * 100}%`,
                 top: `${postCardPos.y * 100}%`,
                 transform: "translate(-50%, -50%)",
+                touchAction: "none",
               }}
-              className="absolute z-[17] w-[82%] max-w-[310px] cursor-grab active:cursor-grabbing"
+              className="absolute z-[21] touch-none select-none w-[82%] max-w-[310px] cursor-grab active:cursor-grabbing"
             >
               <div
                 className={cn(
@@ -2116,29 +2209,31 @@ export function StoryCreateModal({ onClose, onSuccess }: StoryCreateModalProps =
                 )}
               >
                 {/* Remove or cycle style quick controls */}
-                <div className="absolute -top-3 right-2 flex items-center gap-1 opacity-90">
+                <div className="absolute -top-3 right-2 flex items-center gap-1 opacity-95">
                   <button
                     type="button"
+                    onPointerDown={(e) => e.stopPropagation()}
                     onClick={(e) => {
                       e.stopPropagation();
                       const idx = POST_CARD_THEMES.findIndex((t) => t.id === postCardTheme);
                       const next = POST_CARD_THEMES[(idx + 1) % POST_CARD_THEMES.length];
                       setPostCardTheme(next.id);
                     }}
-                    className="px-2.5 py-0.5 rounded-full bg-sky-500 text-slate-950 text-[10px] font-bold shadow cursor-pointer"
+                    className="px-2.5 py-1 rounded-full bg-sky-500 text-slate-950 text-[10px] font-bold shadow cursor-pointer"
                   >
                     {activePostTheme.label}
                   </button>
                   <button
                     type="button"
+                    onPointerDown={(e) => e.stopPropagation()}
                     onClick={(e) => {
                       e.stopPropagation();
                       setSharedPost(null);
                     }}
                     aria-label="Gönderi kartını kaldır"
-                    className="w-5 h-5 rounded-full bg-rose-500 text-white flex items-center justify-center shadow cursor-pointer"
+                    className="w-7 h-7 rounded-full bg-rose-500 hover:bg-rose-600 text-white flex items-center justify-center shadow cursor-pointer"
                   >
-                    <X className="w-3 h-3" />
+                    <X className="w-3.5 h-3.5" />
                   </button>
                 </div>
 
@@ -2198,55 +2293,121 @@ export function StoryCreateModal({ onClose, onSuccess }: StoryCreateModalProps =
             </div>
           )}
 
-          {/* C. Interactive Stickers on Canvas */}
-          {stickers.map((st) => (
-            <div
-              key={st.id}
-              onPointerDown={(e) =>
-                startDraggingElement(e, "sticker", { x: st.x, y: st.y }, st.id)
-              }
-              style={{
-                left: `${st.x * 100}%`,
-                top: `${st.y * 100}%`,
-                transform: "translate(-50%, -50%)",
-              }}
-              className="absolute z-[19] group cursor-grab active:cursor-grabbing"
-            >
-              {st.kind === "emoji" ? (
-                <div className="relative text-4xl drop-shadow-xl select-none">
-                  <span>{st.label}</span>
-                  <button
-                    type="button"
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      removeStickerItem(st.id);
-                    }}
-                    className="absolute -top-2 -right-2 w-4 h-4 rounded-full bg-black/80 text-white flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity cursor-pointer"
+          {/* C. Interactive Stickers on Canvas (Touch & Desktop Drag + Quick Delete) */}
+          {stickers.map((st) => {
+            const isSelected = selectedStickerId === st.id;
+            return (
+              <div
+                key={st.id}
+                onPointerDown={(e) =>
+                  startDraggingElement(e, "sticker", { x: st.x, y: st.y }, st.id)
+                }
+                onClick={(e) => {
+                  e.stopPropagation();
+                  setSelectedStickerId(st.id);
+                }}
+                style={{
+                  left: `${st.x * 100}%`,
+                  top: `${st.y * 100}%`,
+                  transform: "translate(-50%, -50%)",
+                  touchAction: "none",
+                }}
+                className={cn(
+                  "absolute group touch-none select-none cursor-grab active:cursor-grabbing",
+                  isSelected ? "z-[32]" : "z-[26]"
+                )}
+              >
+                {st.kind === "emoji" ? (
+                  <div
+                    className={cn(
+                      "relative text-4xl sm:text-5xl drop-shadow-xl select-none p-2 rounded-2xl transition-shadow",
+                      isSelected && "ring-2 ring-sky-400 bg-black/35 backdrop-blur-xs"
+                    )}
                   >
-                    <X className="w-2.5 h-2.5" />
-                  </button>
-                </div>
-              ) : (
+                    <span className="pointer-events-none block leading-none">{st.label}</span>
+                    <button
+                      type="button"
+                      onPointerDown={(e) => e.stopPropagation()}
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        removeStickerItem(st.id);
+                      }}
+                      aria-label="Çıkartmayı sil"
+                      title="Çıkartmayı Sil"
+                      className={cn(
+                        "absolute -top-2 -right-2 w-7 h-7 rounded-full bg-rose-600 hover:bg-rose-500 text-white border border-white/80 flex items-center justify-center shadow-lg transition-opacity cursor-pointer",
+                        isSelected ? "opacity-100" : "opacity-90 md:opacity-0 md:group-hover:opacity-100"
+                      )}
+                    >
+                      <X className="w-3.5 h-3.5 stroke-[2.6]" />
+                    </button>
+                  </div>
+                ) : (
+                  <div
+                    style={{ backgroundColor: st.color || "rgba(15, 23, 42, 0.85)" }}
+                    className={cn(
+                      "inline-flex items-center gap-1.5 pl-3.5 pr-1.5 py-1.5 rounded-full backdrop-blur-xl border text-white text-xs font-extrabold shadow-xl transition-shadow",
+                      isSelected
+                        ? "border-sky-300 ring-2 ring-sky-400"
+                        : "border-white/25"
+                    )}
+                  >
+                    <span className="pointer-events-none select-none">{st.label}</span>
+                    <button
+                      type="button"
+                      onPointerDown={(e) => e.stopPropagation()}
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        removeStickerItem(st.id);
+                      }}
+                      aria-label="Çıkartmayı kaldır"
+                      title="Çıkartmayı Kaldır"
+                      className="w-7 h-7 rounded-full bg-white/18 hover:bg-rose-500 flex items-center justify-center text-white transition-colors cursor-pointer shrink-0"
+                    >
+                      <X className="w-3.5 h-3.5 stroke-[2.5]" />
+                    </button>
+                  </div>
+                )}
+              </div>
+            );
+          })}
+
+          {/* Selected Sticker Action Bar (Top-Center Quick Remove Control for Mobile & Desktop) */}
+          {selectedStickerId &&
+            !activeTool &&
+            !isDrawingMode &&
+            (() => {
+              const selectedSticker = stickers.find((s) => s.id === selectedStickerId);
+              if (!selectedSticker) return null;
+              return (
                 <div
-                  style={{ backgroundColor: st.color || "rgba(15, 23, 42, 0.85)" }}
-                  className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full backdrop-blur-xl border border-white/25 text-white text-xs font-extrabold shadow-xl"
+                  onPointerDown={(e) => e.stopPropagation()}
+                  onClick={(e) => e.stopPropagation()}
+                  className="absolute top-3.5 left-16 right-16 z-[46] flex justify-center pointer-events-none"
                 >
-                  <span>{st.label}</span>
-                  <button
-                    type="button"
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      removeStickerItem(st.id);
-                    }}
-                    aria-label="Çıkartmayı kaldır"
-                    className="w-4 h-4 rounded-full bg-white/15 hover:bg-rose-500 flex items-center justify-center text-white/80 hover:text-white transition-colors cursor-pointer"
-                  >
-                    <X className="w-2.5 h-2.5" />
-                  </button>
+                  <div className="pointer-events-auto inline-flex items-center gap-2 pl-3 pr-1.5 py-1 rounded-full bg-black/80 backdrop-blur-xl border border-white/20 text-white shadow-2xl max-w-full">
+                    <span className="text-xs font-semibold truncate max-w-[110px]">
+                      {selectedSticker.label}
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => removeStickerItem(selectedSticker.id)}
+                      className="min-h-[32px] px-2.5 rounded-full bg-rose-600 hover:bg-rose-500 text-white text-xs font-bold inline-flex items-center gap-1 transition-colors cursor-pointer shrink-0"
+                    >
+                      <Trash2 className="w-3.5 h-3.5" />
+                      <span>Sil</span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setSelectedStickerId(null)}
+                      className="min-h-[32px] px-2.5 rounded-full bg-white/15 hover:bg-white/25 text-white text-xs font-semibold transition-colors cursor-pointer shrink-0"
+                    >
+                      Tamam
+                    </button>
+                  </div>
                 </div>
-              )}
-            </div>
-          ))}
+              );
+            })()}
 
           {/* D. Main `Aa` Text Layer on Canvas */}
           {overlayText.trim().length > 0 && activeTool !== "text" && (
@@ -2257,11 +2418,16 @@ export function StoryCreateModal({ onClose, onSuccess }: StoryCreateModalProps =
                 left: `${textPos.x * 100}%`,
                 top: `${textPos.y * 100}%`,
                 transform: "translate(-50%, -50%)",
+                touchAction: "none",
               }}
-              className="absolute z-[20] max-w-[86%] cursor-grab active:cursor-grabbing"
+              className="absolute z-[27] touch-none select-none max-w-[86%] cursor-grab active:cursor-grabbing"
             >
               <div
-                onClick={() => setActiveTool("text")}
+                onClick={(e) => {
+                  e.stopPropagation();
+                  if (suppressNextTapRef.current) return;
+                  setActiveTool("text");
+                }}
                 style={{
                   fontSize: `${Math.max(15, Math.round(textSizeScale * 0.72))}px`,
                   textAlign,

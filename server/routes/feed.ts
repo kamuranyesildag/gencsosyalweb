@@ -227,6 +227,210 @@ const getFeedHandler = async (req: any, res: any) => {
 feedRouter.get("/", optionalAuth, getFeedHandler);
 feedRouter.get("/for-you", optionalAuth, getFeedHandler);
 
+feedRouter.get("/scroll", optionalAuth, async (req, res) => {
+  try {
+    const currentUserId = optionalAuthContext(req);
+    const parsed = paginationSchema.safeParse(req.query);
+    const { page, limit } = parsed.success ? parsed.data : { page: 1, limit: 12 };
+    const safeLimit = Math.min(Math.max(limit || 12, 1), 30);
+    const offset = (page - 1) * safeLimit;
+    const rawFilter = typeof req.query.filter === "string" ? req.query.filter.toLowerCase() : "all";
+    const filter: "all" | "videos" | "music" =
+      rawFilter === "videos" || rawFilter === "music" ? rawFilter : "all";
+
+    const blockedIds = currentUserId ? await getBlockedIds(currentUserId) : [];
+    const safeBlockedIds = blockedIds.length > 0 ? blockedIds : [-1];
+
+    let followingIds: number[] = [];
+    if (currentUserId) {
+      const followingRecords = await db
+        .select({ followingId: follows.followingId })
+        .from(follows)
+        .where(and(eq(follows.followerId, currentUserId), eq(follows.status, "accepted")));
+      followingIds = followingRecords
+        .map((f: any) => f.followingId)
+        .filter((id: any) => !blockedIds.includes(id));
+    }
+    const safeFollowingIds = followingIds.length > 0 ? followingIds : [-1];
+
+    const ageInHours = sql`GREATEST(EXTRACT(EPOCH FROM (NOW() - ${posts.createdAt})) / 3600, 0)`;
+    let isFollowingBonus = sql`0`;
+    let isOwnPostBonus = sql`0`;
+    let userViewsCountSq = sql`0`;
+
+    if (currentUserId) {
+      const followingIdsSql = sql.join(safeFollowingIds.map((id: any) => sql`${id}`), sql`, `);
+      isFollowingBonus = sql`CASE WHEN ${posts.userId} IN (${followingIdsSql}) THEN ${ALGO_CONFIG.FOLLOWING_BONUS} ELSE 0 END`;
+      isOwnPostBonus = sql`CASE WHEN ${posts.userId} = ${currentUserId} THEN ${ALGO_CONFIG.OWN_POST_BONUS} ELSE 0 END`;
+      userViewsCountSq = sql`(SELECT COUNT(*) FROM ${postViews} pv WHERE pv.post_id = ${posts.id} AND pv.user_id = ${currentUserId})`;
+    }
+
+    const numerator = sql`GREATEST((${posts.baseScore} * ${ALGO_CONFIG.BASE_SCORE_WEIGHT}) + ${isFollowingBonus} + ${isOwnPostBonus} - (${userViewsCountSq} * ${ALGO_CONFIG.USER_VIEW_PENALTY}), 0.1)`;
+    const denominator = sql`POWER(${ageInHours} + ${ALGO_CONFIG.TIME_CONSTANT}, ${ALGO_CONFIG.GRAVITY})`;
+    const rankScore = sql`${numerator} / ${denominator}`;
+
+    let isViewerMinor = false;
+    if (currentUserId) {
+      const [u] = await db.select({ isMinor: users.isMinor }).from(users).where(eq(users.id, currentUserId)).limit(1);
+      isViewerMinor = u?.isMinor || false;
+    }
+
+    const hasVideoExpr = exists(
+      db
+        .select({ id: postMedia.id })
+        .from(postMedia)
+        .where(
+          and(
+            eq(postMedia.postId, posts.id),
+            or(
+              eq(postMedia.mediaType, "video"),
+              sql`${postMedia.mediaUrl} ~* '\\.(mp4|webm|mov|m4v)(\\?|$)'`
+            )
+          )
+        )
+    );
+
+    const hasMediaExpr = exists(
+      db.select({ id: postMedia.id }).from(postMedia).where(eq(postMedia.postId, posts.id))
+    );
+
+    const hasMusicExpr = sql`${posts.musicTrackId} IS NOT NULL`;
+
+    const whereConditions: any[] = [
+      isNull(posts.communityId),
+      eq(posts.moderationStatus, "APPROVED"),
+    ];
+
+    if (isViewerMinor) {
+      whereConditions.push(isNull(posts.contentWarning));
+    }
+
+    if (filter === "videos") {
+      whereConditions.push(hasVideoExpr);
+    } else if (filter === "music") {
+      whereConditions.push(hasMusicExpr);
+    }
+
+    if (currentUserId) {
+      whereConditions.push(
+        or(
+          or(
+            eq(posts.userId, currentUserId),
+            exists(
+              db
+                .select()
+                .from(postCollaborators)
+                .where(
+                  and(
+                    eq(postCollaborators.postId, posts.id),
+                    eq(postCollaborators.userId, currentUserId),
+                    eq(postCollaborators.status, "accepted")
+                  )
+                )
+            )
+          ),
+          and(
+            or(
+              inArray(posts.userId, safeFollowingIds),
+              exists(
+                db
+                  .select()
+                  .from(postCollaborators)
+                  .where(
+                    and(
+                      eq(postCollaborators.postId, posts.id),
+                      inArray(postCollaborators.userId, safeFollowingIds),
+                      eq(postCollaborators.status, "accepted")
+                    )
+                  )
+              )
+            ),
+            or(eq(posts.visibility, "PUBLIC"), eq(posts.visibility, "FOLLOWERS"))
+          ),
+          and(
+            eq(posts.visibility, "PUBLIC"),
+            eq(users.isMinor, false),
+            or(eq(profiles.isPrivate, false), sql`${profiles.isPrivate} IS NULL`),
+            not(inArray(posts.userId, safeBlockedIds)),
+            not(
+              exists(
+                db
+                  .select()
+                  .from(postCollaborators)
+                  .where(
+                    and(
+                      eq(postCollaborators.postId, posts.id),
+                      inArray(postCollaborators.userId, safeBlockedIds),
+                      eq(postCollaborators.status, "accepted")
+                    )
+                  )
+              )
+            )
+          )
+        )
+      );
+    } else {
+      whereConditions.push(
+        and(
+          eq(posts.visibility, "PUBLIC"),
+          eq(users.isMinor, false),
+          or(eq(profiles.isPrivate, false), sql`${profiles.isPrivate} IS NULL`)
+        )
+      );
+    }
+
+    const mediaPriorityExpr = sql`CASE
+      WHEN ${hasVideoExpr} THEN 3
+      WHEN ${hasMediaExpr} AND ${hasMusicExpr} THEN 2
+      WHEN ${hasMediaExpr} OR ${hasMusicExpr} THEN 1
+      ELSE 0
+    END`;
+
+    const scrollPosts = await db
+      .select({
+        id: posts.id,
+        content: posts.content,
+        postType: posts.postType,
+        contentWarning: posts.contentWarning,
+        visibility: posts.visibility,
+        viewCount: posts.viewCount,
+        createdAt: posts.createdAt,
+        quotedPostId: posts.quotedPostId,
+        userId: posts.userId,
+        user: {
+          id: users.id,
+          username: users.username,
+          displayName: profiles.displayName,
+          avatarUrl: profiles.avatarUrl,
+          isVerified: users.isVerified,
+          verificationCategory: users.verificationCategory,
+        },
+      })
+      .from(posts)
+      .innerJoin(users, eq(posts.userId, users.id))
+      .leftJoin(profiles, eq(users.id, profiles.userId))
+      .where(and(...whereConditions.filter(Boolean) as any))
+      .orderBy(desc(mediaPriorityExpr), desc(rankScore), desc(posts.createdAt))
+      .limit(safeLimit)
+      .offset(offset);
+
+    const formattedPosts = await populatePostStats(scrollPosts, currentUserId ?? -1);
+    const hasMore = formattedPosts.length >= safeLimit;
+    res.json({
+      success: true,
+      data: {
+        posts: formattedPosts,
+        hasMore,
+      },
+      posts: formattedPosts,
+      hasMore,
+    });
+  } catch (error) {
+    console.error("Scroll feed error:", error);
+    res.status(500).json({ success: false, error: { code: "INTERNAL_SERVER_ERROR", message: "Sunucu hatası." } });
+  }
+});
+
 feedRouter.get("/following", requireAuth, async (req, res) => {
   try {
     const currentUserId = requireAuthContext(req);

@@ -5,7 +5,7 @@ import { useAuthModalStore } from "../../context/useAuthModal";
 import { useUnreadStore } from "../../context/useUnreadStore";
 import { useAccountSwitcherModal } from "../../context/useAccountSwitcherModal";
 import { useLongPress } from "../../hooks/useLongPress";
-import { Home, Search, Users, MessageCircle, Plus, User } from "lucide-react";
+import { Home, Search, Clapperboard, MessageCircle, Plus, User } from "lucide-react";
 import { Avatar } from "../ui/Avatar";
 import { triggerHaptic } from "../../utils/haptics";
 import { motion } from "motion/react";
@@ -62,7 +62,7 @@ export function MobileBottomNav() {
 
   const homeActive = isActive("/");
   const exploreActive = isActive("/explore");
-  const communitiesActive = isActive("/communities") || isActive("/teams");
+  const scrollActive = isActive("/scroll");
   const messagesActive = isActive("/messages");
   const createActive = isActive("/create");
   const profilePath = user ? `/profile/${user.username}` : "/login";
@@ -70,6 +70,7 @@ export function MobileBottomNav() {
 
   const hideFloatingOrb =
     createActive ||
+    scrollActive ||
     location.pathname.startsWith("/messages") ||
     location.pathname.startsWith("/admin") ||
     location.pathname.startsWith("/settings");
@@ -153,25 +154,25 @@ export function MobileBottomNav() {
               />
             </Link>
 
-            {/* 3. Topluluklar */}
+            {/* 3. Scroll (Reels) */}
             <Link
-              to="/communities"
-              onClick={(e) => handleNavClick("/communities", false, e)}
-              aria-label="Topluluklar"
-              aria-current={communitiesActive ? "page" : undefined}
+              to="/scroll"
+              onClick={(e) => handleNavClick("/scroll", false, e)}
+              aria-label="Scroll"
+              aria-current={scrollActive ? "page" : undefined}
               className="relative flex items-center justify-center h-full rounded-full group active:scale-95 transition-transform"
             >
-              {communitiesActive && (
+              {scrollActive && (
                 <motion.span
                   layoutId="liquid-bottom-nav-lens"
                   transition={{ type: "spring", stiffness: 420, damping: 32 }}
                   className="absolute w-11 h-11 rounded-full liquid-glass-pill ring-1 ring-[var(--md-sys-color-primary)]/40 -z-10"
                 />
               )}
-              <Users
+              <Clapperboard
                 className={cn(
                   "w-[21px] h-[21px] transition-colors duration-200",
-                  communitiesActive
+                  scrollActive
                     ? "text-[var(--md-sys-color-primary)] stroke-[2.3]"
                     : "text-[var(--md-sys-color-on-surface-variant)] stroke-[1.9]"
                 )}

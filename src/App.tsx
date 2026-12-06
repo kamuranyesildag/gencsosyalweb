@@ -6,6 +6,7 @@ import { AppLayout } from "./layouts/AppLayout";
 import { Feed } from "./pages/Feed";
 import { CreatePostPage } from "./pages/CreatePostPage";
 import { Explore } from "./pages/Explore";
+import { ScrollFeed } from "./pages/ScrollFeed";
 import { Notifications } from "./pages/Notifications";
 import { Messages } from "./pages/Messages";
 import { MessageDetail } from "./pages/MessageDetail";
@@ -140,6 +141,7 @@ export default function App() {
                 <Route path="/home" element={<Navigate to="/" replace />} />
                 <Route path="/create" element={<ProtectedRoute><CreatePostPage /></ProtectedRoute>} />
                 <Route path="/explore" element={<Explore />} />
+                <Route path="/scroll" element={<ScrollFeed />} />
                 <Route path="/notifications" element={<ProtectedRoute><Notifications /></ProtectedRoute>} />
                 <Route path="/messages" element={<ProtectedRoute><Messages /></ProtectedRoute>} />
                 <Route path="/messages/:id" element={<ProtectedRoute><MessageDetail /></ProtectedRoute>} />
