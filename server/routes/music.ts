@@ -1,7 +1,11 @@
 import { Router } from "express";
 import { z } from "zod";
-import { optionalAuth } from "../middleware/auth.js";
+import { eq, or } from "drizzle-orm";
+import { db } from "../../src/db/index.js";
+import { musicTracks } from "../../src/db/schema.js";
+import { optionalAuth, requireAuth } from "../middleware/auth.js";
 import { standardLimiter } from "../middleware/rateLimiter.js";
+import { resolveOrUpsertMusicTrack, serializeMusicTrack, MusicTrackError } from "../utils/musicTracks.js";
 
 export const musicRouter = Router();
 
@@ -244,6 +248,101 @@ musicRouter.get("/search", optionalAuth, standardLimiter, async (req, res) => {
         code: "MUSIC_SEARCH_UNAVAILABLE",
         message: "Müzik araması yapılırken bağlantı kurulamadı. Lütfen tekrar deneyin.",
       },
+    });
+  }
+});
+
+musicRouter.get("/tracks/:id", optionalAuth, async (req, res) => {
+  try {
+    const rawId = String(req.params.id || "").trim();
+    if (!rawId || rawId.length > 128) {
+      return res.status(400).json({
+        success: false,
+        error: { code: "INVALID_ID", message: "Geçersiz parça kimliği." },
+      });
+    }
+
+    const numericCandidate = /^\d+$/.test(rawId) ? Number(rawId) : NaN;
+    const isPgInt32 =
+      Number.isInteger(numericCandidate) && numericCandidate > 0 && numericCandidate <= 2147483647;
+
+    const rows = await db
+      .select()
+      .from(musicTracks)
+      .where(
+        isPgInt32
+          ? or(eq(musicTracks.id, numericCandidate), eq(musicTracks.externalId, rawId))
+          : eq(musicTracks.externalId, rawId)
+      )
+      .limit(1);
+
+    if (rows.length === 0) {
+      return res.status(404).json({
+        success: false,
+        error: { code: "MUSIC_TRACK_NOT_FOUND", message: "Müzik parçası bulunamadı." },
+      });
+    }
+
+    return res.json({ success: true, data: serializeMusicTrack(rows[0]) });
+  } catch (error) {
+    console.error("Get music track error:", error);
+    return res.status(500).json({
+      success: false,
+      error: { code: "INTERNAL_SERVER_ERROR", message: "Müzik bilgisi alınamadı." },
+    });
+  }
+});
+
+const upsertTrackBodySchema = z.object({
+  id: z.union([z.string().trim().min(1).max(128), z.number().int().positive()]).optional(),
+  externalId: z.string().trim().min(1).max(128).optional(),
+  title: z.string().trim().min(1).max(160),
+  artist: z.string().trim().min(1).max(160),
+  album: z.string().trim().max(180).nullable().optional(),
+  artworkUrl: z
+    .string()
+    .trim()
+    .max(500)
+    .refine((v) => !v || isSafeAppleMediaUrl(v), "Geçersiz albüm kapağı adresi.")
+    .nullable()
+    .optional(),
+  previewUrl: z
+    .string()
+    .trim()
+    .min(1)
+    .max(500)
+    .refine((v) => isSafeAppleMediaUrl(v), "Geçersiz ses önizleme adresi."),
+  durationSec: z.coerce.number().int().min(5).max(3600).optional(),
+  genre: z.string().trim().max(80).nullable().optional(),
+  coverColor: z.string().trim().regex(/^#[0-9A-Fa-f]{6}$/).nullable().optional(),
+});
+
+musicRouter.post("/tracks", requireAuth, standardLimiter, async (req, res) => {
+  try {
+    const parsed = upsertTrackBodySchema.safeParse(req.body);
+    if (!parsed.success) {
+      return res.status(400).json({
+        success: false,
+        error: {
+          code: "VALIDATION_ERROR",
+          message: parsed.error.issues[0]?.message || "Geçersiz müzik verisi.",
+        },
+      });
+    }
+
+    const saved = await resolveOrUpsertMusicTrack(db, { musicTrack: parsed.data });
+    return res.status(201).json({ success: true, data: saved });
+  } catch (error) {
+    if (error instanceof MusicTrackError) {
+      return res.status(error.status).json({
+        success: false,
+        error: { code: error.code, message: error.message },
+      });
+    }
+    console.error("Upsert music track error:", error);
+    return res.status(500).json({
+      success: false,
+      error: { code: "INTERNAL_SERVER_ERROR", message: "Müzik parçası kaydedilemedi." },
     });
   }
 });

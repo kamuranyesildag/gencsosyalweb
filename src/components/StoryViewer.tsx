@@ -31,6 +31,7 @@ import { useAuthStore } from "../context/useAuth";
 import { useAuthModalStore } from "../context/useAuthModal";
 import { useStoryCreateModalStore } from "../context/useStoryCreateModal";
 import { useStoryViewerStore } from "../context/useStoryViewerStore";
+import { useFeedMusicPlayer } from "../context/useFeedMusicPlayer";
 import { toast } from "./ui/Toast";
 import { confirmDialog, useConfirmStore } from "./ui/ConfirmDialog";
 import { formatTimeAgo, cn } from "../lib/utils";
@@ -157,8 +158,9 @@ export function StoryViewer({
   );
   const isCurrentStoryLiked = Boolean(currentStory && likedStoryIds.has(currentStory.id));
 
-  // Notify global store that story viewer is active
+  // Notify global store that story viewer is active & pause any playing feed post music
   useEffect(() => {
+    useFeedMusicPlayer.getState().stop();
     useStoryViewerStore.getState().setIsOpen(true);
     return () => {
       useStoryViewerStore.getState().setIsOpen(false);

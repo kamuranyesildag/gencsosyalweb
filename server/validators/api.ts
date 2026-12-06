@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { isSafeAppleMediaUrl } from "../routes/music.js";
 
 export const paginationSchema = z.object({
   page: z.coerce.number().min(1).default(1),
@@ -247,6 +248,30 @@ export const updateProfileSchema = z.object({
   profileCustomization: profileCustomizationSchema.optional(),
 });
 
+export const musicTrackInputSchema = z.object({
+  id: z.union([z.string().trim().min(1).max(128), z.number().int().positive()]).optional(),
+  externalId: z.string().trim().min(1).max(128).optional(),
+  title: z.string().trim().min(1, "Şarkı adı gereklidir.").max(160),
+  artist: z.string().trim().min(1, "Sanatçı adı gereklidir.").max(160),
+  album: z.string().trim().max(180).nullable().optional(),
+  artworkUrl: z
+    .string()
+    .trim()
+    .max(500)
+    .refine((v) => !v || isSafeAppleMediaUrl(v), "Geçersiz albüm kapağı adresi.")
+    .nullable()
+    .optional(),
+  previewUrl: z
+    .string()
+    .trim()
+    .min(1, "Ses önizleme adresi gereklidir.")
+    .max(500)
+    .refine((v) => isSafeAppleMediaUrl(v), "Yalnızca doğrulanmış iTunes ses önizleme adresleri kabul edilir."),
+  durationSec: z.coerce.number().int().min(5).max(3600).optional(),
+  genre: z.string().trim().max(80).nullable().optional(),
+  coverColor: z.string().trim().regex(/^#[0-9A-Fa-f]{6}$/).nullable().optional(),
+});
+
 export const createPostSchema = z.object({
   content: z.string().max(2000).optional(),
   communityId: z.number().int().positive().optional(),
@@ -256,6 +281,10 @@ export const createPostSchema = z.object({
   quotedPostId: z.number().int().positive().optional(),
   contentWarning: z.string().max(100).optional(),
   pollOptions: z.array(z.string().min(1).max(100)).min(2).max(10).optional(),
+  musicTrackId: z.union([z.number().int().positive(), z.string().trim().min(1).max(128)]).nullable().optional(),
+  musicStartSec: z.coerce.number().int().min(0, "Başlangıç saniyesi negatif olamaz.").max(29, "Başlangıç saniyesi en fazla 29 olabilir.").optional(),
+  musicSnippetSec: z.coerce.number().int().min(5, "Kesit süresi en az 5 saniye olmalıdır.").max(30, "Kesit süresi en fazla 30 saniye olabilir.").optional(),
+  musicTrack: musicTrackInputSchema.nullable().optional(),
   media: z.array(z.union([
     z.object({
       url: z.string(),
@@ -277,9 +306,24 @@ export const createPostSchema = z.object({
 }).refine(data => {
   if (data.postType === "POLL" && (!data.pollOptions || data.pollOptions.length < 2)) return false;
   if (data.postType === "SENSITIVE" && !data.contentWarning) return false;
-  return data.content || (data.media && data.media.length > 0) || (data.postType === "POLL");
+  return (
+    Boolean(data.content && data.content.trim().length > 0) ||
+    Boolean(data.media && data.media.length > 0) ||
+    data.postType === "POLL" ||
+    Boolean(data.quotedPostId) ||
+    Boolean(data.musicTrack) ||
+    Boolean(data.musicTrackId)
+  );
 }, {
-  message: "Gönderi metni veya medya içermelidir."
+  message: "Gönderi metin, medya, anket veya müzik içermelidir."
+});
+
+export const updatePostSchema = z.object({
+  content: z.string().max(2000).optional(),
+  musicTrackId: z.union([z.number().int().positive(), z.string().trim().min(1).max(128)]).nullable().optional(),
+  musicStartSec: z.coerce.number().int().min(0).max(29).optional(),
+  musicSnippetSec: z.coerce.number().int().min(5).max(30).optional(),
+  musicTrack: musicTrackInputSchema.nullable().optional(),
 });
 
 export const createCommentSchema = z.object({

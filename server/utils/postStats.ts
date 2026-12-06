@@ -1,6 +1,7 @@
 import { db } from "../../src/db/index.js";
-import { postMedia, reposts, likes, reactions, bookmarks, comments, postCollaborators, users, profiles, pollOptions, pollVotes, follows, posts } from "../../src/db/schema.js";
+import { postMedia, reposts, likes, reactions, bookmarks, comments, postCollaborators, users, profiles, pollOptions, pollVotes, follows, posts, musicTracks } from "../../src/db/schema.js";
 import { eq, and, inArray, sql, or } from "drizzle-orm";
+import { serializeMusicTrack } from "./musicTracks.js";
 
 export async function populatePostStats(postsList: any[], currentUserId?: number | null) {
   if (!postsList || postsList.length === 0) return postsList;
@@ -17,10 +18,11 @@ export async function populatePostStats(postsList: any[], currentUserId?: number
   let allCollabs: any[] = [];
   let allPollOptions: any[] = [];
   let allPollVotes: any[] = [];
+  let allMusicRows: any[] = [];
   let followStats: any[] = [];
 
   if (postIds.length > 0) {
-    [allMedia, repostStats, likeStats, bookmarkStats, commentStats, allCollabs, allPollOptions, allPollVotes] = await Promise.all([
+    [allMedia, repostStats, likeStats, bookmarkStats, commentStats, allCollabs, allPollOptions, allPollVotes, allMusicRows] = await Promise.all([
       db.select().from(postMedia).where(inArray(postMedia.postId, postIds)),
       
       db.select({
@@ -65,7 +67,18 @@ export async function populatePostStats(postsList: any[], currentUserId?: number
         postId: pollVotes.postId,
         count: sql<number>`cast(count(*) as integer)`,
         isVoted: sql<number>`MAX(CASE WHEN ${pollVotes.userId} = ${viewerId} THEN 1 ELSE 0 END)`
-      }).from(pollVotes).where(inArray(pollVotes.postId, postIds)).groupBy(pollVotes.optionId, pollVotes.postId)
+      }).from(pollVotes).where(inArray(pollVotes.postId, postIds)).groupBy(pollVotes.optionId, pollVotes.postId),
+
+      db.select({
+        postId: posts.id,
+        musicTrackId: posts.musicTrackId,
+        musicStartSec: posts.musicStartSec,
+        musicSnippetSec: posts.musicSnippetSec,
+        track: musicTracks,
+      })
+        .from(posts)
+        .innerJoin(musicTracks, eq(posts.musicTrackId, musicTracks.id))
+        .where(inArray(posts.id, postIds))
     ]);
   }
 
@@ -140,6 +153,18 @@ export async function populatePostStats(postsList: any[], currentUserId?: number
   const reactionsMap = new Map(likeStats.map(s => [s.postId, { count: s.count, myReaction: s.myReaction }]));
   const bookmarksMap = new Map(bookmarkStats.map(s => [s.postId, { isSaved: s.isSaved === 1 }]));
   const commentsMap = new Map(commentStats.map(s => [s.postId, { count: s.count }]));
+  const musicMap = new Map<number, { musicTrackId: number; musicStartSec: number; musicSnippetSec: number; musicTrack: any }>();
+  allMusicRows.forEach((row: any) => {
+    const serialized = serializeMusicTrack(row.track);
+    if (serialized) {
+      musicMap.set(Number(row.postId), {
+        musicTrackId: Number(row.musicTrackId),
+        musicStartSec: Number(row.musicStartSec) || 0,
+        musicSnippetSec: Number(row.musicSnippetSec) || 15,
+        musicTrack: serialized,
+      });
+    }
+  });
   
   const mediaMap = new Map();
   allMedia.forEach(m => {
@@ -173,6 +198,7 @@ export async function populatePostStats(postsList: any[], currentUserId?: number
     const rStat2 = reactionsMap.get(p.id) || { count: 0, myReaction: null };
     const bStat = bookmarksMap.get(p.id) || { isSaved: false };
     const cStat = commentsMap.get(p.id) || { count: 0 };
+    const mStat = musicMap.get(p.id);
 
     let pPollOptions: any = undefined;
     if (p.postType === 'POLL') {
@@ -207,6 +233,10 @@ export async function populatePostStats(postsList: any[], currentUserId?: number
       quotedPost: p.quotedPostId ? quotedPostsMap.get(p.quotedPostId) : undefined,
       pollData: pPollOptions,
       media: pMedia,
+      musicTrackId: mStat ? mStat.musicTrackId : (p.musicTrackId ?? null),
+      musicStartSec: mStat ? mStat.musicStartSec : (p.musicStartSec ?? 0),
+      musicSnippetSec: mStat ? mStat.musicSnippetSec : (p.musicSnippetSec ?? 15),
+      musicTrack: mStat ? mStat.musicTrack : null,
       repostCount: rStat.count,
       isReposted: rStat.isReposted,
       likeCount: rStat2.count,

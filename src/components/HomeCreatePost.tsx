@@ -23,11 +23,15 @@ import {
   Send,
   Layers,
   MapPin,
+  Music,
 } from "lucide-react";
 import { motion, AnimatePresence } from "motion/react";
 import { cn } from "../lib/utils";
 import { useMediaUploadPipeline } from "../hooks/useMediaUploadPipeline";
 import { MediaUploadItem } from "./media/MediaUploadItem";
+import { MusicPickerSheet, type SelectedMusicTrack } from "./stories/MusicPickerSheet";
+import { SelectedPostMusicCard } from "./posts/SelectedPostMusicCard";
+import { toPostMusicPayload } from "../context/useFeedMusicPlayer";
 
 export type PostType = "NORMAL" | "POLL" | "SENSITIVE";
 export type PostVisibility = "PUBLIC" | "FOLLOWERS" | "PRIVATE";
@@ -88,6 +92,8 @@ export function HomeCreatePost({ onPostCreated, className }: HomeCreatePostProps
   const [pollOptions, setPollOptions] = useState<string[]>(["", ""]);
   const [visibility, setVisibility] = useState<PostVisibility>("PUBLIC");
   const [showVisibilityMenu, setShowVisibilityMenu] = useState(false);
+  const [selectedMusic, setSelectedMusic] = useState<SelectedMusicTrack | null>(null);
+  const [showMusicPicker, setShowMusicPicker] = useState(false);
 
   const fileInputRef = useRef<HTMLInputElement>(null);
   const textareaRef = useRef<HTMLTextAreaElement>(null);
@@ -142,6 +148,8 @@ export function HomeCreatePost({ onPostCreated, className }: HomeCreatePostProps
     setPollOptions(["", ""]);
     setVisibility("PUBLIC");
     setShowVisibilityMenu(false);
+    setSelectedMusic(null);
+    setShowMusicPicker(false);
     setIsExpanded(false);
   };
 
@@ -155,7 +163,7 @@ export function HomeCreatePost({ onPostCreated, className }: HomeCreatePostProps
       return content.trim().length > 0;
     }
     if (postType === "SENSITIVE" && !contentWarning.trim()) return false;
-    return content.trim().length > 0 || completedMedia.length > 0;
+    return content.trim().length > 0 || completedMedia.length > 0 || Boolean(selectedMusic);
   };
 
   const handleSubmit = async () => {
@@ -185,6 +193,7 @@ export function HomeCreatePost({ onPostCreated, className }: HomeCreatePostProps
           postType,
           contentWarning: postType === "SENSITIVE" ? contentWarning : undefined,
           pollOptions: filteredOptions,
+          ...(selectedMusic ? toPostMusicPayload(selectedMusic) : {}),
         },
       });
 
@@ -300,6 +309,22 @@ export function HomeCreatePost({ onPostCreated, className }: HomeCreatePostProps
               >
                 <ListOrdered className="w-4 h-4 text-[var(--md-sys-color-tertiary)]" />
                 <span>Anket</span>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => {
+                  if (!isAuthenticated) {
+                    openModal();
+                    return;
+                  }
+                  handleOpenComposer("NORMAL");
+                  setShowMusicPicker(true);
+                }}
+                className="inline-flex items-center gap-1.5 px-3 min-h-[36px] rounded-full text-xs font-semibold text-[var(--md-sys-color-on-surface-variant)] hover:text-[var(--md-sys-color-on-surface)] hover:bg-[var(--md-sys-color-on-surface)]/8 transition-colors cursor-pointer shrink-0"
+              >
+                <Music className="w-4 h-4 text-sky-600 dark:text-sky-400" />
+                <span>Müzik</span>
               </button>
 
               <button
@@ -526,6 +551,16 @@ export function HomeCreatePost({ onPostCreated, className }: HomeCreatePostProps
             </div>
           )}
 
+          {/* Selected Music Summary */}
+          {selectedMusic && (
+            <SelectedPostMusicCard
+              track={selectedMusic}
+              onEdit={() => setShowMusicPicker(true)}
+              onRemove={() => setSelectedMusic(null)}
+              className="mb-3.5"
+            />
+          )}
+
           {/* Bottom Bar */}
           <div className="flex items-center justify-between gap-2 pt-3 border-t border-[var(--md-sys-color-outline-variant)]/35">
             <div className="flex items-center gap-1">
@@ -569,6 +604,24 @@ export function HomeCreatePost({ onPostCreated, className }: HomeCreatePostProps
               >
                 <ShieldAlert className="w-4 h-4 stroke-[1.8]" />
               </button>
+
+              <button
+                type="button"
+                onClick={() => setShowMusicPicker(true)}
+                title="Müzik Ekle"
+                aria-label="Müzik Ekle"
+                className={cn(
+                  "inline-flex items-center gap-1.5 px-2.5 h-9 rounded-full text-xs font-semibold transition-colors cursor-pointer",
+                  selectedMusic
+                    ? "bg-sky-500/15 text-sky-700 dark:text-sky-300"
+                    : "text-[var(--md-sys-color-on-surface-variant)] hover:text-sky-600 dark:hover:text-sky-400 hover:bg-[var(--md-sys-color-on-surface)]/8"
+                )}
+              >
+                <Music className="w-4 h-4 stroke-[1.8]" />
+                <span className="hidden sm:inline">
+                  {selectedMusic ? "Müzik Değiştir" : "Müzik Ekle"}
+                </span>
+              </button>
             </div>
 
             <div className="flex items-center gap-3">
@@ -610,6 +663,27 @@ export function HomeCreatePost({ onPostCreated, className }: HomeCreatePostProps
           </div>
         </motion.div>
       )}
+
+      <AnimatePresence>
+        {showMusicPicker && (
+          <MusicPickerSheet
+            asModal
+            hideVideoMuteToggle
+            confirmLabel="Gönderiye Ekle"
+            subtitleLabel="Gönderin için iTunes kataloğundan parça ve kesit seç"
+            selectedMusic={selectedMusic}
+            onSelectMusic={(track) => {
+              setSelectedMusic(track);
+              setShowMusicPicker(false);
+            }}
+            onRemoveMusic={() => {
+              setSelectedMusic(null);
+              setShowMusicPicker(false);
+            }}
+            onClose={() => setShowMusicPicker(false)}
+          />
+        )}
+      </AnimatePresence>
     </div>
   );
 }

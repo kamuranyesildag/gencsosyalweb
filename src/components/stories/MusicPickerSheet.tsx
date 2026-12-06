@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useRef, useCallback } from "react";
+import { createPortal } from "react-dom";
 import { motion } from "motion/react";
 import {
   Search,
@@ -15,6 +16,7 @@ import {
 } from "lucide-react";
 import { fetchApi } from "../../lib/api";
 import { cn } from "../../lib/utils";
+import { useFeedMusicPlayer } from "../../context/useFeedMusicPlayer";
 
 export interface SelectedMusicTrack {
   id: string;
@@ -40,13 +42,17 @@ interface MusicSearchTrackResult {
 }
 
 interface MusicPickerSheetProps {
-  mediaType: "image" | "video" | null;
-  videoMuted: boolean;
-  onToggleVideoMuted: () => void;
+  mediaType?: "image" | "video" | null;
+  videoMuted?: boolean;
+  onToggleVideoMuted?: () => void;
   selectedMusic: SelectedMusicTrack | null;
   onSelectMusic: (track: SelectedMusicTrack) => void;
   onRemoveMusic: () => void;
   onClose: () => void;
+  confirmLabel?: string;
+  subtitleLabel?: string;
+  hideVideoMuteToggle?: boolean;
+  asModal?: boolean;
 }
 
 type CategoryId =
@@ -86,13 +92,17 @@ function formatSecClock(sec: number): string {
 }
 
 export function MusicPickerSheet({
-  mediaType,
-  videoMuted,
+  mediaType = null,
+  videoMuted = false,
   onToggleVideoMuted,
   selectedMusic,
   onSelectMusic,
   onRemoveMusic,
   onClose,
+  confirmLabel = "Hikâyeye Ekle",
+  subtitleLabel = "iTunes kataloğundan 30 sn önizlemeli parça seç",
+  hideVideoMuteToggle = false,
+  asModal = false,
 }: MusicPickerSheetProps) {
   const [searchQuery, setSearchQuery] = useState("");
   const [debouncedQuery, setDebouncedQuery] = useState("");
@@ -202,6 +212,7 @@ export function MusicPickerSheet({
   const playPreviewTrack = useCallback(
     (track: { id: string; previewUrl?: string | null }, seekStartSec = 0) => {
       if (!track.previewUrl) return;
+      useFeedMusicPlayer.getState().stop();
       let audio = audioRef.current;
       if (!audio) {
         audio = new Audio();
@@ -342,10 +353,21 @@ export function MusicPickerSheet({
     onRemoveMusic();
   };
 
-  const handleClose = () => {
+  const handleClose = useCallback(() => {
     stopPreviewAudio();
     onClose();
-  };
+  }, [stopPreviewAudio, onClose]);
+
+  useEffect(() => {
+    if (!asModal) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape") {
+        handleClose();
+      }
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [asModal, handleClose]);
 
   const markArtworkFailed = (id: string) => {
     setFailedArtIds((prev) => {
@@ -356,15 +378,21 @@ export function MusicPickerSheet({
     });
   };
 
-  return (
+  const sheetContent = (
     <motion.div
-      initial={{ opacity: 0, y: "100%" }}
+      initial={{ opacity: 0, y: asModal ? 32 : "100%" }}
       animate={{ opacity: 1, y: 0 }}
-      exit={{ opacity: 0, y: "100%" }}
+      exit={{ opacity: 0, y: asModal ? 32 : "100%" }}
       transition={{ type: "spring", damping: 28, stiffness: 310 }}
       onClick={(e) => e.stopPropagation()}
-      className="absolute inset-x-0 bottom-0 top-12 sm:top-16 z-[52] bg-zinc-950/96 backdrop-blur-2xl rounded-t-[28px] border-t border-white/15 flex flex-col overflow-hidden shadow-2xl"
-      role="region"
+      className={cn(
+        "bg-zinc-950/96 backdrop-blur-2xl flex flex-col overflow-hidden shadow-2xl",
+        asModal
+          ? "w-full sm:max-w-lg h-[86vh] sm:h-[640px] max-h-[88vh] rounded-t-[28px] sm:rounded-[28px] border border-white/15"
+          : "absolute inset-x-0 bottom-0 top-12 sm:top-16 z-[52] rounded-t-[28px] border-t border-white/15"
+      )}
+      role={asModal ? "dialog" : "region"}
+      aria-modal={asModal ? "true" : undefined}
       aria-label="Müzik Seçici"
     >
       {/* Drag Handle & Header */}
@@ -380,7 +408,7 @@ export function MusicPickerSheet({
                 Müzik Ekle
               </h3>
               <p className="text-[11px] text-white/55 truncate">
-                iTunes kataloğundan 30 sn önizlemeli parça seç
+                {subtitleLabel}
               </p>
             </div>
           </div>
@@ -449,7 +477,7 @@ export function MusicPickerSheet({
       </div>
 
       {/* Video Original Sound Toggle */}
-      {mediaType === "video" && (
+      {!hideVideoMuteToggle && mediaType === "video" && onToggleVideoMuted && (
         <div className="px-4 pt-2.5 shrink-0">
           <button
             type="button"
@@ -754,11 +782,29 @@ export function MusicPickerSheet({
               className="flex-1 min-h-[44px] rounded-2xl bg-white hover:bg-white/90 text-zinc-950 text-xs font-extrabold flex items-center justify-center gap-1.5 shadow-lg transition-colors cursor-pointer"
             >
               <Check className="w-4 h-4 stroke-[2.5]" />
-              <span>Hikâyeye Ekle</span>
+              <span>{confirmLabel}</span>
             </button>
           </div>
         </div>
       )}
     </motion.div>
+  );
+
+  if (!asModal) {
+    return sheetContent;
+  }
+
+  if (typeof document === "undefined") {
+    return null;
+  }
+
+  return createPortal(
+    <div
+      onClick={handleClose}
+      className="fixed inset-0 z-[120] bg-black/65 backdrop-blur-sm flex items-end sm:items-center justify-center sm:p-4"
+    >
+      {sheetContent}
+    </div>,
+    document.body
   );
 }
