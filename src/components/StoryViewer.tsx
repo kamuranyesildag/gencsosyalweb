@@ -124,22 +124,25 @@ const storyStageVariants = {
   enter: (meta: TransitionMeta) => {
     if (meta.kind === "cube") {
       return {
-        rotateY: meta.dir > 0 ? 72 : -72,
-        x: meta.dir > 0 ? "52%" : "-52%",
+        transformPerspective: 1100,
+        rotateY: meta.dir > 0 ? 78 : -78,
+        x: meta.dir > 0 ? "54%" : "-54%",
         scale: 0.9,
-        opacity: 0.4,
+        opacity: 0.45,
         zIndex: 20,
       };
     }
     return {
+      transformPerspective: 1100,
       rotateY: 0,
-      x: meta.dir > 0 ? "18%" : "-18%",
-      scale: 0.97,
-      opacity: 0.35,
+      x: meta.dir > 0 ? "100%" : "-100%",
+      scale: 1,
+      opacity: 0.95,
       zIndex: 20,
     };
   },
   center: {
+    transformPerspective: 1100,
     rotateY: 0,
     x: "0%",
     scale: 1,
@@ -149,18 +152,20 @@ const storyStageVariants = {
   exit: (meta: TransitionMeta) => {
     if (meta.kind === "cube") {
       return {
-        rotateY: meta.dir > 0 ? -72 : 72,
-        x: meta.dir > 0 ? "-52%" : "52%",
+        transformPerspective: 1100,
+        rotateY: meta.dir > 0 ? -78 : 78,
+        x: meta.dir > 0 ? "-54%" : "54%",
         scale: 0.9,
-        opacity: 0.35,
+        opacity: 0.4,
         zIndex: 10,
       };
     }
     return {
+      transformPerspective: 1100,
       rotateY: 0,
-      x: meta.dir > 0 ? "-18%" : "18%",
-      scale: 0.97,
-      opacity: 0.25,
+      x: meta.dir > 0 ? "-32%" : "32%",
+      scale: 0.94,
+      opacity: 0.45,
       zIndex: 10,
     };
   },
@@ -250,29 +255,53 @@ export function StoryViewer({
   } | null>(null);
   const videoDurationMsRef = useRef<number>(IMAGE_STORY_DURATION_MS);
 
+  const [isDesktop, setIsDesktop] = useState<boolean>(() =>
+    typeof window !== "undefined" ? window.innerWidth >= 768 : false
+  );
+
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    const mql = window.matchMedia("(min-width: 768px)");
+    const onChange = () => setIsDesktop(mql.matches);
+    onChange();
+    mql.addEventListener?.("change", onChange);
+    return () => mql.removeEventListener?.("change", onChange);
+  }, []);
+
   const prefersReducedMotion = useMemo(() => {
     if (typeof window === "undefined") return false;
     return window.matchMedia?.("(prefers-reduced-motion: reduce)").matches ?? false;
   }, []);
 
+  const targetBorderRadius = isDesktop ? 28 : 0;
+
   const originTransform = useMemo(() => {
     if (prefersReducedMotion || !originRect || typeof window === "undefined") {
-      return { x: 0, y: 18, scale: 0.9, opacity: 0, borderRadius: 28 };
+      return {
+        x: 0,
+        y: 24,
+        scale: 0.92,
+        opacity: 0,
+        borderRadius: isDesktop ? 28 : 18,
+      };
     }
     const vw = window.innerWidth;
     const vh = window.innerHeight;
     const originCx = originRect.left + originRect.width / 2;
     const originCy = originRect.top + originRect.height / 2;
-    const frameH = vw >= 768 ? Math.min(vh * 0.86, 820) : vh;
-    const scale = Math.max(0.14, Math.min(0.4, originRect.height / Math.max(320, frameH)));
+    const frameH = isDesktop ? Math.min(vh * 0.86, 820) : vh;
+    const frameW = isDesktop ? Math.max(350, Math.min(460, (frameH * 9) / 16)) : vw;
+    const scaleX = originRect.width / Math.max(200, frameW);
+    const scaleY = originRect.height / Math.max(320, frameH);
+    const scale = Math.max(0.14, Math.min(0.42, Math.max(scaleX, scaleY)));
     return {
       x: originCx - vw / 2,
       y: originCy - vh / 2,
       scale,
-      opacity: 0.2,
-      borderRadius: 999,
+      opacity: 0.35,
+      borderRadius: Math.round(Math.min(180, originRect.width / 2 / scale)),
     };
-  }, [originRect, prefersReducedMotion]);
+  }, [originRect, prefersReducedMotion, isDesktop]);
 
   const currentUserStories = usersWithStories[currentUserIndex];
   const currentStory = currentUserStories?.stories[currentStoryIndex];
@@ -800,8 +829,8 @@ export function StoryViewer({
     if (start.axis === "vertical") {
       setDragY(Math.max(0, dy));
     } else if (start.axis === "horizontal") {
-      // Subtle interactive tilt/drag preview while swiping horizontally
-      setDragX(Math.max(-90, Math.min(90, dx * 0.35)));
+      // Tight horizontal swipe feedback before cube transition triggers
+      setDragX(Math.max(-44, Math.min(44, dx * 0.18)));
     }
   };
 
@@ -1122,11 +1151,19 @@ export function StoryViewer({
 
   const backdropOpacity = isClosing ? 0 : Math.max(0.18, 1 - dragY / 460);
   const dragScale = isDraggingDismiss ? Math.max(0.84, 1 - dragY / 1150) : 1;
-  const dragRadius = isDraggingDismiss ? Math.min(32, dragY / 5) : undefined;
+  const dragRadius = isDraggingDismiss
+    ? Math.max(targetBorderRadius, Math.min(36, dragY / 4))
+    : targetBorderRadius;
 
   const frameExitTarget =
     closeMode === "swipe"
-      ? { y: typeof window !== "undefined" ? window.innerHeight * 0.65 : 520, scale: 0.84, opacity: 0 }
+      ? {
+          x: 0,
+          y: typeof window !== "undefined" ? window.innerHeight * 0.72 : 560,
+          scale: 0.82,
+          opacity: 0,
+          borderRadius: 32,
+        }
       : originTransform;
 
   const slideKey = `${currentUserStories.userId}-${currentUserStories.highlightId || "story"}-${currentStory.id}-${mediaRetryKey}`;
@@ -1259,10 +1296,10 @@ export function StoryViewer({
                 isDraggingDismiss
                   ? { duration: 0 }
                   : isClosing
-                  ? { duration: 0.22, ease: [0.32, 0, 0.67, 0] }
+                  ? { duration: 0.23, ease: [0.32, 0, 0.67, 0] }
                   : prefersReducedMotion
                   ? { duration: 0.16 }
-                  : { type: "spring", stiffness: 380, damping: 32, mass: 0.86 }
+                  : { type: "spring", stiffness: 290, damping: 26, mass: 0.85 }
               }
               onClick={(e) => e.stopPropagation()}
               onPointerDown={handlePointerDownStage}
@@ -1273,27 +1310,12 @@ export function StoryViewer({
               onTouchMove={handleTouchMoveStage}
               onTouchEnd={handleTouchEndStage}
               style={{
-                perspective: 1200,
-                transformStyle: "preserve-3d",
+                transformOrigin: "center center",
               }}
-              className="relative w-full h-[100dvh] md:h-[min(86dvh,820px)] md:w-[calc(min(86dvh,820px)*9/16)] md:min-w-[350px] md:max-w-[460px] md:rounded-[28px] overflow-hidden bg-black md:border md:border-white/15 shadow-[0_24px_80px_rgba(0,0,0,0.75)] will-change-transform"
+              className="relative w-full h-[100dvh] md:h-[min(86dvh,820px)] md:w-[calc(min(86dvh,820px)*9/16)] md:min-w-[350px] md:max-w-[460px] overflow-hidden bg-black md:border md:border-white/15 shadow-[0_24px_80px_rgba(0,0,0,0.75)] will-change-transform"
             >
-              {/* Subtle Ambient Media Background */}
-              {currentStory.mediaType === "image" && !mediaError && (
-                <img
-                  src={currentStory.mediaUrl}
-                  alt=""
-                  aria-hidden="true"
-                  referrerPolicy="no-referrer"
-                  className="absolute inset-0 w-full h-full object-cover scale-110 blur-2xl opacity-40 pointer-events-none"
-                />
-              )}
-
               {/* Full-Bleed Center Story Media Canvas with Instagram 3D Cube / Slide Transitions */}
-              <div
-                className="absolute inset-0 overflow-hidden z-10"
-                style={{ perspective: 1200 }}
-              >
+              <div className="absolute inset-0 overflow-hidden z-10">
                 {isCurrentStoryExpired ? (
                   <div className="w-full h-full flex items-center justify-center">
                     <div className="p-6 max-w-xs text-center space-y-3 text-white z-30">
@@ -1376,22 +1398,30 @@ export function StoryViewer({
                           prefersReducedMotion
                             ? { duration: 0.14 }
                             : transitionMeta.kind === "cube"
-                            ? { duration: 0.34, ease: [0.22, 1, 0.36, 1] }
-                            : { duration: 0.22, ease: [0.22, 1, 0.36, 1] }
+                            ? { duration: 0.36, ease: [0.22, 1, 0.36, 1] }
+                            : { duration: 0.24, ease: [0.22, 1, 0.36, 1] }
                         }
                         style={{
-                          transformStyle: "preserve-3d",
                           backfaceVisibility: "hidden",
                         }}
-                        className="absolute inset-0 w-full h-full flex items-center justify-center bg-black will-change-transform"
+                        className="absolute inset-0 w-full h-full flex items-center justify-center bg-black will-change-transform overflow-hidden"
                       >
+                        {currentStory.mediaType === "image" && (
+                          <img
+                            src={currentStory.mediaUrl}
+                            alt=""
+                            aria-hidden="true"
+                            referrerPolicy="no-referrer"
+                            className="absolute inset-0 w-full h-full object-cover scale-110 blur-2xl opacity-40 pointer-events-none"
+                          />
+                        )}
                         {currentStory.mediaType === "video" ? (
                           <video
                             ref={videoRef}
                             id={`video-${currentStory.id}`}
                             src={currentStory.mediaUrl}
                             className={cn(
-                              "w-full h-full",
+                              "relative z-10 w-full h-full",
                               mediaAspect === "portrait" ? "object-cover" : "object-contain"
                             )}
                             autoPlay
@@ -1431,7 +1461,7 @@ export function StoryViewer({
                             alt={`${currentUserStories.user.displayName || currentUserStories.user.username} hikâyesi`}
                             referrerPolicy="no-referrer"
                             className={cn(
-                              "w-full h-full",
+                              "relative z-10 w-full h-full",
                               mediaAspect === "portrait" ? "object-cover" : "object-contain"
                             )}
                             onLoad={(e) => {
