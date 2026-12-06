@@ -47,6 +47,7 @@ import {
   useStoryCreateModalStore,
   type SharedPostForStory,
 } from "../context/useStoryCreateModal";
+import { useFeedMusicPlayer } from "../context/useFeedMusicPlayer";
 import { Avatar } from "./ui/Avatar";
 import { toast } from "./ui/Toast";
 import { confirmDialog } from "./ui/ConfirmDialog";
@@ -557,6 +558,26 @@ export function StoryCreateModal({ onClose, onSuccess }: StoryCreateModalProps =
     setSharedPost(initialSharedPost);
     if (initialSharedPost) {
       setBgGradientId("cyber");
+      if (initialSharedPost.musicTrack?.previewUrl) {
+        const prefilled: SelectedMusicTrack = {
+          id: String(
+            initialSharedPost.musicTrack.externalId ||
+              initialSharedPost.musicTrack.id ||
+              `post-music-${initialSharedPost.id}`
+          ),
+          title: initialSharedPost.musicTrack.title,
+          artist: initialSharedPost.musicTrack.artist,
+          album: initialSharedPost.musicTrack.album || undefined,
+          artworkUrl: initialSharedPost.musicTrack.artworkUrl || null,
+          previewUrl: initialSharedPost.musicTrack.previewUrl,
+          coverColor: initialSharedPost.musicTrack.coverColor || "#38BDF8",
+          startSeconds:
+            typeof initialSharedPost.musicStartSec === "number"
+              ? initialSharedPost.musicStartSec
+              : 0,
+        };
+        setSelectedMusic(prefilled);
+      }
     }
   }, [initialSharedPost]);
 
@@ -688,6 +709,7 @@ export function StoryCreateModal({ onClose, onSuccess }: StoryCreateModalProps =
 
   useEffect(() => {
     if (!isActuallyOpen) return;
+    useFeedMusicPlayer.getState().stop();
     const prevOverflow = document.body.style.overflow;
     document.body.style.overflow = "hidden";
     return () => {
@@ -1582,8 +1604,7 @@ export function StoryCreateModal({ onClose, onSuccess }: StoryCreateModalProps =
       const finalCaption =
         caption.trim() ||
         overlayText.trim() ||
-        (selectedMusic ? `🎵 ${selectedMusic.title} - ${selectedMusic.artist}` : "") ||
-        (sharedPost ? `@${sharedPost.user.username} gönderisini paylaştı` : "");
+        (selectedMusic ? `🎵 ${selectedMusic.title} - ${selectedMusic.artist}` : "");
 
       stopStudioMusic();
       const res = await fetchApi("/stories", {
@@ -1658,7 +1679,12 @@ export function StoryCreateModal({ onClose, onSuccess }: StoryCreateModalProps =
       role="dialog"
       aria-modal="true"
       aria-label="Hikâye Oluştur"
-      className="fixed inset-0 z-[105] bg-black flex flex-col items-center justify-between select-none overflow-hidden"
+      onClick={(e) => {
+        if (e.target === e.currentTarget) {
+          handleBackOrClose();
+        }
+      }}
+      className="fixed inset-0 z-[105] bg-black md:bg-[#07090f]/95 md:backdrop-blur-xl flex flex-col items-center justify-between md:justify-center md:gap-3 md:px-6 md:py-4 select-none overflow-hidden"
     >
       {/* Hidden File & Camera Inputs */}
       <input
@@ -1677,10 +1703,34 @@ export function StoryCreateModal({ onClose, onSuccess }: StoryCreateModalProps =
         className="hidden"
       />
 
+      {/* Desktop Studio Top Bar */}
+      <div
+        onClick={(e) => e.stopPropagation()}
+        className="hidden md:flex items-center justify-between w-full max-w-[720px] shrink-0"
+      >
+        <div className="flex items-center gap-2.5 text-white/85">
+          <span className="w-2 h-2 rounded-full bg-sky-400" />
+          <span className="text-sm font-semibold tracking-tight">Hikâye Stüdyosu</span>
+        </div>
+        <button
+          type="button"
+          onClick={() => handleBackOrClose()}
+          disabled={loading}
+          aria-label="Hikâye stüdyosunu kapat"
+          className="w-10 h-10 rounded-full bg-white/[0.08] hover:bg-white/[0.16] border border-white/10 text-white flex items-center justify-center transition-colors cursor-pointer disabled:opacity-50"
+        >
+          <X className="w-5 h-5" />
+        </button>
+      </div>
+
       {/* =====================================================================
-          MAIN 9:16 INSTAGRAM-STYLE ROUNDED STORY CANVAS CONTAINER
+          MAIN 9:16 STORY CANVAS CONTAINER
+          Mobile: edge-to-edge flexible height | Desktop: true 9:16 stage ratio
           ===================================================================== */}
-      <div className="relative w-full max-w-[440px] flex-1 min-h-0 flex flex-col px-1.5 pt-[max(0.5rem,env(safe-area-inset-top))] pb-2">
+      <div
+        onClick={(e) => e.stopPropagation()}
+        className="relative w-full max-w-[440px] flex-1 min-h-0 flex flex-col px-1.5 pt-[max(0.5rem,env(safe-area-inset-top))] pb-2 md:flex-none md:h-[min(78dvh,740px)] md:w-[calc(min(78dvh,740px)*9/16)] md:min-w-[350px] md:max-w-[440px] md:p-0"
+      >
         <div
           ref={storyStageRef}
           onDragOver={(e) => {
@@ -3005,7 +3055,10 @@ export function StoryCreateModal({ onClose, onSuccess }: StoryCreateModalProps =
           BOTTOM PUBLISH BAR (OUTSIDE 9:16 CANVAS — MATCHES SCREENSHOT 1:1)
           [ (Avatar) Hikayen ]   [ (★ Green) Yakın Arkadaşlar ]   [ (>) Blue ]
           ===================================================================== */}
-      <div className="w-full max-w-[440px] px-3 pt-1 pb-[max(0.85rem,calc(env(safe-area-inset-bottom)+0.4rem))] flex items-center gap-2.5 shrink-0">
+      <div
+        onClick={(e) => e.stopPropagation()}
+        className="w-full max-w-[440px] md:w-[calc(min(78dvh,740px)*9/16)] md:min-w-[350px] md:max-w-[440px] px-3 md:px-0 pt-1 md:pt-0 pb-[max(0.85rem,calc(env(safe-area-inset-bottom)+0.4rem))] md:pb-0 flex items-center gap-2.5 shrink-0"
+      >
         {/* Left Pill: Hikayen */}
         <button
           type="button"

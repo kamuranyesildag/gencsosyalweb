@@ -6,6 +6,7 @@ import { StoryViewer, type Story, type UserStories } from "./StoryViewer";
 import { useAuthStore } from "../context/useAuth";
 import { useAuthModalStore } from "../context/useAuthModal";
 import { useStoryCreateModalStore } from "../context/useStoryCreateModal";
+import { unlockStoryAudio } from "../lib/storyAudio";
 import { cn } from "../lib/utils";
 
 export type { Story, UserStories };
@@ -125,6 +126,11 @@ export function StoriesBar() {
                     const idx = usersWithStories.findIndex(
                       (u) => u.userId === currentUser?.id
                     );
+                    const firstStory = usersWithStories[idx]?.stories?.[0];
+                    unlockStoryAudio(
+                      firstStory?.musicMeta?.previewUrl,
+                      firstStory?.musicMeta?.startSeconds
+                    );
                     setSelectedUserIndex(idx);
                   } else {
                     handleCreateStory();
@@ -181,7 +187,14 @@ export function StoriesBar() {
               <button
                 key={u.userId}
                 type="button"
-                onClick={() => setSelectedUserIndex(idx)}
+                onClick={() => {
+                  const firstStory = usersWithStories[idx]?.stories?.[0];
+                  unlockStoryAudio(
+                    firstStory?.musicMeta?.previewUrl,
+                    firstStory?.musicMeta?.startSeconds
+                  );
+                  setSelectedUserIndex(idx);
+                }}
                 aria-label={`${u.user.displayName || u.user.username} kullanıcısının hikayesi`}
                 className="flex flex-col items-center gap-1.5 shrink-0 snap-start group cursor-pointer rounded-2xl"
               >

@@ -5,6 +5,8 @@ import {
   formatMusicSecClock,
   isSafeAppleMediaClientUrl,
 } from "../../context/useFeedMusicPlayer";
+import { useStoryViewerStore } from "../../context/useStoryViewerStore";
+import { useStoryCreateModalStore } from "../../context/useStoryCreateModal";
 import { cn } from "../../lib/utils";
 
 export interface PostMusicTrackInfo {
@@ -45,8 +47,13 @@ export function PostMusicPlayer({
   const snippetEndSec = useFeedMusicPlayer((s) => s.snippetEndSec);
   const errorPostId = useFeedMusicPlayer((s) => s.errorPostId);
   const togglePlay = useFeedMusicPlayer((s) => s.togglePlay);
+  const autoPlayInView = useFeedMusicPlayer((s) => s.autoPlayInView);
+  const clearManualPause = useFeedMusicPlayer((s) => s.clearManualPause);
   const toggleMute = useFeedMusicPlayer((s) => s.toggleMute);
   const stop = useFeedMusicPlayer((s) => s.stop);
+
+  const isStoryViewerOpen = useStoryViewerStore((s) => s.isOpen);
+  const isStoryCreateOpen = useStoryCreateModalStore((s) => s.isOpen);
 
   const isActive = activePostId === postId;
   const isThisPlaying = isActive && isPlaying;
@@ -67,24 +74,52 @@ export function PostMusicPlayer({
     };
   }, [postId]);
 
-  // Stop audio automatically when this playing card scrolls completely off-screen
+  const hasActiveTrack = activePostId !== null;
+
+  // Auto-play unmuted when this music card enters view (unless story modal is open),
+  // and cleanly stop when scrolled completely off-screen
   useEffect(() => {
-    if (!isActive || !containerRef.current || typeof IntersectionObserver === "undefined") {
+    if (!canPlayAudio || !containerRef.current || typeof IntersectionObserver === "undefined") {
       return;
     }
 
     const observer = new IntersectionObserver(
       (entries) => {
-        if (!entries[0]?.isIntersecting) {
+        const entry = entries[0];
+        if (!entry) return;
+
+        if (!entry.isIntersecting) {
           stop(postId);
+          clearManualPause(postId);
+          return;
+        }
+
+        if (
+          entry.intersectionRatio >= 0.5 &&
+          !useStoryViewerStore.getState().isOpen &&
+          !useStoryCreateModalStore.getState().isOpen
+        ) {
+          autoPlayInView(postId, musicTrack.previewUrl, safeStart, safeSnippet);
         }
       },
-      { threshold: 0.05 }
+      { threshold: [0.05, 0.55] }
     );
 
     observer.observe(containerRef.current);
     return () => observer.disconnect();
-  }, [isActive, postId, stop]);
+  }, [
+    canPlayAudio,
+    postId,
+    musicTrack.previewUrl,
+    safeStart,
+    safeSnippet,
+    isStoryViewerOpen,
+    isStoryCreateOpen,
+    hasActiveTrack,
+    autoPlayInView,
+    clearManualPause,
+    stop,
+  ]);
 
   const effectiveSpan = Math.max(1, snippetEndSec - snippetStartSec || safeSnippet);
   const progressPct = isActive
