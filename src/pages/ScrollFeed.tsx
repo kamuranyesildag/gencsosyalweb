@@ -797,12 +797,17 @@ function ScrollSlide({
                     : "bg-black/40 text-white hover:bg-black/55 ring-1 ring-white/15"
                 )}
               >
-                <Heart
-                  className={cn(
-                    "w-[22px] h-[22px] transition-transform",
-                    post.isLiked && "fill-rose-500 text-rose-500 scale-105"
-                  )}
-                />
+                <span
+                  key={`scroll-like-${post.isLiked ? "on" : "off"}`}
+                  className={cn("inline-flex items-center justify-center", post.isLiked && "icon-anim-heart")}
+                >
+                  <Heart
+                    className={cn(
+                      "w-[22px] h-[22px] icon-hover-lift",
+                      post.isLiked && "fill-rose-500 text-rose-500"
+                    )}
+                  />
+                </span>
               </span>
               <span className="text-[11px] font-semibold text-white/95 tabular-nums drop-shadow">
                 {formatCompactCount(post.likeCount)}
@@ -817,7 +822,7 @@ function ScrollSlide({
               className="flex flex-col items-center gap-1 min-w-[44px] cursor-pointer group active:scale-90 transition-transform"
             >
               <span className="w-11 h-11 rounded-full bg-black/40 hover:bg-black/55 text-white flex items-center justify-center backdrop-blur-md ring-1 ring-white/15 transition-colors">
-                <MessageCircle className="w-[22px] h-[22px]" />
+                <MessageCircle className="w-[22px] h-[22px] icon-hover-lift" />
               </span>
               <span className="text-[11px] font-semibold text-white/95 tabular-nums drop-shadow">
                 {formatCompactCount(post.commentCount)}
@@ -829,7 +834,7 @@ function ScrollSlide({
               type="button"
               onClick={handleBookmark}
               aria-label={post.isSaved ? "Kaydı kaldır" : "Kaydet"}
-              className="flex flex-col items-center gap-1 min-w-[44px] cursor-pointer active:scale-90 transition-transform"
+              className="group flex flex-col items-center gap-1 min-w-[44px] cursor-pointer active:scale-90 transition-transform"
             >
               <span
                 className={cn(
@@ -839,9 +844,14 @@ function ScrollSlide({
                     : "bg-black/40 hover:bg-black/55 text-white ring-1 ring-white/15"
                 )}
               >
-                <Bookmark
-                  className={cn("w-[21px] h-[21px]", post.isSaved && "fill-amber-300")}
-                />
+                <span
+                  key={`scroll-save-${post.isSaved ? "on" : "off"}`}
+                  className={cn("inline-flex items-center justify-center", post.isSaved && "icon-anim-bookmark")}
+                >
+                  <Bookmark
+                    className={cn("w-[21px] h-[21px] icon-hover-lift", post.isSaved && "fill-amber-300")}
+                  />
+                </span>
               </span>
               <span className="text-[10.5px] font-medium text-white/85 drop-shadow">
                 Kaydet
@@ -854,10 +864,10 @@ function ScrollSlide({
                 <button
                   type="button"
                   aria-label="Paylaş"
-                  className="flex flex-col items-center gap-1 min-w-[44px] cursor-pointer active:scale-90 transition-transform"
+                  className="group flex flex-col items-center gap-1 min-w-[44px] cursor-pointer active:scale-90 transition-transform"
                 >
                   <span className="w-11 h-11 rounded-full bg-black/40 hover:bg-black/55 text-white flex items-center justify-center backdrop-blur-md ring-1 ring-white/15 transition-colors">
-                    <Share2 className="w-[21px] h-[21px]" />
+                    <Share2 className="w-[21px] h-[21px] icon-hover-tilt" />
                   </span>
                   <span className="text-[10.5px] font-medium text-white/85 drop-shadow">
                     Paylaş
@@ -899,11 +909,13 @@ function ScrollSlide({
                 aria-label={isMuted ? "Sesi aç" : "Sesi kapat"}
                 className="w-11 h-11 rounded-full bg-black/45 hover:bg-black/65 text-white flex items-center justify-center backdrop-blur-md ring-1 ring-white/20 cursor-pointer active:scale-90 transition-all"
               >
-                {isMuted ? (
-                  <VolumeX className="w-[20px] h-[20px] text-white/85" />
-                ) : (
-                  <Volume2 className="w-[20px] h-[20px] text-sky-300" />
-                )}
+                <span key={`mute-${isMuted ? "m" : "u"}`} className="inline-flex items-center justify-center icon-anim-pop">
+                  {isMuted ? (
+                    <VolumeX className="w-[20px] h-[20px] text-white/85" />
+                  ) : (
+                    <Volume2 className="w-[20px] h-[20px] text-sky-300" />
+                  )}
+                </span>
               </button>
             )}
 

@@ -577,11 +577,11 @@ export function Feed() {
                   <Link
                     key={mod.to}
                     to={mod.to}
-                    className="group liquid-glass rounded-full flex items-center sm:justify-center gap-2 px-3 py-1.5 sm:px-3.5 sm:py-2 hover:border-[var(--md-sys-color-primary)]/40 transition-all shrink-0 sm:min-w-0"
+                    className="group liquid-glass rounded-full flex items-center sm:justify-center gap-2 px-3 py-1.5 sm:px-3.5 sm:py-2 hover:border-[var(--md-sys-color-primary)]/40 active:scale-[0.97] transition-all shrink-0 sm:min-w-0"
                   >
                     <span
                       className={cn(
-                        "w-6 h-6 sm:w-7 sm:h-7 rounded-full flex items-center justify-center shrink-0 transition-transform duration-150 group-hover:scale-105",
+                        "w-6 h-6 sm:w-7 sm:h-7 rounded-full flex items-center justify-center shrink-0 icon-hover-tilt",
                         mod.containerClass
                       )}
                     >
@@ -614,13 +614,20 @@ export function Feed() {
                   aria-selected={isActive}
                   onClick={() => handleSelectPrimaryTab(tab.id)}
                   className={cn(
-                    "px-3.5 h-8 rounded-full text-[12.5px] font-semibold whitespace-nowrap transition-all cursor-pointer select-none active:scale-95",
+                    "relative px-3.5 h-8 rounded-full text-[12.5px] font-semibold whitespace-nowrap transition-colors cursor-pointer select-none active:scale-95",
                     isActive
-                      ? "bg-[var(--md-sys-color-primary)] text-[var(--md-sys-color-on-primary)] shadow-sm"
+                      ? "text-[var(--md-sys-color-on-primary)]"
                       : "liquid-glass-pill text-[var(--md-sys-color-on-surface-variant)] hover:text-[var(--md-sys-color-on-surface)]"
                   )}
                 >
-                  {tab.label}
+                  {isActive && (
+                    <motion.span
+                      layoutId="feed-primary-tab-pill"
+                      transition={{ type: "spring", stiffness: 450, damping: 34 }}
+                      className="absolute inset-0 rounded-full bg-[var(--md-sys-color-primary)] shadow-sm z-0"
+                    />
+                  )}
+                  <span className="relative z-10">{tab.label}</span>
                 </button>
               );
             })}

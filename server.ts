@@ -53,14 +53,14 @@ async function startServer() {
     contentSecurityPolicy: isProd ? {
       directives: {
         defaultSrc: ["'self'"],
-        scriptSrc: ["'self'", "'unsafe-inline'"],
+        scriptSrc: ["'self'", "'unsafe-inline'", "https://challenges.cloudflare.com"],
         styleSrc: ["'self'", "'unsafe-inline'", "https://fonts.googleapis.com"],
         imgSrc: ["'self'", "data:", "blob:", "https:"],
         connectSrc: ["'self'", "https:", "wss:", process.env.FRONTEND_URL || "http://localhost:3000"],
         fontSrc: ["'self'", "data:", "https:", "https://fonts.gstatic.com"],
         objectSrc: ["'none'"],
         mediaSrc: ["'self'", "blob:", "https:"],
-        frameSrc: ["'none'"],
+        frameSrc: ["'self'", "https://challenges.cloudflare.com"],
       },
     } : false,
     crossOriginEmbedderPolicy: false,
