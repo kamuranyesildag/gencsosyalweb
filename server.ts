@@ -233,6 +233,9 @@ async function startServer() {
     const { storiesRouter } = await import("./server/routes/stories.js");
     app.use("/api/v1/stories", storiesRouter);
 
+    const { musicRouter } = await import("./server/routes/music.js");
+    app.use("/api/v1/music", musicRouter);
+
     const { announcementsRouter } = await import("./server/routes/announcements.js");
     app.use("/api/v1/announcements", announcementsRouter);
 

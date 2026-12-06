@@ -27,6 +27,7 @@ import { getBlockedIds } from "../utils/blocks.js";
 import { getUploadDir } from "../utils/uploadConfig.js";
 import { moderateContent } from "../services/moderation/index.js";
 import { broadcastToUsers } from "../services/messagesWebSocket.js";
+import { isSafeAppleMediaUrl } from "./music.js";
 import { z } from "zod";
 
 export const storiesRouter = Router();
@@ -44,12 +45,21 @@ export interface SharedPostStoryMeta {
   contentSnippet: string;
 }
 
+export interface StoryMusicMeta {
+  title: string;
+  artist?: string;
+  artworkUrl?: string | null;
+  previewUrl?: string | null;
+  startSeconds?: number;
+}
+
 interface StoryMetadataStore {
   captions: Record<string, string>;
   likes: Record<string, number[]>;
   sharedPosts: Record<string, SharedPostStoryMeta>;
   audiences?: Record<string, "PUBLIC" | "CLOSE_FRIENDS">;
   musicTitles?: Record<string, string>;
+  musicMeta?: Record<string, StoryMusicMeta>;
 }
 
 async function readStoryMetadataStore(): Promise<StoryMetadataStore> {
@@ -60,7 +70,7 @@ async function readStoryMetadataStore(): Promise<StoryMetadataStore> {
       .where(eq(systemSettings.key, STORY_METADATA_KEY))
       .limit(1);
     if (!row?.value) {
-      return { captions: {}, likes: {}, sharedPosts: {}, audiences: {}, musicTitles: {} };
+      return { captions: {}, likes: {}, sharedPosts: {}, audiences: {}, musicTitles: {}, musicMeta: {} };
     }
     const parsed = JSON.parse(row.value);
     return {
@@ -78,9 +88,13 @@ async function readStoryMetadataStore(): Promise<StoryMetadataStore> {
         parsed && typeof parsed.musicTitles === "object" && parsed.musicTitles
           ? parsed.musicTitles
           : {},
+      musicMeta:
+        parsed && typeof parsed.musicMeta === "object" && parsed.musicMeta
+          ? parsed.musicMeta
+          : {},
     };
   } catch {
-    return { captions: {}, likes: {}, sharedPosts: {}, audiences: {}, musicTitles: {} };
+    return { captions: {}, likes: {}, sharedPosts: {}, audiences: {}, musicTitles: {}, musicMeta: {} };
   }
 }
 
@@ -121,6 +135,27 @@ const createStorySchema = z.object({
   sharedPostId: z.number().int().positive().optional(),
   audience: z.enum(["PUBLIC", "CLOSE_FRIENDS"]).optional(),
   musicTitle: z.string().trim().max(120).optional(),
+  musicMeta: z
+    .object({
+      title: z.string().trim().min(1).max(120),
+      artist: z.string().trim().max(120).optional(),
+      artworkUrl: z
+        .string()
+        .trim()
+        .max(500)
+        .refine((v) => isSafeAppleMediaUrl(v), "Geçersiz albüm kapağı adresi.")
+        .nullable()
+        .optional(),
+      previewUrl: z
+        .string()
+        .trim()
+        .max(500)
+        .refine((v) => isSafeAppleMediaUrl(v), "Geçersiz ses önizleme adresi.")
+        .nullable()
+        .optional(),
+      startSeconds: z.number().min(0).max(29).optional(),
+    })
+    .optional(),
 });
 
 const replyStorySchema = z.object({
@@ -158,7 +193,7 @@ storiesRouter.post("/", requireAuth, strictLimiter, async (req, res) => {
       });
     }
 
-    const { mediaUrl, mediaType, caption, sharedPostId, audience, musicTitle } = parsed.data;
+    const { mediaUrl, mediaType, caption, sharedPostId, audience, musicTitle, musicMeta } = parsed.data;
 
     // 1. Verify mediaType matches file extension strictly
     if (
@@ -288,12 +323,30 @@ storiesRouter.post("/", requireAuth, strictLimiter, async (req, res) => {
       })
       .returning();
 
-    const trimmedMusic = musicTitle?.trim() || "";
+    const resolvedMusicMeta: StoryMusicMeta | undefined = musicMeta
+      ? {
+          title: musicMeta.title.trim(),
+          ...(musicMeta.artist?.trim() ? { artist: musicMeta.artist.trim() } : {}),
+          ...(musicMeta.artworkUrl ? { artworkUrl: musicMeta.artworkUrl } : {}),
+          ...(musicMeta.previewUrl ? { previewUrl: musicMeta.previewUrl } : {}),
+          ...(typeof musicMeta.startSeconds === "number"
+            ? { startSeconds: Math.max(0, Math.min(29, Math.round(musicMeta.startSeconds))) }
+            : {}),
+        }
+      : undefined;
+
+    const trimmedMusic =
+      musicTitle?.trim() ||
+      (resolvedMusicMeta
+        ? `${resolvedMusicMeta.title}${resolvedMusicMeta.artist ? ` • ${resolvedMusicMeta.artist}` : ""}`.slice(0, 120)
+        : "");
+
     if (
       (trimmedCaption ||
         resolvedSharedPostMeta ||
         audience === "CLOSE_FRIENDS" ||
-        trimmedMusic) &&
+        trimmedMusic ||
+        resolvedMusicMeta) &&
       story?.id
     ) {
       const store = await readStoryMetadataStore();
@@ -310,6 +363,10 @@ storiesRouter.post("/", requireAuth, strictLimiter, async (req, res) => {
       if (trimmedMusic) {
         if (!store.musicTitles) store.musicTitles = {};
         store.musicTitles[String(story.id)] = trimmedMusic;
+      }
+      if (resolvedMusicMeta) {
+        if (!store.musicMeta) store.musicMeta = {};
+        store.musicMeta[String(story.id)] = resolvedMusicMeta;
       }
       await writeStoryMetadataStore(store);
     }
@@ -340,6 +397,7 @@ storiesRouter.post("/", requireAuth, strictLimiter, async (req, res) => {
         ...(resolvedSharedPostMeta ? { sharedPost: resolvedSharedPostMeta } : {}),
         ...(audience === "CLOSE_FRIENDS" ? { isCloseFriends: true } : {}),
         ...(trimmedMusic ? { musicTitle: trimmedMusic } : {}),
+        ...(resolvedMusicMeta ? { musicMeta: resolvedMusicMeta } : {}),
       },
     });
   } catch (error) {
@@ -438,7 +496,7 @@ storiesRouter.get("/", optionalAuth, async (req, res) => {
     const metaStore =
       storyIds.length > 0
         ? await readStoryMetadataStore()
-        : { captions: {}, likes: {}, sharedPosts: {}, audiences: {}, musicTitles: {} };
+        : { captions: {}, likes: {}, sharedPosts: {}, audiences: {}, musicTitles: {}, musicMeta: {} };
 
     const enrichedStories = uniqueStories.map((s: any) => {
       const sidKey = String(s.id);
@@ -449,7 +507,12 @@ storiesRouter.get("/", optionalAuth, async (req, res) => {
       const caption = metaStore.captions[sidKey] || undefined;
       const sharedPost = metaStore.sharedPosts?.[sidKey] || undefined;
       const isCloseFriends = metaStore.audiences?.[sidKey] === "CLOSE_FRIENDS";
-      const musicTitle = metaStore.musicTitles?.[sidKey] || undefined;
+      const musicMeta = metaStore.musicMeta?.[sidKey] || undefined;
+      const musicTitle =
+        metaStore.musicTitles?.[sidKey] ||
+        (musicMeta
+          ? `${musicMeta.title}${musicMeta.artist ? ` • ${musicMeta.artist}` : ""}`
+          : undefined);
 
       return {
         ...s,
@@ -457,6 +520,7 @@ storiesRouter.get("/", optionalAuth, async (req, res) => {
         ...(sharedPost ? { sharedPost } : {}),
         ...(isCloseFriends ? { isCloseFriends: true } : {}),
         ...(musicTitle ? { musicTitle } : {}),
+        ...(musicMeta ? { musicMeta } : {}),
         isViewed,
         isLiked,
         ...(isOwner
@@ -1018,9 +1082,20 @@ storiesRouter.delete("/:id", requireAuth, async (req, res) => {
     try {
       const store = await readStoryMetadataStore();
       const sidKey = String(storyId);
-      if (sidKey in store.captions || sidKey in store.likes) {
+      if (
+        sidKey in store.captions ||
+        sidKey in store.likes ||
+        (store.sharedPosts && sidKey in store.sharedPosts) ||
+        (store.audiences && sidKey in store.audiences) ||
+        (store.musicTitles && sidKey in store.musicTitles) ||
+        (store.musicMeta && sidKey in store.musicMeta)
+      ) {
         delete store.captions[sidKey];
         delete store.likes[sidKey];
+        if (store.sharedPosts) delete store.sharedPosts[sidKey];
+        if (store.audiences) delete store.audiences[sidKey];
+        if (store.musicTitles) delete store.musicTitles[sidKey];
+        if (store.musicMeta) delete store.musicMeta[sidKey];
         await writeStoryMetadataStore(store);
       }
     } catch {

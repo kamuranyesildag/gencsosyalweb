@@ -38,6 +38,8 @@ import {
   X,
   Film,
   Sliders,
+  Play,
+  Pause,
 } from "lucide-react";
 import { fetchApi } from "../lib/api";
 import { useAuthStore } from "../context/useAuth";
@@ -49,6 +51,10 @@ import { Avatar } from "./ui/Avatar";
 import { toast } from "./ui/Toast";
 import { confirmDialog } from "./ui/ConfirmDialog";
 import { cn } from "../lib/utils";
+import {
+  MusicPickerSheet,
+  type SelectedMusicTrack,
+} from "./stories/MusicPickerSheet";
 
 interface StoryCreateModalProps {
   onClose?: () => void;
@@ -86,14 +92,6 @@ interface CanvasStickerItem {
   x: number; // 0.1 to 0.9 normalized canvas width
   y: number; // 0.1 to 0.85 normalized canvas height
   color?: string;
-}
-
-interface MusicTrackPreset {
-  id: string;
-  title: string;
-  artist: string;
-  coverColor: string;
-  freq: number;
 }
 
 interface DrawStroke {
@@ -276,44 +274,6 @@ const POST_CARD_THEMES: Array<{
   { id: "terminal", label: "Terminal", badgeText: "gencsosyal://post" },
   { id: "showcase", label: "Vitrin", badgeText: "Öne Çıkan" },
   { id: "editorial", label: "Alıntı", badgeText: "Günün Seçkisi" },
-];
-
-const MUSIC_PRESETS: MusicTrackPreset[] = [
-  {
-    id: "lofi_code",
-    title: "Gece Kodlama Ritmi",
-    artist: "Genç Sosyal Lo-Fi",
-    coverColor: "#38BDF8",
-    freq: 440,
-  },
-  {
-    id: "teknofest_pulse",
-    title: "Yüksek İrtifa & İnovasyon",
-    artist: "Teknofest Atmosferi",
-    coverColor: "#F43F5E",
-    freq: 523.25,
-  },
-  {
-    id: "synthwave_night",
-    title: "Neon Ufuklar 2026",
-    artist: "Synthwave Studio",
-    coverColor: "#A855F7",
-    freq: 392,
-  },
-  {
-    id: "deep_focus",
-    title: "Derin Odaklanma Akışı",
-    artist: "Ambient Lab",
-    coverColor: "#10B981",
-    freq: 329.63,
-  },
-  {
-    id: "acoustic_campus",
-    title: "Kampüs Sabahı",
-    artist: "Akustik Seçki",
-    coverColor: "#F59E0B",
-    freq: 493.88,
-  },
 ];
 
 const BADGE_STICKERS = [
@@ -527,6 +487,14 @@ export function StoryCreateModal({ onClose, onSuccess }: StoryCreateModalProps =
   }, [initialSharedPost]);
 
   const closeAndResetModal = useCallback(() => {
+    const studioAudio = studioMusicAudioRef.current;
+    if (studioAudio) {
+      try {
+        studioAudio.pause();
+        studioAudio.removeAttribute("src");
+      } catch {}
+    }
+    setIsStudioMusicPlaying(false);
     setFile(null);
     setPreviewUrl((prev) => {
       if (prev) URL.revokeObjectURL(prev);
@@ -580,8 +548,10 @@ export function StoryCreateModal({ onClose, onSuccess }: StoryCreateModalProps =
   >(null);
 
   // Music state
-  const [selectedMusic, setSelectedMusic] = useState<MusicTrackPreset | null>(null);
+  const [selectedMusic, setSelectedMusic] = useState<SelectedMusicTrack | null>(null);
   const [musicPos, setMusicPos] = useState<{ x: number; y: number }>({ x: 0.5, y: 0.16 });
+  const studioMusicAudioRef = useRef<HTMLAudioElement | null>(null);
+  const [isStudioMusicPlaying, setIsStudioMusicPlaying] = useState(false);
 
   // Shared post card customization & position
   const [postCardTheme, setPostCardTheme] = useState<PostCardThemeId>("glass");
@@ -735,29 +705,74 @@ export function StoryCreateModal({ onClose, onSuccess }: StoryCreateModalProps =
     redrawLiveStrokes();
   }, [redrawLiveStrokes]);
 
-  // Gentle Web Audio preview when selecting a music preset
-  const playMusicPreviewTone = useCallback((freq: number) => {
-    try {
-      const AudioCtx = window.AudioContext || (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
-      if (!AudioCtx) return;
-      const ctx = new AudioCtx();
-      const osc = ctx.createOscillator();
-      const gain = ctx.createGain();
-      osc.type = "sine";
-      osc.frequency.setValueAtTime(freq, ctx.currentTime);
-      osc.frequency.exponentialRampToValueAtTime(freq * 1.25, ctx.currentTime + 0.22);
-      gain.gain.setValueAtTime(0.06, ctx.currentTime);
-      gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.45);
-      osc.connect(gain);
-      gain.connect(ctx.destination);
-      osc.start();
-      osc.stop(ctx.currentTime + 0.46);
-      setTimeout(() => {
-        ctx.close().catch(() => {});
-      }, 600);
-    } catch {
-      // Ignore audio context restrictions
+  const stopStudioMusic = useCallback(() => {
+    const audio = studioMusicAudioRef.current;
+    if (audio) {
+      try {
+        audio.pause();
+        audio.removeAttribute("src");
+        audio.load();
+      } catch {}
     }
+    setIsStudioMusicPlaying(false);
+  }, []);
+
+  const playStudioMusicPreview = useCallback((track: SelectedMusicTrack) => {
+    if (!track.previewUrl) return;
+    let audio = studioMusicAudioRef.current;
+    if (!audio) {
+      audio = new Audio();
+      audio.preload = "auto";
+      audio.loop = true;
+      studioMusicAudioRef.current = audio;
+    }
+    const startSec = Math.max(0, Math.min(25, track.startSeconds ?? 0));
+    audio.src = track.previewUrl;
+    audio.volume = 0.72;
+    const seek = () => {
+      try {
+        audio!.currentTime = startSec;
+      } catch {}
+    };
+    if (audio.readyState >= 1) {
+      seek();
+    } else {
+      audio.addEventListener("loadedmetadata", seek, { once: true });
+    }
+    audio
+      .play()
+      .then(() => setIsStudioMusicPlaying(true))
+      .catch(() => setIsStudioMusicPlaying(false));
+  }, []);
+
+  const toggleStudioMusicPlayback = useCallback(() => {
+    if (!selectedMusic?.previewUrl) return;
+    const audio = studioMusicAudioRef.current;
+    if (!audio || !audio.src) {
+      playStudioMusicPreview(selectedMusic);
+      return;
+    }
+    if (isStudioMusicPlaying) {
+      audio.pause();
+      setIsStudioMusicPlaying(false);
+    } else {
+      audio
+        .play()
+        .then(() => setIsStudioMusicPlaying(true))
+        .catch(() => setIsStudioMusicPlaying(false));
+    }
+  }, [selectedMusic, isStudioMusicPlaying, playStudioMusicPreview]);
+
+  useEffect(() => {
+    return () => {
+      const audio = studioMusicAudioRef.current;
+      if (audio) {
+        try {
+          audio.pause();
+          audio.removeAttribute("src");
+        } catch {}
+      }
+    };
   }, []);
 
   const handleBackOrClose = useCallback(async () => {
@@ -1235,14 +1250,18 @@ export function StoryCreateModal({ onClose, onSuccess }: StoryCreateModalProps =
         ctx.restore();
       }
 
-      // 5. Music badge pill (if selected)
+      // 5. Music badge card (if selected)
       if (selectedMusic) {
         const mText = `${selectedMusic.title} • ${selectedMusic.artist}`;
+        const coverImg = selectedMusic.artworkUrl
+          ? await loadImageSafe(selectedMusic.artworkUrl)
+          : null;
+
         ctx.save();
         ctx.font = `700 28px system-ui, -apple-system, sans-serif`;
         const textW = Math.min(720, ctx.measureText(mText).width);
-        const pillW = textW + 130;
-        const pillH = 78;
+        const pillW = textW + 138;
+        const pillH = 82;
         const pillX = Math.min(
           OUTPUT_CANVAS_WIDTH - pillW - 30,
           Math.max(30, musicPos.x * OUTPUT_CANVAS_WIDTH - pillW / 2)
@@ -1252,27 +1271,34 @@ export function StoryCreateModal({ onClose, onSuccess }: StoryCreateModalProps =
           Math.max(80, musicPos.y * OUTPUT_CANVAS_HEIGHT - pillH / 2)
         );
 
-        drawRoundedRect(ctx, pillX, pillY, pillW, pillH, 39);
-        ctx.fillStyle = "rgba(15, 23, 42, 0.85)";
+        drawRoundedRect(ctx, pillX, pillY, pillW, pillH, 26);
+        ctx.fillStyle = "rgba(15, 23, 42, 0.88)";
         ctx.fill();
         ctx.lineWidth = 2.5;
-        ctx.strokeStyle = "rgba(255, 255, 255, 0.25)";
+        ctx.strokeStyle = "rgba(255, 255, 255, 0.24)";
         ctx.stroke();
 
-        // Vinyl disc icon
-        ctx.beginPath();
-        ctx.arc(pillX + 44, pillY + pillH / 2, 22, 0, Math.PI * 2);
-        ctx.fillStyle = selectedMusic.coverColor;
-        ctx.fill();
-        ctx.beginPath();
-        ctx.arc(pillX + 44, pillY + pillH / 2, 7, 0, Math.PI * 2);
-        ctx.fillStyle = "#0F172A";
-        ctx.fill();
+        if (coverImg) {
+          ctx.save();
+          drawRoundedRect(ctx, pillX + 16, pillY + 15, 52, 52, 14);
+          ctx.clip();
+          ctx.drawImage(coverImg, pillX + 16, pillY + 15, 52, 52);
+          ctx.restore();
+        } else {
+          ctx.beginPath();
+          ctx.arc(pillX + 44, pillY + pillH / 2, 22, 0, Math.PI * 2);
+          ctx.fillStyle = selectedMusic.coverColor;
+          ctx.fill();
+          ctx.beginPath();
+          ctx.arc(pillX + 44, pillY + pillH / 2, 7, 0, Math.PI * 2);
+          ctx.fillStyle = "#0F172A";
+          ctx.fill();
+        }
 
         ctx.fillStyle = "#FFFFFF";
         ctx.textAlign = "left";
         ctx.textBaseline = "middle";
-        ctx.fillText(mText.slice(0, 38), pillX + 82, pillY + pillH / 2);
+        ctx.fillText(mText.slice(0, 38), pillX + 84, pillY + pillH / 2);
         ctx.restore();
       }
 
@@ -1485,6 +1511,7 @@ export function StoryCreateModal({ onClose, onSuccess }: StoryCreateModalProps =
         (selectedMusic ? `🎵 ${selectedMusic.title} - ${selectedMusic.artist}` : "") ||
         (sharedPost ? `@${sharedPost.user.username} gönderisini paylaştı` : "");
 
+      stopStudioMusic();
       const res = await fetchApi("/stories", {
         method: "POST",
         body: JSON.stringify({
@@ -1494,7 +1521,16 @@ export function StoryCreateModal({ onClose, onSuccess }: StoryCreateModalProps =
           ...(sharedPost ? { sharedPostId: sharedPost.id } : {}),
           audience: chosenAudience,
           ...(selectedMusic
-            ? { musicTitle: `${selectedMusic.title} • ${selectedMusic.artist}`.slice(0, 120) }
+            ? {
+                musicTitle: `${selectedMusic.title} • ${selectedMusic.artist}`.slice(0, 120),
+                musicMeta: {
+                  title: selectedMusic.title.slice(0, 120),
+                  artist: selectedMusic.artist.slice(0, 120),
+                  artworkUrl: selectedMusic.artworkUrl || null,
+                  previewUrl: selectedMusic.previewUrl || null,
+                  startSeconds: selectedMusic.startSeconds ?? 0,
+                },
+              }
             : {}),
         }),
       });
@@ -1765,7 +1801,11 @@ export function StoryCreateModal({ onClose, onSuccess }: StoryCreateModalProps =
               data-tour="story-music-btn"
               onClick={() => {
                 setIsDrawingMode(false);
-                setActiveTool((t) => (t === "music" ? null : "music"));
+                setActiveTool((t) => {
+                  const next = t === "music" ? null : "music";
+                  if (next === "music") stopStudioMusic();
+                  return next;
+                });
               }}
               aria-label="Müzik ve Ses"
               className={cn(
@@ -1854,7 +1894,7 @@ export function StoryCreateModal({ onClose, onSuccess }: StoryCreateModalProps =
               ON-CANVAS DRAGGABLE INTERACTIVE ELEMENTS
               ================================================================= */}
 
-          {/* A. Music Sticker Pill on Canvas */}
+          {/* A. Music Sticker Card on Canvas */}
           {selectedMusic && (
             <div
               onPointerDown={(e) => startDraggingElement(e, "music", musicPos)}
@@ -1863,32 +1903,66 @@ export function StoryCreateModal({ onClose, onSuccess }: StoryCreateModalProps =
                 top: `${musicPos.y * 100}%`,
                 transform: "translate(-50%, -50%)",
               }}
-              className="absolute z-[18] inline-flex items-center gap-2.5 pl-2.5 pr-3 py-2 rounded-full bg-slate-950/85 backdrop-blur-xl border border-white/25 text-white shadow-2xl cursor-grab active:cursor-grabbing max-w-[85%]"
+              className="absolute z-[18] inline-flex items-center gap-2.5 pl-2 pr-2.5 py-1.5 rounded-2xl bg-slate-950/88 backdrop-blur-xl border border-white/25 text-white shadow-2xl cursor-grab active:cursor-grabbing max-w-[88%]"
             >
-              <span
-                style={{ backgroundColor: selectedMusic.coverColor }}
-                className="w-7 h-7 rounded-full flex items-center justify-center shrink-0 animate-spin"
+              {selectedMusic.artworkUrl ? (
+                <img
+                  src={selectedMusic.artworkUrl}
+                  alt={selectedMusic.title}
+                  referrerPolicy="no-referrer"
+                  className="w-8 h-8 rounded-xl object-cover shrink-0 shadow"
+                />
+              ) : (
+                <span
+                  style={{ backgroundColor: selectedMusic.coverColor }}
+                  className="w-8 h-8 rounded-xl flex items-center justify-center shrink-0"
+                >
+                  <Music className="w-4 h-4 text-slate-950" />
+                </span>
+              )}
+              <div
+                onClick={(e) => {
+                  e.stopPropagation();
+                  stopStudioMusic();
+                  setActiveTool("music");
+                }}
+                className="min-w-0 text-left cursor-pointer"
               >
-                <span className="w-2 h-2 rounded-full bg-slate-950" />
-              </span>
-              <div className="min-w-0 text-left">
-                <p className="text-xs font-bold leading-tight truncate max-w-[175px]">
+                <p className="text-xs font-bold leading-tight truncate max-w-[165px]">
                   {selectedMusic.title}
                 </p>
-                <p className="text-[10px] text-white/70 truncate max-w-[175px]">
+                <p className="text-[10px] text-white/70 truncate max-w-[165px]">
                   {selectedMusic.artist}
                 </p>
               </div>
+              {selectedMusic.previewUrl && (
+                <button
+                  type="button"
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    toggleStudioMusicPlayback();
+                  }}
+                  aria-label={isStudioMusicPlaying ? "Müziği duraklat" : "Müziği çal"}
+                  className="w-7 h-7 rounded-full bg-white/15 hover:bg-sky-500/80 flex items-center justify-center text-white transition-colors shrink-0 cursor-pointer"
+                >
+                  {isStudioMusicPlaying ? (
+                    <Pause className="w-3.5 h-3.5 fill-current" />
+                  ) : (
+                    <Play className="w-3.5 h-3.5 fill-current ml-0.5" />
+                  )}
+                </button>
+              )}
               <button
                 type="button"
                 onClick={(e) => {
                   e.stopPropagation();
+                  stopStudioMusic();
                   setSelectedMusic(null);
                 }}
                 aria-label="Müziği kaldır"
-                className="w-5 h-5 rounded-full bg-white/15 hover:bg-rose-500/80 flex items-center justify-center text-white/80 hover:text-white transition-colors cursor-pointer"
+                className="w-7 h-7 rounded-full bg-white/15 hover:bg-rose-500/80 flex items-center justify-center text-white/80 hover:text-white transition-colors shrink-0 cursor-pointer"
               >
-                <X className="w-3 h-3" />
+                <X className="w-3.5 h-3.5" />
               </button>
             </div>
           )}
@@ -2520,96 +2594,26 @@ export function StoryCreateModal({ onClose, onSuccess }: StoryCreateModalProps =
             )}
           </AnimatePresence>
 
-          {/* TOOL 3 OVERLAY: Music & Audio Sheet */}
+          {/* TOOL 3 OVERLAY: Modern iTunes Search Music Picker Sheet */}
           <AnimatePresence>
             {activeTool === "music" && (
-              <motion.div
-                initial={{ opacity: 0, y: 40 }}
-                animate={{ opacity: 1, y: 0 }}
-                exit={{ opacity: 0, y: 40 }}
-                className="absolute inset-x-0 bottom-0 top-20 z-[48] bg-zinc-950/95 backdrop-blur-2xl rounded-t-3xl border-t border-white/15 p-4 flex flex-col gap-3 overflow-y-auto"
-              >
-                <div className="flex items-center justify-between">
-                  <div>
-                    <h3 className="text-sm font-extrabold text-white">Müzik ve Ses</h3>
-                    <p className="text-[11px] text-white/60">
-                      Hikâyene atmosferik müzik rozeti ekle
-                    </p>
-                  </div>
-                  <button
-                    type="button"
-                    onClick={() => setActiveTool(null)}
-                    className="w-8 h-8 rounded-full bg-white/10 text-white flex items-center justify-center cursor-pointer"
-                  >
-                    <X className="w-4 h-4" />
-                  </button>
-                </div>
-
-                {mediaType === "video" && (
-                  <button
-                    type="button"
-                    onClick={() => setVideoMuted((m) => !m)}
-                    className="p-3 rounded-2xl bg-white/10 border border-white/15 flex items-center justify-between text-white text-xs font-bold cursor-pointer"
-                  >
-                    <span className="flex items-center gap-2">
-                      {videoMuted ? (
-                        <VolumeX className="w-4 h-4 text-rose-400" />
-                      ) : (
-                        <Volume2 className="w-4 h-4 text-emerald-400" />
-                      )}
-                      <span>Video Orijinal Sesi</span>
-                    </span>
-                    <span className="px-2.5 py-0.5 rounded-full bg-white/15 text-[11px]">
-                      {videoMuted ? "Kapalı" : "Açık"}
-                    </span>
-                  </button>
-                )}
-
-                <div className="space-y-2">
-                  {MUSIC_PRESETS.map((track) => {
-                    const isSelected = selectedMusic?.id === track.id;
-                    return (
-                      <button
-                        key={track.id}
-                        type="button"
-                        onClick={() => {
-                          setSelectedMusic(isSelected ? null : track);
-                          if (!isSelected) {
-                            playMusicPreviewTone(track.freq);
-                            setActiveTool(null);
-                          }
-                        }}
-                        className={cn(
-                          "w-full p-3 rounded-2xl border flex items-center justify-between transition-all cursor-pointer",
-                          isSelected
-                            ? "bg-sky-500/20 border-sky-400 text-white"
-                            : "bg-white/[0.06] hover:bg-white/[0.12] border-white/10 text-white"
-                        )}
-                      >
-                        <div className="flex items-center gap-3 min-w-0">
-                          <span
-                            style={{ backgroundColor: track.coverColor }}
-                            className="w-10 h-10 rounded-xl flex items-center justify-center text-slate-950 font-black shrink-0 shadow"
-                          >
-                            <Music className="w-5 h-5" />
-                          </span>
-                          <div className="min-w-0 text-left">
-                            <p className="text-xs font-extrabold truncate">{track.title}</p>
-                            <p className="text-[11px] text-white/60 truncate">{track.artist}</p>
-                          </div>
-                        </div>
-                        {isSelected ? (
-                          <Check className="w-4 h-4 text-sky-400 shrink-0" />
-                        ) : (
-                          <span className="text-[11px] font-bold text-sky-400 shrink-0">
-                            Seç
-                          </span>
-                        )}
-                      </button>
-                    );
-                  })}
-                </div>
-              </motion.div>
+              <MusicPickerSheet
+                mediaType={mediaType}
+                videoMuted={videoMuted}
+                onToggleVideoMuted={() => setVideoMuted((m) => !m)}
+                selectedMusic={selectedMusic}
+                onSelectMusic={(track) => {
+                  setSelectedMusic(track);
+                  setActiveTool(null);
+                  playStudioMusicPreview(track);
+                }}
+                onRemoveMusic={() => {
+                  stopStudioMusic();
+                  setSelectedMusic(null);
+                  setActiveTool(null);
+                }}
+                onClose={() => setActiveTool(null)}
+              />
             )}
           </AnimatePresence>
 
