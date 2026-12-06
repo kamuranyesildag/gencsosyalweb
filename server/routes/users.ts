@@ -481,38 +481,75 @@ usersRouter.get("/:username", optionalAuth, async (req, res) => {
   }
 });
 
+const RESERVED_USERNAMES = new Set([
+  "admin",
+  "root",
+  "api",
+  "auth",
+  "settings",
+  "explore",
+  "messages",
+  "notifications",
+  "support",
+  "help",
+  "gencsosyal",
+  "gencone",
+  "moderator",
+  "system",
+]);
+
 usersRouter.patch("/me", requireAuth, async (req, res) => {
   try {
     const currentUserId = requireAuthContext(req);
     const parsed = updateProfileSchema.safeParse(req.body);
     
     if (!parsed.success) {
-      res.status(400).json({ success: false, error: { code: "VALIDATION_ERROR", message: "Geçersiz veri." }});
+      res.status(400).json({
+        success: false,
+        error: {
+          code: "VALIDATION_ERROR",
+          message: parsed.error.issues[0]?.message || "Geçersiz veri.",
+        },
+      });
       return;
     }
 
+    const { username: nextUsername, ...profileUpdates } = parsed.data;
+
     // Child Protection Enforcement (10 Ekim 2026 Yönetmeliği)
-    const [currentUserRec] = await db.select({ isMinor: users.isMinor }).from(users).where(eq(users.id, currentUserId)).limit(1);
-    if (currentUserRec?.isMinor) {
-      if (parsed.data.isPrivate === false) {
+    const [currentUserRec] = await db
+      .select({ isMinor: users.isMinor, username: users.username })
+      .from(users)
+      .where(eq(users.id, currentUserId))
+      .limit(1);
+
+    if (!currentUserRec) {
+      return res.status(404).json({
+        success: false,
+        error: { code: "NOT_FOUND", message: "Kullanıcı bulunamadı." },
+      });
+    }
+
+    if (currentUserRec.isMinor) {
+      if (profileUpdates.isPrivate === false) {
         return res.status(403).json({
           success: false,
           error: { code: "CHILD_PROTECTION_RESTRICTION", message: "10 Ekim 2026 Yönetmeliği gereğince çocuk hesaplarının gizlilik modu kapatılamaz." }
         });
       }
-      if (parsed.data.allowSearchEngineIndexing === true) {
+      if (profileUpdates.allowSearchEngineIndexing === true) {
         return res.status(403).json({
           success: false,
           error: { code: "CHILD_PROTECTION_RESTRICTION", message: "10 Ekim 2026 Yönetmeliği gereğince çocuk hesapları arama motoru dizinlerine açılamaz." }
         });
       }
-      if (parsed.data.messagePreference === 'ANYONE') {
+      if (profileUpdates.messagePreference === 'ANYONE') {
         return res.status(403).json({
           success: false,
           error: { code: "CHILD_PROTECTION_RESTRICTION", message: "Çocuk hesapları yabancılardan doğrudan mesaj kabul edecek şekilde ayarlanamaz." }
         });
       }
-      if (parsed.data.defaultPostVisibility === 'PUBLIC') {
+      if (profileUpdates.defaultPostVisibility === 'PUBLIC') {
         return res.status(403).json({
           success: false,
           error: { code: "CHILD_PROTECTION_RESTRICTION", message: "Çocuk hesaplarının gönderi görünürlüğü herkese açık yapılamaz." }
@@ -520,8 +557,28 @@ usersRouter.patch("/me", requireAuth, async (req, res) => {
       }
     }
 
-    if (parsed.data.bio) {
-      const modResult = await moderateContent(parsed.data.bio);
+    if (nextUsername && nextUsername !== currentUserRec.username.toLowerCase()) {
+      if (RESERVED_USERNAMES.has(nextUsername)) {
+        return res.status(400).json({
+          success: false,
+          error: { code: "RESERVED_USERNAME", message: "Bu kullanıcı adı sistem tarafından ayrılmıştır." }
+        });
+      }
+      const existingOwner = await db
+        .select({ id: users.id })
+        .from(users)
+        .where(and(sql`LOWER(${users.username}) = LOWER(${nextUsername})`, ne(users.id, currentUserId)))
+        .limit(1);
+      if (existingOwner.length > 0) {
+        return res.status(409).json({
+          success: false,
+          error: { code: "USERNAME_TAKEN", message: "Bu kullanıcı adı başka bir hesap tarafından kullanılıyor." }
+        });
+      }
+    }
+
+    if (profileUpdates.bio) {
+      const modResult = await moderateContent(profileUpdates.bio);
       if (modResult.riskLevel === 'HIGH_RISK' || modResult.riskLevel === 'MEDIUM_RISK') {
         await db.insert(moderationLogs).values({
            entityType: 'PROFILE',
@@ -538,12 +595,37 @@ usersRouter.patch("/me", requireAuth, async (req, res) => {
       }
     }
 
-    await db.update(profiles)
-      .set({ ...parsed.data, updatedAt: new Date() })
-      .where(eq(profiles.userId, currentUserId));
+    let finalUsername = currentUserRec.username;
 
-    res.json({ success: true, data: { message: "Profil güncellendi." }});
-  } catch (error) {
+    await db.transaction(async (tx: typeof db) => {
+      if (nextUsername && nextUsername !== currentUserRec.username) {
+        await tx
+          .update(users)
+          .set({ username: nextUsername, updatedAt: new Date() })
+          .where(eq(users.id, currentUserId));
+        finalUsername = nextUsername;
+      }
+
+      if (Object.keys(profileUpdates).length > 0) {
+        await tx
+          .update(profiles)
+          .set({ ...profileUpdates, updatedAt: new Date() })
+          .where(eq(profiles.userId, currentUserId));
+      }
+    });
+
+    res.json({
+      success: true,
+      data: { message: "Profil güncellendi.", username: finalUsername },
+    });
+  } catch (error: any) {
+    if (error?.code === "23505") {
+      res.status(409).json({
+        success: false,
+        error: { code: "USERNAME_TAKEN", message: "Bu kullanıcı adı zaten kullanımda." },
+      });
+      return;
+    }
     console.error(error);
     res.status(500).json({ success: false, error: { code: "INTERNAL_SERVER_ERROR", message: "Sunucu hatası." }});
   }

@@ -22,6 +22,7 @@ interface SettingsProfileProps {
   showMsg: (text: string, type?: "success" | "error") => void;
   loadProfile: () => Promise<void>;
   username?: string;
+  onUsernameChange?: (newUsername: string) => void;
 }
 
 export function SettingsProfile({
@@ -29,6 +30,7 @@ export function SettingsProfile({
   setProfileData,
   showMsg,
   username,
+  onUsernameChange,
 }: SettingsProfileProps) {
   const { user, setUser } = useAuthStore();
   const [loading, setLoading] = useState(false);
@@ -36,16 +38,23 @@ export function SettingsProfile({
   const [uploadingCover, setUploadingCover] = useState(false);
   const [copiedUrl, setCopiedUrl] = useState(false);
 
+  const safeProfile = profileData || {};
   const effectiveUsername = username || user?.username || "";
+  const [usernameInput, setUsernameInput] = useState(effectiveUsername);
+
+  React.useEffect(() => {
+    setUsernameInput(effectiveUsername);
+  }, [effectiveUsername]);
+
   const currentDisplayName =
-    profileData?.displayName !== undefined &&
-    profileData?.displayName !== null &&
-    profileData.displayName !== ""
-      ? profileData.displayName
+    safeProfile?.displayName !== undefined &&
+    safeProfile?.displayName !== null &&
+    safeProfile.displayName !== ""
+      ? safeProfile.displayName
       : user?.displayName || "";
-  const currentAvatar = profileData?.avatarUrl || user?.avatarUrl || "";
-  const currentCover = profileData?.coverUrl || user?.coverUrl || "";
-  const bioLength = (profileData?.bio || "").length;
+  const currentAvatar = safeProfile?.avatarUrl || user?.avatarUrl || "";
+  const currentCover = safeProfile?.coverUrl || user?.coverUrl || "";
+  const bioLength = (safeProfile?.bio || "").length;
 
   const handleCopyProfileLink = () => {
     if (!effectiveUsername) return;
@@ -132,16 +141,25 @@ export function SettingsProfile({
 
   const handleUpdateProfile = async (e: React.FormEvent) => {
     e.preventDefault();
+    const cleanedUsername = usernameInput.trim().toLowerCase();
+    if (cleanedUsername.length < 3 || cleanedUsername.length > 30 || !/^[a-z0-9_]+$/.test(cleanedUsername)) {
+      showMsg("Kullanıcı adı 3-30 karakter olmalı; yalnızca İngilizce harf, rakam ve alt çizgi (_) içerebilir.", "error");
+      return;
+    }
+
     setLoading(true);
     try {
-      const payload = {
+      const payload: Record<string, any> = {
         displayName: currentDisplayName,
-        bio: profileData?.bio ?? "",
-        location: profileData?.location ?? "",
-        website: profileData?.website ?? "",
-        avatarUrl: profileData?.avatarUrl || user?.avatarUrl || "",
-        coverUrl: profileData?.coverUrl || user?.coverUrl || "",
+        bio: safeProfile?.bio ?? "",
+        location: safeProfile?.location ?? "",
+        website: safeProfile?.website ?? "",
+        avatarUrl: safeProfile?.avatarUrl || user?.avatarUrl || "",
+        coverUrl: safeProfile?.coverUrl || user?.coverUrl || "",
       };
+      if (cleanedUsername !== effectiveUsername.toLowerCase()) {
+        payload.username = cleanedUsername;
+      }
 
       const res = await fetchApi("/users/me", {
         method: "PATCH",
@@ -149,9 +167,12 @@ export function SettingsProfile({
       });
       const json = await res.json();
       if (json.success) {
+        const updatedUsername = json.data?.username || cleanedUsername;
+        onUsernameChange?.(updatedUsername);
         if (user) {
           setUser({
             ...user,
+            username: updatedUsername,
             displayName: payload.displayName,
             avatarUrl: payload.avatarUrl || user.avatarUrl,
             coverUrl: payload.coverUrl || user.coverUrl,
@@ -363,11 +384,11 @@ export function SettingsProfile({
                   htmlFor="profile-username"
                   className="text-xs font-bold text-[var(--md-sys-color-on-surface)] flex items-center gap-1"
                 >
-                  <AtSign className="w-3.5 h-3.5 text-[var(--md-sys-color-on-surface-variant)]" />
+                  <AtSign className="w-3.5 h-3.5 text-[var(--md-sys-color-primary)]" />
                   Kullanıcı Adı
                 </label>
-                <span className="text-[10px] font-bold px-2 py-0.5 rounded-md bg-[var(--md-sys-color-surface-container)] text-[var(--md-sys-color-on-surface-variant)] border border-[var(--lg-border)]">
-                  Sabit Kimlik
+                <span className="text-[10px] font-bold px-2 py-0.5 rounded-md bg-blue-500/10 text-[var(--md-sys-color-primary)] border border-blue-500/20">
+                  Düzenlenebilir
                 </span>
               </div>
               <div className="relative flex items-center">
@@ -377,10 +398,15 @@ export function SettingsProfile({
                 <input
                   id="profile-username"
                   type="text"
-                  disabled
-                  readOnly
-                  value={effectiveUsername}
-                  className="w-full pl-8 pr-3.5 py-2.5 rounded-xl bg-[var(--md-sys-color-surface-container)] border border-[var(--lg-border)] text-sm text-[var(--md-sys-color-on-surface-variant)] font-semibold cursor-not-allowed select-all outline-none"
+                  required
+                  minLength={3}
+                  maxLength={30}
+                  value={usernameInput}
+                  onChange={(e) =>
+                    setUsernameInput(e.target.value.replace(/[^a-zA-Z0-9_]/g, "").toLowerCase())
+                  }
+                  placeholder="kullanici_adi"
+                  className="liquid-glass-input w-full pl-8 pr-3.5 py-2.5 rounded-xl text-sm text-[var(--md-sys-color-on-surface)] font-semibold"
                 />
               </div>
             </div>

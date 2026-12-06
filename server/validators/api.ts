@@ -224,6 +224,14 @@ export const saveProfileStudioSchema = z.object({
 });
 
 export const updateProfileSchema = z.object({
+  username: z
+    .string()
+    .trim()
+    .min(3, "Kullanıcı adı en az 3 karakter olmalıdır.")
+    .max(30, "Kullanıcı adı en fazla 30 karakter olabilir.")
+    .regex(/^[a-zA-Z0-9_]+$/, "Kullanıcı adı yalnızca İngilizce harf, rakam ve alt çizgi (_) içerebilir.")
+    .toLowerCase()
+    .optional(),
   displayName: z.string().min(2).max(100).optional(),
   bio: z.string().max(500).optional().or(z.literal("")),
   website: safeOptionalHttpUrlSchema.optional(),

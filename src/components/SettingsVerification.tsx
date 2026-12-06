@@ -1342,12 +1342,12 @@ export function SettingsVerification() {
                   </div>
 
                   <div className="flex-1 min-w-0">
-                    <div className="flex items-center justify-between gap-2">
-                      <span className="text-[13.5px] font-bold text-[var(--md-sys-color-on-surface)]">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <span className="min-w-0 text-[13.5px] font-bold text-[var(--md-sys-color-on-surface)] leading-snug">
                         {item.label}
                       </span>
                       <span
-                        className={`px-2 py-0.5 rounded-md text-[11px] font-bold tabular-nums shrink-0 ${
+                        className={`px-2 py-0.5 rounded-md text-[11px] font-bold tabular-nums shrink-0 whitespace-nowrap ${
                           item.passed
                             ? "bg-emerald-500/12 text-emerald-700 dark:text-emerald-300"
                             : "bg-amber-500/15 text-amber-800 dark:text-amber-300"
@@ -1357,7 +1357,7 @@ export function SettingsVerification() {
                       </span>
                     </div>
 
-                    <p className="text-xs text-[var(--md-sys-color-on-surface-variant)] mt-1 leading-relaxed">
+                    <p className="w-full text-xs text-[var(--md-sys-color-on-surface-variant)] mt-1.5 leading-relaxed">
                       {item.summary}
                     </p>
 

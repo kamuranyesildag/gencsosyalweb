@@ -25,13 +25,16 @@ interface SettingsPrivacyProps {
   profileData: any;
   setProfileData: React.Dispatch<React.SetStateAction<any>>;
   showMsg: (text: string, type?: "success" | "error") => void;
+  onBeforeNavigate?: () => void;
 }
 
 export function SettingsPrivacy({
   profileData,
   setProfileData,
   showMsg,
+  onBeforeNavigate,
 }: SettingsPrivacyProps) {
+  const safeProfile = profileData || {};
   const navigate = useNavigate();
   const [blockedUsers, setBlockedUsers] = useState<any[]>([]);
   const [followRequests, setFollowRequests] = useState<any[]>([]);
@@ -131,11 +134,11 @@ export function SettingsPrivacy({
       const res = await fetchApi("/users/me", {
         method: "PATCH",
         data: {
-          isPrivate: profileData.isPrivate,
-          allowSearchEngineIndexing: profileData.allowSearchEngineIndexing,
-          defaultPostVisibility: profileData.defaultPostVisibility,
-          messagePreference: profileData.messagePreference,
-          mentionPreference: profileData.mentionPreference,
+          isPrivate: Boolean(safeProfile.isPrivate),
+          allowSearchEngineIndexing: safeProfile.allowSearchEngineIndexing ?? true,
+          defaultPostVisibility: safeProfile.defaultPostVisibility || "PUBLIC",
+          messagePreference: safeProfile.messagePreference || "ANYONE",
+          mentionPreference: safeProfile.mentionPreference || "ANYONE",
         },
       });
       const json = await res.json();
@@ -254,7 +257,7 @@ export function SettingsPrivacy({
                 Varsayılan Gönderi
               </label>
               <select
-                value={profileData.defaultPostVisibility}
+                value={safeProfile.defaultPostVisibility || "PUBLIC"}
                 onChange={(e) =>
                   setProfileData({
                     ...profileData,
@@ -275,7 +278,7 @@ export function SettingsPrivacy({
                 Direkt Mesaj İzinleri
               </label>
               <select
-                value={profileData.messagePreference}
+                value={safeProfile.messagePreference || "ANYONE"}
                 onChange={(e) =>
                   setProfileData({
                     ...profileData,
@@ -296,7 +299,7 @@ export function SettingsPrivacy({
                 Bahsedilme (@mention)
               </label>
               <select
-                value={profileData.mentionPreference}
+                value={safeProfile.mentionPreference || "ANYONE"}
                 onChange={(e) =>
                   setProfileData({
                     ...profileData,
@@ -363,7 +366,10 @@ export function SettingsPrivacy({
                 className="py-3 flex items-center justify-between gap-4"
               >
                 <div
-                  onClick={() => navigate(`/profile/${req.username}`)}
+                  onClick={() => {
+                    onBeforeNavigate?.();
+                    navigate(`/profile/${req.username}`);
+                  }}
                   className="flex items-center gap-3 min-w-0 cursor-pointer"
                 >
                   <Avatar
@@ -488,6 +494,7 @@ export function SettingsPrivacy({
         <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
           <Link
             to="/privacy"
+            onClick={() => onBeforeNavigate?.()}
             className="flex items-center justify-between p-3.5 rounded-2xl bg-[var(--md-sys-color-surface-container)] hover:bg-[var(--md-sys-color-surface-container-high)] border border-[var(--lg-border)] transition-colors group"
           >
             <div className="flex items-center gap-2.5">
@@ -501,6 +508,7 @@ export function SettingsPrivacy({
 
           <Link
             to="/terms"
+            onClick={() => onBeforeNavigate?.()}
             className="flex items-center justify-between p-3.5 rounded-2xl bg-[var(--md-sys-color-surface-container)] hover:bg-[var(--md-sys-color-surface-container-high)] border border-[var(--lg-border)] transition-colors group"
           >
             <div className="flex items-center gap-2.5">
@@ -514,6 +522,7 @@ export function SettingsPrivacy({
 
           <Link
             to="/kvkk"
+            onClick={() => onBeforeNavigate?.()}
             className="flex items-center justify-between p-3.5 rounded-2xl bg-[var(--md-sys-color-surface-container)] hover:bg-[var(--md-sys-color-surface-container-high)] border border-[var(--lg-border)] transition-colors group"
           >
             <div className="flex items-center gap-2.5">
