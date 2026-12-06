@@ -949,6 +949,28 @@ export async function runMigration(isStandalone = false) {
     await execSafe(`CREATE INDEX IF NOT EXISTS "user_seen_announcements_user_id_idx" ON "user_seen_announcements" ("user_id");`);
     await execSafe(`CREATE INDEX IF NOT EXISTS "user_seen_announcements_announcement_id_idx" ON "user_seen_announcements" ("announcement_id");`);
 
+    await execSafe(`
+      CREATE TABLE IF NOT EXISTS "music_tracks" (
+        "id" serial PRIMARY KEY NOT NULL,
+        "provider" varchar(32) DEFAULT 'itunes' NOT NULL,
+        "external_id" varchar(128) NOT NULL,
+        "title" varchar(160) NOT NULL,
+        "artist" varchar(160) NOT NULL,
+        "album" varchar(180),
+        "artwork_url" text,
+        "preview_url" text NOT NULL,
+        "duration_sec" integer DEFAULT 30 NOT NULL,
+        "genre" varchar(80),
+        "cover_color" varchar(16) DEFAULT '#38BDF8' NOT NULL,
+        "created_at" timestamp DEFAULT now() NOT NULL
+      );
+    `);
+    await execSafe(`CREATE UNIQUE INDEX IF NOT EXISTS "music_tracks_provider_external_id_uidx" ON "music_tracks" ("provider", "external_id");`);
+    await execSafe(`ALTER TABLE "posts" ADD COLUMN IF NOT EXISTS "music_track_id" integer REFERENCES "music_tracks"("id") ON DELETE SET NULL;`);
+    await execSafe(`ALTER TABLE "posts" ADD COLUMN IF NOT EXISTS "music_start_sec" integer DEFAULT 0 NOT NULL;`);
+    await execSafe(`ALTER TABLE "posts" ADD COLUMN IF NOT EXISTS "music_snippet_sec" integer DEFAULT 15 NOT NULL;`);
+    await execSafe(`CREATE INDEX IF NOT EXISTS "posts_music_track_id_idx" ON "posts" ("music_track_id");`);
+
     console.log("✅ Database migrations completed successfully.");
   } catch (error: any) {
     console.error("❌ Database migration failed:", error);

@@ -19,11 +19,15 @@ import {
   Lock,
   ChevronDown,
   Check,
+  Music,
 } from "lucide-react";
 import { motion, AnimatePresence } from "motion/react";
 import { cn, formatTimeAgo } from "../lib/utils";
 import { useMediaUploadPipeline } from "../hooks/useMediaUploadPipeline";
 import { MediaUploadItem } from "./media/MediaUploadItem";
+import { MusicPickerSheet, type SelectedMusicTrack } from "./stories/MusicPickerSheet";
+import { SelectedPostMusicCard } from "./posts/SelectedPostMusicCard";
+import { toPostMusicPayload } from "../context/useFeedMusicPlayer";
 
 export type PostType = "NORMAL" | "POLL" | "SENSITIVE";
 export type PostVisibility = "PUBLIC" | "FOLLOWERS" | "PRIVATE";
@@ -124,6 +128,8 @@ export function CreatePost({
   const [showVisibilityMenu, setShowVisibilityMenu] = useState(false);
   const [collaboratorUsername, setCollaboratorUsername] = useState("");
   const [showCollabInput, setShowCollabInput] = useState(false);
+  const [selectedMusic, setSelectedMusic] = useState<SelectedMusicTrack | null>(null);
+  const [showMusicPicker, setShowMusicPicker] = useState(false);
 
   const fileInputRef = useRef<HTMLInputElement>(null);
   const inputRef = useRef<HTMLTextAreaElement>(null);
@@ -201,10 +207,20 @@ export function CreatePost({
     if (content.length > 2000) return false;
     // If any media items exist, all must be completed
     if (mediaItems.length > 0 && completedMedia.length !== mediaItems.length) return false;
-    if (postType === "NORMAL") return content.trim().length > 0 || completedMedia.length > 0 || !!activeQuoteId;
+    if (postType === "NORMAL")
+      return (
+        content.trim().length > 0 ||
+        completedMedia.length > 0 ||
+        !!activeQuoteId ||
+        Boolean(selectedMusic)
+      );
     if (postType === "SENSITIVE")
       return (
-        contentWarning.trim().length > 0 && (content.trim().length > 0 || completedMedia.length > 0 || !!activeQuoteId)
+        contentWarning.trim().length > 0 &&
+        (content.trim().length > 0 ||
+          completedMedia.length > 0 ||
+          !!activeQuoteId ||
+          Boolean(selectedMusic))
       );
     if (postType === "POLL")
       return content.trim().length > 0 && pollOptions.filter((o) => o.trim()).length >= 2;
@@ -230,8 +246,14 @@ export function CreatePost({
       return;
     }
 
-    if (postType === "NORMAL" && !content.trim() && completedMedia.length === 0 && !activeQuoteId) {
-      toast.error("Lütfen bir şeyler yazın veya medya ekleyin.");
+    if (
+      postType === "NORMAL" &&
+      !content.trim() &&
+      completedMedia.length === 0 &&
+      !activeQuoteId &&
+      !selectedMusic
+    ) {
+      toast.error("Lütfen bir şeyler yazın, medya veya müzik ekleyin.");
       return;
     }
 
@@ -240,8 +262,8 @@ export function CreatePost({
         toast.error("Lütfen içerik uyarısı başlığı ekleyin.");
         return;
       }
-      if (!content.trim() && completedMedia.length === 0) {
-        toast.error("Lütfen hassas içerik metni veya medya ekleyin.");
+      if (!content.trim() && completedMedia.length === 0 && !selectedMusic) {
+        toast.error("Lütfen hassas içerik metni, medya veya müzik ekleyin.");
         return;
       }
     }
@@ -288,6 +310,7 @@ export function CreatePost({
           contentWarning: postType === "SENSITIVE" ? contentWarning : undefined,
           pollOptions: postType === "POLL" ? filteredOptions : undefined,
           quotedPostId: activeQuoteId || undefined,
+          ...(selectedMusic ? toPostMusicPayload(selectedMusic) : {}),
         },
       });
       const json = await res.json();
@@ -299,6 +322,8 @@ export function CreatePost({
         setContentWarning("");
         setPollOptions(["", ""]);
         setCollaboratorUsername("");
+        setSelectedMusic(null);
+        setShowMusicPicker(false);
         setActiveQuoteId(undefined);
         setQuotedPost(null);
         setIsFocused(false);
@@ -639,6 +664,16 @@ export function CreatePost({
             </div>
           )}
 
+          {/* Selected Music Summary */}
+          {selectedMusic && (
+            <SelectedPostMusicCard
+              track={selectedMusic}
+              onEdit={() => setShowMusicPicker(true)}
+              onRemove={() => setSelectedMusic(null)}
+              className="mb-3.5"
+            />
+          )}
+
           {/* Bottom Bar: Action Icons, Character Counter & Submit Button */}
           <div className="flex items-center justify-between pt-3 border-t border-slate-100 dark:border-white/[0.06]">
             <div className="flex items-center gap-1 -ml-1">
@@ -721,6 +756,28 @@ export function CreatePost({
               >
                 <Users className="w-4.5 h-4.5 stroke-[1.75]" />
               </button>
+
+              {/* Music Picker Toggle */}
+              <button
+                type="button"
+                onClick={() => {
+                  if (!isAuthenticated) return openModal();
+                  setShowMusicPicker(true);
+                }}
+                title="Müzik Ekle"
+                aria-label="Müzik Ekle"
+                className={cn(
+                  "inline-flex items-center gap-1.5 px-2.5 min-h-[36px] h-9 rounded-xl text-xs font-semibold transition-all active:scale-[0.97] cursor-pointer",
+                  selectedMusic
+                    ? "text-sky-600 dark:text-sky-400 bg-sky-50 dark:bg-sky-950/40"
+                    : "text-slate-500 dark:text-slate-400 hover:text-sky-600 dark:hover:text-sky-400 hover:bg-slate-100 dark:hover:bg-white/[0.06]"
+                )}
+              >
+                <Music className="w-4.5 h-4.5 stroke-[1.75]" />
+                <span className="hidden sm:inline">
+                  {selectedMusic ? "Müzik" : "Müzik Ekle"}
+                </span>
+              </button>
             </div>
 
             <div className="flex items-center gap-3">
@@ -756,6 +813,27 @@ export function CreatePost({
           </div>
         </div>
       </div>
+
+      <AnimatePresence>
+        {showMusicPicker && (
+          <MusicPickerSheet
+            asModal
+            hideVideoMuteToggle
+            confirmLabel="Gönderiye Ekle"
+            subtitleLabel="Gönderin için iTunes kataloğundan parça ve kesit seç"
+            selectedMusic={selectedMusic}
+            onSelectMusic={(track) => {
+              setSelectedMusic(track);
+              setShowMusicPicker(false);
+            }}
+            onRemoveMusic={() => {
+              setSelectedMusic(null);
+              setShowMusicPicker(false);
+            }}
+            onClose={() => setShowMusicPicker(false)}
+          />
+        )}
+      </AnimatePresence>
     </div>
   );
 }

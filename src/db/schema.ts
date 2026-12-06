@@ -115,6 +115,25 @@ export const projectComments = pgTable('project_comments', {
   userIdIdx: index('project_comments_user_id_idx').on(t.userId),
 }));
 
+// --- MUSIC & AUDIO ---
+
+export const musicTracks = pgTable('music_tracks', {
+  id: serial('id').primaryKey(),
+  provider: varchar('provider', { length: 32 }).default('itunes').notNull(),
+  externalId: varchar('external_id', { length: 128 }).notNull(),
+  title: varchar('title', { length: 160 }).notNull(),
+  artist: varchar('artist', { length: 160 }).notNull(),
+  album: varchar('album', { length: 180 }),
+  artworkUrl: text('artwork_url'),
+  previewUrl: text('preview_url').notNull(),
+  durationSec: integer('duration_sec').default(30).notNull(),
+  genre: varchar('genre', { length: 80 }),
+  coverColor: varchar('cover_color', { length: 16 }).default('#38BDF8').notNull(),
+  createdAt: timestamp('created_at').defaultNow().notNull(),
+}, (t) => ({
+  providerExternalIdUidx: uniqueIndex('music_tracks_provider_external_id_uidx').on(t.provider, t.externalId),
+}));
+
 // --- POSTS & MEDIA ---
 
 export const posts = pgTable('posts', {
@@ -127,6 +146,9 @@ export const posts = pgTable('posts', {
   quotedPostId: integer('quoted_post_id').references((): any => posts.id, { onDelete: 'set null' }), // Self-reference for quotes
   moderationStatus: varchar('moderation_status', { length: 20 }).default('APPROVED').notNull(),
   contentWarning: text('content_warning'),
+  musicTrackId: integer('music_track_id').references(() => musicTracks.id, { onDelete: 'set null' }),
+  musicStartSec: integer('music_start_sec').default(0).notNull(),
+  musicSnippetSec: integer('music_snippet_sec').default(15).notNull(),
   baseScore: real('base_score').default(0).notNull(),
   viewCount: integer('view_count').default(0).notNull(),
   createdAt: timestamp('created_at').defaultNow().notNull(),
@@ -135,6 +157,7 @@ export const posts = pgTable('posts', {
   userIdIdx: index('posts_user_id_idx').on(t.userId),
   createdAtIdx: index('posts_created_at_idx').on(t.createdAt),
   userCreatedAtIdx: index('posts_user_id_created_at_idx').on(t.userId, t.createdAt),
+  musicTrackIdIdx: index('posts_music_track_id_idx').on(t.musicTrackId),
 }));
 
 
@@ -643,6 +666,10 @@ export const usersRelations = relations(users, ({ one, many }) => ({
   appealsReviewed: many(appeals, { relationName: 'appealReviewer' }),
 }));
 
+export const musicTracksRelations = relations(musicTracks, ({ many }) => ({
+  posts: many(posts),
+}));
+
 export const postsRelations = relations(posts, ({ one, many }) => ({
   community: one(communities, {
     fields: [posts.communityId],
@@ -655,6 +682,10 @@ export const postsRelations = relations(posts, ({ one, many }) => ({
   quotedPost: one(posts, {
     fields: [posts.quotedPostId],
     references: [posts.id],
+  }),
+  musicTrack: one(musicTracks, {
+    fields: [posts.musicTrackId],
+    references: [musicTracks.id],
   }),
   media: many(postMedia),
   likes: many(likes),
@@ -2014,6 +2045,7 @@ export const userSeenAnnouncementsRelations = relations(userSeenAnnouncements, (
 export type FeatureAnnouncementRow = typeof featureAnnouncements.$inferSelect;
 export type FeatureAnnouncementStepRow = typeof featureAnnouncementSteps.$inferSelect;
 export type UserSeenAnnouncementRow = typeof userSeenAnnouncements.$inferSelect;
+export type MusicTrackRow = typeof musicTracks.$inferSelect;
 
 
 

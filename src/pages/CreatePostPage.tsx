@@ -34,7 +34,9 @@ import {
   Sparkles,
   FileText,
   BarChart2,
+  Music,
 } from "lucide-react";
+import { AnimatePresence } from "motion/react";
 import { useAuthStore } from "../context/useAuth";
 import { useAuthModalStore } from "../context/useAuthModal";
 import { useSEO } from "../hooks/useSEO";
@@ -46,6 +48,9 @@ import { MentionAutocomplete } from "../components/MentionAutocomplete";
 import { useMediaUploadPipeline } from "../hooks/useMediaUploadPipeline";
 import { cn, formatTimeAgo } from "../lib/utils";
 import type { PostType, PostVisibility } from "../components/CreatePost";
+import { MusicPickerSheet, type SelectedMusicTrack } from "../components/stories/MusicPickerSheet";
+import { SelectedPostMusicCard } from "../components/posts/SelectedPostMusicCard";
+import { toPostMusicPayload } from "../context/useFeedMusicPlayer";
 
 type AspectRatioOption = "1:1" | "4:5" | "16:9" | "original";
 type ComposerStep = 1 | 2;
@@ -182,6 +187,8 @@ export function CreatePostPage() {
   const [tags, setTags] = useState<string[]>([]);
   const [newTagInput, setNewTagInput] = useState("");
   const [locationText, setLocationText] = useState("");
+  const [selectedMusic, setSelectedMusic] = useState<SelectedMusicTrack | null>(null);
+  const [showMusicPicker, setShowMusicPicker] = useState(false);
 
   // Optional Project Card
   const [showProjectCard, setShowProjectCard] = useState(false);
@@ -297,6 +304,7 @@ export function CreatePostPage() {
       content.trim().length > 0 ||
       tags.length > 0 ||
       locationText.trim().length > 0 ||
+      Boolean(selectedMusic) ||
       pollOptions.some((o) => o.trim().length > 0);
     if (!hasMeaningfulDraft) return;
 
@@ -318,6 +326,7 @@ export function CreatePostPage() {
             projectLink,
             showProjectCard,
             aspectRatio,
+            selectedMusic,
             savedAt: new Date().toISOString(),
           })
         );
@@ -340,6 +349,7 @@ export function CreatePostPage() {
     projectLink,
     showProjectCard,
     aspectRatio,
+    selectedMusic,
   ]);
 
   // Clipboard image paste support
@@ -558,6 +568,7 @@ export function CreatePostPage() {
         projectLink,
         showProjectCard,
         aspectRatio,
+        selectedMusic,
         savedAt: new Date().toISOString(),
       };
       localStorage.setItem("gencsosyal_studio_post_draft", JSON.stringify(payload));
@@ -586,6 +597,9 @@ export function CreatePostPage() {
       if (d.projectLink !== undefined) setProjectLink(d.projectLink);
       if (d.showProjectCard !== undefined) setShowProjectCard(Boolean(d.showProjectCard));
       if (d.aspectRatio) setAspectRatio(d.aspectRatio);
+      if (d.selectedMusic && d.selectedMusic.title && d.selectedMusic.previewUrl) {
+        setSelectedMusic(d.selectedMusic);
+      }
       setStep(2);
       toast.success("Kayıtlı taslak yüklendi.");
     } catch {
@@ -646,13 +660,15 @@ export function CreatePostPage() {
         contentWarning.trim().length > 0 &&
         (finalCompiledContent.trim().length > 0 ||
           completedMedia.length > 0 ||
-          Boolean(activeQuoteId))
+          Boolean(activeQuoteId) ||
+          Boolean(selectedMusic))
       );
     }
     return (
       finalCompiledContent.trim().length > 0 ||
       completedMedia.length > 0 ||
-      Boolean(activeQuoteId)
+      Boolean(activeQuoteId) ||
+      Boolean(selectedMusic)
     );
   }, [
     submitting,
@@ -664,6 +680,7 @@ export function CreatePostPage() {
     pollOptions,
     contentWarning,
     activeQuoteId,
+    selectedMusic,
   ]);
 
   const handlePublishPost = async () => {
@@ -692,6 +709,7 @@ export function CreatePostPage() {
           contentWarning: postType === "SENSITIVE" ? contentWarning.trim() : undefined,
           pollOptions: filteredPollOptions,
           quotedPostId: activeQuoteId,
+          ...(selectedMusic ? toPostMusicPayload(selectedMusic) : {}),
         },
       });
 
@@ -1545,8 +1563,37 @@ export function CreatePostPage() {
                 )}
               </section>
 
+              {/* Selected Music Summary */}
+              {selectedMusic && (
+                <SelectedPostMusicCard
+                  track={selectedMusic}
+                  onEdit={() => setShowMusicPicker(true)}
+                  onRemove={() => setSelectedMusic(null)}
+                />
+              )}
+
               {/* INSTAGRAM-STYLE EXPANDABLE DETAIL LIST */}
               <section className="rounded-2xl border border-[var(--lg-border)] bg-[var(--md-sys-color-surface-container-low)] divide-y divide-[var(--lg-border)] overflow-hidden">
+                {/* 0. Müzik Ekle */}
+                <div>
+                  <button
+                    type="button"
+                    onClick={() => setShowMusicPicker(true)}
+                    className="w-full px-4 py-3.5 flex items-center justify-between hover:bg-[var(--md-sys-color-surface-container)] transition-colors cursor-pointer"
+                  >
+                    <span className="flex items-center gap-3 text-sm font-semibold">
+                      <Music className="w-4 h-4 text-sky-500" />
+                      <span>Müzik Ekle</span>
+                    </span>
+                    <span className="flex items-center gap-2 text-xs text-[var(--md-sys-color-on-surface-variant)]">
+                      <span className="max-w-[170px] truncate">
+                        {selectedMusic ? selectedMusic.title : "Seç"}
+                      </span>
+                      <ChevronRight className="w-4 h-4" />
+                    </span>
+                  </button>
+                </div>
+
                 {/* 1. Etiketler */}
                 <div>
                   <button
@@ -2063,6 +2110,27 @@ export function CreatePostPage() {
           </div>
         </main>
       )}
+
+      <AnimatePresence>
+        {showMusicPicker && (
+          <MusicPickerSheet
+            asModal
+            hideVideoMuteToggle
+            confirmLabel="Gönderiye Ekle"
+            subtitleLabel="Gönderin için iTunes kataloğundan parça ve kesit seç"
+            selectedMusic={selectedMusic}
+            onSelectMusic={(track) => {
+              setSelectedMusic(track);
+              setShowMusicPicker(false);
+            }}
+            onRemoveMusic={() => {
+              setSelectedMusic(null);
+              setShowMusicPicker(false);
+            }}
+            onClose={() => setShowMusicPicker(false)}
+          />
+        )}
+      </AnimatePresence>
     </div>
   );
 }

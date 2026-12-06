@@ -317,7 +317,13 @@ async function startServer() {
 
   // Universal API 404 Handler - prevents unmatched /api calls from returning index.html in dev or prod
   app.use("/api", (req, res) => {
-    res.status(404).json({ success: false, error: { code: "NOT_FOUND", message: "API endpoint not found." } });
+    res.status(404).json({
+      success: false,
+      error: {
+        code: "NOT_FOUND",
+        message: "İstenen API uç noktası bulunamadı.",
+      },
+    });
   });
 
   // Vite middleware for development or static serving for production

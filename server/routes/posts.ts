@@ -1,24 +1,89 @@
 import { Router } from "express";
 import { db } from "../../src/db/index.js";
 import type { DbTransaction } from "../../src/db/index.js";
-import { posts, postMedia, likes, comments, bookmarks, users, profiles, reposts, postCollaborators, communityMembers, communities, pollOptions, pollVotes, notifications, postViews } from "../../src/db/schema.js";
-import { eq, and, sql, or, inArray, isNull } from "drizzle-orm";
+import { posts, postMedia, likes, comments, bookmarks, users, profiles, reposts, postCollaborators, communityMembers, communities, pollOptions, pollVotes, notifications, postViews, musicTracks } from "../../src/db/schema.js";
+import { eq, and, sql, or, inArray, isNull, desc, notInArray } from "drizzle-orm";
 import { extractHashtags, normalizeHashtag } from "../utils/hashtags.js";
 import { extractMentions } from "../utils/mentions.js";
 import { hashtags, postHashtags, postMentions, commentMentions, follows } from "../../src/db/schema.js";
 import { requireAuth, requireAuthContext, optionalAuthContext, optionalAuth } from "../middleware/auth.js";
 import { populatePostStats } from "../utils/postStats.js";
-import { createPostSchema, createCommentSchema } from "../validators/api.js";
+import { createPostSchema, updatePostSchema, createCommentSchema, paginationSchema } from "../validators/api.js";
 import { moderateContent } from "../services/moderation/index.js";
 import { moderationLogs } from "../../src/db/schema.js";
 import { notify } from "../utils/notifications.js";
 import { getBlockedIds } from "../utils/blocks.js";
 import { verifyPostAccess } from "../utils/visibility.js";
 import { standardLimiter, strictLimiter } from "../middleware/rateLimiter.js";
+import { resolveOrUpsertMusicTrack, serializeMusicTrack, MusicTrackError } from "../utils/musicTracks.js";
 import fs from "fs";
 import path from "path";
 
 export const postsRouter = Router();
+
+// GET /posts (recent visible posts, e.g. for story post-picker)
+postsRouter.get("/", optionalAuth, async (req, res) => {
+  try {
+    const currentUserId = optionalAuthContext(req);
+    const parsed = paginationSchema.safeParse(req.query);
+    const { page, limit } = parsed.success ? parsed.data : { page: 1, limit: 20 };
+    const offset = (page - 1) * limit;
+
+    const blockedIds = currentUserId ? await getBlockedIds(currentUserId) : [];
+    const safeBlockedIds = blockedIds.length > 0 ? blockedIds : [-1];
+
+    const visibilityCondition = currentUserId
+      ? or(eq(posts.visibility, "PUBLIC"), eq(posts.userId, currentUserId))
+      : eq(posts.visibility, "PUBLIC");
+
+    const rows = await db
+      .select({
+        id: posts.id,
+        content: posts.content,
+        postType: posts.postType,
+        contentWarning: posts.contentWarning,
+        visibility: posts.visibility,
+        viewCount: posts.viewCount,
+        createdAt: posts.createdAt,
+        quotedPostId: posts.quotedPostId,
+        musicTrackId: posts.musicTrackId,
+        musicStartSec: posts.musicStartSec,
+        musicSnippetSec: posts.musicSnippetSec,
+        userId: posts.userId,
+        user: {
+          id: users.id,
+          username: users.username,
+          displayName: profiles.displayName,
+          avatarUrl: profiles.avatarUrl,
+          isVerified: users.isVerified,
+          verificationCategory: users.verificationCategory,
+        },
+      })
+      .from(posts)
+      .innerJoin(users, eq(posts.userId, users.id))
+      .leftJoin(profiles, eq(users.id, profiles.userId))
+      .where(
+        and(
+          isNull(posts.communityId),
+          eq(posts.moderationStatus, "APPROVED"),
+          notInArray(posts.userId, safeBlockedIds),
+          visibilityCondition
+        )
+      )
+      .orderBy(desc(posts.createdAt))
+      .limit(limit)
+      .offset(offset);
+
+    const formatted = await populatePostStats(rows, currentUserId ?? -1);
+    res.json({ success: true, data: formatted });
+  } catch (error) {
+    console.error("List posts error:", error);
+    res.status(500).json({
+      success: false,
+      error: { code: "INTERNAL_SERVER_ERROR", message: "Gönderiler alınamadı." },
+    });
+  }
+});
 
 postsRouter.post("/:id/poll/vote", requireAuth, strictLimiter, async (req, res) => {
   try {
@@ -80,6 +145,9 @@ postsRouter.get("/:id", optionalAuth, async (req, res) => {
       viewCount: posts.viewCount,
       createdAt: posts.createdAt,
       quotedPostId: posts.quotedPostId,
+      musicTrackId: posts.musicTrackId,
+      musicStartSec: posts.musicStartSec,
+      musicSnippetSec: posts.musicSnippetSec,
       userId: posts.userId, // We need this to check owner
       user: {
         id: users.id,
@@ -142,6 +210,16 @@ postsRouter.get("/:id", optionalAuth, async (req, res) => {
     const repostCount = repostRecords.length;
     const isReposted = repostRecords.some((r: any) => r.userId === currentUserId);
 
+    let musicTrack = null;
+    if (post.musicTrackId) {
+      const [trackRow] = await db
+        .select()
+        .from(musicTracks)
+        .where(eq(musicTracks.id, post.musicTrackId))
+        .limit(1);
+      musicTrack = serializeMusicTrack(trackRow);
+    }
+
     // Increment view count and record view
     (async () => {
       try {
@@ -160,7 +238,7 @@ postsRouter.get("/:id", optionalAuth, async (req, res) => {
       }
     })();
 
-    res.json({ success: true, data: { ...post, viewCount: (post.viewCount || 0) + 1, media, repostCount, isReposted, pollData }});
+    res.json({ success: true, data: { ...post, musicTrack, viewCount: (post.viewCount || 0) + 1, media, repostCount, isReposted, pollData }});
   } catch (error) {
     res.status(500).json({ success: false, error: { code: "INTERNAL_SERVER_ERROR", message: "Sunucu hatası." }});
   }
@@ -173,11 +251,25 @@ postsRouter.post("/", requireAuth, strictLimiter, async (req, res) => {
     const parsed = createPostSchema.safeParse(req.body);
     
     if (!parsed.success) {
-      return res.status(400).json({ success: false, error: { code: "VALIDATION_ERROR", message: "Geçersiz veri." }});
+      return res.status(400).json({
+        success: false,
+        error: {
+          code: "VALIDATION_ERROR",
+          message: parsed.error.issues[0]?.message || "Geçersiz gönderi verisi.",
+        },
+      });
     }
-    
 
-    const { content, visibility, media, communityId } = parsed.data;
+    const {
+      content,
+      visibility,
+      media,
+      communityId,
+      musicTrackId,
+      musicStartSec,
+      musicSnippetSec,
+      musicTrack,
+    } = parsed.data;
     
     // Check community authorization if communityId is provided
     if (communityId) {
@@ -209,21 +301,38 @@ postsRouter.post("/", requireAuth, strictLimiter, async (req, res) => {
 
     let returnedError: any = null;
 
-    
     if (parsed.data.quotedPostId) {
       if (!(await verifyPostAccess(parsed.data.quotedPostId, currentUserId))) {
         return res.status(403).json({ success: false, error: { code: "FORBIDDEN", message: "Bu içeriği alıntılamaya yetkiniz yok." } });
       }
     }
 
+    const clampedStartSec =
+      typeof musicStartSec === "number" && Number.isFinite(musicStartSec)
+        ? Math.max(0, Math.min(29, Math.round(musicStartSec)))
+        : 0;
+    const clampedSnippetSec =
+      typeof musicSnippetSec === "number" && Number.isFinite(musicSnippetSec)
+        ? Math.max(5, Math.min(30, Math.round(musicSnippetSec)))
+        : 15;
+
     const result = await db.transaction(async (tx: DbTransaction) => {
+      const resolvedMusicTrack =
+        musicTrack || (musicTrackId !== undefined && musicTrackId !== null)
+          ? await resolveOrUpsertMusicTrack(tx, { musicTrackId, musicTrack })
+          : null;
+
       const [newPost] = await tx.insert(posts).values({
         userId: currentUserId,
+        communityId: communityId || null,
         content: content || null,
         visibility: finalVisibility as any,
         postType: parsed.data.postType,
         contentWarning: parsed.data.contentWarning || null,
         quotedPostId: parsed.data.quotedPostId || null,
+        musicTrackId: resolvedMusicTrack ? resolvedMusicTrack.id : null,
+        musicStartSec: resolvedMusicTrack ? clampedStartSec : 0,
+        musicSnippetSec: resolvedMusicTrack ? clampedSnippetSec : 15,
         moderationStatus: modStatus
       }).returning();
       
@@ -366,6 +475,7 @@ postsRouter.post("/", requireAuth, strictLimiter, async (req, res) => {
       const postWithRelations = {
         ...newPost,
         pollData: pPollOptions,
+        musicTrack: resolvedMusicTrack,
         user: {
            id: requireAuthContext(req),
            username: req.user!.username
@@ -429,6 +539,12 @@ postsRouter.post("/", requireAuth, strictLimiter, async (req, res) => {
     res.status(201).json({ success: true, data: result });
 
   } catch (error) {
+    if (error instanceof MusicTrackError) {
+      return res.status(error.status).json({
+        success: false,
+        error: { code: error.code, message: error.message },
+      });
+    }
     res.status(500).json({ success: false, error: { code: "INTERNAL_SERVER_ERROR", message: "Sunucu hatası." }});
   }
 });
@@ -438,47 +554,123 @@ postsRouter.post("/", requireAuth, strictLimiter, async (req, res) => {
 // Edit Post
 postsRouter.patch("/:id", requireAuth, strictLimiter, async (req, res) => {
   try {
-    const postId = parseInt(req.params.id as string);
+    const postId = parseInt(req.params.id as string, 10);
+    if (isNaN(postId)) {
+      return res.status(400).json({ success: false, error: { code: "BAD_REQUEST", message: "Geçersiz gönderi kimliği." }});
+    }
     const currentUserId = requireAuthContext(req);
-    const { content: postContent } = req.body;
-    
-    if (typeof postContent !== 'string') {
-        return res.status(400).json({ success: false, error: { code: "VALIDATION_ERROR", message: "Geçersiz içerik." }});
+    const parsed = updatePostSchema.safeParse(req.body);
+    if (!parsed.success) {
+      return res.status(400).json({
+        success: false,
+        error: {
+          code: "VALIDATION_ERROR",
+          message: parsed.error.issues[0]?.message || "Geçersiz güncelleme verisi.",
+        },
+      });
+    }
+
+    const { content: postContent, musicTrackId, musicStartSec, musicSnippetSec, musicTrack } = parsed.data;
+    const hasMusicChange =
+      "musicTrack" in req.body ||
+      "musicTrackId" in req.body ||
+      "musicStartSec" in req.body ||
+      "musicSnippetSec" in req.body;
+
+    if (postContent === undefined && !hasMusicChange) {
+      return res.status(400).json({ success: false, error: { code: "VALIDATION_ERROR", message: "Güncellenecek alan bulunamadı." }});
     }
     
     const postRecord = await db.select().from(posts).where(and(eq(posts.id, postId), or(eq(posts.moderationStatus, 'APPROVED'), eq(posts.userId, currentUserId)))).limit(1);
     if (postRecord.length === 0) return res.status(404).json({ success: false, error: { code: "NOT_FOUND", message: "Gönderi bulunamadı." }});
     
-
-    
     if (postRecord[0].userId !== currentUserId) return res.status(403).json({ success: false, error: { code: "FORBIDDEN", message: "Yetkisiz işlem." }});
-    
-    const modResult = await moderateContent(postContent);
-    const modStatus = modResult.riskLevel === 'HIGH_RISK' ? 'REJECTED' : (modResult.riskLevel === 'MEDIUM_RISK' ? 'PENDING' : 'APPROVED');
 
-    await db.update(posts)
-      .set({ content: postContent, moderationStatus: modStatus, updatedAt: new Date() })
-      .where(and(eq(posts.id, postId), or(eq(posts.moderationStatus, 'APPROVED'), eq(posts.userId, currentUserId))));
-      
-    if (modStatus !== 'APPROVED') {
-      await db.insert(moderationLogs).values({
-         entityType: 'POST',
-         entityId: postId,
-         userId: currentUserId,
-         status: modStatus === 'PENDING' ? 'PENDING' : 'RESOLVED',
-         actionTaken: modStatus === 'REJECTED' ? 'REJECTED' : null,
-         riskLevel: modResult.riskLevel,
-         category: modResult.category,
-         reason: modResult.reason || null
+    let modStatus = postRecord[0].moderationStatus;
+    if (typeof postContent === "string") {
+      const modResult = await moderateContent(postContent);
+      modStatus = modResult.riskLevel === 'HIGH_RISK' ? 'REJECTED' : (modResult.riskLevel === 'MEDIUM_RISK' ? 'PENDING' : 'APPROVED');
+
+      if (modStatus !== 'APPROVED') {
+        await db.insert(moderationLogs).values({
+          entityType: 'POST',
+          entityId: postId,
+          userId: currentUserId,
+          status: modStatus === 'PENDING' ? 'PENDING' : 'RESOLVED',
+          actionTaken: modStatus === 'REJECTED' ? 'REJECTED' : null,
+          riskLevel: modResult.riskLevel,
+          category: modResult.category,
+          reason: modResult.reason || null
+        });
+      }
+
+      if (modStatus === 'REJECTED') {
+        return res.status(403).json({ success: false, error: { code: "POLICY_VIOLATION", message: "İçeriğiniz topluluk kurallarına uygun olmadığı için güncellenemedi." }});
+      }
+    }
+
+    const updateSet: Record<string, any> = {
+      moderationStatus: modStatus,
+      updatedAt: new Date(),
+    };
+    if (typeof postContent === "string") {
+      updateSet.content = postContent;
+    }
+
+    let resolvedMusicTrack: any = undefined;
+    if (hasMusicChange) {
+      if (musicTrack === null || musicTrackId === null) {
+        updateSet.musicTrackId = null;
+        updateSet.musicStartSec = 0;
+        updateSet.musicSnippetSec = 15;
+        resolvedMusicTrack = null;
+      } else if (musicTrack || (musicTrackId !== undefined && musicTrackId !== null)) {
+        resolvedMusicTrack = await resolveOrUpsertMusicTrack(db, { musicTrackId, musicTrack });
+        updateSet.musicTrackId = resolvedMusicTrack ? resolvedMusicTrack.id : null;
+        if (typeof musicStartSec === "number") {
+          updateSet.musicStartSec = Math.max(0, Math.min(29, Math.round(musicStartSec)));
+        }
+        if (typeof musicSnippetSec === "number") {
+          updateSet.musicSnippetSec = Math.max(5, Math.min(30, Math.round(musicSnippetSec)));
+        }
+      } else {
+        if (typeof musicStartSec === "number") {
+          updateSet.musicStartSec = Math.max(0, Math.min(29, Math.round(musicStartSec)));
+        }
+        if (typeof musicSnippetSec === "number") {
+          updateSet.musicSnippetSec = Math.max(5, Math.min(30, Math.round(musicSnippetSec)));
+        }
+      }
+    }
+
+    const [updatedPost] = await db.update(posts)
+      .set(updateSet)
+      .where(and(eq(posts.id, postId), or(eq(posts.moderationStatus, 'APPROVED'), eq(posts.userId, currentUserId))))
+      .returning();
+
+    if (resolvedMusicTrack === undefined && updatedPost?.musicTrackId) {
+      const [trackRow] = await db.select().from(musicTracks).where(eq(musicTracks.id, updatedPost.musicTrackId)).limit(1);
+      resolvedMusicTrack = serializeMusicTrack(trackRow);
+    }
+
+    res.json({
+      success: true,
+      data: {
+        message: "Gönderi güncellendi.",
+        content: updatedPost?.content,
+        musicTrackId: updatedPost?.musicTrackId ?? null,
+        musicStartSec: updatedPost?.musicStartSec ?? 0,
+        musicSnippetSec: updatedPost?.musicSnippetSec ?? 15,
+        musicTrack: resolvedMusicTrack ?? null,
+      },
+    });
+  } catch (error) {
+    if (error instanceof MusicTrackError) {
+      return res.status(error.status).json({
+        success: false,
+        error: { code: error.code, message: error.message },
       });
     }
-
-    if (modStatus === 'REJECTED') {
-      return res.status(403).json({ success: false, error: { code: "POLICY_VIOLATION", message: "İçeriğiniz topluluk kurallarına uygun olmadığı için güncellenemedi." }});
-    }
-      
-    res.json({ success: true, data: { message: "Gönderi güncellendi." }});
-  } catch (error) {
     res.status(500).json({ success: false, error: { code: "INTERNAL_SERVER_ERROR", message: "Sunucu hatası." }});
   }
 });

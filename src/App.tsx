@@ -1,6 +1,6 @@
 import { ErrorBoundary } from "./components/ErrorBoundary";
-import React from "react";
-import { BrowserRouter, Routes, Route, Navigate, useParams } from "react-router";
+import React, { useEffect } from "react";
+import { BrowserRouter, Routes, Route, Navigate, useParams, useLocation } from "react-router";
 import { MotionConfig } from "motion/react";
 import { AppLayout } from "./layouts/AppLayout";
 import { Feed } from "./pages/Feed";
@@ -52,6 +52,15 @@ import { ConfirmDialogContainer } from "./components/ui/ConfirmDialog"; // for l
 import { SplashScreen } from "./components/ui/SplashScreen";
 import { RouteLoadingBar } from "./components/ui/RouteLoadingBar";
 import { FeatureTourProvider } from "./components/feature-tour/FeatureTourProvider";
+import { useFeedMusicPlayer } from "./context/useFeedMusicPlayer";
+
+function RouteAudioStopper() {
+  const { pathname } = useLocation();
+  useEffect(() => {
+    useFeedMusicPlayer.getState().stop();
+  }, [pathname]);
+  return null;
+}
 
 const HashtagLegacyRedirect = () => {
   const { name } = useParams<{ name: string }>();
@@ -96,6 +105,7 @@ export default function App() {
   return (
     <MotionConfig reducedMotion="user">
       <BrowserRouter>
+        <RouteAudioStopper />
         <ErrorBoundary>
           <SplashScreen />
           <RouteLoadingBar />

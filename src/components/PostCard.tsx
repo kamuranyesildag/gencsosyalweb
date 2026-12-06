@@ -41,6 +41,7 @@ import { motion } from "motion/react";
 import { toast } from "./ui/Toast";
 import { confirmDialog } from "./ui/ConfirmDialog";
 import { PostMediaGallery } from "./media/PostMediaGallery";
+import { PostMusicPlayer } from "./posts/PostMusicPlayer";
 import { triggerHaptic } from "../utils/haptics";
 
 interface PostCardProps {
@@ -982,6 +983,15 @@ export function PostCard({
                       media={post.media}
                       user={post.user}
                       createdAt={post.createdAt}
+                    />
+                  )}
+
+                  {post.musicTrack && (
+                    <PostMusicPlayer
+                      postId={Number(post.id)}
+                      musicTrack={post.musicTrack}
+                      musicStartSec={post.musicStartSec}
+                      musicSnippetSec={post.musicSnippetSec}
                     />
                   )}
                 </>

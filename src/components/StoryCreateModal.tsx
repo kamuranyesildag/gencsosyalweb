@@ -41,8 +41,8 @@ import {
   Play,
   Pause,
 } from "lucide-react";
-import { fetchApi } from "../lib/api";
-import { useAuthStore } from "../context/useAuth";
+import { fetchApi, requestTokenRefresh } from "../lib/api";
+import { useAuthStore, sanitizeToken, isJwtExpired } from "../context/useAuth";
 import {
   useStoryCreateModalStore,
   type SharedPostForStory,
@@ -344,19 +344,60 @@ async function verifyFileMagicBytes(file: File): Promise<"image" | "video" | nul
   }
 }
 
-function uploadStoryMediaWithProgress(
+function normalizeStoryApiError(rawMsg: unknown, status?: number): string {
+  const text = typeof rawMsg === "string" ? rawMsg.trim() : "";
+  if (
+    status === 404 ||
+    /api endpoint not found/i.test(text) ||
+    /not found/i.test(text)
+  ) {
+    return "Hikâye veya medya servisi bulunamadı. Lütfen birkaç saniye sonra tekrar deneyin.";
+  }
+  if (text) return text;
+  return status
+    ? `Medya yüklenemedi (HTTP ${status}).`
+    : "Medya yüklenirken beklenmeyen bir hata oluştu.";
+}
+
+async function resolveStoryUploadHeaders(): Promise<Record<string, string>> {
+  let accessToken =
+    sanitizeToken(useAuthStore.getState().accessToken) ||
+    sanitizeToken(localStorage.getItem("gencsosyal_token"));
+
+  const refreshToken =
+    sanitizeToken(useAuthStore.getState().refreshToken) ||
+    sanitizeToken(localStorage.getItem("gencsosyal_refresh_token"));
+
+  if ((accessToken && isJwtExpired(accessToken)) || (!accessToken && refreshToken)) {
+    const refreshed = await requestTokenRefresh();
+    if (refreshed.success) {
+      accessToken = refreshed.accessToken;
+    }
+  }
+
+  const headers: Record<string, string> = {};
+  if (accessToken && !isJwtExpired(accessToken)) {
+    headers["Authorization"] = `Bearer ${accessToken}`;
+  }
+  if (refreshToken) {
+    headers["x-refresh-token"] = refreshToken;
+  }
+  return headers;
+}
+
+function sendStoryMediaXhr(
   fileOrBlob: File | Blob,
   filename: string,
+  headers: Record<string, string>,
   onProgress: (percent: number) => void
-): Promise<string> {
+): Promise<{ status: number; url?: string; errorMessage?: string }> {
   return new Promise((resolve, reject) => {
     const xhr = new XMLHttpRequest();
-    xhr.open("POST", "/api/v1/upload", true);
+    xhr.open("POST", "/api/v1/media/upload?context=story", true);
     xhr.withCredentials = true;
 
-    const token = localStorage.getItem("token");
-    if (token) {
-      xhr.setRequestHeader("Authorization", `Bearer ${token}`);
+    for (const [k, v] of Object.entries(headers)) {
+      xhr.setRequestHeader(k, v);
     }
 
     xhr.upload.onprogress = (event) => {
@@ -371,16 +412,21 @@ function uploadStoryMediaWithProgress(
         const parsed = JSON.parse(xhr.responseText || "{}");
         if (xhr.status >= 200 && xhr.status < 300 && parsed?.data?.url) {
           onProgress(98);
-          resolve(parsed.data.url as string);
+          resolve({ status: xhr.status, url: parsed.data.url as string });
         } else {
-          const msg =
-            parsed?.error?.message ||
-            parsed?.message ||
-            `Medya yüklenemedi (HTTP ${xhr.status}).`;
-          reject(new Error(msg));
+          resolve({
+            status: xhr.status,
+            errorMessage: normalizeStoryApiError(
+              parsed?.error?.message || parsed?.message,
+              xhr.status
+            ),
+          });
         }
       } catch {
-        reject(new Error("Sunucudan geçersiz yanıt alındı."));
+        resolve({
+          status: xhr.status,
+          errorMessage: normalizeStoryApiError(undefined, xhr.status),
+        });
       }
     };
 
@@ -397,6 +443,34 @@ function uploadStoryMediaWithProgress(
     formData.append("file", fileOrBlob, filename);
     xhr.send(formData);
   });
+}
+
+async function uploadStoryMediaWithProgress(
+  fileOrBlob: File | Blob,
+  filename: string,
+  onProgress: (percent: number) => void
+): Promise<string> {
+  const initialHeaders = await resolveStoryUploadHeaders();
+  let attempt = await sendStoryMediaXhr(fileOrBlob, filename, initialHeaders, onProgress);
+
+  if (attempt.status === 401) {
+    const refreshed = await requestTokenRefresh();
+    if (refreshed.success) {
+      const retryHeaders: Record<string, string> = {
+        Authorization: `Bearer ${refreshed.accessToken}`,
+        ...(refreshed.refreshToken ? { "x-refresh-token": refreshed.refreshToken } : {}),
+      };
+      attempt = await sendStoryMediaXhr(fileOrBlob, filename, retryHeaders, onProgress);
+    }
+  }
+
+  if (attempt.url) {
+    return attempt.url;
+  }
+
+  throw new Error(
+    attempt.errorMessage || "Medya yüklenemedi. Lütfen tekrar deneyin."
+  );
 }
 
 function drawRoundedRect(
@@ -1538,7 +1612,10 @@ export function StoryCreateModal({ onClose, onSuccess }: StoryCreateModalProps =
       const payload = await res.json().catch(() => null);
       if (!res.ok) {
         throw new Error(
-          payload?.error?.message || payload?.message || "Hikâye kaydedilemedi."
+          normalizeStoryApiError(
+            payload?.error?.message || payload?.message || "Hikâye kaydedilemedi.",
+            res.status
+          )
         );
       }
 
