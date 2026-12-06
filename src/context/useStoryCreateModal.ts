@@ -11,6 +11,17 @@ export interface SharedPostForStory {
   mediaType?: "image" | "video" | null;
   communityName?: string | null;
   projectTitle?: string | null;
+  musicTrack?: {
+    id?: number | string;
+    externalId?: string;
+    title: string;
+    artist: string;
+    album?: string | null;
+    artworkUrl?: string | null;
+    previewUrl?: string | null;
+    coverColor?: string | null;
+  } | null;
+  musicStartSec?: number | null;
   user: {
     id: number;
     username: string;

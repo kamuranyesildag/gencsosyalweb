@@ -1,5 +1,7 @@
 import { create } from "zustand";
 import type { SelectedMusicTrack } from "../components/stories/MusicPickerSheet";
+import { useStoryViewerStore } from "./useStoryViewerStore";
+import { useStoryCreateModalStore } from "./useStoryCreateModal";
 
 export function isSafeAppleMediaClientUrl(rawUrl: string | null | undefined): boolean {
   if (!rawUrl || typeof rawUrl !== "string") return false;
@@ -58,27 +60,81 @@ export function toPostMusicPayload(track: SelectedMusicTrack | null) {
   };
 }
 
+interface PendingAutoplaySpec {
+  postId: number;
+  previewUrl: string;
+  startSec: number;
+  snippetSec: number;
+}
+
 interface FeedMusicPlayerState {
   activePostId: number | null;
   isPlaying: boolean;
   isMuted: boolean;
+  autoplayBlocked: boolean;
   currentSec: number;
   durationSec: number;
   snippetStartSec: number;
   snippetEndSec: number;
   errorPostId: number | null;
+  manuallyPausedPostIds: Record<number, true>;
+  pendingAutoplay: PendingAutoplaySpec | null;
   togglePlay: (
     postId: number,
     previewUrl: string | null | undefined,
     startSec?: number,
     snippetSec?: number
   ) => void;
+  autoPlayInView: (
+    postId: number,
+    previewUrl: string | null | undefined,
+    startSec?: number,
+    snippetSec?: number
+  ) => void;
+  clearManualPause: (postId: number) => void;
   toggleMute: () => void;
   stop: (postId?: number) => void;
 }
 
 let sharedAudio: HTMLAudioElement | null = null;
 let listenersAttached = false;
+let gestureUnlockListenerAttached = false;
+
+function detachGestureUnlockListener() {
+  if (!gestureUnlockListenerAttached || typeof window === "undefined") return;
+  gestureUnlockListenerAttached = false;
+  window.removeEventListener("pointerdown", handleGlobalAudioUnlock, true);
+  window.removeEventListener("keydown", handleGlobalAudioUnlock, true);
+}
+
+function handleGlobalAudioUnlock() {
+  const state = useFeedMusicPlayer.getState();
+  const pending = state.pendingAutoplay;
+  if (!pending) {
+    detachGestureUnlockListener();
+    return;
+  }
+  if (useStoryViewerStore.getState().isOpen || useStoryCreateModalStore.getState().isOpen) {
+    detachGestureUnlockListener();
+    useFeedMusicPlayer.setState({ pendingAutoplay: null, autoplayBlocked: false });
+    return;
+  }
+  detachGestureUnlockListener();
+  useFeedMusicPlayer.setState({ pendingAutoplay: null, autoplayBlocked: false });
+  state.autoPlayInView(
+    pending.postId,
+    pending.previewUrl,
+    pending.startSec,
+    pending.snippetSec
+  );
+}
+
+function attachGestureUnlockListener() {
+  if (gestureUnlockListenerAttached || typeof window === "undefined") return;
+  gestureUnlockListenerAttached = true;
+  window.addEventListener("pointerdown", handleGlobalAudioUnlock, { capture: true, passive: true });
+  window.addEventListener("keydown", handleGlobalAudioUnlock, { capture: true, passive: true });
+}
 
 function getSharedAudio(): HTMLAudioElement | null {
   if (typeof window === "undefined") return null;
@@ -146,15 +202,107 @@ function getSharedAudio(): HTMLAudioElement | null {
   return sharedAudio;
 }
 
+function startAudioTrack(
+  postId: number,
+  previewUrl: string,
+  safeStart: number,
+  safeSnippet: number,
+  isAutomatic: boolean
+) {
+  const audio = getSharedAudio();
+  if (!audio) return;
+
+  const { setState, getState } = useFeedMusicPlayer;
+
+  try {
+    audio.pause();
+  } catch {}
+
+  const initialEnd = Math.min(30, safeStart + safeSnippet);
+  setState({
+    activePostId: postId,
+    isPlaying: false,
+    currentSec: safeStart,
+    durationSec: 30,
+    snippetStartSec: safeStart,
+    snippetEndSec: initialEnd,
+    errorPostId: null,
+  });
+
+  audio.src = previewUrl;
+  audio.muted = getState().isMuted;
+  audio.volume = 0.78;
+
+  const applySeek = () => {
+    try {
+      const dur =
+        Number.isFinite(audio.duration) && audio.duration > 0 ? audio.duration : 30;
+      const clampedStart = Math.max(0, Math.min(safeStart, Math.max(0, dur - 2)));
+      const clampedEnd = Math.min(dur, clampedStart + safeSnippet);
+      audio.currentTime = clampedStart;
+      setState({
+        durationSec: dur,
+        snippetStartSec: clampedStart,
+        snippetEndSec: clampedEnd,
+        currentSec: clampedStart,
+      });
+    } catch {}
+  };
+
+  if (audio.readyState >= 1) {
+    applySeek();
+  } else {
+    audio.addEventListener("loadedmetadata", applySeek, { once: true });
+  }
+
+  audio
+    .play()
+    .then(() => {
+      if (getState().activePostId === postId) {
+        detachGestureUnlockListener();
+        setState({
+          isPlaying: true,
+          errorPostId: null,
+          autoplayBlocked: false,
+          pendingAutoplay: null,
+        });
+      } else {
+        audio.pause();
+      }
+    })
+    .catch(() => {
+      if (getState().activePostId !== postId) return;
+      if (isAutomatic && !getState().isMuted) {
+        // Keep isMuted=false (sound ON by default) and unlock automatically on next user gesture
+        setState({
+          isPlaying: false,
+          autoplayBlocked: true,
+          pendingAutoplay: {
+            postId,
+            previewUrl,
+            startSec: safeStart,
+            snippetSec: safeSnippet,
+          },
+        });
+        attachGestureUnlockListener();
+      } else {
+        setState({ isPlaying: false });
+      }
+    });
+}
+
 export const useFeedMusicPlayer = create<FeedMusicPlayerState>((set, get) => ({
   activePostId: null,
   isPlaying: false,
   isMuted: false,
+  autoplayBlocked: false,
   currentSec: 0,
   durationSec: 30,
   snippetStartSec: 0,
   snippetEndSec: 15,
   errorPostId: null,
+  manuallyPausedPostIds: {},
+  pendingAutoplay: null,
 
   togglePlay: (postId, previewUrl, startSec = 0, snippetSec = 15) => {
     const audio = getSharedAudio();
@@ -171,7 +319,16 @@ export const useFeedMusicPlayer = create<FeedMusicPlayerState>((set, get) => ({
     if (state.activePostId === postId && audio.src === previewUrl) {
       if (state.isPlaying) {
         audio.pause();
-        set({ isPlaying: false });
+        detachGestureUnlockListener();
+        set({
+          isPlaying: false,
+          autoplayBlocked: false,
+          pendingAutoplay: null,
+          manuallyPausedPostIds: {
+            ...state.manuallyPausedPostIds,
+            [postId]: true,
+          },
+        });
         return;
       }
 
@@ -180,86 +337,102 @@ export const useFeedMusicPlayer = create<FeedMusicPlayerState>((set, get) => ({
           audio.currentTime = safeStart;
         } catch {}
       }
+      const nextPausedMap = { ...state.manuallyPausedPostIds };
+      delete nextPausedMap[postId];
+      set({
+        manuallyPausedPostIds: nextPausedMap,
+        autoplayBlocked: false,
+        pendingAutoplay: null,
+      });
+
       audio.muted = state.isMuted;
-      audio.volume = 0.8;
+      audio.volume = 0.78;
       audio
         .play()
-        .then(() => set({ isPlaying: true, errorPostId: null }))
+        .then(() => {
+          detachGestureUnlockListener();
+          set({ isPlaying: true, errorPostId: null, autoplayBlocked: false });
+        })
         .catch(() => set({ isPlaying: false }));
       return;
     }
 
-    // Switching to another post: cleanly pause previous audio first
-    try {
-      audio.pause();
-    } catch {}
-
-    const initialEnd = Math.min(30, safeStart + safeSnippet);
+    const nextPausedMap = { ...state.manuallyPausedPostIds };
+    delete nextPausedMap[postId];
     set({
-      activePostId: postId,
-      isPlaying: false,
-      currentSec: safeStart,
-      durationSec: 30,
-      snippetStartSec: safeStart,
-      snippetEndSec: initialEnd,
-      errorPostId: null,
+      manuallyPausedPostIds: nextPausedMap,
+      autoplayBlocked: false,
+      pendingAutoplay: null,
     });
+    startAudioTrack(postId, previewUrl!, safeStart, safeSnippet, false);
+  },
 
-    audio.src = previewUrl!;
-    audio.muted = get().isMuted;
-    audio.volume = 0.8;
+  autoPlayInView: (postId, previewUrl, startSec = 0, snippetSec = 15) => {
+    if (useStoryViewerStore.getState().isOpen || useStoryCreateModalStore.getState().isOpen) {
+      return;
+    }
+    const audio = getSharedAudio();
+    if (!audio || !isSafeAppleMediaClientUrl(previewUrl)) return;
 
-    const applySeek = () => {
-      try {
-        const dur =
-          Number.isFinite(audio.duration) && audio.duration > 0 ? audio.duration : 30;
-        const clampedStart = Math.max(0, Math.min(safeStart, Math.max(0, dur - 2)));
-        const clampedEnd = Math.min(dur, clampedStart + safeSnippet);
-        audio.currentTime = clampedStart;
-        set({
-          durationSec: dur,
-          snippetStartSec: clampedStart,
-          snippetEndSec: clampedEnd,
-          currentSec: clampedStart,
-        });
-      } catch {}
-    };
-
-    if (audio.readyState >= 1) {
-      applySeek();
-    } else {
-      audio.addEventListener("loadedmetadata", applySeek, { once: true });
+    const state = get();
+    if (state.manuallyPausedPostIds[postId]) return;
+    if (state.activePostId === postId && state.isPlaying) return;
+    if (state.activePostId !== null && state.activePostId !== postId && state.isPlaying) {
+      return;
     }
 
-    audio
-      .play()
-      .then(() => {
-        if (get().activePostId === postId) {
-          set({ isPlaying: true, errorPostId: null });
-        } else {
-          audio.pause();
-        }
-      })
-      .catch(() => {
-        if (get().activePostId === postId) {
-          set({ isPlaying: false });
-        }
-      });
+    const safeStart = Math.max(0, Math.min(29, Math.round(startSec || 0)));
+    const safeSnippet = Math.max(5, Math.min(30, Math.round(snippetSec || 15)));
+
+    startAudioTrack(postId, previewUrl!, safeStart, safeSnippet, true);
+  },
+
+  clearManualPause: (postId) => {
+    const state = get();
+    if (!state.manuallyPausedPostIds[postId]) return;
+    const nextMap = { ...state.manuallyPausedPostIds };
+    delete nextMap[postId];
+    set({ manuallyPausedPostIds: nextMap });
   },
 
   toggleMute: () => {
-    const nextMuted = !get().isMuted;
+    const state = get();
+    const nextMuted = !state.isMuted;
     const audio = getSharedAudio();
     if (audio) {
       audio.muted = nextMuted;
     }
-    set({ isMuted: nextMuted });
+    set({ isMuted: nextMuted, autoplayBlocked: false });
+
+    // If user unmuted while playback was pending browser gesture, play immediately
+    if (!nextMuted && state.pendingAutoplay) {
+      const pending = state.pendingAutoplay;
+      set({ pendingAutoplay: null });
+      get().autoPlayInView(
+        pending.postId,
+        pending.previewUrl,
+        pending.startSec,
+        pending.snippetSec
+      );
+    } else if (!nextMuted && state.activePostId !== null && audio && audio.paused && audio.src) {
+      audio
+        .play()
+        .then(() => set({ isPlaying: true }))
+        .catch(() => {});
+    }
   },
 
   stop: (postId) => {
     const state = get();
-    if (postId !== undefined && state.activePostId !== postId) return;
+    if (postId !== undefined && state.activePostId !== postId) {
+      if (state.pendingAutoplay?.postId === postId) {
+        detachGestureUnlockListener();
+        set({ pendingAutoplay: null, autoplayBlocked: false });
+      }
+      return;
+    }
 
+    detachGestureUnlockListener();
     if (sharedAudio) {
       try {
         sharedAudio.pause();
@@ -273,6 +446,9 @@ export const useFeedMusicPlayer = create<FeedMusicPlayerState>((set, get) => ({
       isPlaying: false,
       currentSec: 0,
       errorPostId: null,
+      autoplayBlocked: false,
+      pendingAutoplay: null,
     });
   },
 }));
+

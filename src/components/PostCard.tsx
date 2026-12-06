@@ -377,6 +377,8 @@ export function PostCard({
       commentCount: post.commentCount || 0,
       communityName: post.community?.name || null,
       projectTitle: post.project?.title || null,
+      musicTrack: post.musicTrack || null,
+      musicStartSec: typeof post.musicStartSec === "number" ? post.musicStartSec : 0,
       user: {
         id: Number(post.user?.id || post.userId || 0),
         username: post.user?.username || "kullanici",
