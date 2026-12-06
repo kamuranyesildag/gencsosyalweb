@@ -23,6 +23,7 @@ import {
   RefreshCw,
   WifiOff,
   Clock,
+  Music,
 } from "lucide-react";
 import { Avatar } from "./ui/Avatar";
 import { fetchApi } from "../lib/api";
@@ -42,6 +43,13 @@ export interface Story {
   caption?: string;
   isCloseFriends?: boolean;
   musicTitle?: string;
+  musicMeta?: {
+    title: string;
+    artist?: string;
+    artworkUrl?: string | null;
+    previewUrl?: string | null;
+    startSeconds?: number;
+  };
   sharedPost?: {
     postId: number;
     username: string;
@@ -134,6 +142,7 @@ export function StoryViewer({
   const [isTogglingLike, setIsTogglingLike] = useState(false);
 
   const videoRef = useRef<HTMLVideoElement | null>(null);
+  const musicAudioRef = useRef<HTMLAudioElement | null>(null);
   const pointerDownTimeRef = useRef<number>(0);
   const isHoldingRef = useRef<boolean>(false);
   const videoDurationMsRef = useRef<number>(IMAGE_STORY_DURATION_MS);
@@ -200,6 +209,14 @@ export function StoryViewer({
       try {
         vid.pause();
         vid.currentTime = 0;
+      } catch {}
+    }
+    const audio = musicAudioRef.current;
+    if (audio) {
+      try {
+        audio.pause();
+        audio.removeAttribute("src");
+        audio.load();
       } catch {}
     }
   }, []);
@@ -370,6 +387,65 @@ export function StoryViewer({
       });
     }
   }, [effectivePaused, isMuted, currentStory?.id, currentStory?.mediaType]);
+
+  // Sync story background music preview audio with current story, pause, and mute state
+  useEffect(() => {
+    const previewUrl = currentStory?.musicMeta?.previewUrl;
+    if (!previewUrl) {
+      const existing = musicAudioRef.current;
+      if (existing) {
+        try {
+          existing.pause();
+          existing.removeAttribute("src");
+        } catch {}
+      }
+      return;
+    }
+
+    let audio = musicAudioRef.current;
+    if (!audio) {
+      audio = new Audio();
+      audio.preload = "auto";
+      audio.loop = true;
+      musicAudioRef.current = audio;
+    }
+
+    const startSec = Math.max(0, Math.min(29, currentStory?.musicMeta?.startSeconds ?? 0));
+    if (audio.src !== previewUrl) {
+      audio.src = previewUrl;
+      const seekToStart = () => {
+        try {
+          audio!.currentTime = startSec;
+        } catch {}
+      };
+      if (audio.readyState >= 1) {
+        seekToStart();
+      } else {
+        audio.addEventListener("loadedmetadata", seekToStart, { once: true });
+      }
+    }
+
+    audio.volume = 0.72;
+    audio.muted = isMuted;
+
+    if (effectivePaused) {
+      audio.pause();
+    } else {
+      audio.play().catch(() => {
+        if (!audio!.muted) {
+          audio!.muted = true;
+          setIsMuted(true);
+          audio!.play().catch(() => {});
+        }
+      });
+    }
+  }, [
+    effectivePaused,
+    isMuted,
+    currentStory?.id,
+    currentStory?.musicMeta?.previewUrl,
+    currentStory?.musicMeta?.startSeconds,
+  ]);
 
   // High-precision story timer
   useEffect(() => {
@@ -780,15 +856,33 @@ export function StoryViewer({
                       <span>@{currentUserStories.user.username}</span>
                       <span aria-hidden="true">·</span>
                       <span>{formatTimeAgo(currentStory.createdAt)}</span>
-                      {currentStory.musicTitle && (
+                      {(currentStory.musicMeta || currentStory.musicTitle) && (
                         <>
                           <span aria-hidden="true">·</span>
-                          <span className="text-sky-300 font-semibold truncate max-w-[140px]">
-                            🎵 {currentStory.musicTitle}
+                          <span className="inline-flex items-center gap-1.5 text-sky-300 font-semibold truncate max-w-[175px]">
+                            {currentStory.musicMeta?.artworkUrl ? (
+                              <img
+                                src={currentStory.musicMeta.artworkUrl}
+                                alt=""
+                                referrerPolicy="no-referrer"
+                                className="w-4 h-4 rounded object-cover shrink-0"
+                              />
+                            ) : (
+                              <Music className="w-3 h-3 shrink-0" />
+                            )}
+                            <span className="truncate">
+                              {currentStory.musicMeta
+                                ? `${currentStory.musicMeta.title}${
+                                    currentStory.musicMeta.artist
+                                      ? ` · ${currentStory.musicMeta.artist}`
+                                      : ""
+                                  }`
+                                : currentStory.musicTitle}
+                            </span>
                           </span>
                         </>
                       )}
-                      {isOwner && !currentStory.musicTitle && (
+                      {isOwner && !currentStory.musicTitle && !currentStory.musicMeta && (
                         <>
                           <span aria-hidden="true">·</span>
                           <span className="text-sky-300 font-medium">{remainingHoursLabel}</span>
@@ -813,8 +907,9 @@ export function StoryViewer({
                     {manualPause ? <Play className="w-4 h-4 fill-white" /> : <Pause className="w-4 h-4" />}
                   </button>
 
-                  {/* Mute / Unmute Button (for video stories) */}
-                  {currentStory.mediaType === "video" && (
+                  {/* Mute / Unmute Button (for video or music stories) */}
+                  {(currentStory.mediaType === "video" ||
+                    Boolean(currentStory.musicMeta?.previewUrl)) && (
                     <button
                       type="button"
                       onClick={(e) => {
