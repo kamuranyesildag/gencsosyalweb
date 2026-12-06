@@ -382,7 +382,8 @@ export function StoryViewer({
   useEffect(() => {
     const vid = videoRef.current;
     if (!vid || currentStory?.mediaType !== "video") return;
-    vid.muted = isMuted || autoplayBlocked;
+    const hasStoryMusic = Boolean(currentStory?.musicMeta?.previewUrl);
+    vid.muted = isMuted || autoplayBlocked || hasStoryMusic;
     if (effectivePaused) {
       vid.pause();
     } else {
@@ -1002,7 +1003,11 @@ export function StoryViewer({
                               )}
                               autoPlay
                               playsInline
-                              muted={isMuted || autoplayBlocked}
+                              muted={
+                                isMuted ||
+                                autoplayBlocked ||
+                                Boolean(currentStory?.musicMeta?.previewUrl)
+                              }
                               onLoadedMetadata={(e) => {
                                 const vid = e.currentTarget;
                                 if (vid.videoWidth && vid.videoHeight) {

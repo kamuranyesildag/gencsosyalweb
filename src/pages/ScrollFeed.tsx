@@ -8,6 +8,7 @@ import {
   Clapperboard,
   Disc3,
   Heart,
+  Link2,
   Loader2,
   MessageCircle,
   Music2,
@@ -25,12 +26,19 @@ import { AnimatePresence, motion } from "motion/react";
 import { Avatar } from "../components/ui/Avatar";
 import { VerifiedBadge } from "../components/VerifiedBadge";
 import { RichText } from "../components/RichText";
+import {
+  Dropdown,
+  DropdownTrigger,
+  DropdownContent,
+  DropdownItem,
+} from "../components/ui/Dropdown";
 import { toast } from "../components/ui/Toast";
 import { fetchApi } from "../lib/api";
 import { cn, formatTimeAgo } from "../lib/utils";
 import { useAuthStore } from "../context/useAuth";
 import { useAuthModalStore } from "../context/useAuthModal";
 import { useFollowStore } from "../context/useFollowStore";
+import { useStoryCreateModalStore } from "../context/useStoryCreateModal";
 import {
   isSafeAppleMediaClientUrl,
   useFeedMusicPlayer,
@@ -420,6 +428,41 @@ function ScrollSlide({
     }
   }, [post.content, post.id, post.user]);
 
+  const handleShareToStory = useCallback(() => {
+    if (!isAuthenticated) {
+      openModal();
+      return;
+    }
+    if (post.visibility === "PRIVATE") {
+      toast.warning("Gizli gönderiler hikâyede paylaşılamaz.");
+      return;
+    }
+
+    const primaryMedia = videoItem || imageItems[0] || null;
+    const resolvedUrl = primaryMedia ? resolveMediaUrl(primaryMedia) : null;
+    const isVid = primaryMedia ? isVideoMedia(primaryMedia) : false;
+
+    triggerHaptic("light");
+    useStoryCreateModalStore.getState().openStoryCreateWithPost({
+      id: Number(post.id),
+      content: String(post.content || ""),
+      mediaUrl: resolvedUrl || null,
+      mediaType: resolvedUrl ? (isVid ? "video" : "image") : null,
+      createdAt: post.createdAt,
+      likeCount: post.likeCount,
+      commentCount: post.commentCount || 0,
+      musicTrack: post.musicTrack || null,
+      musicStartSec: typeof post.musicStartSec === "number" ? post.musicStartSec : 0,
+      user: {
+        id: Number(post.user?.id || post.userId || 0),
+        username: post.user?.username || "kullanici",
+        displayName: post.user?.displayName || post.user?.username || "Kullanıcı",
+        avatarUrl: post.user?.avatarUrl || null,
+        isVerified: Boolean(post.user?.isVerified),
+      },
+    });
+  }, [imageItems, isAuthenticated, openModal, post, videoItem]);
+
   const handleStageTap = () => {
     // If browser blocked initial unmuted playback, first tap unlocks sound immediately
     if ((autoplayBlocked || videoNeedsTap) && !isMuted) {
@@ -793,20 +836,48 @@ function ScrollSlide({
               </span>
             </button>
 
-            {/* Share */}
-            <button
-              type="button"
-              onClick={handleShare}
-              aria-label="Paylaş"
-              className="flex flex-col items-center gap-1 min-w-[44px] cursor-pointer active:scale-90 transition-transform"
-            >
-              <span className="w-11 h-11 rounded-full bg-black/40 hover:bg-black/55 text-white flex items-center justify-center backdrop-blur-md ring-1 ring-white/15 transition-colors">
-                <Share2 className="w-[21px] h-[21px]" />
-              </span>
-              <span className="text-[10.5px] font-medium text-white/85 drop-shadow">
-                Paylaş
-              </span>
-            </button>
+            {/* Share / Add to Story */}
+            <Dropdown>
+              <DropdownTrigger>
+                <button
+                  type="button"
+                  aria-label="Paylaş"
+                  className="flex flex-col items-center gap-1 min-w-[44px] cursor-pointer active:scale-90 transition-transform"
+                >
+                  <span className="w-11 h-11 rounded-full bg-black/40 hover:bg-black/55 text-white flex items-center justify-center backdrop-blur-md ring-1 ring-white/15 transition-colors">
+                    <Share2 className="w-[21px] h-[21px]" />
+                  </span>
+                  <span className="text-[10.5px] font-medium text-white/85 drop-shadow">
+                    Paylaş
+                  </span>
+                </button>
+              </DropdownTrigger>
+              <DropdownContent align="right" width="w-52">
+                <DropdownItem onClick={handleShareToStory}>
+                  <div className="flex items-center gap-2 text-[var(--md-sys-color-primary)] font-semibold">
+                    <Sparkles className="w-4 h-4 shrink-0" />
+                    <span>Hikâyende Paylaş</span>
+                  </div>
+                </DropdownItem>
+                <DropdownItem
+                  onClick={() => {
+                    navigator.clipboard.writeText(`${window.location.origin}/post/${post.id}`);
+                    toast.success("Gönderi bağlantısı kopyalandı.");
+                  }}
+                >
+                  <div className="flex items-center gap-2">
+                    <Link2 className="w-4 h-4 shrink-0" />
+                    <span>Bağlantıyı Kopyala</span>
+                  </div>
+                </DropdownItem>
+                <DropdownItem onClick={handleShare}>
+                  <div className="flex items-center gap-2">
+                    <Share2 className="w-4 h-4 shrink-0" />
+                    <span>Diğer Uygulamalarda Paylaş</span>
+                  </div>
+                </DropdownItem>
+              </DropdownContent>
+            </Dropdown>
 
             {/* Mute / Unmute */}
             {(videoItem || hasMusic) && (

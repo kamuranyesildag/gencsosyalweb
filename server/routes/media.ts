@@ -7,10 +7,15 @@ import { execSync } from "child_process";
 import sharp from "sharp";
 import { fileTypeFromFile } from "file-type";
 import ffmpeg from "fluent-ffmpeg";
-import { requireAuth } from "../middleware/auth.js";
+import { requireAuth, requireAuthContext } from "../middleware/auth.js";
 import { strictLimiter } from "../middleware/rateLimiter.js";
 import { getUploadDir } from "../utils/uploadConfig.js";
 import { videoTranscodeQueue } from "../utils/transcodeQueue.js";
+import { db } from "../../src/db/index.js";
+import { posts, postMedia } from "../../src/db/schema.js";
+import { eq } from "drizzle-orm";
+import { getBlockedIds } from "../utils/blocks.js";
+import { verifyPostAccess } from "../utils/visibility.js";
 
 // Dynamic discovery of ffmpeg and ffprobe binaries
 function getBinaryPath(name: string, envVar: string): string | null {
@@ -526,3 +531,341 @@ mediaRouter.post("/upload", requireAuth, strictLimiter, (req, res, next) => {
     }
   }
 });
+
+const overlayUpload = multer({
+  storage: multer.memoryStorage(),
+  limits: { fileSize: 12 * 1024 * 1024 },
+});
+
+const SAFE_LOCAL_VIDEO_REGEX = /^\/uploads\/([a-zA-Z0-9_-]{8,128})\.(mp4|webm|mov|m4v)$/i;
+
+function resolveLocalVideoDiskPath(mediaUrl: string): string | null {
+  const match = SAFE_LOCAL_VIDEO_REGEX.exec(mediaUrl.trim());
+  if (!match) return null;
+  const filename = `${match[1]}.${match[2]}`;
+  const uploadRoot = path.resolve(getUploadDir());
+  const resolved = path.resolve(uploadRoot, filename);
+  if (!resolved.startsWith(uploadRoot + path.sep)) {
+    return null;
+  }
+  return resolved;
+}
+
+mediaRouter.post(
+  "/compose-story-video",
+  requireAuth,
+  strictLimiter,
+  (req, res, next) => {
+    overlayUpload.single("overlay")(req, res, (err) => {
+      if (err) {
+        return res.status(400).json({
+          success: false,
+          error: {
+            code: "OVERLAY_UPLOAD_ERROR",
+            message: err.message || "Hikâye katmanı yüklenemedi.",
+          },
+        });
+      }
+      next();
+    });
+  },
+  async (req, res) => {
+    const baseId = crypto.randomBytes(16).toString("hex");
+    const uploadDir = getUploadDir();
+    const overlayPngPath = path.join(uploadDir, `temp_overlay_${baseId}.png`);
+    const finalFilePath = path.join(uploadDir, `${baseId}_compressed.mp4`);
+
+    let isAborted = false;
+    let activeFfmpegProcess: any = null;
+
+    req.on("close", () => {
+      if (!res.writableEnded) {
+        isAborted = true;
+        if (activeFfmpegProcess) {
+          try {
+            activeFfmpegProcess.kill("SIGKILL");
+          } catch {}
+        }
+        videoTranscodeQueue.cancel(`story_${baseId}`);
+        try {
+          if (fs.existsSync(overlayPngPath)) fs.unlinkSync(overlayPngPath);
+          if (fs.existsSync(finalFilePath)) fs.unlinkSync(finalFilePath);
+        } catch {}
+      }
+    });
+
+    try {
+      const currentUserId = requireAuthContext(req);
+      const postId = parseInt(String(req.body?.postId || ""), 10);
+      if (!Number.isInteger(postId) || postId <= 0) {
+        return res.status(400).json({
+          success: false,
+          error: { code: "INVALID_POST_ID", message: "Geçersiz gönderi kimliği." },
+        });
+      }
+
+      const [foundPost] = await db
+        .select({
+          id: posts.id,
+          userId: posts.userId,
+          visibility: posts.visibility,
+          moderationStatus: posts.moderationStatus,
+        })
+        .from(posts)
+        .where(eq(posts.id, postId))
+        .limit(1);
+
+      const blockedIds = await getBlockedIds(currentUserId);
+      if (
+        !foundPost ||
+        blockedIds.includes(foundPost.userId) ||
+        (foundPost.moderationStatus !== "APPROVED" && foundPost.userId !== currentUserId)
+      ) {
+        return res.status(404).json({
+          success: false,
+          error: { code: "POST_NOT_FOUND", message: "Paylaşılmak istenen gönderi bulunamadı." },
+        });
+      }
+
+      if (foundPost.visibility === "PRIVATE" && foundPost.userId !== currentUserId) {
+        return res.status(403).json({
+          success: false,
+          error: { code: "POST_PRIVATE", message: "Gizli gönderiler hikâyede paylaşılamaz." },
+        });
+      }
+
+      if (!(await verifyPostAccess(postId, currentUserId))) {
+        return res.status(403).json({
+          success: false,
+          error: { code: "FORBIDDEN", message: "Bu gönderiye erişiminiz yok." },
+        });
+      }
+
+      const mediaRows: Array<{
+        mediaUrl: string;
+        mediaType: string;
+        sortOrder: number;
+      }> = await db
+        .select({
+          mediaUrl: postMedia.mediaUrl,
+          mediaType: postMedia.mediaType,
+          sortOrder: postMedia.sortOrder,
+        })
+        .from(postMedia)
+        .where(eq(postMedia.postId, postId));
+
+      const requestedUrl = typeof req.body?.mediaUrl === "string" ? req.body.mediaUrl.trim() : "";
+      const videoCandidates = mediaRows.filter(
+        (m) =>
+          m.mediaType === "video" ||
+          /\.(mp4|webm|mov|m4v)(\?|$)/i.test(m.mediaUrl || "")
+      );
+
+      if (videoCandidates.length === 0) {
+        return res.status(400).json({
+          success: false,
+          error: { code: "NO_VIDEO_MEDIA", message: "Bu gönderide video medyası bulunamadı." },
+        });
+      }
+
+      const selectedMedia =
+        (requestedUrl && videoCandidates.find((m) => m.mediaUrl === requestedUrl)) ||
+        [...videoCandidates].sort((a, b) => a.sortOrder - b.sortOrder)[0];
+
+      const sourceVideoPath = resolveLocalVideoDiskPath(selectedMedia.mediaUrl);
+      if (!sourceVideoPath || !fs.existsSync(sourceVideoPath)) {
+        return res.status(404).json({
+          success: false,
+          error: {
+            code: "VIDEO_FILE_NOT_FOUND",
+            message: "Gönderinin video dosyası sunucuda bulunamadı.",
+          },
+        });
+      }
+
+      if (!ffmpegBinary || !ffprobeBinary) {
+        if (sourceVideoPath.toLowerCase().endsWith(".mp4")) {
+          fs.copyFileSync(sourceVideoPath, finalFilePath);
+          return res.json({
+            success: true,
+            data: { url: `/uploads/${baseId}_compressed.mp4`, type: "video" },
+          });
+        }
+        return res.status(503).json({
+          success: false,
+          error: { code: "FFMPEG_NOT_FOUND", message: "Video işleme servisi hazır değil." },
+        });
+      }
+
+      const muteVideo = String(req.body?.muteVideo || "").toLowerCase() === "true";
+
+      let hasOverlay = false;
+      let vidX = 152;
+      let vidY = 500;
+      let vidW = 776;
+      let vidH = 440;
+
+      if (req.file?.buffer && req.file.buffer.length > 0) {
+        const rawW = Number(req.body?.videoW);
+        const rawH = Number(req.body?.videoH);
+        const rawX = Number(req.body?.videoX);
+        const rawY = Number(req.body?.videoY);
+
+        if (
+          Number.isFinite(rawW) &&
+          Number.isFinite(rawH) &&
+          rawW >= 120 &&
+          rawH >= 120
+        ) {
+          vidW = Math.max(120, Math.min(1080, Math.floor(rawW / 2) * 2));
+          vidH = Math.max(120, Math.min(1920, Math.floor(rawH / 2) * 2));
+          vidX = Math.max(0, Math.min(1080 - vidW, Math.floor((Number.isFinite(rawX) ? rawX : 0) / 2) * 2));
+          vidY = Math.max(0, Math.min(1920 - vidH, Math.floor((Number.isFinite(rawY) ? rawY : 0) / 2) * 2));
+
+          // Re-encode overlay PNG through sharp to sanitize and guarantee exact 1080x1920 RGBA dimensions
+          await sharp(req.file.buffer, { limitInputPixels: 16_000_000 })
+            .resize(1080, 1920, { fit: "fill" })
+            .ensureAlpha()
+            .png()
+            .toFile(overlayPngPath);
+          hasOverlay = fs.existsSync(overlayPngPath);
+        }
+      }
+
+      // Inspect source video stream
+      let hasAudio = false;
+      let sourceDuration = 0;
+      try {
+        const probeData = await new Promise<ffmpeg.FfprobeData>((resolve, reject) => {
+          ffmpeg.ffprobe(sourceVideoPath, (err, data) => {
+            if (err) reject(err);
+            else resolve(data);
+          });
+        });
+        hasAudio = Boolean(probeData.streams?.some((s) => s.codec_type === "audio"));
+        sourceDuration = Number(probeData.format?.duration || 0);
+      } catch {
+        // Fallback safe defaults
+      }
+
+      // Fast copy path when no overlay/mute/trim is needed and already MP4
+      if (!hasOverlay && !muteVideo && sourceVideoPath.toLowerCase().endsWith(".mp4") && sourceDuration > 0 && sourceDuration <= 60) {
+        fs.copyFileSync(sourceVideoPath, finalFilePath);
+        return res.json({
+          success: true,
+          data: { url: `/uploads/${baseId}_compressed.mp4`, type: "video" },
+        });
+      }
+
+      try {
+        await videoTranscodeQueue.enqueue(
+          `story_${baseId}`,
+          () =>
+            new Promise<void>((resolve, reject) => {
+              if (isAborted) return reject(new Error("Aborted"));
+
+              const cmd = ffmpeg(sourceVideoPath);
+              if (hasOverlay) {
+                cmd.input(overlayPngPath);
+                cmd.complexFilter([
+                  `[0:v]scale=${vidW}:${vidH}:force_original_aspect_ratio=decrease,setsar=1,scale=trunc(iw/2)*2:trunc(ih/2)*2,pad=${vidW}:${vidH}:(ow-iw)/2:(oh-ih)/2:#090d16,pad=1080:1920:${vidX}:${vidY}:black[vidbg]`,
+                  `[vidbg][1:v]overlay=0:0:eof_action=repeat,format=yuv420p[outv]`,
+                ]);
+                cmd.outputOptions([
+                  "-map [outv]",
+                  ...(hasAudio && !muteVideo ? ["-map 0:a?", "-c:a aac", "-b:a 128k", "-ac 2"] : ["-an"]),
+                  "-c:v libx264",
+                  "-preset veryfast",
+                  "-crf 25",
+                  "-t 60",
+                  "-movflags +faststart",
+                  "-map_metadata -1",
+                ]);
+              } else {
+                cmd.outputOptions([
+                  "-c:v libx264",
+                  "-preset veryfast",
+                  "-crf 25",
+                  "-pix_fmt yuv420p",
+                  "-t 60",
+                  "-movflags +faststart",
+                  "-map_metadata -1",
+                  ...(hasAudio && !muteVideo ? ["-c:a aac", "-b:a 128k", "-ac 2"] : ["-an"]),
+                ]);
+              }
+
+              const timer = setTimeout(() => {
+                try {
+                  cmd.kill("SIGKILL");
+                } catch {}
+                reject(new Error("TIMEOUT"));
+              }, 120000);
+
+              cmd
+                .toFormat("mp4")
+                .on("end", () => {
+                  clearTimeout(timer);
+                  activeFfmpegProcess = null;
+                  resolve();
+                })
+                .on("error", (err) => {
+                  clearTimeout(timer);
+                  activeFfmpegProcess = null;
+                  reject(err);
+                })
+                .save(finalFilePath);
+
+              activeFfmpegProcess = cmd;
+            }),
+          () => {
+            if (activeFfmpegProcess) {
+              try {
+                activeFfmpegProcess.kill("SIGKILL");
+              } catch {}
+            }
+          }
+        );
+      } catch (composeErr) {
+        if (isAborted) return;
+        console.warn(`[compose-story-video] FFmpeg compose failed, using direct copy fallback:`, composeErr);
+        if (sourceVideoPath.toLowerCase().endsWith(".mp4")) {
+          fs.copyFileSync(sourceVideoPath, finalFilePath);
+        } else {
+          throw composeErr;
+        }
+      }
+
+      if (isAborted) return;
+
+      if (!fs.existsSync(finalFilePath) || fs.statSync(finalFilePath).size === 0) {
+        return res.status(500).json({
+          success: false,
+          error: { code: "COMPOSE_FAILED", message: "Video hikâyeye dönüştürülemedi." },
+        });
+      }
+
+      return res.json({
+        success: true,
+        data: {
+          url: `/uploads/${baseId}_compressed.mp4`,
+          type: "video",
+        },
+      });
+    } catch (error) {
+      console.error("[compose-story-video] Error:", error);
+      if (!res.headersSent) {
+        return res.status(500).json({
+          success: false,
+          error: {
+            code: "INTERNAL_SERVER_ERROR",
+            message: "Video gönderisi hikâye için hazırlanırken bir hata oluştu.",
+          },
+        });
+      }
+    } finally {
+      try {
+        if (fs.existsSync(overlayPngPath)) fs.unlinkSync(overlayPngPath);
+      } catch {}
+    }
+  }
+);
