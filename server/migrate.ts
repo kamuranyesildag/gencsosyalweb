@@ -911,6 +911,44 @@ export async function runMigration(isStandalone = false) {
     await execSafe(`CREATE INDEX IF NOT EXISTS "genai_usage_events_user_created_idx" ON "genai_usage_events" ("user_id", "created_at");`);
     await execSafe(`CREATE INDEX IF NOT EXISTS "genai_usage_events_created_idx" ON "genai_usage_events" ("created_at");`);
 
+    await execSafe(`
+      CREATE TABLE IF NOT EXISTS "feature_announcements" (
+        "id" serial PRIMARY KEY NOT NULL,
+        "title" text NOT NULL,
+        "version_tag" text NOT NULL,
+        "is_active" boolean DEFAULT false NOT NULL,
+        "created_at" timestamp DEFAULT now() NOT NULL
+      );
+    `);
+    await execSafe(`CREATE INDEX IF NOT EXISTS "feature_announcements_is_active_idx" ON "feature_announcements" ("is_active");`);
+    await execSafe(`CREATE INDEX IF NOT EXISTS "feature_announcements_created_at_idx" ON "feature_announcements" ("created_at");`);
+
+    await execSafe(`
+      CREATE TABLE IF NOT EXISTS "feature_announcement_steps" (
+        "id" serial PRIMARY KEY NOT NULL,
+        "announcement_id" integer NOT NULL REFERENCES "feature_announcements"("id") ON DELETE CASCADE,
+        "step_order" integer NOT NULL,
+        "step_title" text NOT NULL,
+        "description" text NOT NULL,
+        "target_selector" text NOT NULL,
+        "animation_type" text DEFAULT 'glow' NOT NULL,
+        "media_url" text
+      );
+    `);
+    await execSafe(`CREATE INDEX IF NOT EXISTS "feature_announcement_steps_ann_order_idx" ON "feature_announcement_steps" ("announcement_id", "step_order");`);
+
+    await execSafe(`
+      CREATE TABLE IF NOT EXISTS "user_seen_announcements" (
+        "id" serial PRIMARY KEY NOT NULL,
+        "user_id" integer NOT NULL REFERENCES "users"("id") ON DELETE CASCADE,
+        "announcement_id" integer NOT NULL REFERENCES "feature_announcements"("id") ON DELETE CASCADE,
+        "seen_at" timestamp DEFAULT now() NOT NULL
+      );
+    `);
+    await execSafe(`CREATE UNIQUE INDEX IF NOT EXISTS "user_seen_announcements_user_announcement_uidx" ON "user_seen_announcements" ("user_id", "announcement_id");`);
+    await execSafe(`CREATE INDEX IF NOT EXISTS "user_seen_announcements_user_id_idx" ON "user_seen_announcements" ("user_id");`);
+    await execSafe(`CREATE INDEX IF NOT EXISTS "user_seen_announcements_announcement_id_idx" ON "user_seen_announcements" ("announcement_id");`);
+
     console.log("✅ Database migrations completed successfully.");
   } catch (error: any) {
     console.error("❌ Database migration failed:", error);

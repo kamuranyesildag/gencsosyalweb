@@ -1762,6 +1762,7 @@ export function StoryCreateModal({ onClose, onSuccess }: StoryCreateModalProps =
             {/* Tool 3: Music / Audio */}
             <button
               type="button"
+              data-tour="story-music-btn"
               onClick={() => {
                 setIsDrawingMode(false);
                 setActiveTool((t) => (t === "music" ? null : "music"));
@@ -2966,6 +2967,7 @@ export function StoryCreateModal({ onClose, onSuccess }: StoryCreateModalProps =
         {/* Right Primary Blue Send Circle (`>`) */}
         <button
           type="button"
+          data-tour="story-share-btn"
           disabled={loading}
           onClick={() => handlePublish(audience)}
           aria-label="Hikâyeyi Paylaş"

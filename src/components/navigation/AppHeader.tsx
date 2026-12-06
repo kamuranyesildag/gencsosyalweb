@@ -358,6 +358,7 @@ export function AppHeader({ onMenuClick }: AppHeaderProps) {
                   {isAuthenticated ? (
                     <button
                       type="button"
+                      data-tour="nav-notifications"
                       onClick={() => navigate("/notifications")}
                       aria-label="Bildirimler"
                       className={cn(
@@ -396,6 +397,7 @@ export function AppHeader({ onMenuClick }: AppHeaderProps) {
           <div className="flex items-center gap-3 min-w-0 justify-self-start w-full max-w-xs lg:max-w-[360px]">
             <div ref={desktopSearchWrapperRef} className="w-full relative">
               <form
+                data-tour="header-search"
                 onSubmit={handleSearchSubmit}
                 className="w-full relative group"
                 role="search"
@@ -464,6 +466,7 @@ export function AppHeader({ onMenuClick }: AppHeaderProps) {
           <div className="flex items-center justify-end gap-1 justify-self-end shrink-0">
             <button
               type="button"
+              data-tour="nav-explore"
               onClick={() => navigate("/explore")}
               aria-label="Keşfet"
               title="Keşfet"
@@ -519,6 +522,7 @@ export function AppHeader({ onMenuClick }: AppHeaderProps) {
 
                 <button
                   type="button"
+                  data-tour="nav-notifications"
                   onClick={() => navigate("/notifications")}
                   aria-label="Bildirimler"
                   title="Bildirimler"

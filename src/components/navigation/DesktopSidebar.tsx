@@ -147,6 +147,7 @@ export function DesktopSidebar() {
             <Tooltip content="Gönderi Oluştur" placement="right">
               <button
                 type="button"
+                data-tour="sidebar-create"
                 onClick={handleCreateClick}
                 className="liquid-glass-orb flex items-center justify-center w-11 h-11 rounded-xl cursor-pointer active:scale-95 transition-transform"
                 aria-label="Gönderi Oluştur"
@@ -158,6 +159,7 @@ export function DesktopSidebar() {
           <div className="hidden xl:block w-full px-0.5">
             <button
               type="button"
+              data-tour="sidebar-create"
               onClick={handleCreateClick}
               className="liquid-glass-orb flex items-center justify-center gap-2 h-11 px-5 rounded-xl w-full cursor-pointer active:scale-[0.98] transition-transform text-[13.5px] font-semibold tracking-tight"
             >
@@ -190,6 +192,7 @@ export function DesktopSidebar() {
               const profileLink = (
                 <NavLink
                   to={profilePath}
+                  data-tour="nav-profile"
                   onClick={(e) => {
                     if (!isAuthenticated) {
                       e.preventDefault();

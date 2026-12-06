@@ -1,7 +1,7 @@
 import { relations } from 'drizzle-orm';
 import { 
   pgTable, serial, text, timestamp, varchar, boolean, jsonb, 
-  primaryKey, integer, unique, index, real
+  primaryKey, integer, unique, uniqueIndex, index, real
 } from 'drizzle-orm/pg-core';
 
 // --- USERS & PROFILES ---
@@ -1948,6 +1948,73 @@ export type GenAiMessageRow = typeof genaiMessages.$inferSelect;
 export type GenAiFeedbackRow = typeof genaiFeedback.$inferSelect;
 export type GenAiUserPreferenceRow = typeof genaiUserPreferences.$inferSelect;
 export type GenAiUsageEventRow = typeof genaiUsageEvents.$inferSelect;
+
+// --- FEATURE SPOTLIGHT TOUR SYSTEM (YENİ ÖZELLİK DUYURU & İNTERAKTİF REHBER) ---
+
+export type FeatureSpotlightAnimationType = 'pulse' | 'bounce' | 'glow' | 'slide-up';
+
+export const featureAnnouncements = pgTable('feature_announcements', {
+  id: serial('id').primaryKey(),
+  title: text('title').notNull(),
+  versionTag: text('version_tag').notNull(),
+  isActive: boolean('is_active').default(false).notNull(),
+  createdAt: timestamp('created_at').defaultNow().notNull(),
+}, (t) => ({
+  isActiveIdx: index('feature_announcements_is_active_idx').on(t.isActive),
+  createdAtIdx: index('feature_announcements_created_at_idx').on(t.createdAt),
+}));
+
+export const featureAnnouncementSteps = pgTable('feature_announcement_steps', {
+  id: serial('id').primaryKey(),
+  announcementId: integer('announcement_id').notNull().references(() => featureAnnouncements.id, { onDelete: 'cascade' }),
+  stepOrder: integer('step_order').notNull(),
+  stepTitle: text('step_title').notNull(),
+  description: text('description').notNull(),
+  targetSelector: text('target_selector').notNull(),
+  animationType: text('animation_type').$type<FeatureSpotlightAnimationType>().default('glow').notNull(),
+  mediaUrl: text('media_url'),
+}, (t) => ({
+  announcementOrderIdx: index('feature_announcement_steps_ann_order_idx').on(t.announcementId, t.stepOrder),
+}));
+
+export const userSeenAnnouncements = pgTable('user_seen_announcements', {
+  id: serial('id').primaryKey(),
+  userId: integer('user_id').notNull().references(() => users.id, { onDelete: 'cascade' }),
+  announcementId: integer('announcement_id').notNull().references(() => featureAnnouncements.id, { onDelete: 'cascade' }),
+  seenAt: timestamp('seen_at').defaultNow().notNull(),
+}, (t) => ({
+  userAnnouncementUidx: uniqueIndex('user_seen_announcements_user_announcement_uidx').on(t.userId, t.announcementId),
+  userIdIdx: index('user_seen_announcements_user_id_idx').on(t.userId),
+  announcementIdIdx: index('user_seen_announcements_announcement_id_idx').on(t.announcementId),
+}));
+
+export const featureAnnouncementsRelations = relations(featureAnnouncements, ({ many }) => ({
+  steps: many(featureAnnouncementSteps),
+  seenBy: many(userSeenAnnouncements),
+}));
+
+export const featureAnnouncementStepsRelations = relations(featureAnnouncementSteps, ({ one }) => ({
+  announcement: one(featureAnnouncements, {
+    fields: [featureAnnouncementSteps.announcementId],
+    references: [featureAnnouncements.id],
+  }),
+}));
+
+export const userSeenAnnouncementsRelations = relations(userSeenAnnouncements, ({ one }) => ({
+  user: one(users, {
+    fields: [userSeenAnnouncements.userId],
+    references: [users.id],
+  }),
+  announcement: one(featureAnnouncements, {
+    fields: [userSeenAnnouncements.announcementId],
+    references: [featureAnnouncements.id],
+  }),
+}));
+
+export type FeatureAnnouncementRow = typeof featureAnnouncements.$inferSelect;
+export type FeatureAnnouncementStepRow = typeof featureAnnouncementSteps.$inferSelect;
+export type UserSeenAnnouncementRow = typeof userSeenAnnouncements.$inferSelect;
+
 
 
 
