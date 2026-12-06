@@ -12,7 +12,11 @@ import {
 } from "lucide-react";
 import { formatTimeAgo } from "../../lib/utils";
 
-export function SettingsSupport() {
+interface SettingsSupportProps {
+  onBeforeNavigate?: () => void;
+}
+
+export function SettingsSupport({ onBeforeNavigate }: SettingsSupportProps = {}) {
   const [activeTab, setActiveTab] = useState<
     "support" | "feedback" | "history"
   >("support");
@@ -55,7 +59,9 @@ export function SettingsSupport() {
         {activeTab === "feedback" && (
           <FeedbackForm onSuccess={() => setActiveTab("history")} />
         )}
-        {activeTab === "history" && <SupportHistory />}
+        {activeTab === "history" && (
+          <SupportHistory onBeforeNavigate={onBeforeNavigate} />
+        )}
       </div>
     </section>
   );
@@ -284,7 +290,7 @@ function FeedbackForm({ onSuccess }: { onSuccess: () => void }) {
   );
 }
 
-function SupportHistory() {
+function SupportHistory({ onBeforeNavigate }: { onBeforeNavigate?: () => void }) {
   const navigate = useNavigate();
   const [tickets, setTickets] = useState<any[]>([]);
   const [feedbacks, setFeedbacks] = useState<any[]>([]);
@@ -393,6 +399,7 @@ function SupportHistory() {
           key={`${item._type}-${item.id}`}
           onClick={() => {
             if (item._type === "ticket") {
+              onBeforeNavigate?.();
               navigate(`/support/${item.id}`);
             }
           }}

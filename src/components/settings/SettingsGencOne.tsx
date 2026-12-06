@@ -38,10 +38,14 @@ import {
   RefreshCw,
   Crown,
   Repeat,
-  Image as ImageIcon,
   UserPlus,
   X,
   Info,
+  Bell,
+  Palette,
+  LayoutGrid,
+  UserCheck,
+  HelpCircle,
 } from "lucide-react";
 import { fetchApi } from "../../lib/api";
 import { useAuthStore } from "../../context/useAuth";
@@ -51,10 +55,108 @@ import { Avatar } from "../ui/Avatar";
 import { triggerHaptic } from "../../utils/haptics";
 import { confirmDialog } from "../ui/ConfirmDialog";
 import { VerifiedBadge, VERIFICATION_CATEGORY_META } from "../VerifiedBadge";
+import { SettingsPrivacy } from "./SettingsPrivacy";
+import { SettingsNotifications } from "./SettingsNotifications";
+import { SettingsAppearance } from "./SettingsAppearance";
+import { SettingsChildSafety } from "./SettingsChildSafety";
+import { SettingsSupport } from "./SettingsSupport";
+import { SettingsProjects } from "../SettingsProjects";
+import { SettingsInvites } from "../SettingsInvites";
+import { SettingsVerification } from "../SettingsVerification";
 import { formatDistanceToNow } from "date-fns";
 import { tr } from "date-fns/locale";
 
 export type { GencOneSection };
+
+const VALID_GENCONE_SECTIONS: ReadonlySet<GencOneSection> = new Set([
+  "hub",
+  "profiles",
+  "experiences",
+  "security",
+  "personal",
+  "data",
+  "privacy",
+  "notifications",
+  "appearance",
+  "child-safety",
+  "projects",
+  "invites",
+  "subscriptions",
+  "verification",
+  "accounts",
+  "support",
+]);
+
+class GencOneSubViewErrorBoundary extends React.Component<
+  {
+    sectionKey: string;
+    onBackToHub: () => void;
+    children: React.ReactNode;
+  },
+  { hasError: boolean }
+> {
+  constructor(props: {
+    sectionKey: string;
+    onBackToHub: () => void;
+    children: React.ReactNode;
+  }) {
+    super(props);
+    this.state = { hasError: false };
+  }
+
+  static getDerivedStateFromError() {
+    return { hasError: true };
+  }
+
+  componentDidUpdate(prevProps: { sectionKey: string }) {
+    if (prevProps.sectionKey !== this.props.sectionKey && this.state.hasError) {
+      this.setState({ hasError: false });
+    }
+  }
+
+  componentDidCatch(error: unknown) {
+    console.error("Genç One alt görünüm hatası:", error);
+  }
+
+  render() {
+    if (this.state.hasError) {
+      return (
+        <div className="m3-card rounded-[24px] p-6 text-center space-y-4">
+          <div className="w-12 h-12 rounded-2xl bg-amber-500/12 border border-amber-500/30 text-amber-600 dark:text-amber-400 flex items-center justify-center mx-auto">
+            <AlertCircle className="w-6 h-6" />
+          </div>
+          <div className="space-y-1">
+            <h4 className="text-base font-bold text-[var(--md-sys-color-on-surface)]">
+              Bu bölüm şu anda yüklenemedi
+            </h4>
+            <p className="text-xs text-[var(--md-sys-color-on-surface-variant)] max-w-sm mx-auto leading-relaxed">
+              Geçici bir veri veya bağlantı sorunu oluştu. Hesaplar Merkezine
+              dönerek tekrar deneyebilirsiniz.
+            </p>
+          </div>
+          <div className="flex flex-wrap items-center justify-center gap-2.5 pt-1">
+            <button
+              type="button"
+              onClick={() => this.setState({ hasError: false })}
+              className="px-4 py-2 rounded-xl bg-[var(--md-sys-color-surface-container)] hover:bg-[var(--md-sys-color-surface-container-high)] border border-[var(--lg-border)] text-xs font-semibold text-[var(--md-sys-color-on-surface)] cursor-pointer"
+            >
+              Tekrar Dene
+            </button>
+            <button
+              type="button"
+              onClick={this.props.onBackToHub}
+              className="px-4 py-2 rounded-xl bg-[var(--md-sys-color-primary)] text-[var(--md-sys-color-on-primary)] text-xs font-semibold cursor-pointer"
+            >
+              Hesaplar Merkezine Dön
+            </button>
+          </div>
+        </div>
+      );
+    }
+
+    return this.props.children;
+  }
+}
 
 interface VerificationCriterionItem {
   key: string;
@@ -95,6 +197,7 @@ interface SettingsGencOneProps {
   is2FAEnabled?: boolean;
   on2FAChange?: (enabled: boolean) => void;
   onEmailChange?: (newEmail: string) => void;
+  onUsernameChange?: (newUsername: string) => void;
   initialSection?: GencOneSection;
   externalSection?: GencOneSection;
   onExternalSectionChange?: (section: GencOneSection) => void;
@@ -201,6 +304,18 @@ function sanitizeSessionRecord(s: any) {
   };
 }
 
+function formatCriterionBadgeText(crit: VerificationCriterionItem): string {
+  const reqStr = String(crit.requiredValue ?? "").trim();
+  const curStr = String(crit.currentValue ?? "").trim();
+  if (typeof crit.requiredValue === "number" && typeof crit.currentValue === "number") {
+    return `${crit.currentValue.toLocaleString("tr-TR")} / ${crit.requiredValue.toLocaleString("tr-TR")}`;
+  }
+  if (reqStr.length > 0 && reqStr.length <= 10 && !curStr.includes("/")) {
+    return `${curStr} / ${reqStr}`;
+  }
+  return curStr || (crit.passed ? "Uygun" : "Eksik");
+}
+
 export function SettingsGencOne({
   profileData,
   setProfileData,
@@ -211,6 +326,7 @@ export function SettingsGencOne({
   is2FAEnabled: propIs2FAEnabled,
   on2FAChange,
   onEmailChange,
+  onUsernameChange,
   initialSection = "hub",
   externalSection,
   onExternalSectionChange,
@@ -230,22 +346,63 @@ export function SettingsGencOne({
   } = useAccountSwitcherModal();
   const [internalSection, setInternalSection] =
     useState<GencOneSection>(initialSection);
-  const section = externalSection ?? internalSection;
+  const [sectionHistory, setSectionHistory] = useState<GencOneSection[]>([]);
+  const rawSection = externalSection ?? internalSection;
+  const section: GencOneSection = VALID_GENCONE_SECTIONS.has(rawSection)
+    ? rawSection
+    : "hub";
+
   const setSection = useCallback(
     (next: GencOneSection) => {
+      const safeNext: GencOneSection = VALID_GENCONE_SECTIONS.has(next)
+        ? next
+        : "hub";
       if (onExternalSectionChange) {
-        onExternalSectionChange(next);
+        onExternalSectionChange(safeNext);
       } else {
-        setInternalSection(next);
+        setInternalSection(safeNext);
       }
     },
     [onExternalSectionChange]
   );
+
+  const navigateSection = useCallback(
+    (next: GencOneSection) => {
+      if (next === "hub") {
+        setSectionHistory([]);
+        setSection("hub");
+        return;
+      }
+      if (next !== section) {
+        setSectionHistory((prev) => [...prev, section]);
+        setSection(next);
+      }
+    },
+    [section, setSection]
+  );
+
+  const goBackSection = useCallback(() => {
+    if (sectionHistory.length === 0) {
+      setSection("hub");
+      return;
+    }
+    const target = sectionHistory[sectionHistory.length - 1] || "hub";
+    setSectionHistory((prev) => prev.slice(0, -1));
+    setSection(target);
+  }, [sectionHistory, setSection]);
+
+  useEffect(() => {
+    if (externalSection === "hub") {
+      setSectionHistory([]);
+    }
+  }, [externalSection]);
+
   const [showMoreInfo, setShowMoreInfo] = useState(false);
 
   // Shared live telemetry from backend — initialize 2FA immediately from parent prop or auth store
   const [sessions, setSessions] = useState<any[]>([]);
-  const [sessionsLoading, setSessionsLoading] = useState(true);
+  const [sessionsInitialLoading, setSessionsInitialLoading] = useState(true);
+  const [sessionsRefreshing, setSessionsRefreshing] = useState(false);
   const [is2FAEnabled, setIs2FAEnabled] = useState<boolean>(() =>
     Boolean(propIs2FAEnabled ?? user?.twoFactorEnabled)
   );
@@ -289,9 +446,14 @@ export function SettingsGencOne({
   const [savingExp, setSavingExp] = useState(false);
 
   // Profile Edit Sub-view states
+  const safeProfile = profileData || {};
   const [savingProfile, setSavingProfile] = useState(false);
   const [uploadingAvatar, setUploadingAvatar] = useState(false);
   const [uploadingCover, setUploadingCover] = useState(false);
+  const [usernameInput, setUsernameInput] = useState(
+    username || user?.username || ""
+  );
+  const [copiedProfileLink, setCopiedProfileLink] = useState(false);
 
   // Security Sub-view states
   const [currentPassword, setCurrentPassword] = useState("");
@@ -322,11 +484,29 @@ export function SettingsGencOne({
   // Data Export state
   const [exportingData, setExportingData] = useState(false);
 
+  // Stable refs to prevent inline callbacks from causing telemetry reload loops
+  const on2FAChangeRef = React.useRef(on2FAChange);
+  on2FAChangeRef.current = on2FAChange;
+  const onEmailChangeRef = React.useRef(onEmailChange);
+  onEmailChangeRef.current = onEmailChange;
+  const onUsernameChangeRef = React.useRef(onUsernameChange);
+  onUsernameChangeRef.current = onUsernameChange;
+  const loadedTelemetryUserIdRef = React.useRef<number | null>(null);
+  const hasLoadedSessionsOnceRef = React.useRef(false);
+
   useEffect(() => {
     if (initialEmail) {
       setEmailInput(initialEmail);
     }
   }, [initialEmail]);
+
+  const effectiveUsername = username || user?.username || "";
+
+  useEffect(() => {
+    if (effectiveUsername) {
+      setUsernameInput(effectiveUsername);
+    }
+  }, [effectiveUsername]);
 
   useEffect(() => {
     if (propIs2FAEnabled !== undefined) {
@@ -339,27 +519,47 @@ export function SettingsGencOne({
   const sync2FAState = useCallback(
     (enabled: boolean) => {
       setIs2FAEnabled(enabled);
-      on2FAChange?.(enabled);
+      on2FAChangeRef.current?.(enabled);
       const currentAuthUser = useAuthStore.getState().user;
       if (currentAuthUser && currentAuthUser.twoFactorEnabled !== enabled) {
         setUser({ ...currentAuthUser, twoFactorEnabled: enabled });
       }
     },
-    [on2FAChange, setUser]
+    [setUser]
   );
 
-  const effectiveUsername = username || user?.username || "";
   const currentDisplayName =
-    profileData?.displayName !== undefined &&
-    profileData?.displayName !== null &&
-    profileData.displayName !== ""
-      ? profileData.displayName
+    safeProfile?.displayName !== undefined &&
+    safeProfile?.displayName !== null &&
+    safeProfile.displayName !== ""
+      ? safeProfile.displayName
       : user?.displayName || "";
-  const currentAvatar = profileData?.avatarUrl || user?.avatarUrl || "";
-  const currentCover = profileData?.coverUrl || user?.coverUrl || "";
+  const currentAvatar = safeProfile?.avatarUrl || user?.avatarUrl || "";
+  const currentCover = safeProfile?.coverUrl || user?.coverUrl || "";
+
+  const refreshSessionsOnly = useCallback(async () => {
+    setSessionsRefreshing(true);
+    try {
+      const sessRes = await fetchApi("/auth/sessions").catch(() => null);
+      if (sessRes && sessRes.ok) {
+        const sessJson = await sessRes.json().catch(() => null);
+        if (Array.isArray(sessJson?.data)) {
+          setSessions(sessJson.data.map(sanitizeSessionRecord));
+        }
+      }
+    } catch (e) {
+      console.error("Oturum yenileme hatası:", e);
+    } finally {
+      hasLoadedSessionsOnceRef.current = true;
+      setSessionsInitialLoading(false);
+      setSessionsRefreshing(false);
+    }
+  }, []);
 
   const loadCenterTelemetry = useCallback(async () => {
-    setSessionsLoading(true);
+    if (!hasLoadedSessionsOnceRef.current) {
+      setSessionsInitialLoading(true);
+    }
     try {
       const [meRes, twoFARes, sessRes, custRes, verRes, childRes] =
         await Promise.all([
@@ -392,15 +592,15 @@ export function SettingsGencOne({
       }
 
       if (sessRes && sessRes.ok) {
-        const sessJson = await sessRes.json();
-        if (Array.isArray(sessJson.data)) {
+        const sessJson = await sessRes.json().catch(() => null);
+        if (Array.isArray(sessJson?.data)) {
           setSessions(sessJson.data.map(sanitizeSessionRecord));
         }
       }
 
       if (custRes && custRes.ok) {
-        const custJson = await custRes.json();
-        if (custJson.success && custJson.data) {
+        const custJson = await custRes.json().catch(() => null);
+        if (custJson?.success && custJson.data) {
           if (custJson.data.twoFactorEnabled !== undefined) {
             resolved2FA = Boolean(
               resolved2FA || custJson.data.twoFactorEnabled
@@ -421,8 +621,8 @@ export function SettingsGencOne({
       }
 
       if (verRes && verRes.ok) {
-        const verJson = await verRes.json();
-        if (verJson.success) {
+        const verJson = await verRes.json().catch(() => null);
+        if (verJson?.success) {
           const reqs = Array.isArray(verJson.data) ? verJson.data : [];
           const active = reqs.find((r: any) =>
             ["pending", "under_review", "info_required"].includes(r.status)
@@ -448,20 +648,29 @@ export function SettingsGencOne({
       }
 
       if (childRes && childRes.ok) {
-        const childJson = await childRes.json();
-        if (childJson.success) setSafetyData(childJson.data);
+        const childJson = await childRes.json().catch(() => null);
+        if (childJson?.success) setSafetyData(childJson.data);
       }
     } catch (e) {
       console.error("Genç One telemetry error:", e);
     } finally {
-      setSessionsLoading(false);
+      hasLoadedSessionsOnceRef.current = true;
+      setSessionsInitialLoading(false);
     }
   }, [sync2FAState]);
 
   useEffect(() => {
+    const uid = user?.id ?? null;
+    if (
+      loadedTelemetryUserIdRef.current === uid &&
+      hasLoadedSessionsOnceRef.current
+    ) {
+      return;
+    }
+    loadedTelemetryUserIdRef.current = uid;
     loadCenterTelemetry();
     fetchLinkedAccounts();
-  }, [loadCenterTelemetry, fetchLinkedAccounts, user?.id]);
+  }, [user?.id, loadCenterTelemetry, fetchLinkedAccounts]);
 
   const navigateWithSheetClose = useCallback(
     (path: string, settingsTab?: string) => {
@@ -558,25 +767,45 @@ export function SettingsGencOne({
 
   const handleSaveProfileIdentity = async (e: React.FormEvent) => {
     e.preventDefault();
+    const cleanedUsername = usernameInput.trim().toLowerCase();
+    if (
+      cleanedUsername.length < 3 ||
+      cleanedUsername.length > 30 ||
+      !/^[a-z0-9_]+$/.test(cleanedUsername)
+    ) {
+      showMsg(
+        "Kullanıcı adı 3-30 karakter olmalı; yalnızca İngilizce harf, rakam ve alt çizgi (_) içerebilir.",
+        "error"
+      );
+      return;
+    }
+
     setSavingProfile(true);
     try {
-      const payload = {
+      const payload: Record<string, any> = {
         displayName: currentDisplayName,
-        bio: profileData?.bio ?? "",
-        location: profileData?.location ?? "",
-        website: profileData?.website ?? "",
+        bio: safeProfile?.bio ?? "",
+        location: safeProfile?.location ?? "",
+        website: safeProfile?.website ?? "",
         avatarUrl: currentAvatar,
         coverUrl: currentCover,
       };
+      if (cleanedUsername !== effectiveUsername.toLowerCase()) {
+        payload.username = cleanedUsername;
+      }
+
       const res = await fetchApi("/users/me", {
         method: "PATCH",
         data: payload,
       });
       const json = await res.json();
       if (json.success) {
+        const updatedUsername = json.data?.username || cleanedUsername;
+        onUsernameChangeRef.current?.(updatedUsername);
         if (user) {
           setUser({
             ...user,
+            username: updatedUsername,
             displayName: payload.displayName,
             avatarUrl: payload.avatarUrl || user.avatarUrl,
             coverUrl: payload.coverUrl || user.coverUrl,
@@ -792,7 +1021,7 @@ export function SettingsGencOne({
     if (!confirmed) return;
     try {
       await fetchApi("/auth/sessions/others", { method: "DELETE" });
-      await loadCenterTelemetry();
+      await refreshSessionsOnly();
       showMsg("Diğer tüm cihaz oturumları kapatıldı.");
     } catch {
       showMsg("Oturumlar kapatılamadı.", "error");
@@ -814,7 +1043,7 @@ export function SettingsGencOne({
       if (json.success) {
         showMsg("Genç One ana e-posta adresiniz güncellendi.");
         setEmailPassword("");
-        onEmailChange?.(emailInput.trim());
+        onEmailChangeRef.current?.(emailInput.trim());
         if (user) {
           setUser({ ...user, email: emailInput.trim() });
         }
@@ -972,33 +1201,55 @@ export function SettingsGencOne({
   );
 
   // Back Header Helper for Sub-Views
-  const renderSubHeader = (title: string, subtitle: string) => (
-    <div className="m3-card rounded-[24px] p-4 sm:p-5 flex items-center justify-between gap-4">
-      <div className="flex items-center gap-3 min-w-0">
-        <button
-          type="button"
-          onClick={() => setSection("hub")}
-          className="w-9 h-9 rounded-xl bg-[var(--md-sys-color-surface-container)] hover:bg-[var(--md-sys-color-surface-container-high)] border border-[var(--lg-border)] flex items-center justify-center text-[var(--md-sys-color-on-surface)] transition-colors cursor-pointer shrink-0"
-          aria-label="Hesaplar Merkezine Dön"
-        >
-          <ArrowLeft className="w-4 h-4" />
-        </button>
-        <div className="min-w-0">
-          <div className="flex items-center gap-2">
-            <span className="text-[10.5px] font-extrabold uppercase tracking-wider px-2 py-0.5 rounded-md bg-blue-500/12 text-[var(--md-sys-color-primary)] border border-blue-500/20">
-              Genç One
-            </span>
-            <h3 className="text-base sm:text-lg font-bold text-[var(--md-sys-color-on-surface)] truncate">
-              {title}
-            </h3>
+  const renderSubHeader = (title: string, subtitle: string) => {
+    const backTarget = sectionHistory[sectionHistory.length - 1] || "hub";
+    const backLabel =
+      backTarget === "subscriptions"
+        ? "Genç One Plus'a Dön"
+        : backTarget === "personal"
+          ? "Kişisel Detaylara Dön"
+          : backTarget === "data"
+            ? "Bilgiler ve İzinlere Dön"
+            : "Hesaplar Merkezine Dön";
+    return (
+      <div className="m3-card rounded-[24px] p-4 sm:p-5 flex items-center justify-between gap-3">
+        <div className="flex items-center gap-3 min-w-0 flex-1">
+          <button
+            type="button"
+            onClick={goBackSection}
+            className="min-w-[40px] min-h-[40px] w-10 h-10 rounded-xl bg-[var(--md-sys-color-surface-container)] hover:bg-[var(--md-sys-color-surface-container-high)] border border-[var(--lg-border)] flex items-center justify-center text-[var(--md-sys-color-on-surface)] transition-colors cursor-pointer shrink-0"
+            aria-label={backLabel}
+            title={backLabel}
+          >
+            <ArrowLeft className="w-4 h-4" />
+          </button>
+          <div className="min-w-0 flex-1">
+            <div className="flex items-center gap-2 flex-wrap">
+              <span className="text-[10.5px] font-extrabold uppercase tracking-wider px-2 py-0.5 rounded-md bg-blue-500/12 text-[var(--md-sys-color-primary)] border border-blue-500/20 shrink-0">
+                Genç One
+              </span>
+              <h3 className="text-base sm:text-lg font-bold text-[var(--md-sys-color-on-surface)] truncate">
+                {title}
+              </h3>
+            </div>
+            <p className="text-xs text-[var(--md-sys-color-on-surface-variant)] truncate mt-0.5">
+              {subtitle}
+            </p>
           </div>
-          <p className="text-xs text-[var(--md-sys-color-on-surface-variant)] truncate mt-0.5">
-            {subtitle}
-          </p>
         </div>
+        {isSheet && onRequestCloseSheet && (
+          <button
+            type="button"
+            onClick={onRequestCloseSheet}
+            aria-label="Hesaplar Merkezini Kapat"
+            className="min-w-[36px] min-h-[36px] w-9 h-9 rounded-full hover:bg-[var(--md-sys-color-surface-container-high)] text-[var(--md-sys-color-on-surface-variant)] flex items-center justify-center transition-colors cursor-pointer shrink-0"
+          >
+            <X className="w-4 h-4" />
+          </button>
+        )}
       </div>
-    </div>
-  );
+    );
+  };
 
   const linkedAccountCount = Math.max(linkedAccounts.length, user ? 1 : 0);
   const secondaryLinkedAccount = linkedAccounts.find((a) => !a.isCurrent) || null;
@@ -1086,7 +1337,7 @@ export function SettingsGencOne({
             {/* 2. PROFILES & PERSONAL INFO CARD (OVERLAPPING AVATAR CLUSTER) */}
             <button
               type="button"
-              onClick={() => setSection("profiles")}
+              onClick={() => navigateSection("profiles")}
               className="w-full text-left p-4 rounded-[20px] bg-[var(--md-sys-color-surface-container)] hover:bg-[var(--md-sys-color-surface-container-high)] border border-[var(--lg-border)] transition-colors flex items-center justify-between gap-3.5 group cursor-pointer min-h-[68px]"
             >
               <div className="flex items-center gap-3.5 min-w-0">
@@ -1143,12 +1394,12 @@ export function SettingsGencOne({
               <ChevronRight className="w-4 h-4 text-[var(--md-sys-color-on-surface-variant)] group-hover:translate-x-0.5 transition-transform shrink-0" />
             </button>
 
-            {/* 3. CORE SETTINGS & GENÇ ONE PLUS GROUPED CARD */}
+            {/* 3. CORE ACCOUNT & SECURITY GROUPED CARD */}
             <div className="rounded-[20px] bg-[var(--md-sys-color-surface-container)] border border-[var(--lg-border)] divide-y divide-[var(--lg-border)] overflow-hidden">
               {/* Şifre ve güvenlik */}
               <button
                 type="button"
-                onClick={() => setSection("security")}
+                onClick={() => navigateSection("security")}
                 className="w-full px-4 py-3.5 hover:bg-[var(--md-sys-color-surface-container-high)] transition-colors flex items-center justify-between gap-3 text-left group cursor-pointer min-h-[54px]"
               >
                 <div className="flex items-center gap-3.5 min-w-0">
@@ -1166,10 +1417,25 @@ export function SettingsGencOne({
                 <ChevronRight className="w-4 h-4 text-[var(--md-sys-color-on-surface-variant)] group-hover:translate-x-0.5 transition-transform shrink-0" />
               </button>
 
+              {/* Kişisel detaylar ve hesap sahipliği */}
+              <button
+                type="button"
+                onClick={() => navigateSection("personal")}
+                className="w-full px-4 py-3.5 hover:bg-[var(--md-sys-color-surface-container-high)] transition-colors flex items-center justify-between gap-3 text-left group cursor-pointer min-h-[54px]"
+              >
+                <div className="flex items-center gap-3.5 min-w-0">
+                  <User className="w-5 h-5 text-[var(--md-sys-color-on-surface)] shrink-0 stroke-[1.8]" />
+                  <span className="text-sm font-semibold text-[var(--md-sys-color-on-surface)] truncate">
+                    Kişisel detaylar ve hesap sahipliği
+                  </span>
+                </div>
+                <ChevronRight className="w-4 h-4 text-[var(--md-sys-color-on-surface-variant)] group-hover:translate-x-0.5 transition-transform shrink-0" />
+              </button>
+
               {/* Bağlantılı deneyimler */}
               <button
                 type="button"
-                onClick={() => setSection("experiences")}
+                onClick={() => navigateSection("experiences")}
                 className="w-full px-4 py-3.5 hover:bg-[var(--md-sys-color-surface-container-high)] transition-colors flex items-center justify-between gap-3 text-left group cursor-pointer min-h-[54px]"
               >
                 <div className="flex items-center gap-3.5 min-w-0">
@@ -1184,7 +1450,7 @@ export function SettingsGencOne({
               {/* Bilgilerin ve izinlerin */}
               <button
                 type="button"
-                onClick={() => setSection("data")}
+                onClick={() => navigateSection("data")}
                 className="w-full px-4 py-3.5 hover:bg-[var(--md-sys-color-surface-container-high)] transition-colors flex items-center justify-between gap-3 text-left group cursor-pointer min-h-[54px]"
               >
                 <div className="flex items-center gap-3.5 min-w-0">
@@ -1195,28 +1461,14 @@ export function SettingsGencOne({
                 </div>
                 <ChevronRight className="w-4 h-4 text-[var(--md-sys-color-on-surface-variant)] group-hover:translate-x-0.5 transition-transform shrink-0" />
               </button>
+            </div>
 
-              {/* Kişisel detaylar ve hesap sahipliği */}
-              <button
-                type="button"
-                onClick={() => setSection("personal")}
-                className="w-full px-4 py-3.5 hover:bg-[var(--md-sys-color-surface-container-high)] transition-colors flex items-center justify-between gap-3 text-left group cursor-pointer min-h-[54px]"
-              >
-                <div className="flex items-center gap-3.5 min-w-0">
-                  <User className="w-5 h-5 text-[var(--md-sys-color-on-surface)] shrink-0 stroke-[1.8]" />
-                  <span className="text-sm font-semibold text-[var(--md-sys-color-on-surface)] truncate">
-                    Kişisel detaylar ve hesap sahipliği
-                  </span>
-                </div>
-                <ChevronRight className="w-4 h-4 text-[var(--md-sys-color-on-surface-variant)] group-hover:translate-x-0.5 transition-transform shrink-0" />
-              </button>
-
+            {/* 3.5 PRIVACY, NOTIFICATIONS, SAFETY & APPEARANCE GROUPED CARD */}
+            <div className="rounded-[20px] bg-[var(--md-sys-color-surface-container)] border border-[var(--lg-border)] divide-y divide-[var(--lg-border)] overflow-hidden">
               {/* Gizlilik ve görünürlük tercihleri */}
               <button
                 type="button"
-                onClick={() =>
-                  navigateWithSheetClose("/settings?tab=privacy", "privacy")
-                }
+                onClick={() => navigateSection("privacy")}
                 className="w-full px-4 py-3.5 hover:bg-[var(--md-sys-color-surface-container-high)] transition-colors flex items-center justify-between gap-3 text-left group cursor-pointer min-h-[54px]"
               >
                 <div className="flex items-center gap-3.5 min-w-0">
@@ -1228,10 +1480,58 @@ export function SettingsGencOne({
                 <ChevronRight className="w-4 h-4 text-[var(--md-sys-color-on-surface-variant)] group-hover:translate-x-0.5 transition-transform shrink-0" />
               </button>
 
+              {/* Bildirim tercihleri */}
+              <button
+                type="button"
+                onClick={() => navigateSection("notifications")}
+                className="w-full px-4 py-3.5 hover:bg-[var(--md-sys-color-surface-container-high)] transition-colors flex items-center justify-between gap-3 text-left group cursor-pointer min-h-[54px]"
+              >
+                <div className="flex items-center gap-3.5 min-w-0">
+                  <Bell className="w-5 h-5 text-[var(--md-sys-color-on-surface)] shrink-0 stroke-[1.8]" />
+                  <span className="text-sm font-semibold text-[var(--md-sys-color-on-surface)] truncate">
+                    Bildirim tercihleri
+                  </span>
+                </div>
+                <ChevronRight className="w-4 h-4 text-[var(--md-sys-color-on-surface-variant)] group-hover:translate-x-0.5 transition-transform shrink-0" />
+              </button>
+
+              {/* Çocuk Güvenliği & Yaş Doğrulama */}
+              <button
+                type="button"
+                onClick={() => navigateSection("child-safety")}
+                className="w-full px-4 py-3.5 hover:bg-[var(--md-sys-color-surface-container-high)] transition-colors flex items-center justify-between gap-3 text-left group cursor-pointer min-h-[54px]"
+              >
+                <div className="flex items-center gap-3.5 min-w-0">
+                  <Shield className="w-5 h-5 text-[var(--md-sys-color-on-surface)] shrink-0 stroke-[1.8]" />
+                  <span className="text-sm font-semibold text-[var(--md-sys-color-on-surface)] truncate">
+                    Çocuk güvenliği ve yaş doğrulama
+                  </span>
+                </div>
+                <ChevronRight className="w-4 h-4 text-[var(--md-sys-color-on-surface-variant)] group-hover:translate-x-0.5 transition-transform shrink-0" />
+              </button>
+
+              {/* Görünüm & Tema */}
+              <button
+                type="button"
+                onClick={() => navigateSection("appearance")}
+                className="w-full px-4 py-3.5 hover:bg-[var(--md-sys-color-surface-container-high)] transition-colors flex items-center justify-between gap-3 text-left group cursor-pointer min-h-[54px]"
+              >
+                <div className="flex items-center gap-3.5 min-w-0">
+                  <Palette className="w-5 h-5 text-[var(--md-sys-color-on-surface)] shrink-0 stroke-[1.8]" />
+                  <span className="text-sm font-semibold text-[var(--md-sys-color-on-surface)] truncate">
+                    Görünüm ve tema
+                  </span>
+                </div>
+                <ChevronRight className="w-4 h-4 text-[var(--md-sys-color-on-surface-variant)] group-hover:translate-x-0.5 transition-transform shrink-0" />
+              </button>
+            </div>
+
+            {/* 3.7 SUBSCRIPTIONS, VERIFICATION, PORTFOLIO & SUPPORT */}
+            <div className="rounded-[20px] bg-[var(--md-sys-color-surface-container)] border border-[var(--lg-border)] divide-y divide-[var(--lg-border)] overflow-hidden">
               {/* Abonelikler -> Genç One Plus */}
               <button
                 type="button"
-                onClick={() => setSection("subscriptions")}
+                onClick={() => navigateSection("subscriptions")}
                 className="w-full px-4 py-3.5 hover:bg-[var(--md-sys-color-surface-container-high)] transition-colors flex items-center justify-between gap-3 text-left group cursor-pointer min-h-[54px]"
               >
                 <div className="flex items-center gap-3.5 min-w-0">
@@ -1252,18 +1552,61 @@ export function SettingsGencOne({
                 <ChevronRight className="w-4 h-4 text-[var(--md-sys-color-on-surface-variant)] group-hover:translate-x-0.5 transition-transform shrink-0" />
               </button>
 
-              {/* Projeler & Medya Galerisi */}
+              {/* Mavi Tik Doğrulama */}
               <button
                 type="button"
-                onClick={() =>
-                  navigateWithSheetClose("/settings?tab=projects", "projects")
-                }
+                onClick={() => navigateSection("verification")}
                 className="w-full px-4 py-3.5 hover:bg-[var(--md-sys-color-surface-container-high)] transition-colors flex items-center justify-between gap-3 text-left group cursor-pointer min-h-[54px]"
               >
                 <div className="flex items-center gap-3.5 min-w-0">
-                  <ImageIcon className="w-5 h-5 text-[var(--md-sys-color-on-surface)] shrink-0 stroke-[1.8]" />
+                  <BadgeCheck className="w-5 h-5 text-[var(--md-sys-color-on-surface)] shrink-0 stroke-[1.8]" />
+                  <span className="text-sm font-semibold text-[var(--md-sys-color-on-surface)] truncate">
+                    Mavi Tik doğrulama
+                  </span>
+                </div>
+                <ChevronRight className="w-4 h-4 text-[var(--md-sys-color-on-surface-variant)] group-hover:translate-x-0.5 transition-transform shrink-0" />
+              </button>
+
+              {/* Projeler & Medya Galerisi */}
+              <button
+                type="button"
+                onClick={() => navigateSection("projects")}
+                className="w-full px-4 py-3.5 hover:bg-[var(--md-sys-color-surface-container-high)] transition-colors flex items-center justify-between gap-3 text-left group cursor-pointer min-h-[54px]"
+              >
+                <div className="flex items-center gap-3.5 min-w-0">
+                  <LayoutGrid className="w-5 h-5 text-[var(--md-sys-color-on-surface)] shrink-0 stroke-[1.8]" />
                   <span className="text-sm font-semibold text-[var(--md-sys-color-on-surface)] truncate">
                     Projeler ve medya galerisi
+                  </span>
+                </div>
+                <ChevronRight className="w-4 h-4 text-[var(--md-sys-color-on-surface-variant)] group-hover:translate-x-0.5 transition-transform shrink-0" />
+              </button>
+
+              {/* İş Birliği Davetleri */}
+              <button
+                type="button"
+                onClick={() => navigateSection("invites")}
+                className="w-full px-4 py-3.5 hover:bg-[var(--md-sys-color-surface-container-high)] transition-colors flex items-center justify-between gap-3 text-left group cursor-pointer min-h-[54px]"
+              >
+                <div className="flex items-center gap-3.5 min-w-0">
+                  <UserCheck className="w-5 h-5 text-[var(--md-sys-color-on-surface)] shrink-0 stroke-[1.8]" />
+                  <span className="text-sm font-semibold text-[var(--md-sys-color-on-surface)] truncate">
+                    İş birliği davetleri
+                  </span>
+                </div>
+                <ChevronRight className="w-4 h-4 text-[var(--md-sys-color-on-surface-variant)] group-hover:translate-x-0.5 transition-transform shrink-0" />
+              </button>
+
+              {/* Destek & Geri Bildirim */}
+              <button
+                type="button"
+                onClick={() => navigateSection("support")}
+                className="w-full px-4 py-3.5 hover:bg-[var(--md-sys-color-surface-container-high)] transition-colors flex items-center justify-between gap-3 text-left group cursor-pointer min-h-[54px]"
+              >
+                <div className="flex items-center gap-3.5 min-w-0">
+                  <HelpCircle className="w-5 h-5 text-[var(--md-sys-color-on-surface)] shrink-0 stroke-[1.8]" />
+                  <span className="text-sm font-semibold text-[var(--md-sys-color-on-surface)] truncate">
+                    Destek ve geri bildirim
                   </span>
                 </div>
                 <ChevronRight className="w-4 h-4 text-[var(--md-sys-color-on-surface-variant)] group-hover:translate-x-0.5 transition-transform shrink-0" />
@@ -1273,7 +1616,7 @@ export function SettingsGencOne({
             {/* 4. STANDALONE CARD: HESAPLARI YÖNET */}
             <button
               type="button"
-              onClick={() => setSection("accounts")}
+              onClick={() => navigateSection("accounts")}
               className="w-full px-4 py-3.5 rounded-[20px] bg-[var(--md-sys-color-surface-container)] hover:bg-[var(--md-sys-color-surface-container-high)] border border-[var(--lg-border)] transition-colors flex items-center justify-between gap-3 text-left group cursor-pointer min-h-[56px]"
             >
               <div className="flex items-center gap-3.5 min-w-0">
@@ -1392,27 +1735,47 @@ export function SettingsGencOne({
               {verificationState.isVerified ? (
                 <div className="p-4 rounded-2xl bg-emerald-500/10 border border-emerald-500/30 flex items-start gap-3">
                   <CheckCircle2 className="w-5 h-5 text-emerald-600 dark:text-emerald-400 shrink-0 mt-0.5" />
-                  <div className="space-y-1">
-                    <div className="text-sm font-bold text-emerald-800 dark:text-emerald-200">
-                      Tebrikler! Mavi Tik rozetin zaten aktif.
+                  <div className="space-y-1.5 min-w-0 flex-1">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <span className="text-sm font-bold text-emerald-800 dark:text-emerald-200">
+                        Tebrikler! Mavi Tik rozetin aktif.
+                      </span>
+                      {verificationState.passedCriteria <
+                        verificationState.totalCriteria && (
+                        <span className="px-2 py-0.5 rounded-md text-[11px] font-bold bg-emerald-500/15 text-emerald-800 dark:text-emerald-200 border border-emerald-500/30 whitespace-nowrap">
+                          Resmi / Özel Doğrulama ile Aktif
+                        </span>
+                      )}
                     </div>
                     <p className="text-xs text-emerald-700/90 dark:text-emerald-300/90 leading-relaxed">
-                      Genç One Plus doğrulama ayrıcalıkların hesabında açık durumda.
-                      Rozet kategorini ve detaylarını Mavi Tik sayfasından
-                      görüntüleyebilirsin.
+                      {verificationState.passedCriteria <
+                      verificationState.totalCriteria
+                        ? `Hesabınız${
+                            verificationState.category &&
+                            VERIFICATION_CATEGORY_META[
+                              verificationState.category
+                            ]
+                              ? ` (${
+                                  VERIFICATION_CATEGORY_META[
+                                    verificationState.category
+                                  ].label
+                                })`
+                              : ""
+                          } resmi veya yönetici özel doğrulamasıyla onaylandığı için aşağıdaki standart başvuru kriterlerinden bağımsız olarak Mavi Tik rozetiniz aktiftir.`
+                        : "Genç One Plus doğrulama ayrıcalıkların hesabında açık durumda. Rozet kategorini ve detaylarını Mavi Tik ekranından görüntüleyebilirsin."}
                     </p>
                   </div>
                 </div>
               ) : verificationState.eligibility?.canApplyNow ? (
                 <div className="p-4 rounded-2xl bg-emerald-500/10 border border-emerald-500/30 flex items-start gap-3">
                   <CheckCircle2 className="w-5 h-5 text-emerald-600 dark:text-emerald-400 shrink-0 mt-0.5" />
-                  <div className="space-y-1">
+                  <div className="space-y-1 min-w-0 flex-1">
                     <div className="text-sm font-bold text-emerald-800 dark:text-emerald-200">
                       Harika! Tüm Mavi Tik gereksinimlerini karşılıyorsun.
                     </div>
                     <p className="text-xs text-emerald-700/90 dark:text-emerald-300/90 leading-relaxed">
                       Ücretsiz doğrulama başvurun için tüm kriterler onaylandı.
-                      Hemen Mavi Tik sayfasına geçip başvurunu tamamlayabilirsin.
+                      Hemen Mavi Tik ekranına geçip başvurunu tamamlayabilirsin.
                     </p>
                   </div>
                 </div>
@@ -1422,20 +1785,20 @@ export function SettingsGencOne({
                 ) ? (
                 <div className="p-4 rounded-2xl bg-blue-500/10 border border-blue-500/30 flex items-start gap-3">
                   <Sparkles className="w-5 h-5 text-[var(--md-sys-color-primary)] shrink-0 mt-0.5" />
-                  <div className="space-y-1">
+                  <div className="space-y-1 min-w-0 flex-1">
                     <div className="text-sm font-bold text-[var(--md-sys-color-on-surface)]">
                       Mavi Tik başvurun değerlendirme aşamasında
                     </div>
                     <p className="text-xs text-[var(--md-sys-color-on-surface-variant)] leading-relaxed">
                       Başvuru durumunu ve moderasyon notlarını Mavi Tik
-                      sayfasından takip edebilirsin.
+                      ekranından takip edebilirsin.
                     </p>
                   </div>
                 </div>
               ) : (
                 <div className="p-4 rounded-2xl bg-amber-500/10 border border-amber-500/30 flex items-start gap-3">
                   <AlertCircle className="w-5 h-5 text-amber-600 dark:text-amber-400 shrink-0 mt-0.5" />
-                  <div className="space-y-1">
+                  <div className="space-y-1 min-w-0 flex-1">
                     <div className="text-sm font-bold text-amber-900 dark:text-amber-200 tabular-nums">
                       Henüz tüm Mavi Tik gereksinimleri karşılanmadı (
                       {verificationState.passedCriteria}/
@@ -1466,56 +1829,53 @@ export function SettingsGencOne({
                   </div>
                   <div className="rounded-2xl bg-[var(--md-sys-color-surface-container)] border border-[var(--lg-border)] divide-y divide-[var(--lg-border)] overflow-hidden">
                     {criteriaList.map((crit) => (
-                      <div
-                        key={crit.key}
-                        className="px-3.5 py-3 flex items-start justify-between gap-3"
-                      >
-                        <div className="flex items-start gap-2.5 min-w-0">
-                          {crit.passed ? (
-                            <CheckCircle2 className="w-4 h-4 text-emerald-500 shrink-0 mt-0.5" />
-                          ) : (
-                            <AlertCircle className="w-4 h-4 text-amber-500 shrink-0 mt-0.5" />
-                          )}
-                          <div className="min-w-0">
-                            <div className="text-xs sm:text-sm font-bold text-[var(--md-sys-color-on-surface)]">
+                      <div key={crit.key} className="px-4 py-3.5 space-y-1.5">
+                        <div className="flex items-center justify-between gap-3">
+                          <div className="flex items-center gap-2 min-w-0 flex-1">
+                            {crit.passed ? (
+                              <CheckCircle2 className="w-4 h-4 text-emerald-500 shrink-0" />
+                            ) : (
+                              <AlertCircle className="w-4 h-4 text-amber-500 shrink-0" />
+                            )}
+                            <span className="min-w-0 flex-1 text-xs sm:text-sm font-bold text-[var(--md-sys-color-on-surface)] leading-snug break-words">
                               {crit.label}
-                            </div>
-                            <div className="text-[11.5px] text-[var(--md-sys-color-on-surface-variant)] mt-0.5">
-                              {crit.passed
-                                ? crit.summary
-                                : crit.reasonIfUnmet || crit.summary}
-                            </div>
+                            </span>
                           </div>
+                          <span
+                            className={`shrink-0 text-right text-[11px] sm:text-xs font-bold tabular-nums px-2.5 py-1 rounded-lg border whitespace-nowrap ${
+                              crit.passed
+                                ? "bg-emerald-500/10 text-emerald-700 dark:text-emerald-300 border-emerald-500/25"
+                                : "bg-amber-500/10 text-amber-700 dark:text-amber-300 border-amber-500/25"
+                            }`}
+                          >
+                            {formatCriterionBadgeText(crit)}
+                          </span>
                         </div>
-                        <span
-                          className={`text-xs font-bold tabular-nums shrink-0 ${
-                            crit.passed
-                              ? "text-emerald-600 dark:text-emerald-400"
-                              : "text-amber-600 dark:text-amber-400"
-                          }`}
-                        >
-                          {crit.currentValue} / {crit.requiredValue}
-                        </span>
+                        <p className="w-full text-xs text-[var(--md-sys-color-on-surface-variant)] leading-relaxed">
+                          {crit.passed
+                            ? crit.summary
+                            : crit.reasonIfUnmet || crit.summary}
+                        </p>
+                        {String(crit.requiredValue ?? "").length > 10 && (
+                          <p className="w-full text-[11px] font-medium text-[var(--md-sys-color-on-surface-variant)]/85">
+                            Gereksinim: {crit.requiredValue}
+                          </p>
+                        )}
                       </div>
                     ))}
                   </div>
                 </div>
               )}
 
-              {/* Direct Redirect Button to Mavi Tik Page */}
+              {/* Direct In-Center Navigation Button to Mavi Tik View */}
               <button
                 type="button"
-                onClick={() =>
-                  navigateWithSheetClose(
-                    "/settings?tab=verification",
-                    "verification"
-                  )
-                }
-                className="w-full min-h-[48px] px-5 py-3 rounded-2xl bg-[var(--md-sys-color-primary)] hover:opacity-95 text-[var(--md-sys-color-on-primary)] text-sm font-bold flex items-center justify-center gap-2 transition-opacity cursor-pointer shadow-sm"
+                onClick={() => navigateSection("verification")}
+                className="w-full min-h-[48px] px-4 sm:px-5 py-3 rounded-2xl bg-[var(--md-sys-color-primary)] hover:opacity-95 text-[var(--md-sys-color-on-primary)] text-xs sm:text-sm font-bold flex items-center justify-center gap-2 transition-opacity cursor-pointer shadow-sm whitespace-nowrap"
               >
-                <BadgeCheck className="w-4 h-4" />
+                <BadgeCheck className="w-4 h-4 shrink-0" />
                 <span>Mavi Tik Sayfasına Git</span>
-                <ArrowRight className="w-4 h-4" />
+                <ArrowRight className="w-4 h-4 shrink-0" />
               </button>
             </section>
           </motion.div>
@@ -1781,30 +2141,67 @@ export function SettingsGencOne({
                     </div>
 
                     <div className="space-y-1.5">
-                      <label className="text-xs font-bold text-[var(--md-sys-color-on-surface)] flex items-center gap-1">
-                        <AtSign className="w-3.5 h-3.5 text-[var(--md-sys-color-on-surface-variant)]" />
-                        Genç One Kullanıcı Adı
-                      </label>
-                      <input
-                        type="text"
-                        disabled
-                        readOnly
-                        value={`@${effectiveUsername}`}
-                        className="w-full px-3.5 py-2.5 rounded-xl bg-[var(--md-sys-color-surface-container)] border border-[var(--lg-border)] text-sm text-[var(--md-sys-color-on-surface-variant)] font-semibold cursor-not-allowed"
-                      />
+                      <div className="flex items-center justify-between gap-2">
+                        <label className="text-xs font-bold text-[var(--md-sys-color-on-surface)] flex items-center gap-1">
+                          <AtSign className="w-3.5 h-3.5 text-[var(--md-sys-color-primary)]" />
+                          Genç One Kullanıcı Adı
+                        </label>
+                        {effectiveUsername && (
+                          <button
+                            type="button"
+                            onClick={() => {
+                              navigator.clipboard.writeText(
+                                `${window.location.origin}/profile/${effectiveUsername}`
+                              );
+                              setCopiedProfileLink(true);
+                              showMsg("Profil bağlantınız kopyalandı.");
+                              setTimeout(() => setCopiedProfileLink(false), 2000);
+                            }}
+                            className="inline-flex items-center gap-1 text-[11px] font-semibold text-[var(--md-sys-color-primary)] hover:underline cursor-pointer"
+                          >
+                            {copiedProfileLink ? (
+                              <Check className="w-3 h-3" />
+                            ) : (
+                              <Copy className="w-3 h-3" />
+                            )}
+                            {copiedProfileLink ? "Kopyalandı" : "Bağlantıyı Kopyala"}
+                          </button>
+                        )}
+                      </div>
+                      <div className="relative flex items-center">
+                        <span className="absolute left-3.5 text-[var(--md-sys-color-on-surface-variant)] font-bold text-sm select-none">
+                          @
+                        </span>
+                        <input
+                          type="text"
+                          required
+                          minLength={3}
+                          maxLength={30}
+                          value={usernameInput}
+                          onChange={(e) =>
+                            setUsernameInput(
+                              e.target.value
+                                .replace(/[^a-zA-Z0-9_]/g, "")
+                                .toLowerCase()
+                            )
+                          }
+                          placeholder="kullanici_adi"
+                          className="liquid-glass-input w-full pl-8 pr-3.5 py-2.5 rounded-xl text-sm text-[var(--md-sys-color-on-surface)] font-semibold"
+                        />
+                      </div>
                     </div>
                   </div>
 
                   <div className="space-y-1.5 mt-4">
                     <label className="block text-xs font-bold text-[var(--md-sys-color-on-surface)]">
-                      Biyografi ({(profileData?.bio || "").length}/160)
+                      Biyografi ({(safeProfile?.bio || "").length}/160)
                     </label>
                     <textarea
                       rows={3}
                       maxLength={160}
-                      value={profileData?.bio ?? ""}
+                      value={safeProfile?.bio ?? ""}
                       onChange={(e) =>
-                        setProfileData({ ...profileData, bio: e.target.value })
+                        setProfileData({ ...safeProfile, bio: e.target.value })
                       }
                       className="liquid-glass-input w-full px-3.5 py-2.5 rounded-xl text-sm text-[var(--md-sys-color-on-surface)] resize-none"
                     />
@@ -1818,10 +2215,10 @@ export function SettingsGencOne({
                       </label>
                       <input
                         type="text"
-                        value={profileData?.location ?? ""}
+                        value={safeProfile?.location ?? ""}
                         onChange={(e) =>
                           setProfileData({
-                            ...profileData,
+                            ...safeProfile,
                             location: e.target.value,
                           })
                         }
@@ -1835,10 +2232,10 @@ export function SettingsGencOne({
                       </label>
                       <input
                         type="url"
-                        value={profileData?.website ?? ""}
+                        value={safeProfile?.website ?? ""}
                         onChange={(e) =>
                           setProfileData({
-                            ...profileData,
+                            ...safeProfile,
                             website: e.target.value,
                           })
                         }
@@ -2357,20 +2754,41 @@ export function SettingsGencOne({
                     Genç One hesabınıza bağlı aktif cihaz ve tarayıcı oturumları
                   </p>
                 </div>
-                {sessions.length > 1 && (
+                <div className="flex flex-wrap items-center gap-2 shrink-0">
                   <button
                     type="button"
-                    onClick={handleRevokeOtherSessions}
-                    className="px-3.5 py-1.5 rounded-xl bg-rose-500/10 hover:bg-rose-500/20 text-rose-700 dark:text-rose-300 border border-rose-500/25 text-xs font-bold transition-colors cursor-pointer"
+                    disabled={sessionsRefreshing || sessionsInitialLoading}
+                    onClick={refreshSessionsOnly}
+                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-[var(--md-sys-color-surface-container)] hover:bg-[var(--md-sys-color-surface-container-high)] border border-[var(--lg-border)] text-xs font-semibold text-[var(--md-sys-color-on-surface)] transition-colors disabled:opacity-50 cursor-pointer"
                   >
-                    Diğer Tüm Cihazlardan Çık
+                    <RefreshCw
+                      className={`w-3.5 h-3.5 ${
+                        sessionsRefreshing
+                          ? "animate-spin text-[var(--md-sys-color-primary)]"
+                          : ""
+                      }`}
+                    />
+                    <span>Yenile</span>
                   </button>
-                )}
+                  {sessions.length > 1 && (
+                    <button
+                      type="button"
+                      onClick={handleRevokeOtherSessions}
+                      className="px-3.5 py-1.5 rounded-xl bg-rose-500/10 hover:bg-rose-500/20 text-rose-700 dark:text-rose-300 border border-rose-500/25 text-xs font-bold transition-colors cursor-pointer"
+                    >
+                      Diğer Tüm Cihazlardan Çık
+                    </button>
+                  )}
+                </div>
               </div>
 
-              {sessionsLoading ? (
+              {sessionsInitialLoading && sessions.length === 0 ? (
                 <div className="py-6 flex justify-center">
                   <Loader2 className="w-6 h-6 animate-spin text-[var(--md-sys-color-primary)]" />
+                </div>
+              ) : sessions.length === 0 ? (
+                <div className="py-5 text-center text-xs text-[var(--md-sys-color-on-surface-variant)]">
+                  Aktif oturum kaydı bulunamadı.
                 </div>
               ) : (
                 <div className="divide-y divide-[var(--lg-border)]">
@@ -2520,15 +2938,13 @@ export function SettingsGencOne({
                     ? "15-18 Genç Hesabı"
                     : "Standart Hesap"}
                 </span>
-                {onNavigateTab && (
-                  <button
-                    type="button"
-                    onClick={() => onNavigateTab("child-safety")}
-                    className="px-3.5 py-2 rounded-xl bg-[var(--md-sys-color-surface-container)] hover:bg-[var(--md-sys-color-surface-container-high)] border border-[var(--lg-border)] text-xs font-semibold text-[var(--md-sys-color-on-surface)] cursor-pointer"
-                  >
-                    Detayları Gör
-                  </button>
-                )}
+                <button
+                  type="button"
+                  onClick={() => navigateSection("child-safety")}
+                  className="px-3.5 py-2 rounded-xl bg-[var(--md-sys-color-surface-container)] hover:bg-[var(--md-sys-color-surface-container-high)] border border-[var(--lg-border)] text-xs font-semibold text-[var(--md-sys-color-on-surface)] cursor-pointer"
+                >
+                  Detayları Gör
+                </button>
               </div>
             </section>
 
@@ -2652,19 +3068,17 @@ export function SettingsGencOne({
 
             {/* Quick Privacy & Search Engine Permissions */}
             <section className="m3-card rounded-[24px] p-5 sm:p-6 space-y-4">
-              <div className="flex items-center justify-between">
+              <div className="flex items-center justify-between gap-2 flex-wrap">
                 <h4 className="text-base font-bold text-[var(--md-sys-color-on-surface)]">
                   Gizlilik ve Arama İzinleri Özeti
                 </h4>
-                {onNavigateTab && (
-                  <button
-                    type="button"
-                    onClick={() => onNavigateTab("privacy")}
-                    className="text-xs font-bold text-[var(--md-sys-color-primary)] hover:underline cursor-pointer"
-                  >
-                    Tüm Gizlilik Ayarları →
-                  </button>
-                )}
+                <button
+                  type="button"
+                  onClick={() => navigateSection("privacy")}
+                  className="text-xs font-bold text-[var(--md-sys-color-primary)] hover:underline cursor-pointer"
+                >
+                  Tüm Gizlilik Ayarları →
+                </button>
               </div>
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
@@ -2676,7 +3090,7 @@ export function SettingsGencOne({
                     </span>
                   </div>
                   <span className="text-xs font-semibold text-[var(--md-sys-color-on-surface-variant)]">
-                    {profileData?.isPrivate ? "Gizli Hesap" : "Herkese Açık"}
+                    {safeProfile?.isPrivate ? "Gizli Hesap" : "Herkese Açık"}
                   </span>
                 </div>
 
@@ -2688,7 +3102,7 @@ export function SettingsGencOne({
                     </span>
                   </div>
                   <span className="text-xs font-semibold text-[var(--md-sys-color-on-surface-variant)]">
-                    {profileData?.allowSearchEngineIndexing
+                    {safeProfile?.allowSearchEngineIndexing
                       ? "İzin Veriliyor"
                       : "Kapalı"}
                   </span>
@@ -2698,6 +3112,7 @@ export function SettingsGencOne({
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5 pt-2">
                 <Link
                   to="/privacy"
+                  onClick={() => onRequestCloseSheet?.()}
                   className="p-3.5 rounded-xl bg-[var(--md-sys-color-surface-container)] hover:bg-[var(--md-sys-color-surface-container-high)] border border-[var(--lg-border)] flex items-center justify-between text-xs font-bold text-[var(--md-sys-color-on-surface)]"
                 >
                   <span>Gizlilik Politikası</span>
@@ -2705,6 +3120,7 @@ export function SettingsGencOne({
                 </Link>
                 <Link
                   to="/terms"
+                  onClick={() => onRequestCloseSheet?.()}
                   className="p-3.5 rounded-xl bg-[var(--md-sys-color-surface-container)] hover:bg-[var(--md-sys-color-surface-container-high)] border border-[var(--lg-border)] flex items-center justify-between text-xs font-bold text-[var(--md-sys-color-on-surface)]"
                 >
                   <span>Kullanım Şartları</span>
@@ -2712,6 +3128,7 @@ export function SettingsGencOne({
                 </Link>
                 <Link
                   to="/kvkk"
+                  onClick={() => onRequestCloseSheet?.()}
                   className="p-3.5 rounded-xl bg-[var(--md-sys-color-surface-container)] hover:bg-[var(--md-sys-color-surface-container-high)] border border-[var(--lg-border)] flex items-center justify-between text-xs font-bold text-[var(--md-sys-color-on-surface)]"
                 >
                   <span>KVKK Aydınlatma</span>
@@ -2719,6 +3136,211 @@ export function SettingsGencOne({
                 </Link>
               </div>
             </section>
+          </motion.div>
+        )}
+
+        {/* =========================================================
+            SUB-VIEW 6: PRIVACY & VISIBILITY (IN-CENTER UNIFIED)
+           ========================================================= */}
+        {section === "privacy" && (
+          <motion.div
+            key="genc-one-privacy"
+            initial={{ opacity: 0, x: 12 }}
+            animate={{ opacity: 1, x: 0 }}
+            exit={{ opacity: 0, x: -12 }}
+            transition={{ duration: 0.16 }}
+            className="space-y-5"
+          >
+            {renderSubHeader(
+              "Gizlilik ve Görünürlük",
+              "Gizli hesap, mesaj/bahsedilme izinleri, takip istekleri ve engellenenler"
+            )}
+            <GencOneSubViewErrorBoundary
+              sectionKey={section}
+              onBackToHub={() => navigateSection("hub")}
+            >
+              <SettingsPrivacy
+                profileData={safeProfile}
+                setProfileData={setProfileData}
+                showMsg={showMsg}
+                onBeforeNavigate={onRequestCloseSheet}
+              />
+            </GencOneSubViewErrorBoundary>
+          </motion.div>
+        )}
+
+        {/* =========================================================
+            SUB-VIEW 7: NOTIFICATIONS (IN-CENTER UNIFIED)
+           ========================================================= */}
+        {section === "notifications" && (
+          <motion.div
+            key="genc-one-notifications"
+            initial={{ opacity: 0, x: 12 }}
+            animate={{ opacity: 1, x: 0 }}
+            exit={{ opacity: 0, x: -12 }}
+            transition={{ duration: 0.16 }}
+            className="space-y-5"
+          >
+            {renderSubHeader(
+              "Bildirim Tercihleri",
+              "Anlık push, e-posta ve topluluk etkileşim bildirimlerinizi düzenleyin"
+            )}
+            <GencOneSubViewErrorBoundary
+              sectionKey={section}
+              onBackToHub={() => navigateSection("hub")}
+            >
+              <SettingsNotifications showMsg={showMsg} />
+            </GencOneSubViewErrorBoundary>
+          </motion.div>
+        )}
+
+        {/* =========================================================
+            SUB-VIEW 8: APPEARANCE & THEME (IN-CENTER UNIFIED)
+           ========================================================= */}
+        {section === "appearance" && (
+          <motion.div
+            key="genc-one-appearance"
+            initial={{ opacity: 0, x: 12 }}
+            animate={{ opacity: 1, x: 0 }}
+            exit={{ opacity: 0, x: -12 }}
+            transition={{ duration: 0.16 }}
+            className="space-y-5"
+          >
+            {renderSubHeader(
+              "Görünüm ve Tema",
+              "Açık, koyu veya sistem teması ve arayüz animasyon tercihleri"
+            )}
+            <GencOneSubViewErrorBoundary
+              sectionKey={section}
+              onBackToHub={() => navigateSection("hub")}
+            >
+              <SettingsAppearance showMsg={showMsg} />
+            </GencOneSubViewErrorBoundary>
+          </motion.div>
+        )}
+
+        {/* =========================================================
+            SUB-VIEW 9: CHILD SAFETY & AGE (IN-CENTER UNIFIED)
+           ========================================================= */}
+        {section === "child-safety" && (
+          <motion.div
+            key="genc-one-child-safety"
+            initial={{ opacity: 0, x: 12 }}
+            animate={{ opacity: 1, x: 0 }}
+            exit={{ opacity: 0, x: -12 }}
+            transition={{ duration: 0.16 }}
+            className="space-y-5"
+          >
+            {renderSubHeader(
+              "Çocuk Güvenliği ve Yaş Doğrulama",
+              "10 Ekim Yönetmeliği, ebeveyn kontrolü ve yaş grubu koruma ayarları"
+            )}
+            <GencOneSubViewErrorBoundary
+              sectionKey={section}
+              onBackToHub={() => navigateSection("hub")}
+            >
+              <SettingsChildSafety showMsg={showMsg} />
+            </GencOneSubViewErrorBoundary>
+          </motion.div>
+        )}
+
+        {/* =========================================================
+            SUB-VIEW 10: BLUE TICK VERIFICATION (IN-CENTER UNIFIED)
+           ========================================================= */}
+        {section === "verification" && (
+          <motion.div
+            key="genc-one-verification"
+            initial={{ opacity: 0, x: 12 }}
+            animate={{ opacity: 1, x: 0 }}
+            exit={{ opacity: 0, x: -12 }}
+            transition={{ duration: 0.16 }}
+            className="space-y-5"
+          >
+            {renderSubHeader(
+              "Mavi Tik Doğrulama",
+              "Uygunluk kriterleri, başvuru formu ve rozet durumunuz"
+            )}
+            <GencOneSubViewErrorBoundary
+              sectionKey={section}
+              onBackToHub={() => navigateSection("hub")}
+            >
+              <SettingsVerification />
+            </GencOneSubViewErrorBoundary>
+          </motion.div>
+        )}
+
+        {/* =========================================================
+            SUB-VIEW 11: PROJECTS & MEDIA GALLERY (IN-CENTER UNIFIED)
+           ========================================================= */}
+        {section === "projects" && (
+          <motion.div
+            key="genc-one-projects"
+            initial={{ opacity: 0, x: 12 }}
+            animate={{ opacity: 1, x: 0 }}
+            exit={{ opacity: 0, x: -12 }}
+            transition={{ duration: 0.16 }}
+            className="space-y-5"
+          >
+            {renderSubHeader(
+              "Projeler ve Medya Galerisi",
+              "Profil vitrininizde sergilenen projelerinizi ekleyin ve düzenleyin"
+            )}
+            <GencOneSubViewErrorBoundary
+              sectionKey={section}
+              onBackToHub={() => navigateSection("hub")}
+            >
+              <SettingsProjects />
+            </GencOneSubViewErrorBoundary>
+          </motion.div>
+        )}
+
+        {/* =========================================================
+            SUB-VIEW 12: COLLABORATION INVITES (IN-CENTER UNIFIED)
+           ========================================================= */}
+        {section === "invites" && (
+          <motion.div
+            key="genc-one-invites"
+            initial={{ opacity: 0, x: 12 }}
+            animate={{ opacity: 1, x: 0 }}
+            exit={{ opacity: 0, x: -12 }}
+            transition={{ duration: 0.16 }}
+            className="space-y-5"
+          >
+            {renderSubHeader(
+              "İş Birliği Davetleri",
+              "Ortak yazar ve proje ekibi davetlerinizi görüntüleyin"
+            )}
+            <GencOneSubViewErrorBoundary
+              sectionKey={section}
+              onBackToHub={() => navigateSection("hub")}
+            >
+              <SettingsInvites />
+            </GencOneSubViewErrorBoundary>
+          </motion.div>
+        )}
+
+        {/* =========================================================
+            SUB-VIEW 13: SUPPORT & FEEDBACK (IN-CENTER UNIFIED)
+           ========================================================= */}
+        {section === "support" && (
+          <motion.div
+            key="genc-one-support"
+            initial={{ opacity: 0, x: 12 }}
+            animate={{ opacity: 1, x: 0 }}
+            exit={{ opacity: 0, x: -12 }}
+            transition={{ duration: 0.16 }}
+            className="space-y-5"
+          >
+            {renderSubHeader(
+              "Destek ve Geri Bildirim",
+              "Destek talebi oluşturun, fikir paylaşın ve geçmişinizi inceleyin"
+            )}
+            <GencOneSubViewErrorBoundary
+              sectionKey={section}
+              onBackToHub={() => navigateSection("hub")}
+            >
+              <SettingsSupport onBeforeNavigate={onRequestCloseSheet} />
+            </GencOneSubViewErrorBoundary>
           </motion.div>
         )}
       </AnimatePresence>

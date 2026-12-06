@@ -7,9 +7,16 @@ export type GencOneSection =
   | "security"
   | "personal"
   | "data"
+  | "privacy"
+  | "notifications"
+  | "appearance"
+  | "child-safety"
+  | "projects"
+  | "invites"
   | "subscriptions"
+  | "verification"
   | "accounts"
-  | "verification";
+  | "support";
 
 interface GencOneSheetState {
   isOpen: boolean;

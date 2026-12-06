@@ -1,5 +1,5 @@
 import { useSEO } from "../hooks/useSEO";
-import React, { useState, useEffect } from "react";
+import React, { useState, useEffect, useCallback } from "react";
 import { Link, useLocation, useNavigate } from "react-router";
 import { useAuthStore } from "../context/useAuth";
 import { useGencOneSheet } from "../context/useGencOneSheet";
@@ -271,21 +271,41 @@ export function Settings() {
   }, [authUser?.twoFactorEnabled]);
 
   useEffect(() => {
-    loadProfile();
-  }, [authUser?.id]);
+    if (!authUser) return;
+    setUsername((prev) => (authUser.username && authUser.username !== prev ? authUser.username : prev));
+    setEmail((prev) => (authUser.email && authUser.email !== prev ? authUser.email : prev));
+    setProfileData((prev: any) => ({
+      ...prev,
+      displayName: authUser.displayName ?? prev.displayName,
+      bio: authUser.bio ?? prev.bio,
+      location: authUser.location ?? prev.location,
+      website: authUser.website ?? prev.website,
+      avatarUrl: authUser.avatarUrl ?? prev.avatarUrl,
+      coverUrl: authUser.coverUrl ?? prev.coverUrl,
+    }));
+  }, [
+    authUser?.username,
+    authUser?.email,
+    authUser?.displayName,
+    authUser?.bio,
+    authUser?.location,
+    authUser?.website,
+    authUser?.avatarUrl,
+    authUser?.coverUrl,
+  ]);
 
-  const handle2FAChange = (enabled: boolean) => {
+  const handle2FAChange = useCallback((enabled: boolean) => {
     setIs2FAEnabled(enabled);
     const currentAuthUser = useAuthStore.getState().user;
-    if (currentAuthUser) {
+    if (currentAuthUser && currentAuthUser.twoFactorEnabled !== enabled) {
       useAuthStore.getState().setUser({
         ...currentAuthUser,
         twoFactorEnabled: enabled,
       });
     }
-  };
+  }, []);
 
-  const showMsg = (text: string, type: "success" | "error" = "success") => {
+  const showMsg = useCallback((text: string, type: "success" | "error" = "success") => {
     setMsg({ text, type });
     if (type === "error") {
       toast.error(text);
@@ -293,9 +313,9 @@ export function Settings() {
       toast.success(text);
     }
     setTimeout(() => setMsg({ text: "", type: "success" }), 4000);
-  };
+  }, []);
 
-  const loadProfile = async () => {
+  const loadProfile = useCallback(async () => {
     try {
       const [res, twoFARes] = await Promise.all([
         fetchApi("/auth/me"),
@@ -386,18 +406,34 @@ export function Settings() {
 
         const currentAuthUser = useAuthStore.getState().user;
         if (currentAuthUser) {
-          useAuthStore.getState().setUser({
-            ...currentAuthUser,
-            email: u.email || currentAuthUser.email,
-            twoFactorEnabled: resolved2FA,
-            displayName:
-              currentProfile.displayName || currentAuthUser.displayName,
-            avatarUrl: currentProfile.avatarUrl || currentAuthUser.avatarUrl,
-            bio: currentProfile.bio,
-            location: currentProfile.location,
-            website: currentProfile.website,
-            coverUrl: currentProfile.coverUrl,
-          });
+          const nextEmail = u.email || currentAuthUser.email;
+          const nextUsername = u.username || currentAuthUser.username;
+          const nextDisplay = currentProfile.displayName || currentAuthUser.displayName;
+          const nextAvatar = currentProfile.avatarUrl || currentAuthUser.avatarUrl;
+          if (
+            currentAuthUser.email !== nextEmail ||
+            currentAuthUser.username !== nextUsername ||
+            currentAuthUser.twoFactorEnabled !== resolved2FA ||
+            currentAuthUser.displayName !== nextDisplay ||
+            currentAuthUser.avatarUrl !== nextAvatar ||
+            currentAuthUser.bio !== currentProfile.bio ||
+            currentAuthUser.location !== currentProfile.location ||
+            currentAuthUser.website !== currentProfile.website ||
+            currentAuthUser.coverUrl !== currentProfile.coverUrl
+          ) {
+            useAuthStore.getState().setUser({
+              ...currentAuthUser,
+              username: nextUsername,
+              email: nextEmail,
+              twoFactorEnabled: resolved2FA,
+              displayName: nextDisplay,
+              avatarUrl: nextAvatar,
+              bio: currentProfile.bio,
+              location: currentProfile.location,
+              website: currentProfile.website,
+              coverUrl: currentProfile.coverUrl,
+            });
+          }
         }
       }
     } catch (e) {
@@ -405,7 +441,11 @@ export function Settings() {
     } finally {
       setProfileLoading(false);
     }
-  };
+  }, []);
+
+  useEffect(() => {
+    loadProfile();
+  }, [authUser?.id, loadProfile]);
 
   const handleTabChange = (tabId: SettingsTab) => {
     setActiveTab(tabId);
@@ -749,6 +789,7 @@ export function Settings() {
                     is2FAEnabled={is2FAEnabled}
                     on2FAChange={handle2FAChange}
                     onEmailChange={setEmail}
+                    onUsernameChange={setUsername}
                   />
                 )}
                 {activeTab === "profile" && (
@@ -758,6 +799,7 @@ export function Settings() {
                     showMsg={showMsg}
                     loadProfile={loadProfile}
                     username={username}
+                    onUsernameChange={setUsername}
                   />
                 )}
                 {activeTab === "account" && (

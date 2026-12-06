@@ -20,6 +20,9 @@ export function GencOneCenterSheet() {
     coverUrl: user?.coverUrl || "",
     isPrivate: false,
     allowSearchEngineIndexing: true,
+    messagePreference: "ANYONE",
+    mentionPreference: "ANYONE",
+    defaultPostVisibility: "PUBLIC",
   }));
   const [email, setEmail] = useState(() => user?.email || "");
   const [username, setUsername] = useState(() => user?.username || "");
@@ -46,6 +49,9 @@ export function GencOneCenterSheet() {
           coverUrl: u.coverUrl || "",
           isPrivate: Boolean(u.isPrivate),
           allowSearchEngineIndexing: u.allowSearchEngineIndexing ?? true,
+          messagePreference: u.messagePreference || "ANYONE",
+          mentionPreference: u.mentionPreference || "ANYONE",
+          defaultPostVisibility: u.defaultPostVisibility || "PUBLIC",
         });
       }
     } catch {
@@ -72,21 +78,46 @@ export function GencOneCenterSheet() {
   }, [isOpen, closeSheet, loadSheetProfile]);
 
   useEffect(() => {
-    if (user) {
-      setEmail(user.email || "");
-      setUsername(user.username || "");
-      setIs2FAEnabled(Boolean(user.twoFactorEnabled));
-      setProfileData((prev: any) => ({
-        ...prev,
-        displayName: user.displayName || prev.displayName,
-        bio: user.bio ?? prev.bio,
-        location: user.location ?? prev.location,
-        website: user.website ?? prev.website,
-        avatarUrl: user.avatarUrl ?? prev.avatarUrl,
-        coverUrl: user.coverUrl ?? prev.coverUrl,
-      }));
-    }
-  }, [user]);
+    if (!user) return;
+    setEmail(user.email || "");
+    setUsername(user.username || "");
+    setIs2FAEnabled(Boolean(user.twoFactorEnabled));
+    setProfileData((prev: any) => ({
+      ...prev,
+      displayName: user.displayName || prev.displayName,
+      bio: user.bio ?? prev.bio,
+      location: user.location ?? prev.location,
+      website: user.website ?? prev.website,
+      avatarUrl: user.avatarUrl ?? prev.avatarUrl,
+      coverUrl: user.coverUrl ?? prev.coverUrl,
+    }));
+  }, [
+    user?.id,
+    user?.email,
+    user?.username,
+    user?.twoFactorEnabled,
+    user?.displayName,
+    user?.bio,
+    user?.location,
+    user?.website,
+    user?.avatarUrl,
+    user?.coverUrl,
+  ]);
+
+  const handle2FAChange = useCallback(
+    (enabled: boolean) => {
+      setIs2FAEnabled(enabled);
+      const current = useAuthStore.getState().user;
+      if (current && current.twoFactorEnabled !== enabled) {
+        setUser({ ...current, twoFactorEnabled: enabled });
+      }
+    },
+    [setUser]
+  );
+
+  const handleUsernameChange = useCallback((nextUsername: string) => {
+    setUsername(nextUsername);
+  }, []);
 
   const showMsg = useCallback(
     (text: string, type: "success" | "error" = "success") => {
@@ -123,7 +154,7 @@ export function GencOneCenterSheet() {
             animate={{ y: 0, opacity: 1 }}
             exit={{ y: "100%", opacity: 0.92 }}
             transition={{ type: "spring", stiffness: 340, damping: 34, mass: 0.9 }}
-            className="relative z-10 w-full sm:max-w-[540px] md:max-w-[600px] h-[92dvh] sm:h-auto sm:max-h-[86dvh] sm:mb-6 bg-[var(--md-sys-color-surface-container-low)] border border-[var(--lg-border)] rounded-t-[28px] sm:rounded-[28px] shadow-2xl overflow-hidden flex flex-col"
+            className="relative z-10 w-full sm:max-w-[540px] md:max-w-[620px] h-[92dvh] sm:h-auto sm:max-h-[86dvh] sm:mb-6 bg-[var(--md-sys-color-surface-container-low)] border border-[var(--lg-border)] rounded-t-[28px] sm:rounded-[28px] shadow-2xl overflow-hidden flex flex-col"
           >
             {/* Mobile Drag Handle */}
             <div className="pt-2.5 pb-1 flex justify-center shrink-0 sm:hidden">
@@ -140,12 +171,9 @@ export function GencOneCenterSheet() {
                 showMsg={showMsg}
                 loadProfile={loadSheetProfile}
                 is2FAEnabled={is2FAEnabled}
-                on2FAChange={(enabled) => {
-                  setIs2FAEnabled(enabled);
-                  const current = useAuthStore.getState().user;
-                  if (current) setUser({ ...current, twoFactorEnabled: enabled });
-                }}
+                on2FAChange={handle2FAChange}
                 onEmailChange={setEmail}
+                onUsernameChange={handleUsernameChange}
                 externalSection={section}
                 onExternalSectionChange={setSection}
                 isSheet
