@@ -6,6 +6,7 @@ import {
   stories,
   storyViews,
   posts,
+  postMedia,
   follows,
   users,
   profiles,
@@ -1102,14 +1103,23 @@ storiesRouter.delete("/:id", requireAuth, async (req, res) => {
       // Non-fatal metadata cleanup
     }
 
-    // Safely clean up orphaned local upload file if no other story references it
+    // Safely clean up orphaned local upload file if no other story or post references it
     try {
-      const remaining = await db
-        .select({ count: sql<number>`cast(count(*) as integer)` })
-        .from(stories)
-        .where(eq(stories.mediaUrl, story.mediaUrl));
+      const [remainingStories, remainingPostMedia] = await Promise.all([
+        db
+          .select({ count: sql<number>`cast(count(*) as integer)` })
+          .from(stories)
+          .where(eq(stories.mediaUrl, story.mediaUrl)),
+        db
+          .select({ count: sql<number>`cast(count(*) as integer)` })
+          .from(postMedia)
+          .where(eq(postMedia.mediaUrl, story.mediaUrl)),
+      ]);
 
-      if ((remaining[0]?.count || 0) === 0) {
+      if (
+        (remainingStories[0]?.count || 0) === 0 &&
+        (remainingPostMedia[0]?.count || 0) === 0
+      ) {
         const diskPath = resolveSafeUploadPath(story.mediaUrl);
         if (diskPath && fs.existsSync(diskPath)) {
           fs.unlinkSync(diskPath);

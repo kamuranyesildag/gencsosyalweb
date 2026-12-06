@@ -108,6 +108,14 @@ interface CommunityPostOption {
   createdAt: string;
   mediaUrl?: string | null;
   mediaType?: "image" | "video" | null;
+  media?: Array<{
+    mediaUrl?: string;
+    url?: string;
+    mediaType?: string;
+    type?: string;
+  }>;
+  musicTrack?: SharedPostForStory["musicTrack"];
+  musicStartSec?: number;
   user: {
     id: number;
     username: string;
@@ -474,6 +482,113 @@ async function uploadStoryMediaWithProgress(
   );
 }
 
+function sendComposeStoryVideoXhr(
+  params: {
+    postId: number;
+    mediaUrl: string;
+    muteVideo: boolean;
+    overlayBlob: Blob | null;
+    videoBox?: { x: number; y: number; w: number; h: number };
+  },
+  headers: Record<string, string>,
+  onProgress: (percent: number) => void
+): Promise<{ status: number; url?: string; errorMessage?: string }> {
+  return new Promise((resolve, reject) => {
+    const xhr = new XMLHttpRequest();
+    xhr.open("POST", "/api/v1/media/compose-story-video", true);
+    xhr.withCredentials = true;
+
+    for (const [k, v] of Object.entries(headers)) {
+      xhr.setRequestHeader(k, v);
+    }
+
+    xhr.upload.onprogress = (event) => {
+      if (event.lengthComputable && event.total > 0) {
+        const pct = Math.min(60, Math.max(12, Math.round((event.loaded / event.total) * 55)));
+        onProgress(pct);
+      }
+    };
+
+    xhr.onload = () => {
+      try {
+        const parsed = JSON.parse(xhr.responseText || "{}");
+        if (xhr.status >= 200 && xhr.status < 300 && parsed?.data?.url) {
+          onProgress(95);
+          resolve({ status: xhr.status, url: parsed.data.url as string });
+        } else {
+          resolve({
+            status: xhr.status,
+            errorMessage: normalizeStoryApiError(
+              parsed?.error?.message || parsed?.message,
+              xhr.status
+            ),
+          });
+        }
+      } catch {
+        resolve({
+          status: xhr.status,
+          errorMessage: normalizeStoryApiError(undefined, xhr.status),
+        });
+      }
+    };
+
+    xhr.onerror = () => {
+      reject(new Error("Ağ bağlantısı kesildi. Lütfen bağlantınızı kontrol edin."));
+    };
+
+    xhr.ontimeout = () => {
+      reject(new Error("Video işleme zaman aşımına uğradı."));
+    };
+
+    xhr.timeout = 120_000;
+    const formData = new FormData();
+    formData.append("postId", String(params.postId));
+    formData.append("mediaUrl", params.mediaUrl);
+    formData.append("muteVideo", String(params.muteVideo));
+    if (params.overlayBlob && params.videoBox) {
+      formData.append("videoX", String(params.videoBox.x));
+      formData.append("videoY", String(params.videoBox.y));
+      formData.append("videoW", String(params.videoBox.w));
+      formData.append("videoH", String(params.videoBox.h));
+      formData.append("overlay", params.overlayBlob, "story-overlay.png");
+    }
+    xhr.send(formData);
+  });
+}
+
+async function composeSharedVideoPostWithProgress(
+  params: {
+    postId: number;
+    mediaUrl: string;
+    muteVideo: boolean;
+    overlayBlob: Blob | null;
+    videoBox?: { x: number; y: number; w: number; h: number };
+  },
+  onProgress: (percent: number) => void
+): Promise<string> {
+  const initialHeaders = await resolveStoryUploadHeaders();
+  let attempt = await sendComposeStoryVideoXhr(params, initialHeaders, onProgress);
+
+  if (attempt.status === 401) {
+    const refreshed = await requestTokenRefresh();
+    if (refreshed.success) {
+      const retryHeaders: Record<string, string> = {
+        Authorization: `Bearer ${refreshed.accessToken}`,
+        ...(refreshed.refreshToken ? { "x-refresh-token": refreshed.refreshToken } : {}),
+      };
+      attempt = await sendComposeStoryVideoXhr(params, retryHeaders, onProgress);
+    }
+  }
+
+  if (attempt.url) {
+    return attempt.url;
+  }
+
+  throw new Error(
+    attempt.errorMessage || "Video gönderisi hikâye için hazırlanamadı."
+  );
+}
+
 function drawRoundedRect(
   ctx: CanvasRenderingContext2D,
   x: number,
@@ -556,6 +671,7 @@ export function StoryCreateModal({ onClose, onSuccess }: StoryCreateModalProps =
 
   useEffect(() => {
     setSharedPost(initialSharedPost);
+    setSharedVideoMeta(null);
     if (initialSharedPost) {
       setBgGradientId("cyber");
       if (initialSharedPost.musicTrack?.previewUrl) {
@@ -596,6 +712,7 @@ export function StoryCreateModal({ onClose, onSuccess }: StoryCreateModalProps =
       return null;
     });
     setMediaType(null);
+    setSharedVideoMeta(null);
     setOverlayText("");
     setStickers([]);
     setSelectedStickerId(null);
@@ -614,6 +731,11 @@ export function StoryCreateModal({ onClose, onSuccess }: StoryCreateModalProps =
   const [previewUrl, setPreviewUrl] = useState<string | null>(null);
   const [mediaType, setMediaType] = useState<"image" | "video" | null>(null);
   const [videoDurationSec, setVideoDurationSec] = useState<number | null>(null);
+  const [sharedVideoMeta, setSharedVideoMeta] = useState<{
+    width: number;
+    height: number;
+    duration: number;
+  } | null>(null);
   const [videoMuted, setVideoMuted] = useState(false);
   const [imageFitMode, setImageFitMode] = useState<"cover" | "contain">("cover");
   const [isDraggingOver, setIsDraggingOver] = useState(false);
@@ -1198,117 +1320,131 @@ export function StoryCreateModal({ onClose, onSuccess }: StoryCreateModalProps =
    * - All interactive stickers (Location, Time, Mention, Hashtag, Badges, Emojis)
    * - Main `Aa` text overlay
    */
-  const generateCompositeStoryBlob = useCallback(async (): Promise<Blob | null> => {
-    try {
-      const canvas = document.createElement("canvas");
-      canvas.width = OUTPUT_CANVAS_WIDTH;
-      canvas.height = OUTPUT_CANVAS_HEIGHT;
-      const ctx = canvas.getContext("2d");
-      if (!ctx) return null;
+  const generateCompositeStoryPayload = useCallback(
+    async (
+      punchVideoHole = false
+    ): Promise<{
+      blob: Blob | null;
+      videoBox?: { x: number; y: number; w: number; h: number };
+    }> => {
+      try {
+        const canvas = document.createElement("canvas");
+        canvas.width = OUTPUT_CANVAS_WIDTH;
+        canvas.height = OUTPUT_CANVAS_HEIGHT;
+        const ctx = canvas.getContext("2d");
+        if (!ctx) return { blob: null };
 
-      // 1. Background gradient
-      const bgGrad = ctx.createLinearGradient(0, 0, OUTPUT_CANVAS_WIDTH, OUTPUT_CANVAS_HEIGHT);
-      bgGrad.addColorStop(0, activeBgGradient.stops[0]);
-      bgGrad.addColorStop(0.55, activeBgGradient.stops[1]);
-      bgGrad.addColorStop(1, activeBgGradient.stops[2]);
-      ctx.fillStyle = bgGrad;
-      ctx.fillRect(0, 0, OUTPUT_CANVAS_WIDTH, OUTPUT_CANVAS_HEIGHT);
+        // 1. Background gradient
+        const bgGrad = ctx.createLinearGradient(0, 0, OUTPUT_CANVAS_WIDTH, OUTPUT_CANVAS_HEIGHT);
+        bgGrad.addColorStop(0, activeBgGradient.stops[0]);
+        bgGrad.addColorStop(0.55, activeBgGradient.stops[1]);
+        bgGrad.addColorStop(1, activeBgGradient.stops[2]);
+        ctx.fillStyle = bgGrad;
+        ctx.fillRect(0, 0, OUTPUT_CANVAS_WIDTH, OUTPUT_CANVAS_HEIGHT);
 
-      // 2. Photo layer (if image is loaded)
-      if (mediaType === "image" && previewUrl) {
-        const img = await loadImageSafe(previewUrl);
-        if (img) {
-          const imgW = img.naturalWidth || img.width;
-          const imgH = img.naturalHeight || img.height;
+        // 2. Photo layer (if image is loaded)
+        if (mediaType === "image" && previewUrl) {
+          const img = await loadImageSafe(previewUrl);
+          if (img) {
+            const imgW = img.naturalWidth || img.width;
+            const imgH = img.naturalHeight || img.height;
 
-          if (imageFitMode === "contain") {
+            if (imageFitMode === "contain") {
+              ctx.save();
+              ctx.filter = "blur(42px) brightness(0.45)";
+              const bgScale = Math.max(OUTPUT_CANVAS_WIDTH / imgW, OUTPUT_CANVAS_HEIGHT / imgH) * 1.1;
+              const bgW = imgW * bgScale;
+              const bgH = imgH * bgScale;
+              ctx.drawImage(
+                img,
+                (OUTPUT_CANVAS_WIDTH - bgW) / 2,
+                (OUTPUT_CANVAS_HEIGHT - bgH) / 2,
+                bgW,
+                bgH
+              );
+              ctx.restore();
+            }
+
             ctx.save();
-            ctx.filter = "blur(42px) brightness(0.45)";
-            const bgScale = Math.max(OUTPUT_CANVAS_WIDTH / imgW, OUTPUT_CANVAS_HEIGHT / imgH) * 1.1;
-            const bgW = imgW * bgScale;
-            const bgH = imgH * bgScale;
-            ctx.drawImage(
-              img,
-              (OUTPUT_CANVAS_WIDTH - bgW) / 2,
-              (OUTPUT_CANVAS_HEIGHT - bgH) / 2,
-              bgW,
-              bgH
-            );
+            if (activeFilter.cssFilter !== "none") {
+              ctx.filter = activeFilter.cssFilter;
+            }
+
+            const scale =
+              imageFitMode === "cover"
+                ? Math.max(OUTPUT_CANVAS_WIDTH / imgW, OUTPUT_CANVAS_HEIGHT / imgH)
+                : Math.min(OUTPUT_CANVAS_WIDTH / imgW, OUTPUT_CANVAS_HEIGHT / imgH);
+
+            const drawW = imgW * scale;
+            const drawH = imgH * scale;
+            const drawX = (OUTPUT_CANVAS_WIDTH - drawW) / 2;
+            const drawY = (OUTPUT_CANVAS_HEIGHT - drawH) / 2;
+            ctx.drawImage(img, drawX, drawY, drawW, drawH);
             ctx.restore();
           }
+        }
 
+        // 3. Freehand brush strokes layer
+        for (const stroke of strokes) {
+          if (stroke.points.length === 0) continue;
           ctx.save();
-          if (activeFilter.cssFilter !== "none") {
-            ctx.filter = activeFilter.cssFilter;
+          ctx.lineCap = "round";
+          ctx.lineJoin = "round";
+          ctx.strokeStyle = stroke.color;
+          ctx.lineWidth = stroke.size;
+          if (stroke.neon) {
+            ctx.shadowColor = stroke.color;
+            ctx.shadowBlur = stroke.size * 1.4;
           }
-
-          const scale =
-            imageFitMode === "cover"
-              ? Math.max(OUTPUT_CANVAS_WIDTH / imgW, OUTPUT_CANVAS_HEIGHT / imgH)
-              : Math.min(OUTPUT_CANVAS_WIDTH / imgW, OUTPUT_CANVAS_HEIGHT / imgH);
-
-          const drawW = imgW * scale;
-          const drawH = imgH * scale;
-          const drawX = (OUTPUT_CANVAS_WIDTH - drawW) / 2;
-          const drawY = (OUTPUT_CANVAS_HEIGHT - drawH) / 2;
-          ctx.drawImage(img, drawX, drawY, drawW, drawH);
+          ctx.beginPath();
+          const first = stroke.points[0];
+          ctx.moveTo(first.x * OUTPUT_CANVAS_WIDTH, first.y * OUTPUT_CANVAS_HEIGHT);
+          for (let i = 1; i < stroke.points.length; i++) {
+            const pt = stroke.points[i];
+            ctx.lineTo(pt.x * OUTPUT_CANVAS_WIDTH, pt.y * OUTPUT_CANVAS_HEIGHT);
+          }
+          if (stroke.points.length === 1) {
+            ctx.lineTo(
+              first.x * OUTPUT_CANVAS_WIDTH + 1,
+              first.y * OUTPUT_CANVAS_HEIGHT + 1
+            );
+          }
+          ctx.stroke();
           ctx.restore();
         }
-      }
 
-      // 3. Freehand brush strokes layer
-      for (const stroke of strokes) {
-        if (stroke.points.length === 0) continue;
-        ctx.save();
-        ctx.lineCap = "round";
-        ctx.lineJoin = "round";
-        ctx.strokeStyle = stroke.color;
-        ctx.lineWidth = stroke.size;
-        if (stroke.neon) {
-          ctx.shadowColor = stroke.color;
-          ctx.shadowBlur = stroke.size * 1.4;
-        }
-        ctx.beginPath();
-        const first = stroke.points[0];
-        ctx.moveTo(first.x * OUTPUT_CANVAS_WIDTH, first.y * OUTPUT_CANVAS_HEIGHT);
-        for (let i = 1; i < stroke.points.length; i++) {
-          const pt = stroke.points[i];
-          ctx.lineTo(pt.x * OUTPUT_CANVAS_WIDTH, pt.y * OUTPUT_CANVAS_HEIGHT);
-        }
-        if (stroke.points.length === 1) {
-          ctx.lineTo(
-            first.x * OUTPUT_CANVAS_WIDTH + 1,
-            first.y * OUTPUT_CANVAS_HEIGHT + 1
+        let computedVideoBox: { x: number; y: number; w: number; h: number } | undefined;
+
+        // 4. Shared Post Card (if attached)
+        if (sharedPost) {
+          const cardW = 860;
+          const hasPostVideo = Boolean(
+            sharedPost.mediaUrl && sharedPost.mediaType === "video"
           );
-        }
-        ctx.stroke();
-        ctx.restore();
-      }
-
-      // 4. Shared Post Card (if attached)
-      if (sharedPost) {
-        const cardW = 860;
-        const hasPostImage = Boolean(
-          sharedPost.mediaUrl && sharedPost.mediaType !== "video"
-        );
-        const postMediaImg =
-          hasPostImage && sharedPost.mediaUrl
-            ? await loadImageSafe(sharedPost.mediaUrl)
+          const hasPostImage = Boolean(
+            sharedPost.mediaUrl && sharedPost.mediaType !== "video"
+          );
+          const postMediaImg =
+            hasPostImage && sharedPost.mediaUrl
+              ? await loadImageSafe(sharedPost.mediaUrl)
+              : null;
+          const authorAvatarImg = sharedPost.user.avatarUrl
+            ? await loadImageSafe(sharedPost.user.avatarUrl)
             : null;
-        const authorAvatarImg = sharedPost.user.avatarUrl
-          ? await loadImageSafe(sharedPost.user.avatarUrl)
-          : null;
 
-        ctx.font = `600 32px system-ui, -apple-system, BlinkMacSystemFont, sans-serif`;
-        const contentLines = wrapCanvasLines(
-          ctx,
-          sharedPost.content || "Topluluk gönderisi",
-          cardW - 110
-        ).slice(0, 5);
+          ctx.font = `600 32px system-ui, -apple-system, BlinkMacSystemFont, sans-serif`;
+          const contentLines = wrapCanvasLines(
+            ctx,
+            sharedPost.content || (hasPostVideo ? "Video gönderisi" : "Topluluk gönderisi"),
+            cardW - 110
+          ).slice(0, 5);
 
-        const mediaBlockH = postMediaImg ? 420 : 0;
-        const textBlockH = Math.max(1, contentLines.length) * 44;
-        const cardH = 140 + mediaBlockH + textBlockH + 100;
+          const isPortraitVideo =
+            sharedVideoMeta ? sharedVideoMeta.height > sharedVideoMeta.width : false;
+          const videoBoxH = hasPostVideo ? (isPortraitVideo ? 520 : 420) : 0;
+          const mediaBlockH = hasPostVideo ? videoBoxH + 28 : postMediaImg ? 420 : 0;
+          const textBlockH = Math.max(1, contentLines.length) * 44;
+          const cardH = 140 + mediaBlockH + textBlockH + 100;
         const centerX = postCardPos.x * OUTPUT_CANVAS_WIDTH;
         const centerY = postCardPos.y * OUTPUT_CANVAS_HEIGHT;
         const cardX = Math.min(
@@ -1383,7 +1519,52 @@ export function StoryCreateModal({ onClose, onSuccess }: StoryCreateModalProps =
 
         let cursorY = cardY + 124;
 
-        if (postMediaImg) {
+        if (hasPostVideo) {
+          const mX = Math.round(cardX + 42);
+          const mW = cardW - 84;
+          const mH = videoBoxH;
+          const mY = Math.round(cursorY);
+
+          if (punchVideoHole) {
+            computedVideoBox = {
+              x: mX - (mX % 2),
+              y: mY - (mY % 2),
+              w: mW - (mW % 2),
+              h: mH - (mH % 2),
+            };
+            ctx.save();
+            ctx.globalCompositeOperation = "destination-out";
+            drawRoundedRect(ctx, mX, mY, mW, mH, 28);
+            ctx.fill();
+            ctx.restore();
+
+            ctx.save();
+            drawRoundedRect(ctx, mX, mY, mW, mH, 28);
+            ctx.lineWidth = 2.5;
+            ctx.strokeStyle = "rgba(255, 255, 255, 0.18)";
+            ctx.stroke();
+            ctx.restore();
+          } else {
+            ctx.save();
+            drawRoundedRect(ctx, mX, mY, mW, mH, 28);
+            ctx.fillStyle = "#090d16";
+            ctx.fill();
+            ctx.lineWidth = 2.5;
+            ctx.strokeStyle = "rgba(255, 255, 255, 0.18)";
+            ctx.stroke();
+            ctx.beginPath();
+            ctx.arc(mX + mW / 2, mY + mH / 2, 46, 0, Math.PI * 2);
+            ctx.fillStyle = "rgba(15, 23, 42, 0.85)";
+            ctx.fill();
+            ctx.fillStyle = "#FFFFFF";
+            ctx.font = `700 28px system-ui, -apple-system, sans-serif`;
+            ctx.textAlign = "center";
+            ctx.textBaseline = "middle";
+            ctx.fillText("▶ Video", mX + mW / 2, mY + mH / 2);
+            ctx.restore();
+          }
+          cursorY += mH + 28;
+        } else if (postMediaImg) {
           const mX = cardX + 42;
           const mW = cardW - 84;
           const mH = 390;
@@ -1591,16 +1772,18 @@ export function StoryCreateModal({ onClose, onSuccess }: StoryCreateModalProps =
         ctx.restore();
       }
 
-      return await new Promise<Blob | null>((resolve) => {
+      const exportMime = punchVideoHole && computedVideoBox ? "image/png" : "image/jpeg";
+      const blob = await new Promise<Blob | null>((resolve) => {
         canvas.toBlob(
-          (blob) => resolve(blob),
-          "image/jpeg",
-          0.92
+          (result) => resolve(result),
+          exportMime,
+          exportMime === "image/jpeg" ? 0.92 : undefined
         );
       });
+      return { blob, videoBox: computedVideoBox };
     } catch (err) {
       console.error("Story canvas render error:", err);
-      return null;
+      return { blob: null };
     }
   }, [
     activeBgGradient,
@@ -1610,6 +1793,7 @@ export function StoryCreateModal({ onClose, onSuccess }: StoryCreateModalProps =
     activeFilter,
     strokes,
     sharedPost,
+    sharedVideoMeta,
     postCardPos,
     postCardTheme,
     activePostTheme,
@@ -1624,6 +1808,11 @@ export function StoryCreateModal({ onClose, onSuccess }: StoryCreateModalProps =
     textColorHex,
     textAlign,
   ]);
+
+  const generateCompositeStoryBlob = useCallback(async (): Promise<Blob | null> => {
+    const res = await generateCompositeStoryPayload(false);
+    return res.blob;
+  }, [generateCompositeStoryPayload]);
 
   const handleDownloadStoryImage = async () => {
     if (mediaType === "video") {
@@ -1664,8 +1853,39 @@ export function StoryCreateModal({ onClose, onSuccess }: StoryCreateModalProps =
       let uploadTarget: File | Blob | null = file;
       let uploadFilename = file?.name || `story-${Date.now()}.jpg`;
       let finalMediaType: "image" | "video" = mediaType === "video" ? "video" : "image";
+      let uploadedMediaUrl: string | null = null;
 
-      if (finalMediaType === "image") {
+      const isSharingVideoPost = Boolean(
+        !file &&
+          sharedPost &&
+          sharedPost.mediaType === "video" &&
+          sharedPost.mediaUrl
+      );
+
+      if (isSharingVideoPost && sharedPost?.mediaUrl) {
+        if (sharedPost.mediaUrl.startsWith("/uploads/")) {
+          finalMediaType = "video";
+          setStatusMessage("Video gönderisi hikâyeye uyarlanıyor...");
+          const { blob: overlayBlob, videoBox } = await generateCompositeStoryPayload(true);
+          setStatusMessage("Video katmanları işleniyor...");
+          uploadedMediaUrl = await composeSharedVideoPostWithProgress(
+            {
+              postId: sharedPost.id,
+              mediaUrl: sharedPost.mediaUrl,
+              muteVideo: videoMuted || Boolean(selectedMusic),
+              overlayBlob,
+              videoBox,
+            },
+            (pct) => setUploadProgress(pct)
+          );
+        } else {
+          finalMediaType = "image";
+          setStatusMessage("Görsel katmanları işleniyor...");
+          const { blob } = await generateCompositeStoryPayload(false);
+          uploadTarget = blob;
+          uploadFilename = `story-${Date.now()}.jpg`;
+        }
+      } else if (finalMediaType === "image") {
         setStatusMessage("Görsel katmanları işleniyor...");
         const compositeBlob = await generateCompositeStoryBlob();
         if (compositeBlob) {
@@ -1674,16 +1894,17 @@ export function StoryCreateModal({ onClose, onSuccess }: StoryCreateModalProps =
         }
       }
 
-      if (!uploadTarget) {
-        throw new Error("Hikâye görseli oluşturulamadı.");
+      if (!uploadedMediaUrl) {
+        if (!uploadTarget) {
+          throw new Error("Hikâye medyası oluşturulamadı.");
+        }
+        setStatusMessage("Hikâye sunucuya yükleniyor...");
+        uploadedMediaUrl = await uploadStoryMediaWithProgress(
+          uploadTarget,
+          uploadFilename,
+          (pct) => setUploadProgress(pct)
+        );
       }
-
-      setStatusMessage("Hikâye sunucuya yükleniyor...");
-      const uploadedMediaUrl = await uploadStoryMediaWithProgress(
-        uploadTarget,
-        uploadFilename,
-        (pct) => setUploadProgress(pct)
-      );
 
       setStatusMessage("Hikâyen yayınlanıyor...");
       const finalCaption =
@@ -2266,7 +2487,57 @@ export function StoryCreateModal({ onClose, onSuccess }: StoryCreateModalProps =
                   </span>
                 </div>
 
-                {sharedPost.mediaUrl && sharedPost.mediaType !== "video" && (
+                {sharedPost.mediaUrl && sharedPost.mediaType === "video" ? (
+                  <div
+                    className={cn(
+                      "relative w-full rounded-2xl overflow-hidden mb-2.5 bg-[#090d16] border border-white/10",
+                      sharedVideoMeta && sharedVideoMeta.height > sharedVideoMeta.width
+                        ? "h-48 sm:h-52"
+                        : "h-36 sm:h-40"
+                    )}
+                  >
+                    <video
+                      src={sharedPost.mediaUrl}
+                      autoPlay
+                      loop
+                      playsInline
+                      muted={loading || videoMuted || Boolean(selectedMusic)}
+                      onLoadedMetadata={(e) => {
+                        const v = e.currentTarget;
+                        if (v.videoWidth && v.videoHeight) {
+                          setSharedVideoMeta({
+                            width: v.videoWidth,
+                            height: v.videoHeight,
+                            duration: v.duration || 0,
+                          });
+                        }
+                      }}
+                      className="w-full h-full object-contain pointer-events-none"
+                    />
+                    <div className="absolute top-2 left-2 px-2 py-0.5 rounded-full bg-black/65 backdrop-blur-md border border-white/15 text-white text-[10px] font-bold inline-flex items-center gap-1 pointer-events-none">
+                      <Film className="w-3 h-3 text-sky-400" />
+                      <span>Video</span>
+                    </div>
+                    {!selectedMusic && (
+                      <button
+                        type="button"
+                        onPointerDown={(e) => e.stopPropagation()}
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          setVideoMuted((m) => !m);
+                        }}
+                        aria-label={videoMuted ? "Video sesini aç" : "Video sesini kapat"}
+                        className="absolute bottom-2 right-2 w-7 h-7 rounded-full bg-black/65 hover:bg-black/85 backdrop-blur-md border border-white/20 text-white flex items-center justify-center cursor-pointer transition-colors"
+                      >
+                        {videoMuted ? (
+                          <VolumeX className="w-3.5 h-3.5" />
+                        ) : (
+                          <Volume2 className="w-3.5 h-3.5 text-sky-300" />
+                        )}
+                      </button>
+                    )}
+                  </div>
+                ) : sharedPost.mediaUrl ? (
                   <div className="w-full h-32 rounded-2xl overflow-hidden mb-2.5 bg-black/40 border border-white/10">
                     <img
                       src={sharedPost.mediaUrl}
@@ -2274,7 +2545,7 @@ export function StoryCreateModal({ onClose, onSuccess }: StoryCreateModalProps =
                       className="w-full h-full object-cover pointer-events-none"
                     />
                   </div>
-                )}
+                ) : null}
 
                 <p
                   className={cn(
@@ -2282,7 +2553,7 @@ export function StoryCreateModal({ onClose, onSuccess }: StoryCreateModalProps =
                     postCardTheme === "editorial" ? "font-serif italic text-[13px]" : "font-medium"
                   )}
                 >
-                  {sharedPost.content || "Topluluk gönderisi"}
+                  {sharedPost.content || (sharedPost.mediaType === "video" ? "Video gönderisi" : "Topluluk gönderisi")}
                 </p>
 
                 <div className="mt-2.5 pt-2 border-t border-white/10 flex items-center justify-between text-[10px] text-sky-300 font-semibold">
@@ -2836,51 +3107,119 @@ export function StoryCreateModal({ onClose, onSuccess }: StoryCreateModalProps =
                       Paylaşılabilecek gönderi bulunamadı.
                     </div>
                   ) : (
-                    filteredCommunityPosts.map((p) => (
-                      <button
-                        key={p.id}
-                        type="button"
-                        onClick={() => {
-                          setSharedPost({
-                            id: p.id,
-                            content: p.content || "",
-                            createdAt: p.createdAt,
-                            mediaUrl: p.mediaUrl || null,
-                            mediaType: p.mediaType || null,
-                            user: {
-                              id: p.user.id,
-                              username: p.user.username,
-                              displayName: p.user.displayName || p.user.username,
-                              avatarUrl: p.user.avatarUrl || null,
-                              isVerified: p.user.isVerified,
-                            },
-                          });
-                          setActiveTool(null);
-                          toast.success("Gönderi kartı hikâyene eklendi!");
-                        }}
-                        className="w-full p-3 rounded-2xl bg-white/[0.06] hover:bg-white/[0.14] border border-white/10 text-left flex items-start gap-2.5 transition-colors cursor-pointer"
-                      >
-                        <Avatar
-                          url={p.user.avatarUrl || undefined}
-                          name={p.user.displayName || p.user.username}
-                          size="xs"
-                          className="w-8 h-8 shrink-0 mt-0.5"
-                        />
-                        <div className="min-w-0 flex-1">
-                          <div className="flex items-center gap-1.5">
-                            <span className="text-xs font-bold text-white truncate">
-                              {p.user.displayName || p.user.username}
-                            </span>
-                            <span className="text-[10px] text-white/50 truncate">
-                              @{p.user.username}
-                            </span>
+                    filteredCommunityPosts.map((p) => {
+                      const firstMedia =
+                        Array.isArray(p.media) && p.media.length > 0 ? p.media[0] : null;
+                      const resolvedUrl =
+                        firstMedia?.mediaUrl || firstMedia?.url || p.mediaUrl || null;
+                      const isVid = Boolean(
+                        firstMedia?.mediaType === "video" ||
+                          firstMedia?.type === "video" ||
+                          p.mediaType === "video" ||
+                          (resolvedUrl && /\.(mp4|webm|mov|m4v)(\?|$)/i.test(resolvedUrl))
+                      );
+                      const resolvedType: "image" | "video" | null = resolvedUrl
+                        ? isVid
+                          ? "video"
+                          : "image"
+                        : null;
+
+                      return (
+                        <button
+                          key={p.id}
+                          type="button"
+                          onClick={() => {
+                            setSharedVideoMeta(null);
+                            setSharedPost({
+                              id: p.id,
+                              content: p.content || "",
+                              createdAt: p.createdAt,
+                              mediaUrl: resolvedUrl,
+                              mediaType: resolvedType,
+                              musicTrack: p.musicTrack || null,
+                              musicStartSec:
+                                typeof p.musicStartSec === "number" ? p.musicStartSec : 0,
+                              user: {
+                                id: p.user.id,
+                                username: p.user.username,
+                                displayName: p.user.displayName || p.user.username,
+                                avatarUrl: p.user.avatarUrl || null,
+                                isVerified: p.user.isVerified,
+                              },
+                            });
+                            if (p.musicTrack?.previewUrl && !selectedMusic) {
+                              setSelectedMusic({
+                                id: String(
+                                  p.musicTrack.externalId ||
+                                    p.musicTrack.id ||
+                                    `post-music-${p.id}`
+                                ),
+                                title: p.musicTrack.title,
+                                artist: p.musicTrack.artist,
+                                album: p.musicTrack.album || undefined,
+                                artworkUrl: p.musicTrack.artworkUrl || null,
+                                previewUrl: p.musicTrack.previewUrl,
+                                coverColor: p.musicTrack.coverColor || "#38BDF8",
+                                startSeconds:
+                                  typeof p.musicStartSec === "number" ? p.musicStartSec : 0,
+                              });
+                            }
+                            setActiveTool(null);
+                            toast.success(
+                              resolvedType === "video"
+                                ? "Video gönderi kartı hikâyene eklendi!"
+                                : "Gönderi kartı hikâyene eklendi!"
+                            );
+                          }}
+                          className="w-full p-3 rounded-2xl bg-white/[0.06] hover:bg-white/[0.14] border border-white/10 text-left flex items-start gap-2.5 transition-colors cursor-pointer"
+                        >
+                          <Avatar
+                            url={p.user.avatarUrl || undefined}
+                            name={p.user.displayName || p.user.username}
+                            size="xs"
+                            className="w-8 h-8 shrink-0 mt-0.5"
+                          />
+                          <div className="min-w-0 flex-1">
+                            <div className="flex items-center gap-1.5">
+                              <span className="text-xs font-bold text-white truncate">
+                                {p.user.displayName || p.user.username}
+                              </span>
+                              <span className="text-[10px] text-white/50 truncate">
+                                @{p.user.username}
+                              </span>
+                              {resolvedType === "video" && (
+                                <span className="ml-auto inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md bg-sky-500/20 text-sky-300 text-[10px] font-bold shrink-0">
+                                  <Film className="w-3 h-3" />
+                                  Video
+                                </span>
+                              )}
+                            </div>
+                            <p className="text-xs text-white/80 line-clamp-2 mt-0.5">
+                              {p.content || (resolvedType === "video" ? "Video gönderisi" : "Görsel gönderi")}
+                            </p>
                           </div>
-                          <p className="text-xs text-white/80 line-clamp-2 mt-0.5">
-                            {p.content || "Görsel gönderi"}
-                          </p>
-                        </div>
-                      </button>
-                    ))
+                          {resolvedUrl && (
+                            <div className="w-11 h-11 rounded-xl overflow-hidden bg-black/50 border border-white/15 shrink-0 flex items-center justify-center">
+                              {resolvedType === "video" ? (
+                                <video
+                                  src={resolvedUrl}
+                                  muted
+                                  playsInline
+                                  preload="metadata"
+                                  className="w-full h-full object-cover"
+                                />
+                              ) : (
+                                <img
+                                  src={resolvedUrl}
+                                  alt=""
+                                  className="w-full h-full object-cover"
+                                />
+                              )}
+                            </div>
+                          )}
+                        </button>
+                      );
+                    })
                   )}
                 </div>
               </motion.div>
@@ -2891,7 +3230,9 @@ export function StoryCreateModal({ onClose, onSuccess }: StoryCreateModalProps =
           <AnimatePresence>
             {activeTool === "music" && (
               <MusicPickerSheet
-                mediaType={mediaType}
+                mediaType={
+                  mediaType || (sharedPost?.mediaType === "video" ? "video" : null)
+                }
                 videoMuted={videoMuted}
                 onToggleVideoMuted={() => setVideoMuted((m) => !m)}
                 selectedMusic={selectedMusic}

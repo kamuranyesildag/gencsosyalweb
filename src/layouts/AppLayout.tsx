@@ -24,6 +24,7 @@ export function AppLayout() {
     return <BrandGLogoLoader fullPage />;
   }
 
+  const isHomeRoute = location.pathname === "/" || location.pathname === "/home";
   const isProfilePage = location.pathname.startsWith("/profile");
   const isMessagesRoute = location.pathname.startsWith("/messages");
   const isExploreRoute = location.pathname.startsWith("/explore");
@@ -31,6 +32,7 @@ export function AppLayout() {
   const isCreateRoute = location.pathname.startsWith("/create");
 
   const isWidePage =
+    isHomeRoute ||
     location.pathname.startsWith("/settings") ||
     location.pathname.startsWith("/admin") ||
     isMessagesRoute ||

@@ -3,7 +3,6 @@ import { useNavigate, Link } from "react-router";
 import { useSEO } from "../hooks/useSEO";
 import { PostCard } from "../components/PostCard";
 import { StoriesBar } from "../components/StoriesBar";
-import { HomeCreatePost } from "../components/HomeCreatePost";
 import { FeedSuggestedUsers } from "../components/FeedSuggestedUsers";
 import { fetchApi } from "../lib/api";
 import { useAuthStore } from "../context/useAuth";
@@ -16,7 +15,6 @@ import {
   ArrowUp,
   RefreshCw,
   AlertCircle,
-  Keyboard,
   X,
   Command,
   ArrowRight,
@@ -421,11 +419,6 @@ export function Feed() {
     setPosts((prev) => prev.filter((p) => p.id !== deletedId));
   };
 
-  const handlePostCreated = (newPost: any) => {
-    triggerHaptic("medium");
-    setPosts((prev) => [newPost, ...prev]);
-  };
-
   const handleRefreshToNewPosts = () => {
     triggerHaptic("medium");
     window.scrollTo({ top: 0, behavior: "smooth" });
@@ -468,19 +461,12 @@ export function Feed() {
 
   const handleFocusCompose = useCallback(() => {
     triggerHaptic("light");
-    if (activePrimaryTab === "projects" || activePrimaryTab === "communities") {
-      setActivePrimaryTab("for_you");
-      setFeedType("for_you");
+    if (!isAuthenticated) {
+      openModal();
+      return;
     }
-    setTimeout(() => {
-      const composeElem = document.getElementById("home-create-post");
-      if (composeElem) {
-        composeElem.scrollIntoView({ behavior: "smooth", block: "center" });
-        const trigger = composeElem.querySelector<HTMLElement>("textarea, button");
-        if (trigger) trigger.click();
-      }
-    }, 60);
-  }, [activePrimaryTab]);
+    navigate("/create");
+  }, [isAuthenticated, navigate, openModal]);
 
   const handleToggleHelpModal = useCallback(() => {
     triggerHaptic("light");
@@ -547,9 +533,9 @@ export function Feed() {
         )}
       </AnimatePresence>
 
-      {/* MAIN CENTER STREAM */}
-      <div className="w-full max-w-2xl mx-auto px-3 sm:px-4 pt-3 sm:pt-4 pb-10 sm:pb-16 flex flex-col gap-3.5 sm:gap-4">
-        {/* 1. STORIES + SEARCH + SUGGESTED USERS + PLATFORM MODULES + DESKTOP COMPOSER */}
+      {/* MAIN CENTER STREAM (Unified Mobile & Desktop Structure) */}
+      <div className="w-full max-w-[740px] mx-auto px-3 sm:px-5 pt-3 sm:pt-4 pb-10 sm:pb-16 flex flex-col gap-3.5 sm:gap-4">
+        {/* 1. STORIES + SEARCH + SUGGESTED USERS + PLATFORM MODULES */}
         {(activePrimaryTab === "for_you" || activePrimaryTab === "following") && (
           <>
             <StoriesBar />
@@ -580,7 +566,7 @@ export function Feed() {
             {/* Akışını Canlandır — Suggested Users */}
             <FeedSuggestedUsers />
 
-            {/* Platform Modules Strip (Takımlar, Genç Quiz, TEKNOFEST, Gençlik Ligi) */}
+            {/* Platform Modules Strip (Single-row mobile capsule rhythm across mobile & desktop) */}
             <nav
               aria-label="Platform Modülleri"
               className="flex gap-2 overflow-x-auto no-scrollbar sm:grid sm:grid-cols-4 sm:gap-2.5 py-0.5"
@@ -591,33 +577,23 @@ export function Feed() {
                   <Link
                     key={mod.to}
                     to={mod.to}
-                    className="group liquid-glass rounded-full sm:rounded-[20px] flex items-center gap-2 px-3 py-1.5 sm:px-3 sm:py-2.5 hover:border-[var(--md-sys-color-primary)]/40 transition-all shrink-0 sm:min-w-0"
+                    className="group liquid-glass rounded-full flex items-center sm:justify-center gap-2 px-3 py-1.5 sm:px-3.5 sm:py-2 hover:border-[var(--md-sys-color-primary)]/40 transition-all shrink-0 sm:min-w-0"
                   >
                     <span
                       className={cn(
-                        "w-6 h-6 sm:w-8 sm:h-8 rounded-full sm:rounded-xl flex items-center justify-center shrink-0 transition-transform duration-150 group-hover:scale-105",
+                        "w-6 h-6 sm:w-7 sm:h-7 rounded-full flex items-center justify-center shrink-0 transition-transform duration-150 group-hover:scale-105",
                         mod.containerClass
                       )}
                     >
-                      <Icon className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
+                      <Icon className="w-3.5 h-3.5" />
                     </span>
-                    <div className="min-w-0">
-                      <p className="text-[12px] font-semibold text-[var(--md-sys-color-on-surface)] group-hover:text-[var(--md-sys-color-primary)] truncate transition-colors">
-                        {mod.label}
-                      </p>
-                      <p className="hidden sm:block text-[10.5px] text-[var(--md-sys-color-on-surface-variant)] truncate leading-tight">
-                        {mod.subtitle}
-                      </p>
-                    </div>
+                    <span className="text-[12px] sm:text-[12.5px] font-semibold text-[var(--md-sys-color-on-surface)] group-hover:text-[var(--md-sys-color-primary)] truncate transition-colors">
+                      {mod.label}
+                    </span>
                   </Link>
                 );
               })}
             </nav>
-
-            {/* Desktop Inline Composer */}
-            <div className="hidden sm:block">
-              <HomeCreatePost onPostCreated={handlePostCreated} />
-            </div>
           </>
         )}
 
@@ -681,28 +657,6 @@ export function Feed() {
               )}
             >
               <LayoutGrid className="w-[17px] h-[17px] stroke-[2.1]" />
-            </button>
-
-            <button
-              type="button"
-              onClick={handleRefreshFeed}
-              title="Akışı Yenile (.)"
-              aria-label="Akışı yenile"
-              className="hidden sm:flex w-9 h-9 rounded-full liquid-glass-pill items-center justify-center text-[var(--md-sys-color-on-surface-variant)] hover:text-[var(--md-sys-color-on-surface)] transition-colors cursor-pointer"
-            >
-              <RefreshCw
-                className={cn("w-4 h-4", loading && "animate-spin text-[var(--md-sys-color-primary)]")}
-              />
-            </button>
-
-            <button
-              type="button"
-              onClick={handleToggleHelpModal}
-              title="Klavye Kısayolları (?)"
-              aria-label="Klavye kısayollarını göster"
-              className="hidden sm:flex w-9 h-9 rounded-full liquid-glass-pill items-center justify-center text-[var(--md-sys-color-on-surface-variant)] hover:text-[var(--md-sys-color-on-surface)] transition-colors cursor-pointer"
-            >
-              <Keyboard className="w-4 h-4" />
             </button>
           </div>
         </div>

@@ -356,16 +356,22 @@ export function PostCard({
       toast.warning("Gizli gönderiler hikâyede paylaşılamaz.");
       return;
     }
-    const firstMedia = Array.isArray(post.media) && post.media.length > 0 ? post.media[0] : null;
+    const mediaArr = Array.isArray(post.media) ? post.media : [];
+    const checkIsVideoItem = (m: any) => {
+      if (!m) return false;
+      const u = typeof m === "string" ? m : m?.url || m?.mediaUrl || "";
+      const t = typeof m === "object" ? (m?.type || m?.mediaType || "") : "";
+      return (
+        t === "video" ||
+        (typeof u === "string" && /\.(mp4|webm|mov|m4v)(\?|$)/i.test(u))
+      );
+    };
+    const firstMedia = mediaArr.find(checkIsVideoItem) || mediaArr[0] || null;
     const mediaUrl =
       typeof firstMedia === "string"
         ? firstMedia
         : firstMedia?.url || firstMedia?.mediaUrl || null;
-    const isVideo =
-      typeof firstMedia === "object" &&
-      (firstMedia?.type === "video" ||
-        firstMedia?.mediaType === "video" ||
-        (typeof mediaUrl === "string" && /\.(mp4|webm|mov)(\?|$)/i.test(mediaUrl)));
+    const isVideo = checkIsVideoItem(firstMedia);
 
     useStoryCreateModalStore.getState().openStoryCreateWithPost({
       id: Number(post.id),
