@@ -27,6 +27,7 @@ export function AppLayout() {
   const isProfilePage = location.pathname.startsWith("/profile");
   const isMessagesRoute = location.pathname.startsWith("/messages");
   const isExploreRoute = location.pathname.startsWith("/explore");
+  const isScrollRoute = location.pathname.startsWith("/scroll");
   const isCreateRoute = location.pathname.startsWith("/create");
 
   const isWidePage =
@@ -34,17 +35,18 @@ export function AppLayout() {
     location.pathname.startsWith("/admin") ||
     isMessagesRoute ||
     isExploreRoute ||
+    isScrollRoute ||
     isCreateRoute;
 
   const hideGlobalHeader =
-    isProfilePage || isMessagesRoute || isExploreRoute || isCreateRoute;
+    isProfilePage || isMessagesRoute || isExploreRoute || isScrollRoute || isCreateRoute;
 
   const isMessageThread =
     location.pathname.startsWith("/messages/") && location.pathname !== "/messages";
 
   return (
     <div className="min-h-screen bg-transparent text-[var(--md-sys-color-on-surface)] font-sans flex flex-col transition-colors relative">
-      {/* 1. Sticky Top Header (Hidden on Profile, Messages, Explore, Create) */}
+      {/* 1. Sticky Top Header (Hidden on Profile, Messages, Explore, Scroll, Create) */}
       {!hideGlobalHeader && (
         <AppHeader onMenuClick={() => setIsMobileMenuOpen(true)} />
       )}
@@ -76,10 +78,10 @@ export function AppLayout() {
         <main
           id="main-content"
           className={`flex-1 min-w-0 bg-transparent ${
-            isMessageThread || isCreateRoute
+            isMessageThread || isCreateRoute || isScrollRoute
               ? "pb-0"
               : "pb-[calc(76px+env(safe-area-inset-bottom,0px))]"
-          } ${isMessagesRoute || isCreateRoute ? "md:pb-0" : "md:pb-10"} ${
+          } ${isMessagesRoute || isCreateRoute || isScrollRoute ? "md:pb-0" : "md:pb-10"} ${
             hideGlobalHeader
               ? "min-h-screen"
               : "min-h-[calc(100vh-52px)] md:min-h-[calc(100vh-64px)]"

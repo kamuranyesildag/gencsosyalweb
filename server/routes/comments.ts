@@ -12,8 +12,11 @@ export const commentsRouter = Router();
 // GET /posts/:id/comments
 commentsRouter.get("/:id/comments", optionalAuth, async (req, res) => {
   try {
-    const postId = parseInt(req.params.id as string);
-    const currentUserId = requireAuthContext(req);
+    const postId = parseInt(req.params.id as string, 10);
+    if (Number.isNaN(postId) || postId <= 0) {
+      return res.status(400).json({ success: false, error: { code: "BAD_REQUEST", message: "Geçersiz gönderi kimliği." } });
+    }
+    const currentUserId = optionalAuthContext(req);
     if (!(await verifyPostAccess(postId, currentUserId))) return res.status(403).json({ success: false, error: { code: "FORBIDDEN", message: "Bu gönderiye erişiminiz yok." }});
     const parsed = paginationSchema.safeParse(req.query);
     const { page, limit, cursor } = parsed.success ? parsed.data : { page: 1, limit: 20, cursor: undefined };
