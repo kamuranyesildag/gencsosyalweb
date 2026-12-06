@@ -362,6 +362,38 @@ export const storyViews = pgTable('story_views', {
   pk: primaryKey({ columns: [t.storyId, t.userId] }),
 }));
 
+export const storyHighlights = pgTable('story_highlights', {
+  id: serial('id').primaryKey(),
+  userId: integer('user_id').notNull().references(() => users.id, { onDelete: 'cascade' }),
+  title: varchar('title', { length: 40 }).notNull(),
+  coverUrl: text('cover_url'),
+  sortOrder: integer('sort_order').default(0).notNull(),
+  createdAt: timestamp('created_at').defaultNow().notNull(),
+  updatedAt: timestamp('updated_at').defaultNow().notNull(),
+}, (t) => ({
+  userIdIdx: index('story_highlights_user_id_idx').on(t.userId),
+  userSortIdx: index('story_highlights_user_sort_idx').on(t.userId, t.sortOrder),
+}));
+
+export const storyHighlightItems = pgTable('story_highlight_items', {
+  id: serial('id').primaryKey(),
+  highlightId: integer('highlight_id').notNull().references(() => storyHighlights.id, { onDelete: 'cascade' }),
+  storyId: integer('story_id').references(() => stories.id, { onDelete: 'set null' }),
+  mediaUrl: text('media_url').notNull(),
+  mediaType: varchar('media_type', { length: 20 }).notNull(),
+  caption: text('caption'),
+  musicTitle: varchar('music_title', { length: 120 }),
+  musicMeta: jsonb('music_meta'),
+  sharedPost: jsonb('shared_post'),
+  sortOrder: integer('sort_order').default(0).notNull(),
+  storyCreatedAt: timestamp('story_created_at').defaultNow().notNull(),
+  createdAt: timestamp('created_at').defaultNow().notNull(),
+}, (t) => ({
+  highlightIdIdx: index('story_highlight_items_highlight_id_idx').on(t.highlightId),
+  highlightSortIdx: index('story_highlight_items_sort_idx').on(t.highlightId, t.sortOrder),
+  storyIdIdx: index('story_highlight_items_story_id_idx').on(t.storyId),
+}));
+
 // --- MESSAGES ---
 
 export const conversations = pgTable('conversations', {
@@ -645,6 +677,8 @@ export const usersRelations = relations(users, ({ one, many }) => ({
   notificationsReceived: many(notifications, { relationName: 'recipient' }),
   notificationsSent: many(notifications, { relationName: 'actor' }),
   stories: many(stories),
+  storyHighlights: many(storyHighlights),
+  pushSubscriptions: many(pushSubscriptions),
   conversationMemberships: many(conversationMembers),
   messages: many(messages),
   communitiesOwned: many(communities),
@@ -2046,6 +2080,50 @@ export type FeatureAnnouncementRow = typeof featureAnnouncements.$inferSelect;
 export type FeatureAnnouncementStepRow = typeof featureAnnouncementSteps.$inferSelect;
 export type UserSeenAnnouncementRow = typeof userSeenAnnouncements.$inferSelect;
 export type MusicTrackRow = typeof musicTracks.$inferSelect;
+
+export const storyHighlightsRelations = relations(storyHighlights, ({ one, many }) => ({
+  user: one(users, {
+    fields: [storyHighlights.userId],
+    references: [users.id],
+  }),
+  items: many(storyHighlightItems),
+}));
+
+export const storyHighlightItemsRelations = relations(storyHighlightItems, ({ one }) => ({
+  highlight: one(storyHighlights, {
+    fields: [storyHighlightItems.highlightId],
+    references: [storyHighlights.id],
+  }),
+  story: one(stories, {
+    fields: [storyHighlightItems.storyId],
+    references: [stories.id],
+  }),
+}));
+
+export const pushSubscriptions = pgTable('push_subscriptions', {
+  id: serial('id').primaryKey(),
+  userId: integer('user_id').notNull().references(() => users.id, { onDelete: 'cascade' }),
+  endpoint: text('endpoint').notNull(),
+  p256dh: varchar('p256dh', { length: 256 }).notNull(),
+  auth: varchar('auth', { length: 128 }).notNull(),
+  deviceLabel: varchar('device_label', { length: 120 }),
+  userAgent: varchar('user_agent', { length: 255 }),
+  lastUsedAt: timestamp('last_used_at').defaultNow().notNull(),
+  createdAt: timestamp('created_at').defaultNow().notNull(),
+}, (t) => ({
+  endpointUnique: uniqueIndex('push_subscriptions_endpoint_uidx').on(t.endpoint),
+  userIdIdx: index('push_subscriptions_user_id_idx').on(t.userId),
+}));
+
+export const pushSubscriptionsRelations = relations(pushSubscriptions, ({ one }) => ({
+  user: one(users, {
+    fields: [pushSubscriptions.userId],
+    references: [users.id],
+  }),
+}));
+
+export type PushSubscriptionRow = typeof pushSubscriptions.$inferSelect;
+
 
 
 

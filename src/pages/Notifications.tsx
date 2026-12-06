@@ -21,12 +21,15 @@ import {
   FileText,
   XCircle,
   Sparkles,
+  BellRing,
+  Loader2,
 } from "lucide-react";
 import { fetchApi } from "../lib/api";
 import { Avatar } from "../components/ui/Avatar";
 import { VerifiedBadge } from "../components/VerifiedBadge";
 import { formatTimeAgo, cn } from "../lib/utils";
 import { usePagination } from "../hooks/usePagination";
+import { useWebPush } from "../hooks/useWebPush";
 import { InfiniteScroll } from "../components/InfiniteScroll";
 import { EmptyState } from "../components/ui/EmptyState";
 import { Skeleton, SkeletonCircle } from "../components/ui/Skeleton";
@@ -104,7 +107,31 @@ export function Notifications() {
   const [handledRequestNotifActors, setHandledRequestNotifActors] = useState<
     Record<number, "accepted" | "rejected">
   >({});
+  const [pushBannerDismissed, setPushBannerDismissed] = useState<boolean>(() => {
+    try {
+      return sessionStorage.getItem("gs_push_banner_dismissed") === "1";
+    } catch {
+      return false;
+    }
+  });
+  const webPush = useWebPush();
   const navigate = useNavigate();
+
+  const handleEnablePushFromBanner = async () => {
+    try {
+      await webPush.enablePush();
+      toast.success("Anlık Web Push bildirimleri açıldı!");
+    } catch (err: any) {
+      toast.error(err?.message || "Web Push bildirimleri açılamadı.");
+    }
+  };
+
+  const handleDismissPushBanner = () => {
+    setPushBannerDismissed(true);
+    try {
+      sessionStorage.setItem("gs_push_banner_dismissed", "1");
+    } catch {}
+  };
 
   const loadFollowRequests = async () => {
     setLoadingRequests(true);
@@ -715,15 +742,61 @@ export function Notifications() {
 
             <button
               type="button"
-              onClick={() => navigate("/settings?tab=privacy")}
-              title="Gizlilik ve Bildirim Ayarları"
-              aria-label="Gizlilik ve bildirim ayarları"
+              onClick={() => navigate("/settings?tab=notifications")}
+              title="Bildirim ve Web Push Ayarları"
+              aria-label="Bildirim ve Web Push ayarları"
               className="w-9 h-9 rounded-full hover:bg-[var(--glass-tint-hover)] text-[var(--md-sys-color-on-surface)] flex items-center justify-center transition-colors cursor-pointer"
             >
               <Settings className="w-[19px] h-[19px]" />
             </button>
           </div>
         </div>
+
+        {/* Web Push Quick Activation Strip */}
+        {!webPush.isChecking &&
+          !pushBannerDismissed &&
+          webPush.supported &&
+          !webPush.isSubscribed &&
+          webPush.permission !== "denied" && (
+            <div className="rounded-2xl border border-[var(--md-sys-color-primary)]/25 bg-[var(--md-sys-color-primary-container)]/40 px-3.5 py-3 flex flex-wrap items-center justify-between gap-2.5">
+              <div className="flex items-center gap-2.5 min-w-0 flex-1">
+                <div className="w-9 h-9 rounded-xl bg-[var(--md-sys-color-primary)]/15 text-[var(--md-sys-color-primary)] flex items-center justify-center shrink-0">
+                  <BellRing className="w-4 h-4" />
+                </div>
+                <div className="min-w-0">
+                  <div className="text-xs sm:text-[13px] font-bold text-[var(--md-sys-color-on-surface)]">
+                    Anlık Web Push Bildirimlerini Aç
+                  </div>
+                  <div className="text-[11.5px] text-[var(--md-sys-color-on-surface-variant)] leading-snug">
+                    Uygulama kapalıyken bile yeni mesaj, beğeni ve yorumlardan hemen haberdar ol.
+                  </div>
+                </div>
+              </div>
+              <div className="flex items-center gap-1.5 shrink-0">
+                <button
+                  type="button"
+                  disabled={webPush.isMutating}
+                  onClick={handleEnablePushFromBanner}
+                  className="inline-flex items-center justify-center gap-1.5 min-h-[38px] px-3.5 rounded-xl bg-[var(--md-sys-color-primary)] hover:opacity-95 text-[var(--md-sys-color-on-primary)] text-xs font-semibold transition-all disabled:opacity-50 cursor-pointer whitespace-nowrap"
+                >
+                  {webPush.isMutating ? (
+                    <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                  ) : (
+                    <BellRing className="w-3.5 h-3.5" />
+                  )}
+                  <span>Bildirimleri Aç</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={handleDismissPushBanner}
+                  aria-label="Kapat"
+                  className="w-8 h-8 rounded-xl hover:bg-[var(--glass-tint-hover)] text-[var(--md-sys-color-on-surface-variant)] flex items-center justify-center cursor-pointer"
+                >
+                  <X className="w-4 h-4" />
+                </button>
+              </div>
+            </div>
+          )}
 
         {/* Pill Filter Chips */}
         <div

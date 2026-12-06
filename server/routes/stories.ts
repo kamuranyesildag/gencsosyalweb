@@ -5,6 +5,8 @@ import { db } from "../../src/db/index.js";
 import {
   stories,
   storyViews,
+  storyHighlights,
+  storyHighlightItems,
   posts,
   postMedia,
   follows,
@@ -16,7 +18,7 @@ import {
   notifications,
   systemSettings,
 } from "../../src/db/schema.js";
-import { eq, inArray, gt, desc, and, sql } from "drizzle-orm";
+import { eq, inArray, gt, desc, asc, and, sql } from "drizzle-orm";
 import {
   requireAuth,
   requireAuthContext,
@@ -539,6 +541,958 @@ storiesRouter.get("/", optionalAuth, async (req, res) => {
     res.status(500).json({
       success: false,
       error: { code: "INTERNAL_SERVER_ERROR", message: "Hikayeler alınamadı." },
+    });
+  }
+});
+
+// --- STORY ARCHIVE & HIGHLIGHTS (ÖNE ÇIKANLAR) ---
+
+const MAX_HIGHLIGHTS_PER_USER = 20;
+const MAX_ITEMS_PER_HIGHLIGHT = 30;
+
+const highlightMediaItemSchema = z.object({
+  mediaUrl: z
+    .string()
+    .trim()
+    .min(1)
+    .max(255)
+    .regex(SAFE_UPLOAD_URL_REGEX, "Geçersiz medya dosyası yolu."),
+  mediaType: z.enum(["image", "video"]),
+  caption: z.string().trim().max(280).optional(),
+});
+
+const createHighlightSchema = z.object({
+  title: z
+    .string()
+    .trim()
+    .min(1, "Öne çıkan başlığı boş olamaz.")
+    .max(40, "Başlık en fazla 40 karakter olabilir."),
+  coverUrl: z
+    .string()
+    .trim()
+    .max(255)
+    .regex(SAFE_UPLOAD_URL_REGEX, "Geçersiz kapak görseli yolu.")
+    .nullable()
+    .optional(),
+  storyIds: z.array(z.number().int().positive()).max(MAX_ITEMS_PER_HIGHLIGHT).optional(),
+  mediaItems: z.array(highlightMediaItemSchema).max(MAX_ITEMS_PER_HIGHLIGHT).optional(),
+});
+
+const updateHighlightSchema = z.object({
+  title: z
+    .string()
+    .trim()
+    .min(1, "Öne çıkan başlığı boş olamaz.")
+    .max(40, "Başlık en fazla 40 karakter olabilir.")
+    .optional(),
+  coverUrl: z
+    .string()
+    .trim()
+    .max(255)
+    .regex(SAFE_UPLOAD_URL_REGEX, "Geçersiz kapak görseli yolu.")
+    .nullable()
+    .optional(),
+  keepItemIds: z.array(z.number().int().positive()).max(MAX_ITEMS_PER_HIGHLIGHT).optional(),
+  storyIds: z.array(z.number().int().positive()).max(MAX_ITEMS_PER_HIGHLIGHT).optional(),
+  mediaItems: z.array(highlightMediaItemSchema).max(MAX_ITEMS_PER_HIGHLIGHT).optional(),
+});
+
+async function hydrateHighlight(highlightRow: typeof storyHighlights.$inferSelect) {
+  const items: Array<typeof storyHighlightItems.$inferSelect> = await db
+    .select()
+    .from(storyHighlightItems)
+    .where(eq(storyHighlightItems.highlightId, highlightRow.id))
+    .orderBy(asc(storyHighlightItems.sortOrder), asc(storyHighlightItems.storyCreatedAt));
+
+  const fallbackCover =
+    items.find((it) => it.mediaType === "image")?.mediaUrl || items[0]?.mediaUrl || null;
+
+  return {
+    id: highlightRow.id,
+    userId: highlightRow.userId,
+    title: highlightRow.title,
+    coverUrl: highlightRow.coverUrl || fallbackCover,
+    sortOrder: highlightRow.sortOrder,
+    createdAt: highlightRow.createdAt,
+    updatedAt: highlightRow.updatedAt,
+    itemsCount: items.length,
+    items: items.map((it) => ({
+      id: it.id,
+      highlightId: it.highlightId,
+      storyId: it.storyId,
+      mediaUrl: it.mediaUrl,
+      mediaType: it.mediaType,
+      caption: it.caption || undefined,
+      musicTitle: it.musicTitle || undefined,
+      musicMeta: (it.musicMeta as StoryMusicMeta | null) || undefined,
+      sharedPost: (it.sharedPost as SharedPostStoryMeta | null) || undefined,
+      sortOrder: it.sortOrder,
+      createdAt: it.storyCreatedAt,
+    })),
+  };
+}
+
+// GET /api/v1/stories/archive — Authenticated owner's active & past stories archive
+storiesRouter.get("/archive", requireAuth, async (req, res) => {
+  try {
+    const currentUserId = requireAuthContext(req);
+    const rows: Array<{
+      id: number;
+      mediaUrl: string;
+      mediaType: string;
+      createdAt: Date;
+      expiresAt: Date;
+    }> = await db
+      .select({
+        id: stories.id,
+        mediaUrl: stories.mediaUrl,
+        mediaType: stories.mediaType,
+        createdAt: stories.createdAt,
+        expiresAt: stories.expiresAt,
+      })
+      .from(stories)
+      .where(eq(stories.userId, currentUserId))
+      .orderBy(desc(stories.createdAt))
+      .limit(60);
+
+    const metaStore = rows.length > 0 ? await readStoryMetadataStore() : null;
+    const nowMs = Date.now();
+
+    const data = rows.map((s) => {
+      const sidKey = String(s.id);
+      const caption = metaStore?.captions?.[sidKey] || undefined;
+      const sharedPost = metaStore?.sharedPosts?.[sidKey] || undefined;
+      const isCloseFriends = metaStore?.audiences?.[sidKey] === "CLOSE_FRIENDS";
+      const musicMeta = metaStore?.musicMeta?.[sidKey] || undefined;
+      const musicTitle =
+        metaStore?.musicTitles?.[sidKey] ||
+        (musicMeta
+          ? `${musicMeta.title}${musicMeta.artist ? ` • ${musicMeta.artist}` : ""}`
+          : undefined);
+
+      return {
+        ...s,
+        isActive: new Date(s.expiresAt).getTime() > nowMs,
+        ...(caption ? { caption } : {}),
+        ...(sharedPost ? { sharedPost } : {}),
+        ...(isCloseFriends ? { isCloseFriends: true } : {}),
+        ...(musicTitle ? { musicTitle } : {}),
+        ...(musicMeta ? { musicMeta } : {}),
+      };
+    });
+
+    res.json({ success: true, data });
+  } catch (error) {
+    console.error("Get story archive error:", error);
+    res.status(500).json({
+      success: false,
+      error: { code: "INTERNAL_SERVER_ERROR", message: "Hikaye arşivi yüklenemedi." },
+    });
+  }
+});
+
+// GET /api/v1/stories/highlights/user/:userId — Public/Follower highlights for a profile
+storiesRouter.get("/highlights/user/:userId", optionalAuth, async (req, res) => {
+  try {
+    const targetUserId = parseInt(req.params.userId as string, 10);
+    if (!Number.isInteger(targetUserId) || targetUserId <= 0) {
+      return res.status(400).json({
+        success: false,
+        error: { code: "INVALID_ID", message: "Geçersiz kullanıcı kimliği." },
+      });
+    }
+
+    const currentUserId = optionalAuthContext(req);
+    const [targetUser] = await db
+      .select({
+        id: users.id,
+        username: users.username,
+        isActive: users.isActive,
+        displayName: profiles.displayName,
+        avatarUrl: profiles.avatarUrl,
+        isPrivate: profiles.isPrivate,
+      })
+      .from(users)
+      .leftJoin(profiles, eq(users.id, profiles.userId))
+      .where(eq(users.id, targetUserId))
+      .limit(1);
+
+    if (!targetUser || !targetUser.isActive) {
+      return res.status(404).json({
+        success: false,
+        error: { code: "NOT_FOUND", message: "Kullanıcı bulunamadı." },
+      });
+    }
+
+    const isOwner = Boolean(currentUserId && currentUserId === targetUserId);
+    if (currentUserId && !isOwner) {
+      const blockedIds = await getBlockedIds(currentUserId);
+      if (blockedIds.includes(targetUserId)) {
+        return res.json({ success: true, data: [] });
+      }
+    }
+
+    if (targetUser.isPrivate && !isOwner) {
+      if (!currentUserId) {
+        return res.json({ success: true, data: [] });
+      }
+      const [followRec] = await db
+        .select({ id: follows.id })
+        .from(follows)
+        .where(
+          and(
+            eq(follows.followerId, currentUserId),
+            eq(follows.followingId, targetUserId),
+            eq(follows.status, "accepted")
+          )
+        )
+        .limit(1);
+      if (!followRec) {
+        return res.json({ success: true, data: [] });
+      }
+    }
+
+    const highlightRows: Array<typeof storyHighlights.$inferSelect> = await db
+      .select()
+      .from(storyHighlights)
+      .where(eq(storyHighlights.userId, targetUserId))
+      .orderBy(asc(storyHighlights.sortOrder), desc(storyHighlights.createdAt));
+
+    if (highlightRows.length === 0) {
+      return res.json({ success: true, data: [] });
+    }
+
+    const highlightIds = highlightRows.map((h) => h.id);
+    const allItems: Array<typeof storyHighlightItems.$inferSelect> = await db
+      .select()
+      .from(storyHighlightItems)
+      .where(inArray(storyHighlightItems.highlightId, highlightIds))
+      .orderBy(asc(storyHighlightItems.sortOrder), asc(storyHighlightItems.storyCreatedAt));
+
+    const itemsByHighlight = new Map<number, Array<typeof storyHighlightItems.$inferSelect>>();
+    for (const item of allItems) {
+      const list = itemsByHighlight.get(item.highlightId) || [];
+      list.push(item);
+      itemsByHighlight.set(item.highlightId, list);
+    }
+
+    const payload = highlightRows.map((h) => {
+      const items = itemsByHighlight.get(h.id) || [];
+      const fallbackCover =
+        items.find((it) => it.mediaType === "image")?.mediaUrl || items[0]?.mediaUrl || null;
+      return {
+        id: h.id,
+        userId: h.userId,
+        title: h.title,
+        coverUrl: h.coverUrl || fallbackCover,
+        sortOrder: h.sortOrder,
+        createdAt: h.createdAt,
+        updatedAt: h.updatedAt,
+        itemsCount: items.length,
+        user: {
+          id: targetUser.id,
+          username: targetUser.username,
+          displayName: targetUser.displayName || targetUser.username,
+          avatarUrl: targetUser.avatarUrl || "",
+        },
+        items: items.map((it) => ({
+          id: it.id,
+          highlightId: it.highlightId,
+          storyId: it.storyId,
+          mediaUrl: it.mediaUrl,
+          mediaType: it.mediaType,
+          caption: it.caption || undefined,
+          musicTitle: it.musicTitle || undefined,
+          musicMeta: (it.musicMeta as StoryMusicMeta | null) || undefined,
+          sharedPost: (it.sharedPost as SharedPostStoryMeta | null) || undefined,
+          sortOrder: it.sortOrder,
+          createdAt: it.storyCreatedAt,
+        })),
+      };
+    });
+
+    res.json({ success: true, data: payload });
+  } catch (error) {
+    console.error("Get user highlights error:", error);
+    res.status(500).json({
+      success: false,
+      error: { code: "INTERNAL_SERVER_ERROR", message: "Öne çıkanlar yüklenemedi." },
+    });
+  }
+});
+
+// POST /api/v1/stories/highlights — Create a new highlight
+storiesRouter.post("/highlights", requireAuth, strictLimiter, async (req, res) => {
+  try {
+    const currentUserId = requireAuthContext(req);
+    const parsed = createHighlightSchema.safeParse(req.body);
+    if (!parsed.success) {
+      return res.status(400).json({
+        success: false,
+        error: {
+          code: "VALIDATION_ERROR",
+          message: parsed.error.issues[0]?.message || "Geçersiz öne çıkan verisi.",
+        },
+      });
+    }
+
+    const { title, coverUrl, storyIds = [], mediaItems = [] } = parsed.data;
+    const totalRequested = storyIds.length + mediaItems.length;
+    if (totalRequested === 0) {
+      return res.status(400).json({
+        success: false,
+        error: {
+          code: "EMPTY_HIGHLIGHT",
+          message: "Öne çıkan oluşturmak için en az bir hikâye veya medya seçmelisiniz.",
+        },
+      });
+    }
+    if (totalRequested > MAX_ITEMS_PER_HIGHLIGHT) {
+      return res.status(400).json({
+        success: false,
+        error: {
+          code: "TOO_MANY_ITEMS",
+          message: `Bir öne çıkanda en fazla ${MAX_ITEMS_PER_HIGHLIGHT} öğe bulunabilir.`,
+        },
+      });
+    }
+
+    const existingCountRes = await db
+      .select({ count: sql<number>`cast(count(*) as integer)` })
+      .from(storyHighlights)
+      .where(eq(storyHighlights.userId, currentUserId));
+
+    if ((existingCountRes[0]?.count || 0) >= MAX_HIGHLIGHTS_PER_USER) {
+      return res.status(429).json({
+        success: false,
+        error: {
+          code: "HIGHLIGHT_LIMIT_REACHED",
+          message: `Profilinizde en fazla ${MAX_HIGHLIGHTS_PER_USER} öne çıkan oluşturabilirsiniz.`,
+        },
+      });
+    }
+
+    // Moderate title & captions
+    const modTexts = [
+      title,
+      ...mediaItems.map((m) => m.caption).filter((c): c is string => Boolean(c)),
+    ].join(" ");
+    try {
+      const modResult = await moderateContent(modTexts);
+      if (modResult && modResult.riskLevel === "HIGH_RISK") {
+        return res.status(400).json({
+          success: false,
+          error: {
+            code: "MODERATION_BLOCKED",
+            message: "Öne çıkan başlığı veya metni topluluk kurallarına aykırı içerik barındırıyor.",
+          },
+        });
+      }
+    } catch {}
+
+    // Validate coverUrl if explicitly provided
+    if (coverUrl) {
+      const coverDisk = resolveSafeUploadPath(coverUrl);
+      if (!coverDisk || !fs.existsSync(coverDisk)) {
+        return res.status(400).json({
+          success: false,
+          error: { code: "INVALID_COVER", message: "Seçilen kapak görseli bulunamadı." },
+        });
+      }
+    }
+
+    // Validate mediaItems files
+    for (const item of mediaItems) {
+      if (
+        (item.mediaType === "image" && !item.mediaUrl.endsWith(".webp")) ||
+        (item.mediaType === "video" && !item.mediaUrl.endsWith(".mp4"))
+      ) {
+        return res.status(400).json({
+          success: false,
+          error: { code: "MEDIA_TYPE_MISMATCH", message: "Medya türü dosya uzantısıyla uyuşmuyor." },
+        });
+      }
+      const p = resolveSafeUploadPath(item.mediaUrl);
+      if (!p || !fs.existsSync(p)) {
+        return res.status(400).json({
+          success: false,
+          error: { code: "MEDIA_NOT_FOUND", message: "Yüklenen medya dosyası doğrulanamadı." },
+        });
+      }
+    }
+
+    // Fetch & verify owned stories from storyIds
+    const uniqueStoryIds = Array.from(new Set(storyIds));
+    const ownedStories: Array<typeof stories.$inferSelect> =
+      uniqueStoryIds.length > 0
+        ? await db
+            .select()
+            .from(stories)
+            .where(and(eq(stories.userId, currentUserId), inArray(stories.id, uniqueStoryIds)))
+        : [];
+
+    if (ownedStories.length !== uniqueStoryIds.length) {
+      return res.status(403).json({
+        success: false,
+        error: {
+          code: "FORBIDDEN",
+          message: "Yalnızca kendi hikâyelerinizi öne çıkanlara ekleyebilirsiniz.",
+        },
+      });
+    }
+
+    const storyMap = new Map<number, typeof stories.$inferSelect>(
+      ownedStories.map((s) => [s.id, s])
+    );
+    const metaStore = uniqueStoryIds.length > 0 ? await readStoryMetadataStore() : null;
+
+    const itemsToInsert: Array<{
+      storyId: number | null;
+      mediaUrl: string;
+      mediaType: string;
+      caption: string | null;
+      musicTitle: string | null;
+      musicMeta: StoryMusicMeta | null;
+      sharedPost: SharedPostStoryMeta | null;
+      sortOrder: number;
+      storyCreatedAt: Date;
+    }> = [];
+
+    let sortIdx = 0;
+    for (const sid of uniqueStoryIds) {
+      const st = storyMap.get(sid);
+      if (!st) continue;
+      const sidKey = String(st.id);
+      const musicMeta = metaStore?.musicMeta?.[sidKey] || null;
+      const musicTitle =
+        metaStore?.musicTitles?.[sidKey] ||
+        (musicMeta
+          ? `${musicMeta.title}${musicMeta.artist ? ` • ${musicMeta.artist}` : ""}`.slice(0, 120)
+          : null);
+      itemsToInsert.push({
+        storyId: st.id,
+        mediaUrl: st.mediaUrl,
+        mediaType: st.mediaType,
+        caption: metaStore?.captions?.[sidKey] || null,
+        musicTitle,
+        musicMeta,
+        sharedPost: metaStore?.sharedPosts?.[sidKey] || null,
+        sortOrder: sortIdx++,
+        storyCreatedAt: st.createdAt,
+      });
+    }
+
+    for (const m of mediaItems) {
+      itemsToInsert.push({
+        storyId: null,
+        mediaUrl: m.mediaUrl,
+        mediaType: m.mediaType,
+        caption: m.caption?.trim() || null,
+        musicTitle: null,
+        musicMeta: null,
+        sharedPost: null,
+        sortOrder: sortIdx++,
+        storyCreatedAt: new Date(),
+      });
+    }
+
+    const resolvedCover =
+      coverUrl ||
+      itemsToInsert.find((it) => it.mediaType === "image")?.mediaUrl ||
+      itemsToInsert[0]?.mediaUrl ||
+      null;
+
+    const [createdHighlight] = await db
+      .insert(storyHighlights)
+      .values({
+        userId: currentUserId,
+        title,
+        coverUrl: resolvedCover,
+        sortOrder: 0,
+      })
+      .returning();
+
+    if (itemsToInsert.length > 0) {
+      await db.insert(storyHighlightItems).values(
+        itemsToInsert.map((it) => ({
+          highlightId: createdHighlight.id,
+          ...it,
+        }))
+      );
+    }
+
+    const hydrated = await hydrateHighlight(createdHighlight);
+    res.status(201).json({ success: true, data: hydrated });
+  } catch (error) {
+    console.error("Create highlight error:", error);
+    res.status(500).json({
+      success: false,
+      error: { code: "INTERNAL_SERVER_ERROR", message: "Öne çıkan oluşturulamadı." },
+    });
+  }
+});
+
+// POST /api/v1/stories/highlights/:highlightId/add-story — Quick-add active story to an existing highlight
+storiesRouter.post(
+  "/highlights/:highlightId/add-story",
+  requireAuth,
+  standardLimiter,
+  async (req, res) => {
+    try {
+      const currentUserId = requireAuthContext(req);
+      const highlightId = parseInt(req.params.highlightId as string, 10);
+      const storyId = Number(req.body?.storyId);
+
+      if (!Number.isInteger(highlightId) || highlightId <= 0 || !Number.isInteger(storyId) || storyId <= 0) {
+        return res.status(400).json({
+          success: false,
+          error: { code: "INVALID_ID", message: "Geçersiz öne çıkan veya hikâye kimliği." },
+        });
+      }
+
+      const [highlight] = await db
+        .select()
+        .from(storyHighlights)
+        .where(eq(storyHighlights.id, highlightId))
+        .limit(1);
+
+      if (!highlight || highlight.userId !== currentUserId) {
+        return res.status(403).json({
+          success: false,
+          error: { code: "FORBIDDEN", message: "Bu öne çıkana ekleme yetkiniz yok." },
+        });
+      }
+
+      const [story] = await db
+        .select()
+        .from(stories)
+        .where(and(eq(stories.id, storyId), eq(stories.userId, currentUserId)))
+        .limit(1);
+
+      if (!story) {
+        return res.status(404).json({
+          success: false,
+          error: { code: "NOT_FOUND", message: "Hikâye bulunamadı." },
+        });
+      }
+
+      const existingItems: Array<typeof storyHighlightItems.$inferSelect> = await db
+        .select()
+        .from(storyHighlightItems)
+        .where(eq(storyHighlightItems.highlightId, highlightId));
+
+      if (existingItems.some((it) => it.storyId === storyId)) {
+        const hydrated = await hydrateHighlight(highlight);
+        return res.json({ success: true, data: hydrated, alreadyExists: true });
+      }
+
+      if (existingItems.length >= MAX_ITEMS_PER_HIGHLIGHT) {
+        return res.status(400).json({
+          success: false,
+          error: {
+            code: "TOO_MANY_ITEMS",
+            message: `Bir öne çıkanda en fazla ${MAX_ITEMS_PER_HIGHLIGHT} öğe bulunabilir.`,
+          },
+        });
+      }
+
+      const metaStore = await readStoryMetadataStore();
+      const sidKey = String(story.id);
+      const musicMeta = metaStore.musicMeta?.[sidKey] || null;
+      const musicTitle =
+        metaStore.musicTitles?.[sidKey] ||
+        (musicMeta
+          ? `${musicMeta.title}${musicMeta.artist ? ` • ${musicMeta.artist}` : ""}`.slice(0, 120)
+          : null);
+
+      const nextOrder =
+        existingItems.reduce((max, it) => Math.max(max, it.sortOrder), -1) + 1;
+
+      await db.insert(storyHighlightItems).values({
+        highlightId,
+        storyId: story.id,
+        mediaUrl: story.mediaUrl,
+        mediaType: story.mediaType,
+        caption: metaStore.captions?.[sidKey] || null,
+        musicTitle,
+        musicMeta,
+        sharedPost: metaStore.sharedPosts?.[sidKey] || null,
+        sortOrder: nextOrder,
+        storyCreatedAt: story.createdAt,
+      });
+
+      const [updatedHighlight] = await db
+        .update(storyHighlights)
+        .set({
+          updatedAt: new Date(),
+          ...(!highlight.coverUrl && story.mediaType === "image"
+            ? { coverUrl: story.mediaUrl }
+            : {}),
+        })
+        .where(eq(storyHighlights.id, highlightId))
+        .returning();
+
+      const hydrated = await hydrateHighlight(updatedHighlight || highlight);
+      res.json({ success: true, data: hydrated });
+    } catch (error) {
+      console.error("Add story to highlight error:", error);
+      res.status(500).json({
+        success: false,
+        error: { code: "INTERNAL_SERVER_ERROR", message: "Hikâye öne çıkana eklenemedi." },
+      });
+    }
+  }
+);
+
+// PATCH /api/v1/stories/highlights/:highlightId — Update highlight title, cover or items
+storiesRouter.patch(
+  "/highlights/:highlightId",
+  requireAuth,
+  standardLimiter,
+  async (req, res) => {
+    try {
+      const currentUserId = requireAuthContext(req);
+      const highlightId = parseInt(req.params.highlightId as string, 10);
+      if (!Number.isInteger(highlightId) || highlightId <= 0) {
+        return res.status(400).json({
+          success: false,
+          error: { code: "INVALID_ID", message: "Geçersiz öne çıkan kimliği." },
+        });
+      }
+
+      const [highlight] = await db
+        .select()
+        .from(storyHighlights)
+        .where(eq(storyHighlights.id, highlightId))
+        .limit(1);
+
+      if (!highlight || highlight.userId !== currentUserId) {
+        return res.status(403).json({
+          success: false,
+          error: { code: "FORBIDDEN", message: "Bu öne çıkanı düzenleme yetkiniz yok." },
+        });
+      }
+
+      const parsed = updateHighlightSchema.safeParse(req.body);
+      if (!parsed.success) {
+        return res.status(400).json({
+          success: false,
+          error: {
+            code: "VALIDATION_ERROR",
+            message: parsed.error.issues[0]?.message || "Geçersiz güncelleme verisi.",
+          },
+        });
+      }
+
+      const { title, coverUrl, keepItemIds, storyIds, mediaItems } = parsed.data;
+
+      if (title) {
+        try {
+          const modResult = await moderateContent(title);
+          if (modResult && modResult.riskLevel === "HIGH_RISK") {
+            return res.status(400).json({
+              success: false,
+              error: {
+                code: "MODERATION_BLOCKED",
+                message: "Öne çıkan başlığı topluluk kurallarına aykırı içerik barındırıyor.",
+              },
+            });
+          }
+        } catch {}
+      }
+
+      if (coverUrl) {
+        const p = resolveSafeUploadPath(coverUrl);
+        if (!p || !fs.existsSync(p)) {
+          return res.status(400).json({
+            success: false,
+            error: { code: "INVALID_COVER", message: "Seçilen kapak görseli bulunamadı." },
+          });
+        }
+      }
+
+      // Optional item updates
+      const isEditingItems =
+        keepItemIds !== undefined || storyIds !== undefined || mediaItems !== undefined;
+
+      if (isEditingItems) {
+        const currentItems: Array<typeof storyHighlightItems.$inferSelect> = await db
+          .select()
+          .from(storyHighlightItems)
+          .where(eq(storyHighlightItems.highlightId, highlightId))
+          .orderBy(asc(storyHighlightItems.sortOrder));
+
+        const keptItems =
+          keepItemIds !== undefined
+            ? currentItems.filter((it) => keepItemIds.includes(it.id))
+            : currentItems;
+
+        const existingStoryIdSet = new Set<number>(
+          keptItems.map((it) => it.storyId).filter((id): id is number => id !== null)
+        );
+
+        const newStoryIds = Array.from(new Set(storyIds || [])).filter(
+          (sid) => !existingStoryIdSet.has(sid)
+        );
+
+        const extraMedia = mediaItems || [];
+        for (const item of extraMedia) {
+          if (
+            (item.mediaType === "image" && !item.mediaUrl.endsWith(".webp")) ||
+            (item.mediaType === "video" && !item.mediaUrl.endsWith(".mp4"))
+          ) {
+            return res.status(400).json({
+              success: false,
+              error: { code: "MEDIA_TYPE_MISMATCH", message: "Medya türü dosya uzantısıyla uyuşmuyor." },
+            });
+          }
+          const p = resolveSafeUploadPath(item.mediaUrl);
+          if (!p || !fs.existsSync(p)) {
+            return res.status(400).json({
+              success: false,
+              error: { code: "MEDIA_NOT_FOUND", message: "Yüklenen medya dosyası doğrulanamadı." },
+            });
+          }
+        }
+
+        const totalResultCount = keptItems.length + newStoryIds.length + extraMedia.length;
+        if (totalResultCount === 0) {
+          return res.status(400).json({
+            success: false,
+            error: {
+              code: "EMPTY_HIGHLIGHT",
+              message: "Öne çıkanda en az bir öğe kalmalıdır.",
+            },
+          });
+        }
+        if (totalResultCount > MAX_ITEMS_PER_HIGHLIGHT) {
+          return res.status(400).json({
+            success: false,
+            error: {
+              code: "TOO_MANY_ITEMS",
+              message: `Bir öne çıkanda en fazla ${MAX_ITEMS_PER_HIGHLIGHT} öğe bulunabilir.`,
+            },
+          });
+        }
+
+        if (keepItemIds !== undefined) {
+          const removeIds = currentItems
+            .filter((it) => !keepItemIds.includes(it.id))
+            .map((it) => it.id);
+          if (removeIds.length > 0) {
+            await db
+              .delete(storyHighlightItems)
+              .where(inArray(storyHighlightItems.id, removeIds));
+          }
+        }
+
+        let nextSort = keptItems.reduce((m, it) => Math.max(m, it.sortOrder), -1) + 1;
+
+        if (newStoryIds.length > 0) {
+          const ownedStories: Array<typeof stories.$inferSelect> = await db
+            .select()
+            .from(stories)
+            .where(and(eq(stories.userId, currentUserId), inArray(stories.id, newStoryIds)));
+          if (ownedStories.length !== newStoryIds.length) {
+            return res.status(403).json({
+              success: false,
+              error: { code: "FORBIDDEN", message: "Yalnızca kendi hikâyelerinizi ekleyebilirsiniz." },
+            });
+          }
+          const storyMap = new Map<number, typeof stories.$inferSelect>(
+            ownedStories.map((s) => [s.id, s])
+          );
+          const metaStore = await readStoryMetadataStore();
+          const newRows = [];
+          for (const sid of newStoryIds) {
+            const st = storyMap.get(sid);
+            if (!st) continue;
+            const sidKey = String(st.id);
+            const musicMeta = metaStore.musicMeta?.[sidKey] || null;
+            const musicTitle =
+              metaStore.musicTitles?.[sidKey] ||
+              (musicMeta
+                ? `${musicMeta.title}${musicMeta.artist ? ` • ${musicMeta.artist}` : ""}`.slice(0, 120)
+                : null);
+            newRows.push({
+              highlightId,
+              storyId: st.id,
+              mediaUrl: st.mediaUrl,
+              mediaType: st.mediaType,
+              caption: metaStore.captions?.[sidKey] || null,
+              musicTitle,
+              musicMeta,
+              sharedPost: metaStore.sharedPosts?.[sidKey] || null,
+              sortOrder: nextSort++,
+              storyCreatedAt: st.createdAt,
+            });
+          }
+          if (newRows.length > 0) {
+            await db.insert(storyHighlightItems).values(newRows);
+          }
+        }
+
+        if (extraMedia.length > 0) {
+          await db.insert(storyHighlightItems).values(
+            extraMedia.map((m) => ({
+              highlightId,
+              storyId: null,
+              mediaUrl: m.mediaUrl,
+              mediaType: m.mediaType,
+              caption: m.caption?.trim() || null,
+              musicTitle: null,
+              musicMeta: null,
+              sharedPost: null,
+              sortOrder: nextSort++,
+              storyCreatedAt: new Date(),
+            }))
+          );
+        }
+      }
+
+      const updateFields: Partial<typeof storyHighlights.$inferInsert> = {
+        updatedAt: new Date(),
+      };
+      if (title !== undefined) updateFields.title = title;
+      if (coverUrl !== undefined) updateFields.coverUrl = coverUrl;
+
+      const [updated] = await db
+        .update(storyHighlights)
+        .set(updateFields)
+        .where(eq(storyHighlights.id, highlightId))
+        .returning();
+
+      const hydrated = await hydrateHighlight(updated || highlight);
+      res.json({ success: true, data: hydrated });
+    } catch (error) {
+      console.error("Update highlight error:", error);
+      res.status(500).json({
+        success: false,
+        error: { code: "INTERNAL_SERVER_ERROR", message: "Öne çıkan güncellenemedi." },
+      });
+    }
+  }
+);
+
+// DELETE /api/v1/stories/highlights/:highlightId — Delete entire highlight
+storiesRouter.delete("/highlights/:highlightId", requireAuth, async (req, res) => {
+  try {
+    const currentUserId = requireAuthContext(req);
+    const highlightId = parseInt(req.params.highlightId as string, 10);
+    if (!Number.isInteger(highlightId) || highlightId <= 0) {
+      return res.status(400).json({
+        success: false,
+        error: { code: "INVALID_ID", message: "Geçersiz öne çıkan kimliği." },
+      });
+    }
+
+    const [highlight] = await db
+      .select()
+      .from(storyHighlights)
+      .where(eq(storyHighlights.id, highlightId))
+      .limit(1);
+
+    if (!highlight) {
+      return res.status(404).json({
+        success: false,
+        error: { code: "NOT_FOUND", message: "Öne çıkan bulunamadı." },
+      });
+    }
+
+    const isAdmin = req.user?.role?.toUpperCase() === "ADMIN";
+    if (highlight.userId !== currentUserId && !isAdmin) {
+      return res.status(403).json({
+        success: false,
+        error: { code: "FORBIDDEN", message: "Bu öne çıkanı silme yetkiniz yok." },
+      });
+    }
+
+    await db.delete(storyHighlights).where(eq(storyHighlights.id, highlightId));
+    res.json({ success: true, data: { message: "Öne çıkan silindi." } });
+  } catch (error) {
+    console.error("Delete highlight error:", error);
+    res.status(500).json({
+      success: false,
+      error: { code: "INTERNAL_SERVER_ERROR", message: "Öne çıkan silinemedi." },
+    });
+  }
+});
+
+// DELETE /api/v1/stories/highlights/:highlightId/items/:itemId — Remove single item from highlight
+storiesRouter.delete("/highlights/:highlightId/items/:itemId", requireAuth, async (req, res) => {
+  try {
+    const currentUserId = requireAuthContext(req);
+    const highlightId = parseInt(req.params.highlightId as string, 10);
+    const itemId = parseInt(req.params.itemId as string, 10);
+
+    if (
+      !Number.isInteger(highlightId) ||
+      highlightId <= 0 ||
+      !Number.isInteger(itemId) ||
+      itemId <= 0
+    ) {
+      return res.status(400).json({
+        success: false,
+        error: { code: "INVALID_ID", message: "Geçersiz kimlik." },
+      });
+    }
+
+    const [highlight] = await db
+      .select()
+      .from(storyHighlights)
+      .where(eq(storyHighlights.id, highlightId))
+      .limit(1);
+
+    if (!highlight || highlight.userId !== currentUserId) {
+      return res.status(403).json({
+        success: false,
+        error: { code: "FORBIDDEN", message: "Bu öne çıkanı düzenleme yetkiniz yok." },
+      });
+    }
+
+    const [deletedItem] = await db
+      .delete(storyHighlightItems)
+      .where(
+        and(
+          eq(storyHighlightItems.id, itemId),
+          eq(storyHighlightItems.highlightId, highlightId)
+        )
+      )
+      .returning();
+
+    if (!deletedItem) {
+      return res.status(404).json({
+        success: false,
+        error: { code: "NOT_FOUND", message: "Öğe bulunamadı." },
+      });
+    }
+
+    const remaining: Array<typeof storyHighlightItems.$inferSelect> = await db
+      .select()
+      .from(storyHighlightItems)
+      .where(eq(storyHighlightItems.highlightId, highlightId))
+      .orderBy(asc(storyHighlightItems.sortOrder));
+
+    if (remaining.length === 0) {
+      await db.delete(storyHighlights).where(eq(storyHighlights.id, highlightId));
+      return res.json({ success: true, data: { deletedHighlight: true, itemsCount: 0 } });
+    }
+
+    if (highlight.coverUrl === deletedItem.mediaUrl) {
+      const nextCover =
+        remaining.find((r) => r.mediaType === "image")?.mediaUrl || remaining[0]?.mediaUrl || null;
+      await db
+        .update(storyHighlights)
+        .set({ coverUrl: nextCover, updatedAt: new Date() })
+        .where(eq(storyHighlights.id, highlightId));
+    }
+
+    res.json({ success: true, data: { deletedHighlight: false, itemsCount: remaining.length } });
+  } catch (error) {
+    console.error("Remove highlight item error:", error);
+    res.status(500).json({
+      success: false,
+      error: { code: "INTERNAL_SERVER_ERROR", message: "Öğe öne çıkandan kaldırılamadı." },
     });
   }
 });
@@ -1103,22 +2057,33 @@ storiesRouter.delete("/:id", requireAuth, async (req, res) => {
       // Non-fatal metadata cleanup
     }
 
-    // Safely clean up orphaned local upload file if no other story or post references it
+    // Safely clean up orphaned local upload file if no other story, post or highlight references it
     try {
-      const [remainingStories, remainingPostMedia] = await Promise.all([
-        db
-          .select({ count: sql<number>`cast(count(*) as integer)` })
-          .from(stories)
-          .where(eq(stories.mediaUrl, story.mediaUrl)),
-        db
-          .select({ count: sql<number>`cast(count(*) as integer)` })
-          .from(postMedia)
-          .where(eq(postMedia.mediaUrl, story.mediaUrl)),
-      ]);
+      const [remainingStories, remainingPostMedia, remainingHighlightItems, remainingHighlightCovers] =
+        await Promise.all([
+          db
+            .select({ count: sql<number>`cast(count(*) as integer)` })
+            .from(stories)
+            .where(eq(stories.mediaUrl, story.mediaUrl)),
+          db
+            .select({ count: sql<number>`cast(count(*) as integer)` })
+            .from(postMedia)
+            .where(eq(postMedia.mediaUrl, story.mediaUrl)),
+          db
+            .select({ count: sql<number>`cast(count(*) as integer)` })
+            .from(storyHighlightItems)
+            .where(eq(storyHighlightItems.mediaUrl, story.mediaUrl)),
+          db
+            .select({ count: sql<number>`cast(count(*) as integer)` })
+            .from(storyHighlights)
+            .where(eq(storyHighlights.coverUrl, story.mediaUrl)),
+        ]);
 
       if (
         (remainingStories[0]?.count || 0) === 0 &&
-        (remainingPostMedia[0]?.count || 0) === 0
+        (remainingPostMedia[0]?.count || 0) === 0 &&
+        (remainingHighlightItems[0]?.count || 0) === 0 &&
+        (remainingHighlightCovers[0]?.count || 0) === 0
       ) {
         const diskPath = resolveSafeUploadPath(story.mediaUrl);
         if (diskPath && fs.existsSync(diskPath)) {

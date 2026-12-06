@@ -7,8 +7,8 @@ import fs from "fs";
 import path from "path";
 import { Router } from "express";
 import { db } from "../../src/db/index.js";
-import { users, profiles, follows, blocks, postMedia, posts, projects, notificationPreferences } from "../../src/db/schema.js";
-import { eq, and, or, sql, inArray, ne } from "drizzle-orm";
+import { users, profiles, follows, blocks, postMedia, posts, projects, notificationPreferences, reactions, communities, communityMembers, weeklyLeaderboards, userBadges } from "../../src/db/schema.js";
+import { eq, and, or, sql, inArray, ne, desc, isNull } from "drizzle-orm";
 import { requireAuth, requireAuthContext, optionalAuthContext, optionalAuth } from "../middleware/auth.js";
 import { getBlockedIds } from "../utils/blocks.js";
 import { authRateLimiter, standardLimiter } from "../middleware/rateLimiter.js";
@@ -339,6 +339,7 @@ usersRouter.get("/:username", optionalAuth, async (req, res) => {
       isVerified: users.isVerified,
       verificationCategory: users.verificationCategory,
       verifiedAt: users.verifiedAt,
+      isOfficialAccount: users.isOfficialAccount,
       isMinor: users.isMinor,
       ageVerificationStatus: users.ageVerificationStatus,
       createdAt: users.createdAt,
@@ -348,6 +349,7 @@ usersRouter.get("/:username", optionalAuth, async (req, res) => {
       coverUrl: profiles.coverUrl,
       location: profiles.location,
       website: profiles.website,
+      interests: profiles.interests,
       isPrivate: profiles.isPrivate,
       isScreenshotProtected: profiles.isScreenshotProtected,
       allowSearchEngineIndexing: profiles.allowSearchEngineIndexing,
@@ -383,18 +385,49 @@ usersRouter.get("/:username", optionalAuth, async (req, res) => {
       }
     }
 
-    // Follow stats
-    const followerCountRes = await db.select({ count: sql<number>`count(*)` }).from(follows).where(and(eq(follows.followingId, targetUser.id), eq(follows.status, 'accepted')));
-    const followingCountRes = await db.select({ count: sql<number>`count(*)` }).from(follows).where(and(eq(follows.followerId, targetUser.id), eq(follows.status, 'accepted')));
+    const weekCutoff = new Date(Date.now() - 8 * 24 * 60 * 60 * 1000);
 
-    // Contribution stats
-    const postCountRes = await db.select({ count: sql<number>`count(*)` })
-      .from(posts)
-      .where(and(eq(posts.userId, targetUser.id), eq(posts.moderationStatus, 'APPROVED')));
-    const projectCountRes = await db.select({ count: sql<number>`count(*)` })
-      .from(projects)
-      .where(eq(projects.userId, targetUser.id));
-    
+    // Parallel stats: Follow, Contributions, Total Likes, Badges, Communities, Weekly Rank
+    const [
+      followerCountRes,
+      followingCountRes,
+      postCountRes,
+      projectCountRes,
+      totalLikesRes,
+      badgesCountRes,
+      userCommunitiesRows,
+      weeklyRankRows,
+    ] = await Promise.all([
+      db.select({ count: sql<number>`count(*)` }).from(follows).where(and(eq(follows.followingId, targetUser.id), eq(follows.status, 'accepted'))),
+      db.select({ count: sql<number>`count(*)` }).from(follows).where(and(eq(follows.followerId, targetUser.id), eq(follows.status, 'accepted'))),
+      db.select({ count: sql<number>`count(*)` }).from(posts).where(and(eq(posts.userId, targetUser.id), eq(posts.moderationStatus, 'APPROVED'))),
+      db.select({ count: sql<number>`count(*)` }).from(projects).where(eq(projects.userId, targetUser.id)),
+      db.select({ count: sql<number>`count(*)` }).from(reactions).innerJoin(posts, eq(reactions.postId, posts.id)).where(and(eq(posts.userId, targetUser.id), eq(posts.moderationStatus, 'APPROVED'))),
+      db.select({ count: sql<number>`count(*)` }).from(userBadges).where(eq(userBadges.userId, targetUser.id)),
+      db.select({
+        id: communities.id,
+        name: communities.name,
+        slug: communities.slug,
+        avatarUrl: communities.avatarUrl,
+        category: communities.category,
+        role: communityMembers.role,
+      })
+        .from(communityMembers)
+        .innerJoin(communities, eq(communityMembers.communityId, communities.id))
+        .where(and(eq(communityMembers.userId, targetUser.id), isNull(communities.deletedAt), eq(communities.isPrivate, false)))
+        .orderBy(desc(communityMembers.createdAt))
+        .limit(6),
+      db.select({
+        rank: weeklyLeaderboards.rank,
+        score: weeklyLeaderboards.score,
+        weekStart: weeklyLeaderboards.weekStart,
+      })
+        .from(weeklyLeaderboards)
+        .where(eq(weeklyLeaderboards.userId, targetUser.id))
+        .orderBy(desc(weeklyLeaderboards.weekStart))
+        .limit(1),
+    ]);
+
     let isFollowing = false;
     let followStatus = 'none';
     let followsMe = false;
@@ -412,12 +445,30 @@ usersRouter.get("/:username", optionalAuth, async (req, res) => {
       }
     }
 
+    const latestWeekly = weeklyRankRows[0];
+    const activeWeeklyRank =
+      latestWeekly && latestWeekly.weekStart && new Date(latestWeekly.weekStart) >= weekCutoff
+        ? { rank: Number(latestWeekly.rank), score: Number(latestWeekly.score || 0) }
+        : null;
+
+    const isSelf = currentUserId === targetUser.id;
+    const isRestrictedPrivate = Boolean(targetUser.isPrivate && !isSelf && !isFollowing);
+
     const responseData: any = {
       ...targetUser,
+      interests: isRestrictedPrivate
+        ? []
+        : Array.isArray(targetUser.interests)
+        ? targetUser.interests
+        : [],
       followersCount: Number(followerCountRes[0]?.count || 0),
       followingCount: Number(followingCountRes[0]?.count || 0),
       postsCount: Number(postCountRes[0]?.count || 0),
       projectsCount: Number(projectCountRes[0]?.count || 0),
+      totalLikesReceived: Number(totalLikesRes[0]?.count || 0),
+      badgesCount: Number(badgesCountRes[0]?.count || 0),
+      communities: isRestrictedPrivate ? [] : userCommunitiesRows,
+      weeklyRank: activeWeeklyRank,
       followStatus,
       isFollowing,
       followsMe,
@@ -425,9 +476,10 @@ usersRouter.get("/:username", optionalAuth, async (req, res) => {
     };
 
     // 10 Ekim 2026 Yönetmeliği: Çocuk profillerinde konum ve yabancı erişimi kısıtlamaları
-    if (targetUser.isMinor && currentUserId !== targetUser.id && !isFollowing) {
+    if (targetUser.isMinor && !isSelf && !isFollowing) {
       responseData.location = null;
       responseData.website = null;
+      responseData.communities = [];
       responseData.isScreenshotProtected = true;
     }
 
@@ -435,11 +487,11 @@ usersRouter.get("/:username", optionalAuth, async (req, res) => {
     responseData.mutualFollowers = [];
     responseData.mutualFollowersCount = 0;
 
-    if (currentUserId && currentUserId !== targetUser.id) {
+    if (currentUserId && !isSelf) {
       const myFollowing = await db.select({ followingId: follows.followingId })
         .from(follows)
-        .where(eq(follows.followerId, currentUserId));
-      
+        .where(and(eq(follows.followerId, currentUserId), eq(follows.status, 'accepted')));
+
       const myFollowingIds = myFollowing.map((f: any) => f.followingId);
 
       if (myFollowingIds.length > 0) {
@@ -455,6 +507,7 @@ usersRouter.get("/:username", optionalAuth, async (req, res) => {
         .where(
           and(
             eq(follows.followingId, targetUser.id),
+            eq(follows.status, 'accepted'),
             inArray(follows.followerId, myFollowingIds)
           )
         )
@@ -465,6 +518,7 @@ usersRouter.get("/:username", optionalAuth, async (req, res) => {
           .where(
             and(
               eq(follows.followingId, targetUser.id),
+              eq(follows.status, 'accepted'),
               inArray(follows.followerId, myFollowingIds)
             )
           );

@@ -9,6 +9,7 @@ import { paginationSchema } from "../validators/api.js";
 import { z } from "zod";
 import { sendNewMessageEmail, getEmailRecipientIfAllowed } from "../utils/mailer.js";
 import { broadcastToUsers, isUserOnline } from "../services/messagesWebSocket.js";
+import { sendWebPushToUser } from "../services/webPush.js";
 
 export const messagesRouter = Router();
 
@@ -1477,7 +1478,7 @@ messagesRouter.post("/conversations/:id/messages", requireAuth, standardLimiter,
       message: populatedMsg,
     });
 
-    // Fire-and-forget direct/group message email notifications (skip online users to reduce noise)
+    // Fire-and-forget direct/group message email & Web Push notifications
     if (activeRecipientIds.length > 0) {
       setImmediate(async () => {
         try {
@@ -1485,9 +1486,33 @@ messagesRouter.post("/conversations/:id/messages", requireAuth, standardLimiter,
           const displayLabel = conv.isGroup && conv.name
             ? `${senderUser.displayName || senderUser.username} (${conv.name})`
             : senderUser.displayName || senderUser.username;
+          const pushBody = trimmedContent
+            ? trimmedContent.slice(0, 120)
+            : trimmedMedia
+            ? "Sana bir medya gönderdi."
+            : "Yeni bir mesaj gönderdi.";
 
           for (const recipientId of activeRecipientIds) {
             if (blockedSet.has(recipientId)) continue;
+
+            // Dispatch Web Push notification (respects user's pushEnabled & messages preference)
+            sendWebPushToUser(
+              recipientId,
+              {
+                title: displayLabel,
+                body: pushBody,
+                url: `/messages/${conversationId}`,
+                icon:
+                  senderUser.avatarUrl && senderUser.avatarUrl.startsWith("/")
+                    ? senderUser.avatarUrl
+                    : "/icon-192.png",
+                tag: `gs-msg-${conversationId}`,
+                renotify: true,
+                urgency: "high",
+              },
+              { category: "messages" }
+            ).catch(() => {});
+
             if (isUserOnline(recipientId)) continue;
 
             const recipient = await getEmailRecipientIfAllowed(recipientId, "messages");
@@ -1505,7 +1530,7 @@ messagesRouter.post("/conversations/:id/messages", requireAuth, standardLimiter,
             });
           }
         } catch (err) {
-          console.warn("[Messages] Yeni mesaj e-postası gönderilemedi:", err);
+          console.warn("[Messages] Yeni mesaj bildirimi gönderilemedi:", err);
         }
       });
     }

@@ -13,6 +13,11 @@ import {
   sendSocialNotificationEmail,
   checkSocialEmailThrottle,
 } from "./mailer.js";
+import {
+  buildSocialPushPayload,
+  resolvePushCategory,
+  sendWebPushToUser,
+} from "../services/webPush.js";
 
 const resolveThrottleCategory = (type: string): { key: string; cooldownMs: number } => {
   if (type.includes("like") || type.includes("reaction")) {
@@ -127,6 +132,92 @@ const dispatchSocialNotificationEmail = async (
   }
 };
 
+const dispatchSocialWebPush = async (
+  actorId: number,
+  recipientId: number,
+  type: string,
+  postId?: number,
+  commentId?: number,
+  projectId?: number,
+  customContent?: string
+) => {
+  try {
+    const actorRows: Array<{
+      username: string;
+      displayName: string | null;
+      avatarUrl: string | null;
+    }> = await db
+      .select({
+        username: users.username,
+        displayName: profiles.displayName,
+        avatarUrl: profiles.avatarUrl,
+      })
+      .from(users)
+      .leftJoin(profiles, eq(users.id, profiles.userId))
+      .where(eq(users.id, actorId))
+      .limit(1);
+
+    const actor = actorRows[0];
+    if (!actor) return;
+
+    let snippet: string | undefined = customContent;
+    let targetUrl = "/notifications";
+
+    if (commentId) {
+      const commentRows: Array<{ content: string; postId: number }> = await db
+        .select({ content: comments.content, postId: comments.postId })
+        .from(comments)
+        .where(eq(comments.id, commentId))
+        .limit(1);
+      if (commentRows[0]?.content) {
+        snippet = commentRows[0].content;
+      }
+      if (commentRows[0]?.postId || postId) {
+        targetUrl = `/post/${commentRows[0]?.postId || postId}`;
+      }
+    } else if (postId) {
+      const postRows: Array<{ content: string | null }> = await db
+        .select({ content: posts.content })
+        .from(posts)
+        .where(eq(posts.id, postId))
+        .limit(1);
+      if (postRows[0]?.content && !snippet) {
+        snippet = postRows[0].content;
+      }
+      targetUrl = `/post/${postId}`;
+    } else if (projectId) {
+      const projectRows: Array<{ title: string }> = await db
+        .select({ title: projects.title })
+        .from(projects)
+        .where(eq(projects.id, projectId))
+        .limit(1);
+      if (projectRows[0]?.title && !snippet) {
+        snippet = projectRows[0].title;
+      }
+      targetUrl = `/projects/${projectId}`;
+    } else if (type === "follow_request") {
+      targetUrl = "/notifications?tab=requests";
+    } else if (type.includes("follow")) {
+      targetUrl = `/profile/${encodeURIComponent(actor.username)}`;
+    }
+
+    const payload = buildSocialPushPayload({
+      type,
+      actorName: actor.displayName || actor.username,
+      actorUsername: actor.username,
+      snippet,
+      url: targetUrl,
+      icon: actor.avatarUrl,
+    });
+
+    await sendWebPushToUser(recipientId, payload, {
+      category: resolvePushCategory(type),
+    });
+  } catch (err) {
+    console.warn("[Notification WebPush] Push bildirimi gönderilemedi:", err);
+  }
+};
+
 export async function notify(
   actorId: number,
   recipientId: number,
@@ -185,6 +276,21 @@ export async function notify(
         dispatchSocialNotificationEmail(actorId, recipientId, type, postId, commentId, projectId).catch(
           (err) => console.warn("[Notification Email] Async error:", err)
         );
+      });
+    }
+
+    // Fire-and-forget Web Push notification (runs outside active transaction)
+    if (pref.pushEnabled) {
+      setImmediate(() => {
+        dispatchSocialWebPush(
+          actorId,
+          recipientId,
+          type,
+          postId,
+          commentId,
+          projectId,
+          content
+        ).catch((err) => console.warn("[Notification WebPush] Async error:", err));
       });
     }
   } catch (e) {

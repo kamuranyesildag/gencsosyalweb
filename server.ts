@@ -107,6 +107,22 @@ async function startServer() {
   // Serve uploads statically with dotfiles denied (returns 403)
   app.use("/uploads", express.static(getUploadDir(), { dotfiles: 'deny' }));
 
+  // Serve Web Push Service Worker cleanly with no-cache & root scope header
+  app.get("/sw.js", (_req, res) => {
+    const swCandidates = [
+      path.join(process.cwd(), "public", "sw.js"),
+      path.join(process.cwd(), "dist", "sw.js"),
+    ];
+    const swPath = swCandidates.find((p) => fs.existsSync(p));
+    if (!swPath) {
+      return res.status(404).type("text/plain").send("Service worker not found");
+    }
+    res.setHeader("Content-Type", "application/javascript; charset=utf-8");
+    res.setHeader("Cache-Control", "no-cache, no-store, must-revalidate");
+    res.setHeader("Service-Worker-Allowed", "/");
+    return res.sendFile(swPath);
+  });
+
   // Ensure database is ready and migrations are run
   try {
     const { ensureDatabaseReady } = await import("./src/db/index.js");
@@ -223,6 +239,9 @@ async function startServer() {
 
     const { notificationsRouter } = await import("./server/routes/notifications.js");
     app.use("/api/v1/notifications", notificationsRouter);
+
+    const { pushRouter } = await import("./server/routes/push.js");
+    app.use("/api/v1/push", pushRouter);
 
     const { blocksRouter } = await import("./server/routes/blocks.js");
     app.use("/api/v1/users", blocksRouter);

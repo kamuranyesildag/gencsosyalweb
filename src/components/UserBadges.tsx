@@ -1,36 +1,90 @@
 import React, { useState, useEffect } from "react";
 import { fetchApi } from "../lib/api";
-import { Medal } from "lucide-react";
+import { Award } from "lucide-react";
 
-export function UserBadges({ userId }: { userId: number }) {
+interface UserBadgesProps {
+  userId: number;
+  compact?: boolean;
+}
+
+export function UserBadges({ userId, compact = false }: UserBadgesProps) {
   const [badges, setBadges] = useState<any[]>([]);
 
   useEffect(() => {
+    let cancelled = false;
     fetchApi(`/gamification/badges/${userId}`)
-      .then(r => r.json())
-      .then(d => {
-        if (d.success) setBadges(d.data || []);
+      .then((r) => r.json())
+      .then((d) => {
+        if (!cancelled && d.success) setBadges(d.data || []);
       })
       .catch(() => {});
+    return () => {
+      cancelled = true;
+    };
   }, [userId]);
 
   if (badges.length === 0) return null;
 
+  if (compact) {
+    return (
+      <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5 text-xs text-[var(--md-sys-color-on-surface-variant)]">
+        {badges.slice(0, 4).map((b) => (
+          <span
+            key={b.id}
+            title={b.badge.description || b.badge.name}
+            className="inline-flex items-center gap-1 font-medium text-[var(--md-sys-color-on-surface)]"
+          >
+            <span aria-hidden="true">
+              {b.badge.iconUrl === "Target" ? "🎯" : "🏅"}
+            </span>
+            <span>{b.badge.name}</span>
+          </span>
+        ))}
+        {badges.length > 4 && (
+          <span className="text-xs font-medium text-[var(--md-sys-color-primary)]">
+            +{badges.length - 4} rozet
+          </span>
+        )}
+      </div>
+    );
+  }
+
   return (
-    <div className="bg-white dark:bg-slate-950 rounded-3xl p-4 sm:p-5 border border-slate-200 dark:border-slate-800 shadow-sm mt-6">
-      <h3 className="text-[15px] font-extrabold text-slate-900 dark:text-white tracking-tight flex items-center gap-2 mb-4">
-        <Medal className="w-5 h-5 text-indigo-500" />
-        Kazanılan Rozetler
-      </h3>
-      <div className="flex flex-wrap gap-3">
-        {badges.map(b => (
-          <div key={b.id} className="flex items-center gap-2.5 p-2 pr-4 bg-slate-50 dark:bg-slate-900 rounded-2xl border border-slate-100 dark:border-slate-800">
-            <div className="w-10 h-10 rounded-xl bg-white dark:bg-slate-800 shadow-xs flex items-center justify-center text-xl">
-              {b.badge.iconUrl === 'Target' ? '🎯' : '🏅'}
+    <div className="m3-card p-4 sm:p-5 space-y-3.5">
+      <div className="flex items-center justify-between gap-2">
+        <h4 className="text-sm font-bold text-[var(--md-sys-color-on-surface)] tracking-tight flex items-center gap-2">
+          <Award className="w-4 h-4 text-[var(--md-sys-color-primary)]" />
+          <span>Kazanılan Rozetler</span>
+        </h4>
+        <span className="text-xs font-medium tabular-nums text-[var(--md-sys-color-on-surface-variant)]">
+          {badges.length} rozet
+        </span>
+      </div>
+      <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+        {badges.map((b) => (
+          <div
+            key={b.id}
+            className="flex items-center gap-3 p-3 rounded-2xl bg-[var(--md-sys-color-surface-container)] border border-[var(--lg-border)]"
+          >
+            <div className="w-10 h-10 rounded-xl bg-[var(--md-sys-color-surface-container-lowest)] border border-[var(--lg-border)] flex items-center justify-center text-lg shrink-0">
+              {b.badge.iconUrl === "Target" ? "🎯" : "🏅"}
             </div>
-            <div>
-              <p className="text-xs font-bold text-slate-900 dark:text-white">{b.badge.name}</p>
-              <p className="text-[10px] text-slate-500 font-medium">{new Date(b.awardedAt).toLocaleDateString('tr-TR')}</p>
+            <div className="min-w-0">
+              <p className="text-xs font-bold text-[var(--md-sys-color-on-surface)] truncate">
+                {b.badge.name}
+              </p>
+              {b.badge.description && (
+                <p className="text-[11px] text-[var(--md-sys-color-on-surface-variant)] line-clamp-1">
+                  {b.badge.description}
+                </p>
+              )}
+              <p className="text-[11px] text-[var(--md-sys-color-on-surface-variant)] tabular-nums mt-0.5">
+                {new Date(b.awardedAt).toLocaleDateString("tr-TR", {
+                  day: "numeric",
+                  month: "short",
+                  year: "numeric",
+                })}
+              </p>
             </div>
           </div>
         ))}
