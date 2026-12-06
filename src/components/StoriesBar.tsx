@@ -196,7 +196,10 @@ export function StoriesBar() {
                 key={u.userId}
                 type="button"
                 onClick={(e) => {
-                  const rect = e.currentTarget.getBoundingClientRect();
+                  const ringEl = e.currentTarget.querySelector(
+                    "[data-story-ring]"
+                  ) as HTMLElement | null;
+                  const rect = (ringEl || e.currentTarget).getBoundingClientRect();
                   setStoryOriginRect({
                     left: rect.left,
                     top: rect.top,
@@ -213,7 +216,10 @@ export function StoriesBar() {
                 aria-label={`${u.user.displayName || u.user.username} kullanıcısının hikayesi`}
                 className="flex flex-col items-center gap-1.5 shrink-0 snap-start group cursor-pointer rounded-2xl"
               >
-                <div className="rounded-full p-[2.5px] bg-gradient-to-tr from-[var(--md-sys-color-primary)] via-sky-400 to-indigo-500 transition-transform duration-150 group-hover:scale-[1.04] active:scale-95">
+                <div
+                  data-story-ring="true"
+                  className="rounded-full p-[2.5px] bg-gradient-to-tr from-[var(--md-sys-color-primary)] via-sky-400 to-indigo-500 transition-transform duration-150 group-hover:scale-[1.04] active:scale-95"
+                >
                   <div className="rounded-full p-[2px] bg-[var(--md-sys-color-surface)]">
                     <Avatar
                       url={u.user.avatarUrl}
