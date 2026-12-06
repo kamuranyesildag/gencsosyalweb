@@ -152,6 +152,7 @@ export function StoriesBar() {
 
               <button
                 type="button"
+                data-tour="story-create-btn"
                 onClick={(e) => {
                   e.stopPropagation();
                   handleCreateStory();

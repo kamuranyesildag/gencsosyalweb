@@ -4,9 +4,13 @@ import net from "net";
 import { z } from "zod";
 import { db } from "../../src/db/index.js";
 import type { DbTransaction } from "../../src/db/index.js";
-import { users, profiles, verificationRequests, adminAuditLogs, securityAuditLogs, moderationLogs, posts, comments, projectComments, projects, reports, communities, systemSettings, recoveryCodes, refreshTokens, notifications, notificationPreferences, announcements, announcementViews, appeals, supportTickets, supportTicketMessages, parentalControls, ageVerificationLogs } from "../../src/db/schema.js";
-import { eq, ilike, or, desc, sql, and, inArray, isNull, gt, gte, ne } from "drizzle-orm";
+import { users, profiles, verificationRequests, adminAuditLogs, securityAuditLogs, moderationLogs, posts, comments, projectComments, projects, reports, communities, systemSettings, recoveryCodes, refreshTokens, notifications, notificationPreferences, announcements, announcementViews, featureAnnouncements, featureAnnouncementSteps, userSeenAnnouncements, appeals, supportTickets, supportTicketMessages, parentalControls, ageVerificationLogs } from "../../src/db/schema.js";
+import { eq, ilike, or, desc, asc, sql, and, inArray, isNull, gt, gte, ne } from "drizzle-orm";
 import { requireAuth, requireAuthContext, optionalAuthContext, requireRole } from "../middleware/auth.js";
+import {
+  featureAnnouncementCreateSchema,
+  featureAnnouncementUpdateSchema,
+} from "./featureAnnouncements.js";
 import {
   readAnnouncementMetaMap,
   saveAnnouncementTourMeta,
@@ -3481,6 +3485,330 @@ adminRouter.get("/audit-logs/export", async (req: Request, res: Response): Promi
     res.status(500).json({ success: false, error: { message: "Denetim kayıtları dışa aktarılamadı." } });
   }
 });
+
+// ============================================================================
+// FEATURE SPOTLIGHT ANNOUNCEMENTS & INTERACTIVE TOURS (ADMIN)
+// ============================================================================
+
+// GET /api/v1/admin/feature-announcements - List all spotlight announcements with ordered steps & seen counts
+adminRouter.get("/feature-announcements", async (_req: Request, res: Response): Promise<void> => {
+  try {
+    const items = await db
+      .select()
+      .from(featureAnnouncements)
+      .orderBy(desc(featureAnnouncements.createdAt), desc(featureAnnouncements.id));
+
+    if (items.length === 0) {
+      res.json({ success: true, data: [] });
+      return;
+    }
+
+    const ids = items.map((item: { id: number }) => item.id);
+
+    const [stepRows, seenCountRows] = await Promise.all([
+      db
+        .select()
+        .from(featureAnnouncementSteps)
+        .where(inArray(featureAnnouncementSteps.announcementId, ids))
+        .orderBy(asc(featureAnnouncementSteps.stepOrder), asc(featureAnnouncementSteps.id)),
+      db
+        .select({
+          announcementId: userSeenAnnouncements.announcementId,
+          seenCount: sql<number>`cast(count(*) as integer)`,
+        })
+        .from(userSeenAnnouncements)
+        .where(inArray(userSeenAnnouncements.announcementId, ids))
+        .groupBy(userSeenAnnouncements.announcementId),
+    ]);
+
+    const stepsMap = new Map<number, typeof stepRows>();
+    for (const step of stepRows) {
+      const arr = stepsMap.get(step.announcementId) || [];
+      arr.push(step);
+      stepsMap.set(step.announcementId, arr);
+    }
+
+    const seenMap = new Map<number, number>();
+    for (const row of seenCountRows) {
+      seenMap.set(row.announcementId, row.seenCount || 0);
+    }
+
+    const enriched = items.map((item: (typeof items)[number]) => ({
+      ...item,
+      steps: stepsMap.get(item.id) || [],
+      seenCount: seenMap.get(item.id) || 0,
+    }));
+
+    res.json({ success: true, data: enriched });
+  } catch (error) {
+    console.error("Admin list feature announcements error:", error);
+    res.status(500).json({ success: false, error: { message: "Özellik duyuruları yüklenemedi." } });
+  }
+});
+
+// POST /api/v1/admin/feature-announcements - Create a new feature announcement + steps
+adminRouter.post("/feature-announcements", async (req: Request, res: Response): Promise<void> => {
+  try {
+    const adminId = requireAuthContext(req);
+    const parsed = featureAnnouncementCreateSchema.safeParse(req.body);
+    if (!parsed.success) {
+      res.status(400).json({
+        success: false,
+        error: { message: parsed.error.issues[0]?.message || "Geçersiz özellik duyurusu verisi." },
+      });
+      return;
+    }
+
+    const { title, versionTag, isActive, steps } = parsed.data;
+
+    const createdResult = await db.transaction(async (tx: DbTransaction) => {
+      const [created] = await tx
+        .insert(featureAnnouncements)
+        .values({
+          title,
+          versionTag,
+          isActive: Boolean(isActive),
+          createdAt: new Date(),
+        })
+        .returning();
+
+      const insertedSteps = await tx
+        .insert(featureAnnouncementSteps)
+        .values(
+          steps.map((step, index) => ({
+            announcementId: created.id,
+            stepOrder: index + 1,
+            stepTitle: step.stepTitle,
+            description: step.description,
+            targetSelector: step.targetSelector,
+            animationType: step.animationType,
+            mediaUrl: step.mediaUrl && step.mediaUrl.trim() ? step.mediaUrl.trim() : null,
+          }))
+        )
+        .returning();
+
+      await tx.insert(adminAuditLogs).values({
+        adminUserId: adminId,
+        action: "FEATURE_ANNOUNCEMENT_CREATE",
+        targetType: "FEATURE_ANNOUNCEMENT",
+        targetId: String(created.id),
+        metadata: { title, versionTag, isActive, stepsCount: insertedSteps.length },
+      });
+
+      return {
+        ...created,
+        steps: insertedSteps,
+        seenCount: 0,
+      };
+    });
+
+    res.status(201).json({ success: true, data: createdResult });
+  } catch (error) {
+    console.error("Admin create feature announcement error:", error);
+    res.status(500).json({ success: false, error: { message: "Özellik duyurusu oluşturulamadı." } });
+  }
+});
+
+// PUT /api/v1/admin/feature-announcements/:id - Update announcement and steps
+adminRouter.put("/feature-announcements/:id", async (req: Request, res: Response): Promise<void> => {
+  try {
+    const adminId = requireAuthContext(req);
+    const id = parseParamId(req.params.id);
+    if (isNaN(id) || id <= 0) {
+      res.status(400).json({ success: false, error: { message: "Geçersiz duyuru kimliği." } });
+      return;
+    }
+
+    const parsed = featureAnnouncementUpdateSchema.safeParse(req.body);
+    if (!parsed.success) {
+      res.status(400).json({
+        success: false,
+        error: { message: parsed.error.issues[0]?.message || "Geçersiz güncelleme verisi." },
+      });
+      return;
+    }
+
+    const existing = await db
+      .select()
+      .from(featureAnnouncements)
+      .where(eq(featureAnnouncements.id, id))
+      .limit(1);
+
+    if (existing.length === 0) {
+      res.status(404).json({ success: false, error: { message: "Özellik duyurusu bulunamadı." } });
+      return;
+    }
+
+    const { title, versionTag, isActive, steps } = parsed.data;
+
+    const updatedResult = await db.transaction(async (tx: DbTransaction) => {
+      const patch: Partial<typeof featureAnnouncements.$inferInsert> = {};
+      if (title !== undefined) patch.title = title;
+      if (versionTag !== undefined) patch.versionTag = versionTag;
+      if (isActive !== undefined) patch.isActive = isActive;
+
+      const [updated] =
+        Object.keys(patch).length > 0
+          ? await tx
+              .update(featureAnnouncements)
+              .set(patch)
+              .where(eq(featureAnnouncements.id, id))
+              .returning()
+          : existing;
+
+      let resultSteps;
+      if (steps !== undefined) {
+        await tx
+          .delete(featureAnnouncementSteps)
+          .where(eq(featureAnnouncementSteps.announcementId, id));
+
+        resultSteps = await tx
+          .insert(featureAnnouncementSteps)
+          .values(
+            steps.map((step, index) => ({
+              announcementId: id,
+              stepOrder: index + 1,
+              stepTitle: step.stepTitle,
+              description: step.description,
+              targetSelector: step.targetSelector,
+              animationType: step.animationType,
+              mediaUrl: step.mediaUrl && step.mediaUrl.trim() ? step.mediaUrl.trim() : null,
+            }))
+          )
+          .returning();
+      } else {
+        resultSteps = await tx
+          .select()
+          .from(featureAnnouncementSteps)
+          .where(eq(featureAnnouncementSteps.announcementId, id))
+          .orderBy(asc(featureAnnouncementSteps.stepOrder), asc(featureAnnouncementSteps.id));
+      }
+
+      await tx.insert(adminAuditLogs).values({
+        adminUserId: adminId,
+        action: "FEATURE_ANNOUNCEMENT_UPDATE",
+        targetType: "FEATURE_ANNOUNCEMENT",
+        targetId: String(id),
+        metadata: { title: updated.title, isActive: updated.isActive, stepsCount: resultSteps.length },
+      });
+
+      return { ...updated, steps: resultSteps };
+    });
+
+    res.json({ success: true, data: updatedResult });
+  } catch (error) {
+    console.error("Admin update feature announcement error:", error);
+    res.status(500).json({ success: false, error: { message: "Özellik duyurusu güncellenemedi." } });
+  }
+});
+
+// PATCH /api/v1/admin/feature-announcements/:id/toggle - Toggle active/passive state
+adminRouter.patch("/feature-announcements/:id/toggle", async (req: Request, res: Response): Promise<void> => {
+  try {
+    const adminId = requireAuthContext(req);
+    const id = parseParamId(req.params.id);
+    if (isNaN(id) || id <= 0) {
+      res.status(400).json({ success: false, error: { message: "Geçersiz duyuru kimliği." } });
+      return;
+    }
+
+    const existing = await db
+      .select()
+      .from(featureAnnouncements)
+      .where(eq(featureAnnouncements.id, id))
+      .limit(1);
+
+    if (existing.length === 0) {
+      res.status(404).json({ success: false, error: { message: "Özellik duyurusu bulunamadı." } });
+      return;
+    }
+
+    const nextActive =
+      typeof req.body?.isActive === "boolean" ? req.body.isActive : !existing[0].isActive;
+
+    const [updated] = await db
+      .update(featureAnnouncements)
+      .set({ isActive: nextActive })
+      .where(eq(featureAnnouncements.id, id))
+      .returning();
+
+    await db.insert(adminAuditLogs).values({
+      adminUserId: adminId,
+      action: nextActive ? "FEATURE_ANNOUNCEMENT_ACTIVATED" : "FEATURE_ANNOUNCEMENT_PAUSED",
+      targetType: "FEATURE_ANNOUNCEMENT",
+      targetId: String(id),
+      metadata: { title: updated.title, isActive: nextActive },
+    }).catch(console.error);
+
+    res.json({ success: true, data: updated });
+  } catch (error) {
+    console.error("Admin toggle feature announcement error:", error);
+    res.status(500).json({ success: false, error: { message: "Durum değiştirilemedi." } });
+  }
+});
+
+// POST /api/v1/admin/feature-announcements/:id/reset-seen - Allow all users to see the tour again
+adminRouter.post("/feature-announcements/:id/reset-seen", async (req: Request, res: Response): Promise<void> => {
+  try {
+    const adminId = requireAuthContext(req);
+    const id = parseParamId(req.params.id);
+    if (isNaN(id) || id <= 0) {
+      res.status(400).json({ success: false, error: { message: "Geçersiz duyuru kimliği." } });
+      return;
+    }
+
+    await db.delete(userSeenAnnouncements).where(eq(userSeenAnnouncements.announcementId, id));
+
+    await db.insert(adminAuditLogs).values({
+      adminUserId: adminId,
+      action: "FEATURE_ANNOUNCEMENT_RESET_SEEN",
+      targetType: "FEATURE_ANNOUNCEMENT",
+      targetId: String(id),
+      metadata: {},
+    }).catch(console.error);
+
+    res.json({ success: true, message: "Görüldü kayıtları sıfırlandı." });
+  } catch (error) {
+    console.error("Admin reset seen feature announcement error:", error);
+    res.status(500).json({ success: false, error: { message: "Sıfırlama başarısız oldu." } });
+  }
+});
+
+// DELETE /api/v1/admin/feature-announcements/:id - Delete announcement (cascades steps & seen records)
+adminRouter.delete("/feature-announcements/:id", async (req: Request, res: Response): Promise<void> => {
+  try {
+    const adminId = requireAuthContext(req);
+    const id = parseParamId(req.params.id);
+    if (isNaN(id) || id <= 0) {
+      res.status(400).json({ success: false, error: { message: "Geçersiz duyuru kimliği." } });
+      return;
+    }
+
+    const [deleted] = await db
+      .delete(featureAnnouncements)
+      .where(eq(featureAnnouncements.id, id))
+      .returning();
+
+    if (!deleted) {
+      res.status(404).json({ success: false, error: { message: "Özellik duyurusu bulunamadı." } });
+      return;
+    }
+
+    await db.insert(adminAuditLogs).values({
+      adminUserId: adminId,
+      action: "FEATURE_ANNOUNCEMENT_DELETE",
+      targetType: "FEATURE_ANNOUNCEMENT",
+      targetId: String(id),
+      metadata: { title: deleted.title },
+    }).catch(console.error);
+
+    res.json({ success: true, data: { id } });
+  } catch (error) {
+    console.error("Admin delete feature announcement error:", error);
+    res.status(500).json({ success: false, error: { message: "Özellik duyurusu silinemedi." } });
+  }
+});
+
 
 
 

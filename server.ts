@@ -236,6 +236,9 @@ async function startServer() {
     const { announcementsRouter } = await import("./server/routes/announcements.js");
     app.use("/api/v1/announcements", announcementsRouter);
 
+    const { featureAnnouncementsRouter } = await import("./server/routes/featureAnnouncements.js");
+    app.use("/api/v1/feature-announcements", featureAnnouncementsRouter);
+
     const { emergencyAlertsRouter, adminEmergencyAlertsRouter } = await import("./server/routes/emergencyAlerts.js");
     app.use("/api/v1/emergency-alerts", emergencyAlertsRouter);
     app.use("/api/v1/admin/emergency-alerts", adminEmergencyAlertsRouter);

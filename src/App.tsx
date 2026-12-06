@@ -51,6 +51,7 @@ import { ToastContainer } from "./components/ui/Toast";
 import { ConfirmDialogContainer } from "./components/ui/ConfirmDialog"; // for logged out
 import { SplashScreen } from "./components/ui/SplashScreen";
 import { RouteLoadingBar } from "./components/ui/RouteLoadingBar";
+import { FeatureTourProvider } from "./components/feature-tour/FeatureTourProvider";
 
 const HashtagLegacyRedirect = () => {
   const { name } = useParams<{ name: string }>();
@@ -98,8 +99,9 @@ export default function App() {
         <ErrorBoundary>
           <SplashScreen />
           <RouteLoadingBar />
-          <AuthWrapper>
-            <Routes>
+          <FeatureTourProvider>
+            <AuthWrapper>
+              <Routes>
               {/* 1. Dedicated Split-Screen Modern AuthLayout */}
               <Route element={<AuthLayout />}>
                 <Route path="/login" element={<PublicRoute><Login /></PublicRoute>} />
@@ -170,7 +172,8 @@ export default function App() {
               <Route path="/error/:code" element={<ServerErrorPage />} />
               <Route path="*" element={<NotFound />} />
             </Routes>
-          </AuthWrapper>
+            </AuthWrapper>
+          </FeatureTourProvider>
         </ErrorBoundary>
         <ToastContainer />
         <ConfirmDialogContainer />

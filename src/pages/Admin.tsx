@@ -24,6 +24,7 @@ import {
   X,
   Bot,
   LifeBuoy,
+  Compass,
 } from 'lucide-react';
 import { Button } from '../components/ui/Button';
 import { Badge } from '../components/ui/Badge';
@@ -40,6 +41,7 @@ import { AdminModeration } from '../components/admin/AdminModeration';
 import { AdminSmtp } from '../components/admin/AdminSmtp';
 import { AdminAuditLogs } from '../components/admin/AdminAuditLogs';
 import { AdminAnnouncements } from '../components/admin/AdminAnnouncements';
+import { AdminFeatureAnnouncements } from '../components/admin/AdminFeatureAnnouncements';
 import { AdminEmergencyAlerts } from '../components/admin/AdminEmergencyAlerts';
 import { AdminLeague } from '../components/admin/AdminLeague';
 import { AdminTeknofest } from '../components/admin/AdminTeknofest';
@@ -55,6 +57,7 @@ export type AdminTab =
   | 'league'
   | 'users'
   | 'announcements'
+  | 'feature-tours'
   | 'official'
   | 'autofollow'
   | 'verifications'
@@ -221,6 +224,14 @@ export function Admin() {
         group: 'community',
         keywords: 'duyuru popup bildirim haber',
         icon: <Megaphone className="w-4 h-4" />,
+      },
+      {
+        id: 'feature-tours',
+        label: 'Özellik Duyuruları',
+        shortLabel: 'Özellikler',
+        group: 'community',
+        keywords: 'ozellik duyuru rehber spotlight tur sablon v2',
+        icon: <Compass className="w-4 h-4 text-sky-500" />,
       },
       {
         id: 'teknofest',
@@ -480,6 +491,7 @@ export function Admin() {
             {activeTab === 'league' && <AdminLeague />}
             {activeTab === 'users' && <AdminUsers />}
             {activeTab === 'announcements' && <AdminAnnouncements />}
+            {activeTab === 'feature-tours' && <AdminFeatureAnnouncements />}
             {activeTab === 'verifications' && <AdminVerification />}
             {activeTab === 'reports' && <AdminReports />}
             {activeTab === 'appeals' && <AdminAppeals />}
