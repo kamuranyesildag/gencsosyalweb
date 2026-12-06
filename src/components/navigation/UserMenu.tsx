@@ -4,6 +4,8 @@ import { Link, useNavigate } from 'react-router';
 import { useAuthStore } from '../../context/useAuth';
 import { useAuthModalStore } from '../../context/useAuthModal';
 import { useThemeStore } from '../../context/useTheme';
+import { useAccountSwitcherModal } from '../../context/useAccountSwitcherModal';
+import { useGencOneSheet } from '../../context/useGencOneSheet';
 import { Avatar } from '../ui/Avatar';
 import { Badge } from '../ui/Badge';
 import {
@@ -19,6 +21,8 @@ import {
   ChevronDown,
   Moon,
   Sun,
+  Repeat,
+  Layers,
 } from 'lucide-react';
 import { AnimatePresence, motion } from 'motion/react';
 import { popoverVariants } from '../../lib/motion';
@@ -26,6 +30,8 @@ import { popoverVariants } from '../../lib/motion';
 export function UserMenu() {
   const { user, isAuthenticated, logout } = useAuthStore();
   const { openModal } = useAuthModalStore();
+  const { openSwitcher } = useAccountSwitcherModal();
+  const { openSheet: openGencOneSheet } = useGencOneSheet();
   const { actualTheme, toggleTheme } = useThemeStore();
   const navigate = useNavigate();
   const [isOpen, setIsOpen] = useState(false);
@@ -197,6 +203,33 @@ export function UserMenu() {
                   </Link>
                 );
               })}
+
+              {/* Account Switcher & Genç One Center */}
+              <button
+                type="button"
+                role="menuitem"
+                onClick={() => {
+                  setIsOpen(false);
+                  openSwitcher();
+                }}
+                className="flex items-center gap-3 w-full px-3 py-2.5 rounded-2xl text-sm font-medium text-[var(--md-sys-color-on-surface)] hover:bg-white/45 dark:hover:bg-white/[0.08] transition-colors cursor-pointer"
+              >
+                <Repeat className="w-4 h-4 text-[var(--md-sys-color-primary)] shrink-0" />
+                <span>Hesap Değiştir</span>
+              </button>
+
+              <button
+                type="button"
+                role="menuitem"
+                onClick={() => {
+                  setIsOpen(false);
+                  openGencOneSheet('hub');
+                }}
+                className="flex items-center gap-3 w-full px-3 py-2.5 rounded-2xl text-sm font-medium text-[var(--md-sys-color-on-surface)] hover:bg-white/45 dark:hover:bg-white/[0.08] transition-colors cursor-pointer"
+              >
+                <Layers className="w-4 h-4 text-[var(--md-sys-color-primary)] shrink-0" />
+                <span>Hesaplar Merkezi</span>
+              </button>
 
               {/* Theme Toggle Inside Dropdown */}
               <button

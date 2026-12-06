@@ -3,6 +3,8 @@ import { Link, useLocation, useNavigate } from "react-router";
 import { useAuthStore } from "../../context/useAuth";
 import { useAuthModalStore } from "../../context/useAuthModal";
 import { useUnreadStore } from "../../context/useUnreadStore";
+import { useAccountSwitcherModal } from "../../context/useAccountSwitcherModal";
+import { useLongPress } from "../../hooks/useLongPress";
 import { Home, Search, Users, MessageCircle, Plus, User } from "lucide-react";
 import { Avatar } from "../ui/Avatar";
 import { triggerHaptic } from "../../utils/haptics";
@@ -12,9 +14,18 @@ import { cn } from "../../lib/utils";
 export function MobileBottomNav() {
   const { user, isAuthenticated } = useAuthStore();
   const { openModal } = useAuthModalStore();
+  const { openSwitcher } = useAccountSwitcherModal();
   const { unreadMessages, fetchUnread } = useUnreadStore();
   const location = useLocation();
   const navigate = useNavigate();
+
+  const { handlers: profileLongPressHandlers, consumeLongPressClick } = useLongPress({
+    disabled: !isAuthenticated,
+    onLongPress: () => {
+      triggerHaptic("medium");
+      openSwitcher();
+    },
+  });
 
   useEffect(() => {
     if (isAuthenticated) {
@@ -199,13 +210,18 @@ export function MobileBottomNav() {
               </span>
             </Link>
 
-            {/* 5. Profil */}
+            {/* 5. Profil (Basılı tutunca Hesap Değiştir açılır) */}
             <Link
               to={profilePath}
-              onClick={(e) => handleNavClick(profilePath, true, e)}
-              aria-label="Profil"
+              {...profileLongPressHandlers}
+              style={{ WebkitTouchCallout: "none", userSelect: "none" }}
+              onClick={(e) => {
+                if (consumeLongPressClick(e)) return;
+                handleNavClick(profilePath, true, e);
+              }}
+              aria-label="Profil (Hesap değiştirmek için basılı tut)"
               aria-current={profileActive ? "page" : undefined}
-              className="relative flex items-center justify-center h-full rounded-full group active:scale-95 transition-transform"
+              className="relative flex items-center justify-center h-full rounded-full group active:scale-95 transition-transform select-none"
             >
               {profileActive && (
                 <motion.span

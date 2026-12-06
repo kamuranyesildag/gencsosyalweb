@@ -1,7 +1,8 @@
 import { useSEO } from "../hooks/useSEO";
 import React, { useState, useEffect } from "react";
-import { Link } from "react-router";
+import { Link, useLocation, useNavigate } from "react-router";
 import { useAuthStore } from "../context/useAuth";
+import { useGencOneSheet } from "../context/useGencOneSheet";
 import { fetchApi } from "../lib/api";
 import { toast } from "../components/ui/Toast";
 import { VerifiedBadge } from "../components/VerifiedBadge";
@@ -194,6 +195,9 @@ function SettingsShellSkeleton() {
 export function Settings() {
   useSEO({ allowIndexing: false });
   const authUser = useAuthStore((state) => state.user);
+  const location = useLocation();
+  const navigate = useNavigate();
+  const openGencOneSheet = useGencOneSheet((s) => s.openSheet);
   const [activeTab, setActiveTab] = useState<SettingsTab>(() => {
     const params = new URLSearchParams(window.location.search);
     const tab = params.get("tab") as SettingsTab;
@@ -213,6 +217,28 @@ export function Settings() {
     ];
     return validTabs.includes(tab) ? tab : "genc-one";
   });
+
+  useEffect(() => {
+    const params = new URLSearchParams(location.search);
+    const tab = params.get("tab") as SettingsTab;
+    const validTabs: SettingsTab[] = [
+      "genc-one",
+      "profile",
+      "account",
+      "privacy",
+      "child-safety",
+      "notifications",
+      "appearance",
+      "security",
+      "projects",
+      "verification",
+      "invites",
+      "support",
+    ];
+    if (tab && validTabs.includes(tab)) {
+      setActiveTab(tab);
+    }
+  }, [location.search]);
 
   const [profileLoading, setProfileLoading] = useState(true);
   const [username, setUsername] = useState(() => authUser?.username || "");
@@ -246,7 +272,7 @@ export function Settings() {
 
   useEffect(() => {
     loadProfile();
-  }, []);
+  }, [authUser?.id]);
 
   const handle2FAChange = (enabled: boolean) => {
     setIs2FAEnabled(enabled);
@@ -383,7 +409,7 @@ export function Settings() {
 
   const handleTabChange = (tabId: SettingsTab) => {
     setActiveTab(tabId);
-    window.history.replaceState(null, "", `?tab=${tabId}`);
+    navigate(`/settings?tab=${tabId}`, { replace: true });
   };
 
   if (profileLoading) {
@@ -578,8 +604,19 @@ export function Settings() {
                 </div>
               </div>
 
-              <div className="mt-2.5 text-[11.5px] font-bold text-[var(--md-sys-color-primary)]">
-                Hesaplar Merkezinde daha fazlasını gör
+              <div className="mt-2.5 flex items-center justify-between gap-2">
+                <span className="text-[11.5px] font-bold text-[var(--md-sys-color-primary)]">
+                  Hesaplar Merkezinde daha fazlasını gör
+                </span>
+                <span
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    openGencOneSheet("hub");
+                  }}
+                  className="text-[10.5px] font-bold px-2 py-0.5 rounded-lg bg-[var(--md-sys-color-primary)]/12 text-[var(--md-sys-color-primary)] hover:bg-[var(--md-sys-color-primary)]/20 transition-colors"
+                >
+                  Pencere
+                </span>
               </div>
             </button>
 

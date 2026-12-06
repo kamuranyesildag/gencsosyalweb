@@ -128,7 +128,144 @@ const parseUserAgent = (uaString?: string | null): { browser: string; os: string
   return { browser, os };
 };
 
+const LINKED_ACCOUNTS_COOKIE = "gs_linked_accounts";
+const MAX_LINKED_ACCOUNTS = 5;
 
+interface LinkedAccountCookieEntry {
+  userId: number;
+  refreshToken: string;
+}
+
+const extractCurrentRequestRefreshToken = (req: Request): string | null => {
+  const candidates = [
+    req.cookies?.refreshToken,
+    typeof req.headers["x-refresh-token"] === "string" ? req.headers["x-refresh-token"] : null,
+  ].filter((t): t is string => typeof t === "string" && t.trim().length > 10 && t !== "null" && t !== "undefined");
+  return candidates[0] || null;
+};
+
+const readLinkedAccountsCookie = (req: Request): LinkedAccountCookieEntry[] => {
+  try {
+    const raw = req.cookies?.[LINKED_ACCOUNTS_COOKIE];
+    if (!raw || typeof raw !== "string") return [];
+    const decrypted = decryptString(raw);
+    const parsed = JSON.parse(decrypted);
+    if (!Array.isArray(parsed)) return [];
+    return parsed
+      .filter(
+        (item): item is LinkedAccountCookieEntry =>
+          Boolean(item) &&
+          typeof item.userId === "number" &&
+          Number.isInteger(item.userId) &&
+          item.userId > 0 &&
+          typeof item.refreshToken === "string" &&
+          item.refreshToken.trim().length > 10
+      )
+      .slice(0, MAX_LINKED_ACCOUNTS);
+  } catch {
+    return [];
+  }
+};
+
+const writeLinkedAccountsCookie = (req: Request, res: Response, entries: LinkedAccountCookieEntry[]) => {
+  const deduped: LinkedAccountCookieEntry[] = [];
+  const seen = new Set<number>();
+  for (const entry of entries) {
+    if (!seen.has(entry.userId)) {
+      seen.add(entry.userId);
+      deduped.push(entry);
+    }
+    if (deduped.length >= MAX_LINKED_ACCOUNTS) break;
+  }
+
+  if (deduped.length === 0) {
+    res.clearCookie(LINKED_ACCOUNTS_COOKIE, getClearCookieOptions(req));
+    return;
+  }
+
+  const encrypted = encryptString(JSON.stringify(deduped));
+  res.cookie(LINKED_ACCOUNTS_COOKIE, encrypted, getRefreshTokenCookieOptions(req));
+};
+
+const upsertLinkedAccountCookie = (
+  req: Request,
+  res: Response,
+  newEntry: LinkedAccountCookieEntry,
+  callerUserId?: number | null
+) => {
+  const existing = readLinkedAccountsCookie(req);
+  const nextEntries: LinkedAccountCookieEntry[] = [newEntry];
+
+  for (const item of existing) {
+    if (item.userId !== newEntry.userId) {
+      nextEntries.push(item);
+    }
+  }
+
+  // Ensure the caller's already-active session stays preserved even if they logged in before multi-account was added
+  if (callerUserId && callerUserId !== newEntry.userId && !nextEntries.some((e) => e.userId === callerUserId)) {
+    const callerRefresh = extractCurrentRequestRefreshToken(req);
+    if (callerRefresh) {
+      try {
+        const decoded = verifyRefreshToken(callerRefresh);
+        if (decoded?.userId === callerUserId) {
+          nextEntries.push({ userId: callerUserId, refreshToken: callerRefresh });
+        }
+      } catch {
+        // Ignore invalid caller refresh token
+      }
+    }
+  }
+
+  writeLinkedAccountsCookie(req, res, nextEntries);
+};
+
+const removeLinkedAccountFromCookie = (req: Request, res: Response, targetUserId: number) => {
+  const existing = readLinkedAccountsCookie(req);
+  const filtered = existing.filter((e) => e.userId !== targetUserId);
+  writeLinkedAccountsCookie(req, res, filtered);
+};
+
+async function fetchHydratedAuthUser(userId: number) {
+  const rows = await db
+    .select({
+      id: users.id,
+      username: users.username,
+      email: users.email,
+      role: users.role,
+      isActive: users.isActive,
+      isVerified: users.isVerified,
+      verificationCategory: users.verificationCategory,
+      twoFactorEnabled: users.twoFactorEnabled,
+      isMinor: users.isMinor,
+      ageVerificationStatus: users.ageVerificationStatus,
+      ageVerifiedAt: users.ageVerifiedAt,
+      ageVerificationMethod: users.ageVerificationMethod,
+      createdAt: users.createdAt,
+      displayName: profiles.displayName,
+      bio: profiles.bio,
+      avatarUrl: profiles.avatarUrl,
+      coverUrl: profiles.coverUrl,
+      location: profiles.location,
+      website: profiles.website,
+      onboardingCompleted: profiles.onboardingCompleted,
+      birthDate: profiles.birthDate,
+      isScreenshotProtected: profiles.isScreenshotProtected,
+      dailyScreenTimeLimitMinutes: profiles.dailyScreenTimeLimitMinutes,
+    })
+    .from(users)
+    .leftJoin(profiles, eq(users.id, profiles.userId))
+    .where(eq(users.id, userId))
+    .limit(1);
+
+  if (rows.length === 0) return null;
+  const u = rows[0];
+  return {
+    ...u,
+    isVerified: Boolean(u.isVerified),
+    twoFactorEnabled: Boolean(u.twoFactorEnabled),
+  };
+}
 
 // Helper to handle OTP generation and dispatch
 async function handleSendOtp(email: string, displayName: string, username: string, password?: string, birthDate?: string | null) {
@@ -623,6 +760,9 @@ async function handleVerifyOtpAndCreateUser(req: Request, res: Response, parsedD
   }
 
   res.cookie("refreshToken", refreshToken, getRefreshTokenCookieOptions(req));
+  if (newUser?.id) {
+    upsertLinkedAccountCookie(req, res, { userId: newUser.id, refreshToken });
+  }
 
   res.status(201).json({
     success: true,
@@ -861,6 +1001,7 @@ authRouter.post("/login", loginRateLimiter, async (req, res) => {
 
     // Send refresh token as HttpOnly cookie
     res.cookie("refreshToken", refreshToken, getRefreshTokenCookieOptions(req));
+    upsertLinkedAccountCookie(req, res, { userId: user.id, refreshToken });
 
     sendSecurityAlertEmail(user.email, user.username, "Yeni Giriş İşlemi", new Date().toLocaleString('tr-TR'), ua.substring(0,50), os, browser, ipAddress).catch(console.error);
     res.json({
@@ -1058,6 +1199,7 @@ authRouter.post("/login/verify-2fa", loginRateLimiter, async (req, res) => {
     });
 
     res.cookie("refreshToken", refreshToken, getRefreshTokenCookieOptions(req));
+    upsertLinkedAccountCookie(req, res, { userId: user.id, refreshToken });
 
     sendSecurityAlertEmail(user.email, user.username, "Yeni Giriş İşlemi (2FA Onaylı)", new Date().toLocaleString('tr-TR'), ua.substring(0,50), os, browser, ipAddress).catch(console.error);
 
@@ -1519,6 +1661,7 @@ authRouter.post("/refresh", async (req, res) => {
           });
 
           res.cookie("refreshToken", freshRefreshToken, getRefreshTokenCookieOptions(req));
+          upsertLinkedAccountCookie(req, res, { userId: user[0].id, refreshToken: freshRefreshToken });
           return res.json({
             success: true,
             data: {
@@ -1629,6 +1772,7 @@ authRouter.post("/refresh", async (req, res) => {
     const { newAccessToken, newRefreshToken } = txResult;
 
     res.cookie("refreshToken", newRefreshToken, getRefreshTokenCookieOptions(req));
+    upsertLinkedAccountCookie(req, res, { userId: decoded.userId, refreshToken: newRefreshToken });
 
     res.json({
       success: true,
@@ -1657,6 +1801,7 @@ authRouter.post("/logout", async (req, res) => {
         await db.update(refreshTokens)
           .set({ revokedAt: new Date() })
           .where(and(eq(refreshTokens.userId, decoded.userId), eq(refreshTokens.tokenHash, tokenSha)));
+        removeLinkedAccountFromCookie(req, res, decoded.userId);
       } catch (e) {
         // Ignore verify error on logout
       }
@@ -2122,5 +2267,525 @@ authRouter.delete("/sessions/:id", requireAuth, async (req, res) => {
   } catch (error) {
     console.error("Revoke session error:", error);
     res.status(500).json({ success: false, error: { message: "Oturum kapatılamadı." } });
+  }
+});
+
+// =========================================================
+// MULTI-ACCOUNT SWITCHER ROUTES (Encrypted HttpOnly Cookie)
+// =========================================================
+
+authRouter.get("/switchable-accounts", requireAuth, async (req, res) => {
+  try {
+    const currentUserId = requireAuthContext(req);
+    const linked = readLinkedAccountsCookie(req);
+
+    // Ensure the current active account is included if it has a valid request refresh token
+    const currentRefresh = extractCurrentRequestRefreshToken(req);
+    const mergedEntries: LinkedAccountCookieEntry[] = [...linked];
+    if (currentRefresh && !mergedEntries.some((e) => e.userId === currentUserId)) {
+      try {
+        const decoded = verifyRefreshToken(currentRefresh);
+        if (decoded?.userId === currentUserId) {
+          mergedEntries.unshift({ userId: currentUserId, refreshToken: currentRefresh });
+        }
+      } catch {
+        // Ignore
+      }
+    }
+
+    const validEntries: LinkedAccountCookieEntry[] = [];
+    for (const entry of mergedEntries) {
+      try {
+        const decoded = verifyRefreshToken(entry.refreshToken);
+        if (decoded?.userId !== entry.userId) continue;
+        const tokenSha = hashRefreshToken(entry.refreshToken);
+        const dbToken = await db
+          .select({ id: refreshTokens.id })
+          .from(refreshTokens)
+          .where(
+            and(
+              eq(refreshTokens.userId, entry.userId),
+              eq(refreshTokens.tokenHash, tokenSha),
+              isNull(refreshTokens.revokedAt),
+              sql`${refreshTokens.expiresAt} > NOW()`
+            )
+          )
+          .limit(1);
+        if (dbToken.length > 0) {
+          validEntries.push(entry);
+        }
+      } catch {
+        // Prune expired/invalid tokens
+      }
+    }
+
+    // Keep pruned valid list synced in cookie
+    if (validEntries.length > 0) {
+      writeLinkedAccountsCookie(req, res, validEntries);
+    }
+
+    const userIds = Array.from(new Set([currentUserId, ...validEntries.map((e) => e.userId)]));
+    const accountRows = await db
+      .select({
+        id: users.id,
+        username: users.username,
+        displayName: profiles.displayName,
+        avatarUrl: profiles.avatarUrl,
+        isVerified: users.isVerified,
+        verificationCategory: users.verificationCategory,
+        role: users.role,
+        isActive: users.isActive,
+      })
+      .from(users)
+      .leftJoin(profiles, eq(users.id, profiles.userId))
+      .where(inArray(users.id, userIds));
+
+    type SwitchableAccountRow = (typeof accountRows)[number];
+    const validUserIdSet = new Set(validEntries.map((e) => e.userId));
+    const orderedAccounts = accountRows
+      .filter(
+        (row: SwitchableAccountRow) =>
+          row.isActive && (row.id === currentUserId || validUserIdSet.has(row.id))
+      )
+      .map((row: SwitchableAccountRow) => ({
+        id: row.id,
+        username: row.username,
+        displayName: row.displayName,
+        avatarUrl: row.avatarUrl,
+        isVerified: Boolean(row.isVerified),
+        verificationCategory: row.verificationCategory || null,
+        role: row.role,
+        isCurrent: row.id === currentUserId,
+      }))
+      .sort((a: { isCurrent: boolean }, b: { isCurrent: boolean }) => {
+        if (a.isCurrent) return -1;
+        if (b.isCurrent) return 1;
+        return 0;
+      });
+
+    res.json({
+      success: true,
+      data: orderedAccounts,
+    });
+  } catch (error) {
+    console.error("Get switchable accounts error:", error);
+    res.status(500).json({
+      success: false,
+      error: { code: "INTERNAL_SERVER_ERROR", message: "Bağlı hesaplar alınamadı." },
+    });
+  }
+});
+
+authRouter.post("/add-account", requireAuth, loginRateLimiter, async (req, res) => {
+  try {
+    const callerUserId = requireAuthContext(req);
+    const parsed = loginSchema.safeParse(req.body);
+    if (!parsed.success) {
+      res.status(400).json({
+        success: false,
+        error: { code: "VALIDATION_ERROR", message: parsed.error.issues[0].message },
+      });
+      return;
+    }
+
+    const { identifier, password } = parsed.data;
+    const userRecord = await db
+      .select()
+      .from(users)
+      .where(or(eq(users.username, identifier), eq(users.email, identifier)))
+      .limit(1);
+
+    const targetUser = userRecord.length > 0 ? userRecord[0] : null;
+    const dummyHash =
+      "$argon2id$v=19$m=65536,t=3,p=4$R3q+z0x4J4Q4gVvJ8n5Z9g$O5x1/l4zZ3z0x4J4Q4gVvJ8n5Z9gO5x1/l4zZ3z0x4I";
+    const isPasswordValid = await argon2
+      .verify(targetUser ? targetUser.passwordHash : dummyHash, password)
+      .catch(() => false);
+
+    if (!targetUser || !isPasswordValid) {
+      res.status(401).json({
+        success: false,
+        error: { code: "UNAUTHORIZED", message: "Geçersiz e-posta/kullanıcı adı veya şifre." },
+      });
+      return;
+    }
+
+    if (!targetUser.isActive) {
+      if (targetUser.banExpiresAt && new Date(targetUser.banExpiresAt) <= new Date()) {
+        await db
+          .update(users)
+          .set({
+            isActive: true,
+            banReason: null,
+            bannedAt: null,
+            banExpiresAt: null,
+            updatedAt: new Date(),
+          })
+          .where(eq(users.id, targetUser.id));
+        targetUser.isActive = true;
+      } else {
+        res.status(403).json({
+          success: false,
+          error: {
+            code: "ACCOUNT_SUSPENDED",
+            message: "Eklemek istediğiniz hesap askıya alınmış durumda.",
+          },
+        });
+        return;
+      }
+    }
+
+    if (targetUser.twoFactorEnabled) {
+      const twoFactorToken = generateTwoFactorToken(targetUser.id, targetUser.role);
+      res.json({
+        success: true,
+        data: {
+          requiresTwoFactor: true,
+          twoFactorToken,
+          message: "Bu hesap için iki faktörlü doğrulama gerekiyor.",
+        },
+      });
+      return;
+    }
+
+    const accessToken = generateAccessToken(targetUser.id, targetUser.role);
+    const refreshToken = generateRefreshToken(targetUser.id, targetUser.role);
+    const tokenHash = hashRefreshToken(refreshToken);
+    const uaRaw = ((req.headers["user-agent"] as string) || "").slice(0, 500) || null;
+    const { browser, os } = parseUserAgent(uaRaw);
+    const cleanIp = extractFirstIp((req.headers["x-forwarded-for"] as string) || req.socket.remoteAddress);
+
+    const expiresAt = new Date();
+    expiresAt.setDate(expiresAt.getDate() + 30);
+
+    await db.insert(refreshTokens).values({
+      userId: targetUser.id,
+      tokenHash,
+      expiresAt,
+      deviceInfo: uaRaw,
+      browser,
+      os,
+      ipAddress: cleanIp,
+      lastActiveAt: new Date(),
+    });
+
+    // Save both caller account (if missing from linked cookie) and newly added account BEFORE overwriting refreshToken cookie
+    upsertLinkedAccountCookie(req, res, { userId: targetUser.id, refreshToken }, callerUserId);
+    res.cookie("refreshToken", refreshToken, getRefreshTokenCookieOptions(req));
+
+    const hydratedUser = await fetchHydratedAuthUser(targetUser.id);
+    res.json({
+      success: true,
+      data: {
+        accessToken,
+        refreshToken,
+        user: hydratedUser || {
+          id: targetUser.id,
+          username: targetUser.username,
+          email: targetUser.email,
+          role: targetUser.role,
+          isVerified: Boolean(targetUser.isVerified),
+          twoFactorEnabled: Boolean(targetUser.twoFactorEnabled),
+        },
+      },
+    });
+  } catch (error) {
+    console.error("Add account error:", error);
+    res.status(500).json({
+      success: false,
+      error: { code: "INTERNAL_SERVER_ERROR", message: "Hesap eklenirken bir hata oluştu." },
+    });
+  }
+});
+
+authRouter.post("/add-account/verify-2fa", requireAuth, loginRateLimiter, async (req, res) => {
+  try {
+    const callerUserId = requireAuthContext(req);
+    const parsed = verifyTwoFactorSchema.safeParse(req.body);
+    if (!parsed.success) {
+      res.status(400).json({
+        success: false,
+        error: { code: "VALIDATION_ERROR", message: parsed.error.issues[0].message },
+      });
+      return;
+    }
+
+    const { token, code, recoveryCode } = parsed.data;
+    let decoded: { userId: number; role: string };
+    try {
+      decoded = verifyTwoFactorToken(token) as { userId: number; role: string };
+    } catch {
+      res.status(401).json({
+        success: false,
+        error: { code: "UNAUTHORIZED", message: "Geçersiz veya süresi dolmuş 2FA oturumu." },
+      });
+      return;
+    }
+
+    const userRecord = await db.select().from(users).where(eq(users.id, decoded.userId)).limit(1);
+    const targetUser = userRecord[0];
+    if (!targetUser || !targetUser.isActive || !targetUser.twoFactorEnabled || !targetUser.twoFactorSecret) {
+      res.status(401).json({
+        success: false,
+        error: { code: "UNAUTHORIZED", message: "Geçersiz 2FA işlemi." },
+      });
+      return;
+    }
+
+    const { recoveryCodes, securityAuditLogs } = await import("../../src/db/schema.js");
+    let verified = false;
+    let usedRecoveryCodeId: number | null = null;
+
+    if (recoveryCode) {
+      const cleanRecovery = recoveryCode.replace(/[^a-zA-Z0-9]/g, "").toUpperCase();
+      const codes = await db
+        .select()
+        .from(recoveryCodes)
+        .where(and(eq(recoveryCodes.userId, targetUser.id), eq(recoveryCodes.used, false)));
+      for (const rc of codes) {
+        if (await argon2.verify(rc.codeHash, cleanRecovery).catch(() => false)) {
+          verified = true;
+          usedRecoveryCodeId = rc.id;
+          break;
+        }
+      }
+    } else if (code) {
+      const cleanCode = code.replace(/\s+/g, "");
+      try {
+        const secret = decryptString(targetUser.twoFactorSecret);
+        verified = authenticator.verify({ token: cleanCode, secret });
+      } catch {
+        verified = false;
+      }
+      if (!verified) {
+        const cleanRecovery = code.replace(/[^a-zA-Z0-9]/g, "").toUpperCase();
+        if (cleanRecovery.length >= 8) {
+          const codes = await db
+            .select()
+            .from(recoveryCodes)
+            .where(and(eq(recoveryCodes.userId, targetUser.id), eq(recoveryCodes.used, false)));
+          for (const rc of codes) {
+            if (await argon2.verify(rc.codeHash, cleanRecovery).catch(() => false)) {
+              verified = true;
+              usedRecoveryCodeId = rc.id;
+              break;
+            }
+          }
+        }
+      }
+    }
+
+    if (!verified) {
+      res.status(400).json({
+        success: false,
+        error: { code: "INVALID_CODE", message: "Doğrulama kodu geçersiz." },
+      });
+      return;
+    }
+
+    if (usedRecoveryCodeId) {
+      await db.transaction(async (tx: DbTransaction) => {
+        await tx
+          .update(recoveryCodes)
+          .set({ used: true, usedAt: new Date() })
+          .where(and(eq(recoveryCodes.id, usedRecoveryCodeId!), eq(recoveryCodes.used, false)));
+        await tx.insert(securityAuditLogs).values({
+          userId: targetUser.id,
+          action: "2fa_recovery_used",
+          metadata: { details: "Hesap ekleme sırasında kurtarma kodu kullanıldı." },
+        });
+      });
+    }
+
+    const accessToken = generateAccessToken(targetUser.id, targetUser.role);
+    const refreshToken = generateRefreshToken(targetUser.id, targetUser.role);
+    const tokenHash = hashRefreshToken(refreshToken);
+    const uaRaw = ((req.headers["user-agent"] as string) || "").slice(0, 500) || null;
+    const { browser, os } = parseUserAgent(uaRaw);
+    const cleanIp = extractFirstIp((req.headers["x-forwarded-for"] as string) || req.socket.remoteAddress);
+    const expiresAt = new Date();
+    expiresAt.setDate(expiresAt.getDate() + 30);
+
+    await db.insert(refreshTokens).values({
+      userId: targetUser.id,
+      tokenHash,
+      expiresAt,
+      deviceInfo: uaRaw,
+      browser,
+      os,
+      ipAddress: cleanIp,
+      lastActiveAt: new Date(),
+    });
+
+    upsertLinkedAccountCookie(req, res, { userId: targetUser.id, refreshToken }, callerUserId);
+    res.cookie("refreshToken", refreshToken, getRefreshTokenCookieOptions(req));
+
+    const hydratedUser = await fetchHydratedAuthUser(targetUser.id);
+    res.json({
+      success: true,
+      data: {
+        accessToken,
+        refreshToken,
+        user: hydratedUser,
+      },
+    });
+  } catch (error) {
+    console.error("Add account 2FA error:", error);
+    res.status(500).json({
+      success: false,
+      error: { code: "INTERNAL_SERVER_ERROR", message: "2FA doğrulaması sırasında hata oluştu." },
+    });
+  }
+});
+
+authRouter.post("/switch-account", requireAuth, authRateLimiter, async (req, res) => {
+  try {
+    const callerUserId = requireAuthContext(req);
+    const targetUserId = Number(req.body?.targetUserId);
+    if (!Number.isInteger(targetUserId) || targetUserId <= 0) {
+      res.status(400).json({
+        success: false,
+        error: { code: "VALIDATION_ERROR", message: "Geçersiz hedef hesap." },
+      });
+      return;
+    }
+
+    const linked = readLinkedAccountsCookie(req);
+    const targetEntry = linked.find((e) => e.userId === targetUserId);
+    if (!targetEntry) {
+      res.status(403).json({
+        success: false,
+        error: {
+          code: "ACCOUNT_NOT_LINKED",
+          message: "Bu hesap bu cihazdaki oturumlarınıza bağlı değil. Lütfen yeniden giriş yapın.",
+        },
+      });
+      return;
+    }
+
+    let decoded: { userId: number; role: string };
+    try {
+      decoded = verifyRefreshToken(targetEntry.refreshToken) as { userId: number; role: string };
+    } catch {
+      removeLinkedAccountFromCookie(req, res, targetUserId);
+      res.status(401).json({
+        success: false,
+        error: { code: "SESSION_EXPIRED", message: "Hedef hesabın oturumu sona ermiş." },
+      });
+      return;
+    }
+
+    if (decoded.userId !== targetUserId) {
+      res.status(403).json({
+        success: false,
+        error: { code: "FORBIDDEN", message: "Geçersiz oturum eşleşmesi." },
+      });
+      return;
+    }
+
+    const tokenSha = hashRefreshToken(targetEntry.refreshToken);
+    const [sessionRow] = await db
+      .select()
+      .from(refreshTokens)
+      .where(
+        and(
+          eq(refreshTokens.userId, targetUserId),
+          eq(refreshTokens.tokenHash, tokenSha),
+          isNull(refreshTokens.revokedAt),
+          sql`${refreshTokens.expiresAt} > NOW()`
+        )
+      )
+      .limit(1);
+
+    if (!sessionRow) {
+      removeLinkedAccountFromCookie(req, res, targetUserId);
+      res.status(401).json({
+        success: false,
+        error: { code: "SESSION_EXPIRED", message: "Hedef hesabın oturumu sonlandırılmış." },
+      });
+      return;
+    }
+
+    const [targetUser] = await db.select().from(users).where(eq(users.id, targetUserId)).limit(1);
+    if (!targetUser || !targetUser.isActive) {
+      removeLinkedAccountFromCookie(req, res, targetUserId);
+      res.status(403).json({
+        success: false,
+        error: { code: "ACCOUNT_INACTIVE", message: "Hedef hesap aktif değil." },
+      });
+      return;
+    }
+
+    // Update target session lastActiveAt
+    await db
+      .update(refreshTokens)
+      .set({ lastActiveAt: new Date() })
+      .where(eq(refreshTokens.id, sessionRow.id));
+
+    const newAccessToken = generateAccessToken(targetUser.id, targetUser.role);
+    upsertLinkedAccountCookie(
+      req,
+      res,
+      { userId: targetUser.id, refreshToken: targetEntry.refreshToken },
+      callerUserId
+    );
+    res.cookie("refreshToken", targetEntry.refreshToken, getRefreshTokenCookieOptions(req));
+
+    const hydratedUser = await fetchHydratedAuthUser(targetUser.id);
+    res.json({
+      success: true,
+      data: {
+        accessToken: newAccessToken,
+        refreshToken: targetEntry.refreshToken,
+        user: hydratedUser,
+      },
+    });
+  } catch (error) {
+    console.error("Switch account error:", error);
+    res.status(500).json({
+      success: false,
+      error: { code: "INTERNAL_SERVER_ERROR", message: "Hesap değiştirilirken bir hata oluştu." },
+    });
+  }
+});
+
+authRouter.delete("/switchable-accounts/:targetUserId", requireAuth, async (req, res) => {
+  try {
+    const callerUserId = requireAuthContext(req);
+    const targetUserId = Number(req.params.targetUserId);
+    if (!Number.isInteger(targetUserId) || targetUserId <= 0) {
+      res.status(400).json({
+        success: false,
+        error: { code: "VALIDATION_ERROR", message: "Geçersiz hesap kimliği." },
+      });
+      return;
+    }
+
+    if (targetUserId === callerUserId) {
+      res.status(400).json({
+        success: false,
+        error: { code: "BAD_REQUEST", message: "Aktif oturumdaki hesabı kaldırmak için Çıkış Yap kullanın." },
+      });
+      return;
+    }
+
+    const linked = readLinkedAccountsCookie(req);
+    const entry = linked.find((e) => e.userId === targetUserId);
+    if (entry) {
+      const tokenSha = hashRefreshToken(entry.refreshToken);
+      await db
+        .update(refreshTokens)
+        .set({ revokedAt: new Date() })
+        .where(and(eq(refreshTokens.userId, targetUserId), eq(refreshTokens.tokenHash, tokenSha)));
+    }
+
+    removeLinkedAccountFromCookie(req, res, targetUserId);
+    res.json({ success: true, message: "Hesap cihaz listesinden kaldırıldı." });
+  } catch (error) {
+    console.error("Remove switchable account error:", error);
+    res.status(500).json({
+      success: false,
+      error: { code: "INTERNAL_SERVER_ERROR", message: "Hesap kaldırılamadı." },
+    });
   }
 });

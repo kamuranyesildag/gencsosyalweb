@@ -12,6 +12,8 @@ import { MobileSidebarDrawer } from "../components/navigation/MobileSidebarDrawe
 import { StoryCreateModal } from "../components/StoryCreateModal";
 import { AnnouncementPopup } from "../components/announcement/AnnouncementPopup";
 import { EmergencyAlertBanner } from "../components/emergency/EmergencyAlertBanner";
+import { GencOneCenterSheet } from "../components/settings/GencOneCenterSheet";
+import { AccountSwitcherSheet } from "../components/auth/AccountSwitcherSheet";
 
 export function AppLayout() {
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
@@ -108,6 +110,8 @@ export function AppLayout() {
       <LoginBottomSheet />
       <StoryCreateModal />
       <AnnouncementPopup />
+      <GencOneCenterSheet />
+      <AccountSwitcherSheet />
     </div>
   );
 }
