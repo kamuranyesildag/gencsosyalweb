@@ -150,19 +150,21 @@ export function StoriesBar() {
                 </div>
               </button>
 
-              <button
-                type="button"
-                data-tour="story-create-btn"
-                onClick={(e) => {
-                  e.stopPropagation();
-                  handleCreateStory();
-                }}
-                aria-label="Yeni hikaye ekle"
-                title={hasCurrentUserStories ? "Başka hikaye ekle" : "Hikaye oluştur"}
-                className="absolute bottom-0 right-0 w-[22px] h-[22px] rounded-full bg-[var(--md-sys-color-primary)] text-[var(--md-sys-color-on-primary)] flex items-center justify-center ring-2 ring-[var(--md-sys-color-surface)] shadow-sm active:scale-90 transition-all cursor-pointer z-10"
-              >
-                <Plus className="w-3.5 h-3.5 stroke-[2.75]" />
-              </button>
+              {!hasCurrentUserStories && (
+                <button
+                  type="button"
+                  data-tour="story-create-btn"
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    handleCreateStory();
+                  }}
+                  aria-label="Hikaye oluştur"
+                  title="Hikaye oluştur"
+                  className="absolute bottom-0 right-0 w-[22px] h-[22px] rounded-full bg-[var(--md-sys-color-primary)] text-[var(--md-sys-color-on-primary)] flex items-center justify-center ring-2 ring-[var(--md-sys-color-surface)] shadow-sm active:scale-90 transition-all cursor-pointer z-10"
+                >
+                  <Plus className="w-3.5 h-3.5 stroke-[2.75]" />
+                </button>
+              )}
             </div>
 
             <span className="text-[11.5px] font-medium text-[var(--md-sys-color-on-surface-variant)] truncate w-[62px] text-center leading-tight">

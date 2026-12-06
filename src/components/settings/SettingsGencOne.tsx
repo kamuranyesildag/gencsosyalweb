@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useCallback } from "react";
 import { motion, AnimatePresence } from "motion/react";
-import { Link } from "react-router";
+import { Link, useNavigate } from "react-router";
 import { QRCodeSVG } from "qrcode.react";
 import {
   ShieldCheck,
@@ -18,6 +18,7 @@ import {
   Users,
   ChevronRight,
   ArrowLeft,
+  ArrowRight,
   Check,
   Copy,
   Camera,
@@ -35,22 +36,53 @@ import {
   EyeOff,
   ExternalLink,
   RefreshCw,
+  Crown,
+  Repeat,
+  Image as ImageIcon,
+  UserPlus,
+  X,
+  Info,
 } from "lucide-react";
 import { fetchApi } from "../../lib/api";
 import { useAuthStore } from "../../context/useAuth";
+import { useAccountSwitcherModal } from "../../context/useAccountSwitcherModal";
+import type { GencOneSection } from "../../context/useGencOneSheet";
+import { Avatar } from "../ui/Avatar";
+import { triggerHaptic } from "../../utils/haptics";
 import { confirmDialog } from "../ui/ConfirmDialog";
 import { VerifiedBadge, VERIFICATION_CATEGORY_META } from "../VerifiedBadge";
 import { formatDistanceToNow } from "date-fns";
 import { tr } from "date-fns/locale";
 
-export type GencOneSection =
-  | "hub"
-  | "profiles"
-  | "experiences"
-  | "security"
-  | "personal"
-  | "data"
-  | "verification";
+export type { GencOneSection };
+
+interface VerificationCriterionItem {
+  key: string;
+  label: string;
+  passed: boolean;
+  currentValue: string | number;
+  requiredValue: string | number;
+  summary: string;
+  reasonIfUnmet?: string;
+}
+
+interface VerificationEligibilityData {
+  isEligible: boolean;
+  canApplyNow: boolean;
+  blockingReason: string | null;
+  metrics?: {
+    followerCount: number;
+    requiredFollowers: number;
+    accountAgeDays: number;
+    requiredAccountAgeDays: number;
+    profileCompletionScore: number;
+    missingProfileFields: string[];
+    postsLast30Days: number;
+    commentsLast30Days: number;
+    projectsCount: number;
+  };
+  criteria?: Record<string, VerificationCriterionItem>;
+}
 
 interface SettingsGencOneProps {
   profileData: any;
@@ -63,6 +95,11 @@ interface SettingsGencOneProps {
   is2FAEnabled?: boolean;
   on2FAChange?: (enabled: boolean) => void;
   onEmailChange?: (newEmail: string) => void;
+  initialSection?: GencOneSection;
+  externalSection?: GencOneSection;
+  onExternalSectionChange?: (section: GencOneSection) => void;
+  isSheet?: boolean;
+  onRequestCloseSheet?: () => void;
 }
 
 interface ExperiencePrefs {
@@ -174,9 +211,37 @@ export function SettingsGencOne({
   is2FAEnabled: propIs2FAEnabled,
   on2FAChange,
   onEmailChange,
+  initialSection = "hub",
+  externalSection,
+  onExternalSectionChange,
+  isSheet = false,
+  onRequestCloseSheet,
 }: SettingsGencOneProps) {
+  const navigate = useNavigate();
   const { user, setUser, logout } = useAuthStore();
-  const [section, setSection] = useState<GencOneSection>("hub");
+  const {
+    accounts: linkedAccounts,
+    loading: linkedAccountsLoading,
+    switchingId,
+    fetchAccounts: fetchLinkedAccounts,
+    switchAccount,
+    unlinkAccount,
+    openSwitcher,
+  } = useAccountSwitcherModal();
+  const [internalSection, setInternalSection] =
+    useState<GencOneSection>(initialSection);
+  const section = externalSection ?? internalSection;
+  const setSection = useCallback(
+    (next: GencOneSection) => {
+      if (onExternalSectionChange) {
+        onExternalSectionChange(next);
+      } else {
+        setInternalSection(next);
+      }
+    },
+    [onExternalSectionChange]
+  );
+  const [showMoreInfo, setShowMoreInfo] = useState(false);
 
   // Shared live telemetry from backend — initialize 2FA immediately from parent prop or auth store
   const [sessions, setSessions] = useState<any[]>([]);
@@ -195,6 +260,7 @@ export function SettingsGencOne({
     activeStatus: string | null;
     passedCriteria: number;
     totalCriteria: number;
+    eligibility: VerificationEligibilityData | null;
   }>({
     isVerified: Boolean(user?.isVerified),
     category: (user as any)?.verificationCategory || null,
@@ -202,6 +268,7 @@ export function SettingsGencOne({
     activeStatus: null,
     passedCriteria: 0,
     totalCriteria: 7,
+    eligibility: null,
   });
   const [stats, setStats] = useState({
     followersCount: 0,
@@ -375,6 +442,7 @@ export function SettingsGencOne({
             activeStatus: active?.status || null,
             passedCriteria: passed,
             totalCriteria: crit.length || 7,
+            eligibility: verJson.eligibility || null,
           });
         }
       }
@@ -392,7 +460,20 @@ export function SettingsGencOne({
 
   useEffect(() => {
     loadCenterTelemetry();
-  }, [loadCenterTelemetry]);
+    fetchLinkedAccounts();
+  }, [loadCenterTelemetry, fetchLinkedAccounts, user?.id]);
+
+  const navigateWithSheetClose = useCallback(
+    (path: string, settingsTab?: string) => {
+      if (settingsTab && onNavigateTab && !isSheet) {
+        onNavigateTab(settingsTab);
+        return;
+      }
+      onRequestCloseSheet?.();
+      navigate(path);
+    },
+    [isSheet, navigate, onNavigateTab, onRequestCloseSheet]
+  );
 
   // --- HANDLERS ---
 
@@ -919,11 +1000,17 @@ export function SettingsGencOne({
     </div>
   );
 
+  const linkedAccountCount = Math.max(linkedAccounts.length, user ? 1 : 0);
+  const secondaryLinkedAccount = linkedAccounts.find((a) => !a.isCurrent) || null;
+  const criteriaList: VerificationCriterionItem[] = verificationState.eligibility?.criteria
+    ? Object.values(verificationState.eligibility.criteria)
+    : [];
+
   return (
-    <div className="space-y-5">
+    <div className="space-y-4">
       <AnimatePresence mode="wait">
         {/* =========================================================
-            MAIN HUB VIEW (GENÇ ONE ACCOUNTS CENTER ARCHITECTURE)
+            MAIN HUB VIEW (GENÇ ONE HESAPLAR MERKEZİ)
            ========================================================= */}
         {section === "hub" && (
           <motion.div
@@ -932,293 +1019,642 @@ export function SettingsGencOne({
             animate={{ opacity: 1, y: 0 }}
             exit={{ opacity: 0, y: -6 }}
             transition={{ duration: 0.16 }}
-            className="space-y-5"
+            className="space-y-3.5"
           >
-            {/* 1. GENÇ ONE BRAND HERO & UNIFIED PROFILE CARD */}
-            <section className="m3-card rounded-[26px] p-5 sm:p-7 relative overflow-hidden">
-              <div
-                aria-hidden="true"
-                className="pointer-events-none absolute -top-24 -right-20 w-72 h-72 rounded-full bg-gradient-to-br from-blue-600/15 via-indigo-500/10 to-transparent blur-3xl"
-              />
-
-              {/* Top Brand Seal */}
-              <div className="relative flex flex-col items-center text-center max-w-xl mx-auto pb-6 border-b border-[var(--lg-border)]">
-                <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-blue-500/10 border border-blue-500/25 text-[var(--md-sys-color-primary)] text-xs font-extrabold tracking-tight mb-3">
-                  <div className="w-4 h-4 rounded-full bg-gradient-to-tr from-blue-600 to-indigo-500 text-white flex items-center justify-center text-[9px] font-black">
-                    1
-                  </div>
-                  <span>Genç One • Hesaplar Merkezi</span>
-                </div>
-
-                <h2 className="text-xl sm:text-2xl font-black text-[var(--md-sys-color-on-surface)] tracking-tight">
-                  Tek Kimlik, Tüm Genç Sosyal Ekosistemi
-                </h2>
-                <p className="text-xs sm:text-[13.5px] text-[var(--md-sys-color-on-surface-variant)] mt-1.5 leading-relaxed">
-                  Genç Sosyal, TEKNOFEST Vitrin, Gençlik Ligi, Genç Quiz ve
-                  Takımlar genelinde bağlı deneyimlerinizi, giriş güvenliğinizi
-                  ve hesap ayarlarınızı tek merkezden yönetin.
-                </p>
-              </div>
-
-              {/* Genç One Unified Profile Stack Card */}
-              <div className="relative mt-5">
-                <div className="text-[11px] font-bold uppercase tracking-wider text-[var(--md-sys-color-on-surface-variant)] mb-2.5 px-1">
-                  Bağlı Profiller ve Kimlik
-                </div>
-
+            {/* 1. CLEAN CENTERED BRAND HEADER + SUBTITLE */}
+            <header className="relative pt-1 pb-2 text-center">
+              {isSheet && onRequestCloseSheet && (
                 <button
                   type="button"
-                  onClick={() => setSection("profiles")}
-                  className="w-full text-left p-4 sm:p-5 rounded-2xl bg-[var(--md-sys-color-surface-container)] hover:bg-[var(--md-sys-color-surface-container-high)] border border-[var(--lg-border)] hover:border-[var(--md-sys-color-primary)]/40 transition-all flex items-center justify-between gap-4 group cursor-pointer"
+                  onClick={onRequestCloseSheet}
+                  aria-label="Hesaplar Merkezini Kapat"
+                  className="absolute left-0 top-0 min-w-[40px] min-h-[40px] w-10 h-10 rounded-full hover:bg-[var(--md-sys-color-surface-container-high)] text-[var(--md-sys-color-on-surface)] flex items-center justify-center transition-colors cursor-pointer"
                 >
-                  <div className="flex items-center gap-4 min-w-0">
-                    <div className="relative shrink-0">
-                      <div className="w-14 h-14 sm:w-16 sm:h-16 rounded-full bg-[var(--md-sys-color-surface-container-high)] ring-2 ring-[var(--md-sys-color-primary)]/30 overflow-hidden">
-                        {currentAvatar ? (
-                          <img
-                            src={currentAvatar}
-                            alt={currentDisplayName}
-                            className="w-full h-full object-cover"
-                          />
-                        ) : (
-                          <div className="w-full h-full flex items-center justify-center text-lg font-bold text-[var(--md-sys-color-on-surface-variant)]">
-                            {(currentDisplayName || effectiveUsername || "G")
-                              .charAt(0)
-                              .toUpperCase()}
-                          </div>
-                        )}
-                      </div>
-                      <span className="absolute -bottom-1 -right-1 w-6 h-6 rounded-full bg-gradient-to-tr from-blue-600 to-indigo-500 text-white text-[10px] font-black flex items-center justify-center ring-2 ring-[var(--md-sys-color-surface-container)]">
-                        1
-                      </span>
-                    </div>
-
-                    <div className="min-w-0">
-                      <div className="flex items-center gap-1.5 flex-wrap">
-                        <span className="text-base sm:text-lg font-bold text-[var(--md-sys-color-on-surface)] truncate">
-                          {currentDisplayName || effectiveUsername}
-                        </span>
-                        {verificationState.isVerified && (
-                          <VerifiedBadge
-                            iconClassName="w-4 h-4"
-                            withModal={false}
-                            targetUser={{
-                              username: effectiveUsername,
-                              isVerified: true,
-                              verificationCategory: verificationState.category,
-                            }}
-                          />
-                        )}
-                      </div>
-                      <p className="text-xs text-[var(--md-sys-color-on-surface-variant)] truncate mt-0.5">
-                        @{effectiveUsername} • Genç Sosyal, TEKNOFEST &amp;
-                        Gençlik Ligi
-                      </p>
-
-                      {/* Mini Connected Service Pills */}
-                      <div className="flex flex-wrap items-center gap-1.5 mt-2">
-                        <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[10.5px] font-semibold bg-[var(--md-sys-color-surface-container-low)] text-[var(--md-sys-color-on-surface)] border border-[var(--lg-border)]">
-                          <Sparkles className="w-3 h-3 text-[var(--md-sys-color-primary)]" />
-                          Genç Sosyal
-                        </span>
-                        <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[10.5px] font-semibold bg-[var(--md-sys-color-surface-container-low)] text-[var(--md-sys-color-on-surface)] border border-[var(--lg-border)]">
-                          <Rocket className="w-3 h-3 text-[var(--md-sys-color-primary)]" />
-                          TEKNOFEST ({stats.projectsCount})
-                        </span>
-                        <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[10.5px] font-semibold bg-[var(--md-sys-color-surface-container-low)] text-[var(--md-sys-color-on-surface)] border border-[var(--lg-border)]">
-                          <Trophy className="w-3 h-3 text-[var(--md-sys-color-primary)]" />
-                          Gençlik Ligi
-                        </span>
-                        <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[10.5px] font-semibold bg-[var(--md-sys-color-surface-container-low)] text-[var(--md-sys-color-on-surface)] border border-[var(--lg-border)]">
-                          <Gamepad2 className="w-3 h-3 text-[var(--md-sys-color-primary)]" />
-                          Genç Quiz
-                        </span>
-                      </div>
-                    </div>
-                  </div>
-
-                  <ChevronRight className="w-5 h-5 text-[var(--md-sys-color-on-surface-variant)] group-hover:text-[var(--md-sys-color-primary)] group-hover:translate-x-0.5 transition-all shrink-0" />
+                  <X className="w-5 h-5" />
                 </button>
-              </div>
-            </section>
+              )}
 
-            {/* 2. CONNECTED EXPERIENCES (BAĞLANTILI DENEYİMLER) */}
-            <section className="m3-card rounded-[24px] p-5 sm:p-6 space-y-3">
-              <div className="px-1">
-                <h3 className="text-xs font-extrabold uppercase tracking-wider text-[var(--md-sys-color-on-surface-variant)]">
-                  Bağlantılı Deneyimler
-                </h3>
+              {/* Original Genç One Crest */}
+              <div className="inline-flex items-center gap-2 mb-2.5">
+                <div className="w-7 h-7 rounded-xl bg-gradient-to-tr from-[var(--md-sys-color-primary)] via-indigo-500 to-cyan-500 text-white flex items-center justify-center text-xs font-black shadow-sm">
+                  G1
+                </div>
+                <span className="text-sm font-extrabold tracking-tight text-[var(--md-sys-color-on-surface)]">
+                  Genç One
+                </span>
               </div>
 
-              <div className="divide-y divide-[var(--lg-border)] rounded-2xl bg-[var(--md-sys-color-surface-container)] border border-[var(--lg-border)] overflow-hidden">
+              <h2 className="text-2xl sm:text-[26px] font-extrabold text-[var(--md-sys-color-on-surface)] tracking-tight leading-tight">
+                Hesaplar Merkezi
+              </h2>
+
+              <p className="text-xs sm:text-[13.5px] text-[var(--md-sys-color-on-surface-variant)] mt-1.5 leading-relaxed max-w-md mx-auto px-2">
+                Genç Sosyal ekosistemindeki profillerini, güvenlik ayarlarını ve
+                doğrulama ayrıcalıklarını tek merkezden yönet.{" "}
                 <button
                   type="button"
-                  onClick={() => setSection("experiences")}
-                  className="w-full p-4 hover:bg-[var(--md-sys-color-surface-container-high)] transition-colors flex items-center justify-between gap-4 text-left group cursor-pointer"
+                  onClick={() => setShowMoreInfo((p) => !p)}
+                  className="font-bold text-[var(--md-sys-color-primary)] hover:underline cursor-pointer inline"
                 >
-                  <div className="flex items-center gap-3.5 min-w-0">
-                    <div className="w-10 h-10 rounded-xl bg-blue-500/10 border border-blue-500/20 flex items-center justify-center shrink-0 text-[var(--md-sys-color-primary)]">
-                      <RefreshCw className="w-5 h-5" />
-                    </div>
-                    <div className="min-w-0">
-                      <div className="text-sm font-bold text-[var(--md-sys-color-on-surface)]">
-                        Profiller Arası Paylaşım ve Senkronizasyon
-                      </div>
-                      <p className="text-xs text-[var(--md-sys-color-on-surface-variant)] truncate mt-0.5">
-                        Avatar, görünen ad, TEKNOFEST projeleri ve Gençlik Ligi
-                        rozet eşitlemesi
+                  {showMoreInfo ? "Gizle" : "Daha fazla bilgi"}
+                </button>
+              </p>
+
+              <AnimatePresence>
+                {showMoreInfo && (
+                  <motion.div
+                    initial={{ opacity: 0, height: 0 }}
+                    animate={{ opacity: 1, height: "auto" }}
+                    exit={{ opacity: 0, height: 0 }}
+                    className="overflow-hidden"
+                  >
+                    <div className="mt-3 p-3.5 rounded-2xl bg-[var(--md-sys-color-surface-container)] border border-[var(--lg-border)] text-left flex items-start gap-2.5 max-w-md mx-auto">
+                      <Info className="w-4 h-4 text-[var(--md-sys-color-primary)] shrink-0 mt-0.5" />
+                      <p className="text-xs text-[var(--md-sys-color-on-surface-variant)] leading-relaxed">
+                        Genç One; TEKNOFEST Vitrin, Gençlik Ligi, Genç Quiz ve
+                        Topluluk modüllerindeki kimliğini tek güvenlik şemsiyesi
+                        altında birleştirir. Hesapların arasında tek dokunuşla
+                        geçiş yapabilir, Mavi Tik uygunluğunu anlık takip
+                        edebilirsin.
                       </p>
                     </div>
+                  </motion.div>
+                )}
+              </AnimatePresence>
+            </header>
+
+            {/* 2. PROFILES & PERSONAL INFO CARD (OVERLAPPING AVATAR CLUSTER) */}
+            <button
+              type="button"
+              onClick={() => setSection("profiles")}
+              className="w-full text-left p-4 rounded-[20px] bg-[var(--md-sys-color-surface-container)] hover:bg-[var(--md-sys-color-surface-container-high)] border border-[var(--lg-border)] transition-colors flex items-center justify-between gap-3.5 group cursor-pointer min-h-[68px]"
+            >
+              <div className="flex items-center gap-3.5 min-w-0">
+                <div className="relative w-12 h-11 shrink-0">
+                  {secondaryLinkedAccount ? (
+                    <div className="w-8 h-8 rounded-full overflow-hidden ring-2 ring-[var(--md-sys-color-surface-container)] bg-[var(--md-sys-color-surface-container-high)] absolute top-0 right-0">
+                      <Avatar
+                        url={secondaryLinkedAccount.avatarUrl}
+                        name={
+                          secondaryLinkedAccount.displayName ||
+                          secondaryLinkedAccount.username
+                        }
+                        size="xs"
+                        className="w-8 h-8"
+                      />
+                    </div>
+                  ) : (
+                    <div className="w-8 h-8 rounded-full bg-gradient-to-tr from-[var(--md-sys-color-primary)] to-indigo-500 text-white text-[10px] font-black flex items-center justify-center ring-2 ring-[var(--md-sys-color-surface-container)] absolute top-0 right-0">
+                      1
+                    </div>
+                  )}
+                  <div className="w-9 h-9 rounded-full overflow-hidden ring-2 ring-[var(--md-sys-color-surface-container)] bg-[var(--md-sys-color-surface-container-high)] absolute bottom-0 left-0">
+                    <Avatar
+                      url={currentAvatar}
+                      name={currentDisplayName || effectiveUsername || "G"}
+                      size="sm"
+                      className="w-9 h-9"
+                    />
                   </div>
-                  <div className="flex items-center gap-2 shrink-0">
-                    <span className="px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-emerald-500/12 text-emerald-700 dark:text-emerald-300 border border-emerald-500/25">
-                      Açık
+                </div>
+
+                <div className="min-w-0">
+                  <div className="flex items-center gap-1.5">
+                    <span className="text-sm sm:text-[15px] font-bold text-[var(--md-sys-color-on-surface)] truncate">
+                      Profiller ve kişisel bilgiler
                     </span>
-                    <ChevronRight className="w-4 h-4 text-[var(--md-sys-color-on-surface-variant)] group-hover:translate-x-0.5 transition-transform" />
+                    {verificationState.isVerified && (
+                      <VerifiedBadge
+                        iconClassName="w-3.5 h-3.5"
+                        withModal={false}
+                        targetUser={{
+                          username: effectiveUsername,
+                          isVerified: true,
+                          verificationCategory: verificationState.category,
+                        }}
+                      />
+                    )}
                   </div>
+                  <p className="text-xs text-[var(--md-sys-color-on-surface-variant)] truncate mt-0.5 tabular-nums">
+                    @{effectiveUsername} · {linkedAccountCount} profil
+                  </p>
+                </div>
+              </div>
+              <ChevronRight className="w-4 h-4 text-[var(--md-sys-color-on-surface-variant)] group-hover:translate-x-0.5 transition-transform shrink-0" />
+            </button>
+
+            {/* 3. CORE SETTINGS & GENÇ ONE PLUS GROUPED CARD */}
+            <div className="rounded-[20px] bg-[var(--md-sys-color-surface-container)] border border-[var(--lg-border)] divide-y divide-[var(--lg-border)] overflow-hidden">
+              {/* Şifre ve güvenlik */}
+              <button
+                type="button"
+                onClick={() => setSection("security")}
+                className="w-full px-4 py-3.5 hover:bg-[var(--md-sys-color-surface-container-high)] transition-colors flex items-center justify-between gap-3 text-left group cursor-pointer min-h-[54px]"
+              >
+                <div className="flex items-center gap-3.5 min-w-0">
+                  <ShieldCheck className="w-5 h-5 text-[var(--md-sys-color-on-surface)] shrink-0 stroke-[1.8]" />
+                  <div className="min-w-0">
+                    <div className="text-sm font-semibold text-[var(--md-sys-color-on-surface)] truncate">
+                      Şifre ve güvenlik
+                    </div>
+                    <div className="text-[11.5px] text-[var(--md-sys-color-on-surface-variant)] truncate tabular-nums">
+                      2FA {is2FAEnabled ? "Açık" : "Kapalı"} ·{" "}
+                      {sessions.length} aktif cihaz
+                    </div>
+                  </div>
+                </div>
+                <ChevronRight className="w-4 h-4 text-[var(--md-sys-color-on-surface-variant)] group-hover:translate-x-0.5 transition-transform shrink-0" />
+              </button>
+
+              {/* Bağlantılı deneyimler */}
+              <button
+                type="button"
+                onClick={() => setSection("experiences")}
+                className="w-full px-4 py-3.5 hover:bg-[var(--md-sys-color-surface-container-high)] transition-colors flex items-center justify-between gap-3 text-left group cursor-pointer min-h-[54px]"
+              >
+                <div className="flex items-center gap-3.5 min-w-0">
+                  <RefreshCw className="w-5 h-5 text-[var(--md-sys-color-on-surface)] shrink-0 stroke-[1.8]" />
+                  <span className="text-sm font-semibold text-[var(--md-sys-color-on-surface)] truncate">
+                    Bağlantılı deneyimler
+                  </span>
+                </div>
+                <ChevronRight className="w-4 h-4 text-[var(--md-sys-color-on-surface-variant)] group-hover:translate-x-0.5 transition-transform shrink-0" />
+              </button>
+
+              {/* Bilgilerin ve izinlerin */}
+              <button
+                type="button"
+                onClick={() => setSection("data")}
+                className="w-full px-4 py-3.5 hover:bg-[var(--md-sys-color-surface-container-high)] transition-colors flex items-center justify-between gap-3 text-left group cursor-pointer min-h-[54px]"
+              >
+                <div className="flex items-center gap-3.5 min-w-0">
+                  <FileJson className="w-5 h-5 text-[var(--md-sys-color-on-surface)] shrink-0 stroke-[1.8]" />
+                  <span className="text-sm font-semibold text-[var(--md-sys-color-on-surface)] truncate">
+                    Bilgilerin ve izinlerin
+                  </span>
+                </div>
+                <ChevronRight className="w-4 h-4 text-[var(--md-sys-color-on-surface-variant)] group-hover:translate-x-0.5 transition-transform shrink-0" />
+              </button>
+
+              {/* Kişisel detaylar ve hesap sahipliği */}
+              <button
+                type="button"
+                onClick={() => setSection("personal")}
+                className="w-full px-4 py-3.5 hover:bg-[var(--md-sys-color-surface-container-high)] transition-colors flex items-center justify-between gap-3 text-left group cursor-pointer min-h-[54px]"
+              >
+                <div className="flex items-center gap-3.5 min-w-0">
+                  <User className="w-5 h-5 text-[var(--md-sys-color-on-surface)] shrink-0 stroke-[1.8]" />
+                  <span className="text-sm font-semibold text-[var(--md-sys-color-on-surface)] truncate">
+                    Kişisel detaylar ve hesap sahipliği
+                  </span>
+                </div>
+                <ChevronRight className="w-4 h-4 text-[var(--md-sys-color-on-surface-variant)] group-hover:translate-x-0.5 transition-transform shrink-0" />
+              </button>
+
+              {/* Gizlilik ve görünürlük tercihleri */}
+              <button
+                type="button"
+                onClick={() =>
+                  navigateWithSheetClose("/settings?tab=privacy", "privacy")
+                }
+                className="w-full px-4 py-3.5 hover:bg-[var(--md-sys-color-surface-container-high)] transition-colors flex items-center justify-between gap-3 text-left group cursor-pointer min-h-[54px]"
+              >
+                <div className="flex items-center gap-3.5 min-w-0">
+                  <EyeOff className="w-5 h-5 text-[var(--md-sys-color-on-surface)] shrink-0 stroke-[1.8]" />
+                  <span className="text-sm font-semibold text-[var(--md-sys-color-on-surface)] truncate">
+                    Gizlilik ve görünürlük tercihleri
+                  </span>
+                </div>
+                <ChevronRight className="w-4 h-4 text-[var(--md-sys-color-on-surface-variant)] group-hover:translate-x-0.5 transition-transform shrink-0" />
+              </button>
+
+              {/* Abonelikler -> Genç One Plus */}
+              <button
+                type="button"
+                onClick={() => setSection("subscriptions")}
+                className="w-full px-4 py-3.5 hover:bg-[var(--md-sys-color-surface-container-high)] transition-colors flex items-center justify-between gap-3 text-left group cursor-pointer min-h-[54px]"
+              >
+                <div className="flex items-center gap-3.5 min-w-0">
+                  <Crown className="w-5 h-5 text-[var(--md-sys-color-primary)] shrink-0 stroke-[1.9]" />
+                  <div className="min-w-0">
+                    <div className="text-sm font-semibold text-[var(--md-sys-color-on-surface)] truncate">
+                      Abonelikler · Genç One Plus
+                    </div>
+                    <div className="text-[11.5px] text-[var(--md-sys-color-on-surface-variant)] truncate tabular-nums">
+                      {verificationState.isVerified
+                        ? "Mavi Tik aktif · Ücretsiz"
+                        : verificationState.eligibility?.canApplyNow
+                          ? "Mavi Tik ücretsiz · Tüm gereksinimler tamam"
+                          : `Mavi Tik ücretsiz · ${verificationState.passedCriteria}/${verificationState.totalCriteria} kriter`}
+                    </div>
+                  </div>
+                </div>
+                <ChevronRight className="w-4 h-4 text-[var(--md-sys-color-on-surface-variant)] group-hover:translate-x-0.5 transition-transform shrink-0" />
+              </button>
+
+              {/* Projeler & Medya Galerisi */}
+              <button
+                type="button"
+                onClick={() =>
+                  navigateWithSheetClose("/settings?tab=projects", "projects")
+                }
+                className="w-full px-4 py-3.5 hover:bg-[var(--md-sys-color-surface-container-high)] transition-colors flex items-center justify-between gap-3 text-left group cursor-pointer min-h-[54px]"
+              >
+                <div className="flex items-center gap-3.5 min-w-0">
+                  <ImageIcon className="w-5 h-5 text-[var(--md-sys-color-on-surface)] shrink-0 stroke-[1.8]" />
+                  <span className="text-sm font-semibold text-[var(--md-sys-color-on-surface)] truncate">
+                    Projeler ve medya galerisi
+                  </span>
+                </div>
+                <ChevronRight className="w-4 h-4 text-[var(--md-sys-color-on-surface-variant)] group-hover:translate-x-0.5 transition-transform shrink-0" />
+              </button>
+            </div>
+
+            {/* 4. STANDALONE CARD: HESAPLARI YÖNET */}
+            <button
+              type="button"
+              onClick={() => setSection("accounts")}
+              className="w-full px-4 py-3.5 rounded-[20px] bg-[var(--md-sys-color-surface-container)] hover:bg-[var(--md-sys-color-surface-container-high)] border border-[var(--lg-border)] transition-colors flex items-center justify-between gap-3 text-left group cursor-pointer min-h-[56px]"
+            >
+              <div className="flex items-center gap-3.5 min-w-0">
+                <Repeat className="w-5 h-5 text-[var(--md-sys-color-on-surface)] shrink-0 stroke-[1.8]" />
+                <div className="min-w-0">
+                  <div className="text-sm font-semibold text-[var(--md-sys-color-on-surface)] truncate">
+                    Hesapları yönet
+                  </div>
+                  <div className="text-[11.5px] text-[var(--md-sys-color-on-surface-variant)] truncate tabular-nums">
+                    {linkedAccountCount} kayıtlı hesap · Hızlı geçiş
+                  </div>
+                </div>
+              </div>
+              <ChevronRight className="w-4 h-4 text-[var(--md-sys-color-on-surface-variant)] group-hover:translate-x-0.5 transition-transform shrink-0" />
+            </button>
+
+            {/* 5. ECOSYSTEM SECTION (GENÇ SOSYAL EKOSİSTEMİ) */}
+            <div className="pt-2 space-y-2.5">
+              <h3 className="px-1 text-sm font-bold text-[var(--md-sys-color-on-surface)]">
+                Genç Sosyal&apos;in Diğer Deneyimleri
+              </h3>
+
+              <div className="rounded-[20px] bg-[var(--md-sys-color-surface-container)] border border-[var(--lg-border)] divide-y divide-[var(--lg-border)] overflow-hidden">
+                <button
+                  type="button"
+                  onClick={() => navigateWithSheetClose("/projects")}
+                  className="w-full px-4 py-3.5 hover:bg-[var(--md-sys-color-surface-container-high)] transition-colors flex items-center justify-between gap-3 text-left group cursor-pointer min-h-[52px]"
+                >
+                  <div className="flex items-center gap-3.5 min-w-0">
+                    <Rocket className="w-5 h-5 text-[var(--md-sys-color-on-surface)] shrink-0 stroke-[1.8]" />
+                    <span className="text-sm font-semibold text-[var(--md-sys-color-on-surface)] truncate">
+                      TEKNOFEST Vitrin &amp; Projeler
+                    </span>
+                  </div>
+                  <ChevronRight className="w-4 h-4 text-[var(--md-sys-color-on-surface-variant)] group-hover:translate-x-0.5 transition-transform shrink-0" />
                 </button>
 
                 <button
                   type="button"
-                  onClick={() => setSection("security")}
-                  className="w-full p-4 hover:bg-[var(--md-sys-color-surface-container-high)] transition-colors flex items-center justify-between gap-4 text-left group cursor-pointer"
+                  onClick={() => navigateWithSheetClose("/youth-league")}
+                  className="w-full px-4 py-3.5 hover:bg-[var(--md-sys-color-surface-container-high)] transition-colors flex items-center justify-between gap-3 text-left group cursor-pointer min-h-[52px]"
                 >
                   <div className="flex items-center gap-3.5 min-w-0">
-                    <div className="w-10 h-10 rounded-xl bg-blue-500/10 border border-blue-500/20 flex items-center justify-center shrink-0 text-[var(--md-sys-color-primary)]">
-                      <ShieldCheck className="w-5 h-5" />
-                    </div>
-                    <div className="min-w-0">
-                      <div className="text-sm font-bold text-[var(--md-sys-color-on-surface)]">
-                        Hesaplarla Tek Oturum Açma (Genç One SSO)
-                      </div>
-                      <p className="text-xs text-[var(--md-sys-color-on-surface-variant)] truncate mt-0.5">
-                        {sessions.length} aktif cihazda oturum açık • Güvenlik
-                        Skoru %{securityScore}
-                      </p>
-                    </div>
+                    <Trophy className="w-5 h-5 text-[var(--md-sys-color-on-surface)] shrink-0 stroke-[1.8]" />
+                    <span className="text-sm font-semibold text-[var(--md-sys-color-on-surface)] truncate">
+                      Gençlik Ligi
+                    </span>
+                  </div>
+                  <ChevronRight className="w-4 h-4 text-[var(--md-sys-color-on-surface-variant)] group-hover:translate-x-0.5 transition-transform shrink-0" />
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => navigateWithSheetClose("/quiz")}
+                  className="w-full px-4 py-3.5 hover:bg-[var(--md-sys-color-surface-container-high)] transition-colors flex items-center justify-between gap-3 text-left group cursor-pointer min-h-[52px]"
+                >
+                  <div className="flex items-center gap-3.5 min-w-0">
+                    <Gamepad2 className="w-5 h-5 text-[var(--md-sys-color-on-surface)] shrink-0 stroke-[1.8]" />
+                    <span className="text-sm font-semibold text-[var(--md-sys-color-on-surface)] truncate">
+                      Genç Quiz Arenası
+                    </span>
                   </div>
                   <ChevronRight className="w-4 h-4 text-[var(--md-sys-color-on-surface-variant)] group-hover:translate-x-0.5 transition-transform shrink-0" />
                 </button>
               </div>
-            </section>
+            </div>
+          </motion.div>
+        )}
 
-            {/* 3. ACCOUNT SETTINGS (HESAP AYARLARI) */}
-            <section className="m3-card rounded-[24px] p-5 sm:p-6 space-y-3">
-              <div className="px-1">
-                <h3 className="text-xs font-extrabold uppercase tracking-wider text-[var(--md-sys-color-on-surface-variant)]">
-                  Hesap Ayarları
-                </h3>
+        {/* =========================================================
+            SUB-VIEW: GENÇ ONE PLUS & ÜCRETSİZ MAVİ TİK
+           ========================================================= */}
+        {section === "subscriptions" && (
+          <motion.div
+            key="genc-one-subscriptions"
+            initial={{ opacity: 0, x: 12 }}
+            animate={{ opacity: 1, x: 0 }}
+            exit={{ opacity: 0, x: -12 }}
+            transition={{ duration: 0.16 }}
+            className="space-y-4"
+          >
+            {renderSubHeader(
+              "Abonelikler · Genç One Plus",
+              "Ücretsiz Mavi Tik uygunluğu ve doğrulanmış kimlik durumu"
+            )}
+
+            {/* Genç One Plus Overview */}
+            <section className="m3-card rounded-[24px] p-5 sm:p-6 relative overflow-hidden space-y-4">
+              <div className="flex items-start justify-between gap-4">
+                <div className="flex items-center gap-3.5">
+                  <div className="w-12 h-12 rounded-2xl bg-gradient-to-tr from-[var(--md-sys-color-primary)] via-indigo-500 to-cyan-500 text-white flex items-center justify-center shrink-0 shadow-sm">
+                    <Crown className="w-6 h-6" />
+                  </div>
+                  <div>
+                    <div className="flex items-center gap-1.5 flex-wrap">
+                      <h4 className="text-lg font-extrabold text-[var(--md-sys-color-on-surface)] tracking-tight">
+                        Genç One Plus
+                      </h4>
+                      <BadgeCheck className="w-5 h-5 text-[var(--md-sys-color-primary)]" />
+                    </div>
+                    <p className="text-xs font-semibold text-[var(--md-sys-color-primary)] mt-0.5">
+                      Mavi Tik Tamamen Ücretsizdir
+                    </p>
+                  </div>
+                </div>
               </div>
 
-              <div className="divide-y divide-[var(--lg-border)] rounded-2xl bg-[var(--md-sys-color-surface-container)] border border-[var(--lg-border)] overflow-hidden">
-                {/* Şifre ve Güvenlik */}
-                <button
-                  type="button"
-                  onClick={() => setSection("security")}
-                  className="w-full p-4 hover:bg-[var(--md-sys-color-surface-container-high)] transition-colors flex items-center justify-between gap-4 text-left group cursor-pointer"
-                >
-                  <div className="flex items-center gap-3.5 min-w-0">
-                    <div className="w-10 h-10 rounded-xl bg-[var(--md-sys-color-surface-container-low)] border border-[var(--lg-border)] flex items-center justify-center shrink-0 text-[var(--md-sys-color-on-surface)]">
-                      <KeyRound className="w-5 h-5" />
-                    </div>
-                    <div className="min-w-0">
-                      <div className="text-sm font-bold text-[var(--md-sys-color-on-surface)]">
-                        Şifre ve Güvenlik
-                      </div>
-                      <p className="text-xs text-[var(--md-sys-color-on-surface-variant)] truncate mt-0.5">
-                        Şifre değiştirme, İki Faktörlü Doğrulama (
-                        {is2FAEnabled ? "Aktif" : "Kapalı"}) ve giriş yapılan
-                        yerler
-                      </p>
-                    </div>
-                  </div>
-                  <ChevronRight className="w-4 h-4 text-[var(--md-sys-color-on-surface-variant)] group-hover:translate-x-0.5 transition-transform shrink-0" />
-                </button>
+              <p className="text-xs sm:text-sm text-[var(--md-sys-color-on-surface-variant)] leading-relaxed">
+                Genç Sosyal&apos;de doğrulanmış rozet (Mavi Tik) için herhangi bir
+                abonelik ücreti veya ödeme talep edilmez. Topluluk güvenliği,
+                aktiflik ve profil tamamlanma kriterlerini karşılayan herkes
+                ücretsiz başvurabilir.
+              </p>
 
-                {/* Kişisel Detaylar */}
-                <button
-                  type="button"
-                  onClick={() => setSection("personal")}
-                  className="w-full p-4 hover:bg-[var(--md-sys-color-surface-container-high)] transition-colors flex items-center justify-between gap-4 text-left group cursor-pointer"
-                >
-                  <div className="flex items-center gap-3.5 min-w-0">
-                    <div className="w-10 h-10 rounded-xl bg-[var(--md-sys-color-surface-container-low)] border border-[var(--lg-border)] flex items-center justify-center shrink-0 text-[var(--md-sys-color-on-surface)]">
-                      <User className="w-5 h-5" />
+              {/* Real Eligibility Verdict */}
+              {verificationState.isVerified ? (
+                <div className="p-4 rounded-2xl bg-emerald-500/10 border border-emerald-500/30 flex items-start gap-3">
+                  <CheckCircle2 className="w-5 h-5 text-emerald-600 dark:text-emerald-400 shrink-0 mt-0.5" />
+                  <div className="space-y-1">
+                    <div className="text-sm font-bold text-emerald-800 dark:text-emerald-200">
+                      Tebrikler! Mavi Tik rozetin zaten aktif.
                     </div>
-                    <div className="min-w-0">
-                      <div className="text-sm font-bold text-[var(--md-sys-color-on-surface)]">
-                        Kişisel Detaylar ve Hesap Sahipliği
-                      </div>
-                      <p className="text-xs text-[var(--md-sys-color-on-surface-variant)] truncate mt-0.5">
-                        İletişim bilgisi ({emailInput || "E-posta"}), yaş
-                        doğrulama ve hesap silme kontrolü
-                      </p>
-                    </div>
+                    <p className="text-xs text-emerald-700/90 dark:text-emerald-300/90 leading-relaxed">
+                      Genç One Plus doğrulama ayrıcalıkların hesabında açık durumda.
+                      Rozet kategorini ve detaylarını Mavi Tik sayfasından
+                      görüntüleyebilirsin.
+                    </p>
                   </div>
-                  <ChevronRight className="w-4 h-4 text-[var(--md-sys-color-on-surface-variant)] group-hover:translate-x-0.5 transition-transform shrink-0" />
-                </button>
-
-                {/* Bilgilerin ve İzinlerin */}
-                <button
-                  type="button"
-                  onClick={() => setSection("data")}
-                  className="w-full p-4 hover:bg-[var(--md-sys-color-surface-container-high)] transition-colors flex items-center justify-between gap-4 text-left group cursor-pointer"
-                >
-                  <div className="flex items-center gap-3.5 min-w-0">
-                    <div className="w-10 h-10 rounded-xl bg-[var(--md-sys-color-surface-container-low)] border border-[var(--lg-border)] flex items-center justify-center shrink-0 text-[var(--md-sys-color-on-surface)]">
-                      <Download className="w-5 h-5" />
+                </div>
+              ) : verificationState.eligibility?.canApplyNow ? (
+                <div className="p-4 rounded-2xl bg-emerald-500/10 border border-emerald-500/30 flex items-start gap-3">
+                  <CheckCircle2 className="w-5 h-5 text-emerald-600 dark:text-emerald-400 shrink-0 mt-0.5" />
+                  <div className="space-y-1">
+                    <div className="text-sm font-bold text-emerald-800 dark:text-emerald-200">
+                      Harika! Tüm Mavi Tik gereksinimlerini karşılıyorsun.
                     </div>
-                    <div className="min-w-0">
-                      <div className="text-sm font-bold text-[var(--md-sys-color-on-surface)]">
-                        Bilgilerin ve İzinlerin
-                      </div>
-                      <p className="text-xs text-[var(--md-sys-color-on-surface-variant)] truncate mt-0.5">
-                        Bilgilerini indir (JSON arşivi), arama geçmişi, gizlilik
-                        ve KVKK izinleri
-                      </p>
-                    </div>
+                    <p className="text-xs text-emerald-700/90 dark:text-emerald-300/90 leading-relaxed">
+                      Ücretsiz doğrulama başvurun için tüm kriterler onaylandı.
+                      Hemen Mavi Tik sayfasına geçip başvurunu tamamlayabilirsin.
+                    </p>
                   </div>
-                  <ChevronRight className="w-4 h-4 text-[var(--md-sys-color-on-surface-variant)] group-hover:translate-x-0.5 transition-transform shrink-0" />
-                </button>
-
-                {/* Genç One Mavi Tik Doğrulama */}
-                <button
-                  type="button"
-                  onClick={() => {
-                    if (onNavigateTab) onNavigateTab("verification");
-                    else setSection("verification");
-                  }}
-                  className="w-full p-4 hover:bg-[var(--md-sys-color-surface-container-high)] transition-colors flex items-center justify-between gap-4 text-left group cursor-pointer"
-                >
-                  <div className="flex items-center gap-3.5 min-w-0">
-                    <div className="w-10 h-10 rounded-xl bg-blue-500/12 border border-blue-500/25 flex items-center justify-center shrink-0 text-[var(--md-sys-color-primary)]">
-                      <BadgeCheck className="w-5 h-5" />
+                </div>
+              ) : verificationState.activeStatus &&
+                ["pending", "under_review", "info_required"].includes(
+                  verificationState.activeStatus
+                ) ? (
+                <div className="p-4 rounded-2xl bg-blue-500/10 border border-blue-500/30 flex items-start gap-3">
+                  <Sparkles className="w-5 h-5 text-[var(--md-sys-color-primary)] shrink-0 mt-0.5" />
+                  <div className="space-y-1">
+                    <div className="text-sm font-bold text-[var(--md-sys-color-on-surface)]">
+                      Mavi Tik başvurun değerlendirme aşamasında
                     </div>
-                    <div className="min-w-0">
-                      <div className="flex items-center gap-2">
-                        <span className="text-sm font-bold text-[var(--md-sys-color-on-surface)]">
-                          Genç One Doğrulama (Mavi Tik)
+                    <p className="text-xs text-[var(--md-sys-color-on-surface-variant)] leading-relaxed">
+                      Başvuru durumunu ve moderasyon notlarını Mavi Tik
+                      sayfasından takip edebilirsin.
+                    </p>
+                  </div>
+                </div>
+              ) : (
+                <div className="p-4 rounded-2xl bg-amber-500/10 border border-amber-500/30 flex items-start gap-3">
+                  <AlertCircle className="w-5 h-5 text-amber-600 dark:text-amber-400 shrink-0 mt-0.5" />
+                  <div className="space-y-1">
+                    <div className="text-sm font-bold text-amber-900 dark:text-amber-200 tabular-nums">
+                      Henüz tüm Mavi Tik gereksinimleri karşılanmadı (
+                      {verificationState.passedCriteria}/
+                      {verificationState.totalCriteria})
+                    </div>
+                    <p className="text-xs text-amber-800/90 dark:text-amber-300/90 leading-relaxed">
+                      {verificationState.eligibility?.blockingReason ||
+                        "Aşağıdaki eksik kriterleri tamamladığında ücretsiz Mavi Tik başvurusu açılacaktır."}
+                    </p>
+                    {verificationState.eligibility?.metrics?.missingProfileFields
+                      ?.length ? (
+                      <p className="text-xs font-semibold text-amber-900 dark:text-amber-200 pt-1">
+                        Eksik profil alanları:{" "}
+                        {verificationState.eligibility.metrics.missingProfileFields.join(
+                          ", "
+                        )}
+                      </p>
+                    ) : null}
+                  </div>
+                </div>
+              )}
+
+              {/* Criteria Breakdown */}
+              {criteriaList.length > 0 && (
+                <div className="space-y-2 pt-1">
+                  <div className="text-xs font-bold uppercase tracking-wider text-[var(--md-sys-color-on-surface-variant)]">
+                    Gereksinim Kontrol Listesi
+                  </div>
+                  <div className="rounded-2xl bg-[var(--md-sys-color-surface-container)] border border-[var(--lg-border)] divide-y divide-[var(--lg-border)] overflow-hidden">
+                    {criteriaList.map((crit) => (
+                      <div
+                        key={crit.key}
+                        className="px-3.5 py-3 flex items-start justify-between gap-3"
+                      >
+                        <div className="flex items-start gap-2.5 min-w-0">
+                          {crit.passed ? (
+                            <CheckCircle2 className="w-4 h-4 text-emerald-500 shrink-0 mt-0.5" />
+                          ) : (
+                            <AlertCircle className="w-4 h-4 text-amber-500 shrink-0 mt-0.5" />
+                          )}
+                          <div className="min-w-0">
+                            <div className="text-xs sm:text-sm font-bold text-[var(--md-sys-color-on-surface)]">
+                              {crit.label}
+                            </div>
+                            <div className="text-[11.5px] text-[var(--md-sys-color-on-surface-variant)] mt-0.5">
+                              {crit.passed
+                                ? crit.summary
+                                : crit.reasonIfUnmet || crit.summary}
+                            </div>
+                          </div>
+                        </div>
+                        <span
+                          className={`text-xs font-bold tabular-nums shrink-0 ${
+                            crit.passed
+                              ? "text-emerald-600 dark:text-emerald-400"
+                              : "text-amber-600 dark:text-amber-400"
+                          }`}
+                        >
+                          {crit.currentValue} / {crit.requiredValue}
                         </span>
-                        {verificationState.isVerified ? (
-                          <span className="px-2 py-0.5 rounded-full text-[10.5px] font-bold bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 border border-emerald-500/30">
-                            Onaylı
-                          </span>
-                        ) : (
-                          <span className="px-2 py-0.5 rounded-full text-[10.5px] font-bold bg-blue-500/10 text-[var(--md-sys-color-primary)] border border-blue-500/20 tabular-nums">
-                            {verificationState.passedCriteria}/
-                            {verificationState.totalCriteria} Kriter
-                          </span>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              )}
+
+              {/* Direct Redirect Button to Mavi Tik Page */}
+              <button
+                type="button"
+                onClick={() =>
+                  navigateWithSheetClose(
+                    "/settings?tab=verification",
+                    "verification"
+                  )
+                }
+                className="w-full min-h-[48px] px-5 py-3 rounded-2xl bg-[var(--md-sys-color-primary)] hover:opacity-95 text-[var(--md-sys-color-on-primary)] text-sm font-bold flex items-center justify-center gap-2 transition-opacity cursor-pointer shadow-sm"
+              >
+                <BadgeCheck className="w-4 h-4" />
+                <span>Mavi Tik Sayfasına Git</span>
+                <ArrowRight className="w-4 h-4" />
+              </button>
+            </section>
+          </motion.div>
+        )}
+
+        {/* =========================================================
+            SUB-VIEW: HESAPLARI YÖNET (MULTI-ACCOUNT MANAGER)
+           ========================================================= */}
+        {section === "accounts" && (
+          <motion.div
+            key="genc-one-accounts"
+            initial={{ opacity: 0, x: 12 }}
+            animate={{ opacity: 1, x: 0 }}
+            exit={{ opacity: 0, x: -12 }}
+            transition={{ duration: 0.16 }}
+            className="space-y-4"
+          >
+            {renderSubHeader(
+              "Hesapları Yönet",
+              "Bu cihazdaki Genç Sosyal hesapların arasında geçiş yap veya yeni hesap ekle"
+            )}
+
+            <section className="m3-card rounded-[24px] p-4 sm:p-5 space-y-3.5">
+              {linkedAccountsLoading && linkedAccounts.length === 0 ? (
+                <div className="space-y-2.5 animate-pulse">
+                  {[1, 2].map((i) => (
+                    <div
+                      key={i}
+                      className="h-16 rounded-2xl bg-[var(--md-sys-color-surface-container)]"
+                    />
+                  ))}
+                </div>
+              ) : (
+                <div className="space-y-2.5">
+                  {(linkedAccounts.length > 0
+                    ? linkedAccounts
+                    : user
+                      ? [
+                          {
+                            id: user.id,
+                            username: user.username,
+                            displayName: user.displayName,
+                            avatarUrl: user.avatarUrl,
+                            isVerified: Boolean(user.isVerified),
+                            verificationCategory:
+                              (user as any).verificationCategory || null,
+                            role: user.role,
+                            isCurrent: true,
+                          },
+                        ]
+                      : []
+                  ).map((acc) => {
+                    const isSwitching = switchingId === acc.id;
+                    return (
+                      <div
+                        key={acc.id}
+                        className={`rounded-2xl border p-2.5 flex items-center gap-3 transition-colors ${
+                          acc.isCurrent
+                            ? "bg-[var(--md-sys-color-primary)]/8 border-[var(--md-sys-color-primary)]/30"
+                            : "bg-[var(--md-sys-color-surface-container)] hover:bg-[var(--md-sys-color-surface-container-high)] border-[var(--lg-border)]"
+                        }`}
+                      >
+                        <button
+                          type="button"
+                          disabled={Boolean(switchingId)}
+                          onClick={async () => {
+                            triggerHaptic("light");
+                            const ok = await switchAccount(acc.id);
+                            if (ok) {
+                              onRequestCloseSheet?.();
+                            }
+                          }}
+                          className="flex-1 min-w-0 flex items-center gap-3 text-left min-h-[44px] px-1 cursor-pointer"
+                        >
+                          <Avatar
+                            url={acc.avatarUrl}
+                            name={acc.displayName || acc.username}
+                            size="md"
+                            className="w-11 h-11 shrink-0"
+                          />
+                          <div className="min-w-0 flex-1">
+                            <div className="flex items-center gap-1.5">
+                              <span className="text-sm font-bold text-[var(--md-sys-color-on-surface)] truncate">
+                                {acc.displayName || acc.username}
+                              </span>
+                              {acc.isVerified && (
+                                <VerifiedBadge
+                                  iconClassName="w-3.5 h-3.5"
+                                  withModal={false}
+                                  targetUser={{
+                                    username: acc.username,
+                                    isVerified: true,
+                                    verificationCategory:
+                                      acc.verificationCategory,
+                                  }}
+                                />
+                              )}
+                            </div>
+                            <div className="text-xs text-[var(--md-sys-color-on-surface-variant)] truncate mt-0.5">
+                              @{acc.username}
+                              {acc.isCurrent ? " · Aktif oturum" : ""}
+                            </div>
+                          </div>
+                          {isSwitching ? (
+                            <Loader2 className="w-4 h-4 animate-spin text-[var(--md-sys-color-primary)] shrink-0" />
+                          ) : acc.isCurrent ? (
+                            <span className="w-7 h-7 rounded-full bg-[var(--md-sys-color-primary)] text-[var(--md-sys-color-on-primary)] flex items-center justify-center shrink-0">
+                              <Check className="w-4 h-4 stroke-[2.5]" />
+                            </span>
+                          ) : null}
+                        </button>
+
+                        {!acc.isCurrent && (
+                          <button
+                            type="button"
+                            onClick={() => unlinkAccount(acc.id)}
+                            aria-label={`@${acc.username} hesabını kaldır`}
+                            className="min-w-[40px] min-h-[40px] rounded-xl text-[var(--md-sys-color-on-surface-variant)] hover:text-rose-500 hover:bg-rose-500/10 flex items-center justify-center transition-colors cursor-pointer"
+                          >
+                            <Trash2 className="w-4 h-4" />
+                          </button>
                         )}
                       </div>
-                      <p className="text-xs text-[var(--md-sys-color-on-surface-variant)] truncate mt-0.5">
-                        Doğrulanmış kimlik rozeti, uygunluk durumu ve başvuru
-                        merkezi
-                      </p>
-                    </div>
-                  </div>
-                  <ChevronRight className="w-4 h-4 text-[var(--md-sys-color-on-surface-variant)] group-hover:translate-x-0.5 transition-transform shrink-0" />
-                </button>
-              </div>
+                    );
+                  })}
+                </div>
+              )}
+
+              <button
+                type="button"
+                onClick={() => {
+                  onRequestCloseSheet?.();
+                  openSwitcher(true);
+                }}
+                className="w-full min-h-[46px] px-4 py-3 rounded-2xl border border-dashed border-[var(--lg-border)] hover:border-[var(--md-sys-color-primary)]/50 bg-[var(--md-sys-color-surface-container)] hover:bg-[var(--md-sys-color-surface-container-high)] text-sm font-semibold text-[var(--md-sys-color-on-surface)] flex items-center justify-center gap-2 transition-colors cursor-pointer"
+              >
+                <UserPlus className="w-4 h-4 text-[var(--md-sys-color-primary)]" />
+                <span>Başka Hesap Ekle</span>
+              </button>
             </section>
           </motion.div>
         )}

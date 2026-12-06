@@ -30,6 +30,7 @@ import { toast } from "../components/ui/Toast";
 import { useAuthStore } from "../context/useAuth";
 import { useAuthModalStore } from "../context/useAuthModal";
 import { useFollowStore } from "../context/useFollowStore";
+import { useGencOneSheet } from "../context/useGencOneSheet";
 import { usePagination } from "../hooks/usePagination";
 import { useSEO } from "../hooks/useSEO";
 import { getUserProjects, Project } from "../lib/projects";
@@ -601,7 +602,7 @@ export function Profile() {
                     </button>
                     <button
                       type="button"
-                      onClick={() => navigate("/settings?tab=genc-one")}
+                      onClick={() => useGencOneSheet.getState().openSheet("hub")}
                       title="Genç One Hesaplar Merkezi"
                       className="inline-flex items-center gap-1.5 h-9 px-3.5 rounded-full border border-blue-500/30 bg-blue-500/10 hover:bg-blue-500/18 text-xs font-bold text-[var(--md-sys-color-primary)] transition-colors active:scale-95 cursor-pointer"
                     >

@@ -5,6 +5,7 @@ interface FollowState {
   setFollowing: (userId: number, isFollowing: boolean) => void;
   syncFromUser: (userId: number, isFollowing: boolean) => void;
   isFollowing: (userId: number | undefined | null) => boolean;
+  reset: () => void;
 }
 
 export const useFollowStore = create<FollowState>((set, get) => ({
@@ -38,4 +39,5 @@ export const useFollowStore = create<FollowState>((set, get) => ({
     if (isNaN(id) || id <= 0) return false;
     return get().followingIds.has(id);
   },
+  reset: () => set({ followingIds: new Set<number>() }),
 }));
