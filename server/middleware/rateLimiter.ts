@@ -1,10 +1,31 @@
-import rateLimit from "express-rate-limit";
+import type { Request } from "express";
+import rateLimit, { ipKeyGenerator } from "express-rate-limit";
+
+function getCloudflareAwareClientIp(req: Request): string {
+  const cfHeader = req.headers["cf-connecting-ip"];
+  const rawCfIp = Array.isArray(cfHeader) ? cfHeader[0] : cfHeader;
+
+  if (typeof rawCfIp === "string" && rawCfIp.trim().length > 0) {
+    const cleanCfIp = rawCfIp.split(",")[0].trim().replace(/^::ffff:/, "");
+    if (cleanCfIp) {
+      return ipKeyGenerator(cleanCfIp);
+    }
+  }
+
+  const fallbackIp = (req.ip || req.socket?.remoteAddress || "127.0.0.1")
+    .split(",")[0]
+    .trim()
+    .replace(/^::ffff:/, "");
+
+  return ipKeyGenerator(fallbackIp || "127.0.0.1");
+}
 
 export const standardLimiter = rateLimit({
   windowMs: 1 * 60 * 1000, // 1 minute
   max: 60, // Limit each IP to 60 requests per windowMs
   standardHeaders: true,
   legacyHeaders: false,
+  keyGenerator: getCloudflareAwareClientIp,
   validate: { xForwardedForHeader: false },
   message: { success: false, error: { code: "TOO_MANY_REQUESTS", message: "Çok fazla istek gönderdiniz. Lütfen daha sonra tekrar deneyin." } }
 });
@@ -14,6 +35,7 @@ export const strictLimiter = rateLimit({
   max: 15, // Uploads and post creations should be limited to 15 per minute
   standardHeaders: true,
   legacyHeaders: false,
+  keyGenerator: getCloudflareAwareClientIp,
   validate: { xForwardedForHeader: false },
   message: { success: false, error: { code: "TOO_MANY_REQUESTS", message: "İşlem sınırına ulaştınız. Biraz bekleyip tekrar deneyin." } }
 });
@@ -21,6 +43,7 @@ export const strictLimiter = rateLimit({
 export const authRateLimiter = rateLimit({
   windowMs: 15 * 60 * 1000,
   max: 10,
+  keyGenerator: getCloudflareAwareClientIp,
   validate: { xForwardedForHeader: false },
   message: {
     success: false,
@@ -36,6 +59,7 @@ export const authRateLimiter = rateLimit({
 export const loginRateLimiter = rateLimit({
   windowMs: 15 * 60 * 1000,
   max: 5,
+  keyGenerator: getCloudflareAwareClientIp,
   validate: { xForwardedForHeader: false },
   message: {
     success: false,
@@ -51,6 +75,7 @@ export const loginRateLimiter = rateLimit({
 export const registerRateLimiter = rateLimit({
   windowMs: 60 * 60 * 1000, // 1 hour
   max: 10, // 10 registrations per hour per IP
+  keyGenerator: getCloudflareAwareClientIp,
   validate: { xForwardedForHeader: false },
   message: {
     success: false,
@@ -66,6 +91,7 @@ export const registerRateLimiter = rateLimit({
 export const otpSendRateLimiter = rateLimit({
   windowMs: 15 * 60 * 1000, // 15 minutes
   max: 6, // max 6 OTP requests per 15 minutes per IP
+  keyGenerator: getCloudflareAwareClientIp,
   validate: { xForwardedForHeader: false },
   message: {
     success: false,
@@ -81,6 +107,7 @@ export const otpSendRateLimiter = rateLimit({
 export const otpVerifyRateLimiter = rateLimit({
   windowMs: 15 * 60 * 1000, // 15 minutes
   max: 15, // max 15 attempts
+  keyGenerator: getCloudflareAwareClientIp,
   validate: { xForwardedForHeader: false },
   message: {
     success: false,
@@ -92,4 +119,3 @@ export const otpVerifyRateLimiter = rateLimit({
   standardHeaders: true,
   legacyHeaders: false,
 });
-

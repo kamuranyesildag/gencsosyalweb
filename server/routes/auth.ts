@@ -24,6 +24,7 @@ import { encryptString, decryptString } from "../utils/encryption.js";
 import { authenticator } from "otplib";
 import { sendVerificationEmail, sendPasswordResetEmail, sendSecurityAlertEmail, sendOtpVerificationEmail, sendWelcomeEmail } from "../utils/mailer.js";
 import { authRateLimiter, loginRateLimiter, registerRateLimiter, otpSendRateLimiter, otpVerifyRateLimiter } from "../middleware/rateLimiter.js";
+import { verifyTurnstile } from "../middleware/turnstile.js";
 import { requireAuth, requireAuthContext, optionalAuthContext } from "../middleware/auth.js";
 
 authenticator.options = { window: 1 };
@@ -433,7 +434,7 @@ authRouter.get("/check-username", authRateLimiter, async (req, res) => {
 });
 
 // 1. Send OTP Endpoint
-authRouter.post("/register/send-otp", otpSendRateLimiter, async (req, res) => {
+authRouter.post("/register/send-otp", otpSendRateLimiter, verifyTurnstile("register"), async (req, res) => {
   try {
     const parsed = sendOtpSchema.safeParse(req.body);
     if (!parsed.success) {
@@ -827,7 +828,7 @@ authRouter.post("/verify-register-otp", otpVerifyRateLimiter, async (req, res) =
 });
 
 // 4. Main /register endpoint — seamlessly handles both flows
-authRouter.post("/register", registerRateLimiter, async (req, res) => {
+authRouter.post("/register", registerRateLimiter, verifyTurnstile("register"), async (req, res) => {
   try {
     if (req.body.otp) {
       // Direct registration with OTP verification
@@ -865,7 +866,7 @@ authRouter.post("/register", registerRateLimiter, async (req, res) => {
 });
 
 
-authRouter.post("/login", loginRateLimiter, async (req, res) => {
+authRouter.post("/login", loginRateLimiter, verifyTurnstile("login"), async (req, res) => {
   try {
     const parsed = loginSchema.safeParse(req.body);
     if (!parsed.success) {

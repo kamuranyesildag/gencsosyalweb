@@ -29,6 +29,7 @@ import {
 import { Avatar } from '../ui/Avatar';
 import { Tooltip } from '../ui/Tooltip';
 import { BilhostSponsor } from '../BilhostSponsor';
+import { motion, useReducedMotion } from 'motion/react';
 import { cn } from '../../lib/utils';
 
 interface NavItem {
@@ -47,6 +48,7 @@ export function DesktopSidebar() {
   const { unreadNotifications, unreadMessages } = useUnreadStore();
   const location = useLocation();
   const navigate = useNavigate();
+  const shouldReduceMotion = useReducedMotion();
 
   const { handlers: cardLongPressHandlers, consumeLongPressClick } = useLongPress({
     disabled: !isAuthenticated,
@@ -107,30 +109,49 @@ export function DesktopSidebar() {
         }}
         aria-current={isActive ? 'page' : undefined}
         className={cn(
-          'relative flex items-center justify-center xl:justify-start gap-3 xl:px-3.5 h-11 xl:h-10 rounded-xl transition-colors duration-150 group w-11 xl:w-full mx-auto xl:mx-0 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--md-sys-color-primary)]',
+          'relative flex items-center justify-center xl:justify-start gap-3 xl:px-3.5 h-11 xl:h-10 rounded-xl transition-colors duration-150 group w-11 xl:w-full mx-auto xl:mx-0 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--md-sys-color-primary)] active:scale-[0.98]',
           isActive
-            ? 'liquid-glass-pill text-[var(--md-sys-color-primary)] font-semibold'
+            ? 'text-[var(--md-sys-color-primary)] font-semibold'
             : 'text-[var(--md-sys-color-on-surface-variant)] hover:bg-[var(--glass-tint-hover)] hover:text-[var(--md-sys-color-on-surface)] font-medium'
         )}
       >
-        <div className="relative flex items-center justify-center shrink-0 w-5 h-5">
-          <Icon
-            className={cn(
-              'w-[20px] h-[20px] transition-transform duration-150 group-hover:scale-105',
-              isActive ? 'stroke-[2.25]' : 'stroke-[1.75]'
-            )}
+        {isActive && (
+          <motion.span
+            layoutId="desktop-sidebar-active-pill"
+            transition={
+              shouldReduceMotion
+                ? { duration: 0.01 }
+                : { type: 'spring', stiffness: 450, damping: 34 }
+            }
+            className="absolute inset-0 rounded-xl liquid-glass-pill z-0"
           />
+        )}
+        <div className="relative z-10 flex items-center justify-center shrink-0 w-5 h-5">
+          <span
+            key={`sidebar-icon-${item.path}-${isActive ? 'on' : 'off'}`}
+            className={cn(
+              'inline-flex items-center justify-center',
+              isActive && (item.path === '/' ? 'icon-anim-home' : 'icon-anim-pop')
+            )}
+          >
+            <Icon
+              className={cn(
+                'w-[20px] h-[20px] icon-hover-lift',
+                isActive ? 'stroke-[2.25]' : 'stroke-[1.75]'
+              )}
+            />
+          </span>
           {item.badge && item.badge > 0 ? (
-            <span className="xl:hidden absolute -top-1 -right-1.5 min-w-[14px] h-3.5 px-1 rounded-full bg-[var(--md-sys-color-error)] text-[9px] font-bold text-[var(--md-sys-color-on-error)] flex items-center justify-center">
+            <span className="icon-anim-badge xl:hidden absolute -top-1 -right-1.5 min-w-[14px] h-3.5 px-1 rounded-full bg-[var(--md-sys-color-error)] text-[9px] font-bold text-[var(--md-sys-color-on-error)] flex items-center justify-center tabular-nums">
               {item.badge > 9 ? '9+' : item.badge}
             </span>
           ) : null}
         </div>
-        <span className="hidden xl:inline text-[14px] tracking-tight truncate flex-1">
+        <span className="relative z-10 hidden xl:inline text-[14px] tracking-tight truncate flex-1">
           {item.name}
         </span>
         {item.badge && item.badge > 0 ? (
-          <span className="hidden xl:inline-flex items-center justify-center min-w-[22px] h-5 px-1.5 rounded-full text-[11px] font-bold bg-[var(--md-sys-color-error)] text-[var(--md-sys-color-on-error)] ml-auto">
+          <span className="relative z-10 icon-anim-badge hidden xl:inline-flex items-center justify-center min-w-[22px] h-5 px-1.5 rounded-full text-[11px] font-bold bg-[var(--md-sys-color-error)] text-[var(--md-sys-color-on-error)] ml-auto tabular-nums">
             {item.badge > 99 ? '99+' : item.badge}
           </span>
         ) : null}
@@ -166,10 +187,10 @@ export function DesktopSidebar() {
                 type="button"
                 data-tour="sidebar-create"
                 onClick={handleCreateClick}
-                className="liquid-glass-orb flex items-center justify-center w-11 h-11 rounded-xl cursor-pointer active:scale-95 transition-transform"
+                className="group liquid-glass-orb flex items-center justify-center w-11 h-11 rounded-xl cursor-pointer active:scale-95 transition-transform"
                 aria-label="Gönderi Oluştur"
               >
-                <PenSquare className="w-[18px] h-[18px] stroke-[2.1]" />
+                <PenSquare className="w-[18px] h-[18px] stroke-[2.1] icon-hover-tilt" />
               </button>
             </Tooltip>
           </div>
@@ -178,9 +199,9 @@ export function DesktopSidebar() {
               type="button"
               data-tour="sidebar-create"
               onClick={handleCreateClick}
-              className="liquid-glass-orb flex items-center justify-center gap-2 h-11 px-5 rounded-xl w-full cursor-pointer active:scale-[0.98] transition-transform text-[13.5px] font-semibold tracking-tight"
+              className="group liquid-glass-orb flex items-center justify-center gap-2 h-11 px-5 rounded-xl w-full cursor-pointer active:scale-[0.98] transition-transform text-[13.5px] font-semibold tracking-tight"
             >
-              <PenSquare className="w-4 h-4 stroke-[2.2]" />
+              <PenSquare className="w-4 h-4 stroke-[2.2] icon-hover-tilt" />
               <span>Yeni Gönderi</span>
             </button>
           </div>
@@ -218,13 +239,24 @@ export function DesktopSidebar() {
                   }}
                   aria-current={isProfileActive ? 'page' : undefined}
                   className={cn(
-                    'relative flex items-center justify-center xl:justify-start gap-3 xl:px-3.5 h-11 xl:h-10 rounded-xl transition-colors duration-150 group w-11 xl:w-full mx-auto xl:mx-0 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--md-sys-color-primary)]',
+                    'relative flex items-center justify-center xl:justify-start gap-3 xl:px-3.5 h-11 xl:h-10 rounded-xl transition-colors duration-150 group w-11 xl:w-full mx-auto xl:mx-0 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--md-sys-color-primary)] active:scale-[0.98]',
                     isProfileActive
-                      ? 'liquid-glass-pill text-[var(--md-sys-color-primary)] font-semibold'
+                      ? 'text-[var(--md-sys-color-primary)] font-semibold'
                       : 'text-[var(--md-sys-color-on-surface-variant)] hover:bg-[var(--glass-tint-hover)] hover:text-[var(--md-sys-color-on-surface)] font-medium'
                   )}
                 >
-                  <div className="flex items-center justify-center shrink-0 w-5 h-5">
+                  {isProfileActive && (
+                    <motion.span
+                      layoutId="desktop-sidebar-active-pill"
+                      transition={
+                        shouldReduceMotion
+                          ? { duration: 0.01 }
+                          : { type: 'spring', stiffness: 450, damping: 34 }
+                      }
+                      className="absolute inset-0 rounded-xl liquid-glass-pill z-0"
+                    />
+                  )}
+                  <div className={cn('relative z-10 flex items-center justify-center shrink-0 w-5 h-5', isProfileActive && 'icon-anim-pop')}>
                     {isAuthenticated && user ? (
                       <Avatar
                         url={user.avatarUrl}
@@ -233,10 +265,10 @@ export function DesktopSidebar() {
                         className="w-5 h-5"
                       />
                     ) : (
-                      <User className="w-[20px] h-[20px] stroke-[1.8]" />
+                      <User className="w-[20px] h-[20px] stroke-[1.8] icon-hover-lift" />
                     )}
                   </div>
-                  <span className="hidden xl:inline text-[14px] tracking-tight truncate">
+                  <span className="relative z-10 hidden xl:inline text-[14px] tracking-tight truncate">
                     Profilim
                   </span>
                 </NavLink>
@@ -294,9 +326,9 @@ export function DesktopSidebar() {
                 onClick={() => openSwitcher()}
                 title="Hesap Değiştir"
                 aria-label="Hesap Değiştir"
-                className="hidden xl:flex items-center justify-center w-9 h-9 rounded-xl text-[var(--md-sys-color-on-surface-variant)] hover:text-[var(--md-sys-color-primary)] hover:bg-white/45 dark:hover:bg-white/[0.08] transition-colors cursor-pointer shrink-0"
+                className="group hidden xl:flex items-center justify-center w-9 h-9 rounded-xl text-[var(--md-sys-color-on-surface-variant)] hover:text-[var(--md-sys-color-primary)] hover:bg-white/45 dark:hover:bg-white/[0.08] transition-colors cursor-pointer shrink-0 active:scale-90"
               >
-                <Repeat className="w-4 h-4" />
+                <Repeat className="w-4 h-4 transition-transform duration-300 group-hover:rotate-180" />
               </button>
             </div>
 

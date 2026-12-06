@@ -315,9 +315,9 @@ export function AppHeader({ onMenuClick }: AppHeaderProps) {
                     type="button"
                     onClick={onMenuClick}
                     aria-label="Gezinme menüsünü aç"
-                    className="flex items-center justify-center w-9 h-9 -ml-1 text-[var(--md-sys-color-on-surface)] hover:bg-white/40 dark:hover:bg-white/[0.08] rounded-full transition-colors active:scale-95 cursor-pointer"
+                    className="group flex items-center justify-center w-9 h-9 -ml-1 text-[var(--md-sys-color-on-surface)] hover:bg-white/40 dark:hover:bg-white/[0.08] rounded-full transition-colors active:scale-90 cursor-pointer"
                   >
-                    <Menu className="w-[20px] h-[20px] stroke-[2]" />
+                    <Menu className="w-[20px] h-[20px] stroke-[2] icon-hover-lift" />
                   </button>
                 </div>
 
@@ -346,13 +346,15 @@ export function AppHeader({ onMenuClick }: AppHeaderProps) {
                     type="button"
                     onClick={toggleTheme}
                     aria-label={actualTheme === "dark" ? "Açık temaya geç" : "Koyu temaya geç"}
-                    className="flex items-center justify-center w-9 h-9 rounded-full text-[var(--md-sys-color-on-surface-variant)] hover:text-[var(--md-sys-color-on-surface)] hover:bg-white/40 dark:hover:bg-white/[0.08] transition-colors active:scale-95 cursor-pointer"
+                    className="group flex items-center justify-center w-9 h-9 rounded-full text-[var(--md-sys-color-on-surface-variant)] hover:text-[var(--md-sys-color-on-surface)] hover:bg-white/40 dark:hover:bg-white/[0.08] transition-colors active:scale-90 cursor-pointer"
                   >
-                    {actualTheme === "dark" ? (
-                      <Sun className="w-[18px] h-[18px] stroke-[1.95] text-amber-300" />
-                    ) : (
-                      <Moon className="w-[18px] h-[18px] stroke-[1.95]" />
-                    )}
+                    <span key={`mobile-theme-${actualTheme}`} className="inline-flex items-center justify-center icon-anim-theme">
+                      {actualTheme === "dark" ? (
+                        <Sun className="w-[18px] h-[18px] stroke-[1.95] text-amber-300" />
+                      ) : (
+                        <Moon className="w-[18px] h-[18px] stroke-[1.95]" />
+                      )}
+                    </span>
                   </button>
 
                   {isAuthenticated ? (
@@ -362,15 +364,26 @@ export function AppHeader({ onMenuClick }: AppHeaderProps) {
                       onClick={() => navigate("/notifications")}
                       aria-label="Bildirimler"
                       className={cn(
-                        "relative flex items-center justify-center w-9 h-9 rounded-full transition-colors active:scale-95 cursor-pointer",
+                        "group relative flex items-center justify-center w-9 h-9 rounded-full transition-colors active:scale-90 cursor-pointer",
                         isNotificationsActive
                           ? "liquid-glass-pill text-[var(--md-sys-color-primary)]"
                           : "text-[var(--md-sys-color-on-surface-variant)] hover:text-[var(--md-sys-color-on-surface)] hover:bg-white/40 dark:hover:bg-white/[0.08]"
                       )}
                     >
-                      <Bell className="w-[18px] h-[18px] stroke-[1.95]" />
+                      <span
+                        key={`m-bell-${unreadNotifications > 0 ? unreadNotifications : isNotificationsActive ? "on" : "off"}`}
+                        className={cn(
+                          "inline-flex items-center justify-center",
+                          (unreadNotifications > 0 || isNotificationsActive) && "icon-anim-bell"
+                        )}
+                      >
+                        <Bell className="w-[18px] h-[18px] stroke-[1.95] icon-hover-tilt" />
+                      </span>
                       {unreadNotifications > 0 && (
-                        <span className="absolute top-0.5 right-0.5 min-w-[15px] h-[15px] px-1 rounded-full bg-[var(--md-sys-color-error)] text-[9px] font-bold text-[var(--md-sys-color-on-error)] flex items-center justify-center shadow-sm">
+                        <span
+                          key={unreadNotifications}
+                          className="icon-anim-badge absolute top-0.5 right-0.5 min-w-[15px] h-[15px] px-1 rounded-full bg-[var(--md-sys-color-error)] text-[9px] font-bold text-[var(--md-sys-color-on-error)] flex items-center justify-center shadow-sm tabular-nums"
+                        >
                           {unreadNotifications > 9 ? "9+" : unreadNotifications}
                         </span>
                       )}
@@ -471,14 +484,17 @@ export function AppHeader({ onMenuClick }: AppHeaderProps) {
               aria-label="Keşfet"
               title="Keşfet"
               className={cn(
-                "flex items-center justify-center w-10 h-10 rounded-full transition-colors active:scale-95 cursor-pointer",
+                "group flex items-center justify-center w-10 h-10 rounded-full transition-colors active:scale-90 cursor-pointer",
                 isExploreActive
                   ? "liquid-glass-pill text-[var(--md-sys-color-primary)]"
                   : "text-[var(--md-sys-color-on-surface-variant)] hover:text-[var(--md-sys-color-on-surface)] hover:bg-white/40 dark:hover:bg-white/[0.08]"
               )}
             >
               <Compass
-                className={cn("w-5 h-5", isExploreActive ? "stroke-[2.2]" : "stroke-[1.8]")}
+                className={cn(
+                  "w-5 h-5 icon-hover-compass",
+                  isExploreActive ? "stroke-[2.2] icon-anim-tilt" : "stroke-[1.8]"
+                )}
               />
             </button>
 
@@ -487,13 +503,15 @@ export function AppHeader({ onMenuClick }: AppHeaderProps) {
               onClick={toggleTheme}
               aria-label={actualTheme === "dark" ? "Açık temaya geç" : "Koyu temaya geç"}
               title={actualTheme === "dark" ? "Açık Tema" : "Koyu Tema"}
-              className="flex items-center justify-center w-10 h-10 rounded-full text-[var(--md-sys-color-on-surface-variant)] hover:text-[var(--md-sys-color-on-surface)] hover:bg-[var(--md-sys-color-on-surface)]/8 transition-colors active:scale-95 cursor-pointer"
+              className="group flex items-center justify-center w-10 h-10 rounded-full text-[var(--md-sys-color-on-surface-variant)] hover:text-[var(--md-sys-color-on-surface)] hover:bg-[var(--md-sys-color-on-surface)]/8 transition-colors active:scale-90 cursor-pointer"
             >
-              {actualTheme === "dark" ? (
-                <Sun className="w-5 h-5 stroke-[1.8] text-amber-300" />
-              ) : (
-                <Moon className="w-5 h-5 stroke-[1.8]" />
-              )}
+              <span key={`desktop-theme-${actualTheme}`} className="inline-flex items-center justify-center icon-anim-theme">
+                {actualTheme === "dark" ? (
+                  <Sun className="w-5 h-5 stroke-[1.8] text-amber-300" />
+                ) : (
+                  <Moon className="w-5 h-5 stroke-[1.8]" />
+                )}
+              </span>
             </button>
 
             {isAuthenticated ? (
@@ -504,17 +522,23 @@ export function AppHeader({ onMenuClick }: AppHeaderProps) {
                   aria-label="Mesajlar"
                   title="Mesajlar"
                   className={cn(
-                    "relative flex items-center justify-center w-10 h-10 rounded-full transition-colors active:scale-95 cursor-pointer",
+                    "group relative flex items-center justify-center w-10 h-10 rounded-full transition-colors active:scale-90 cursor-pointer",
                     isMessagesActive
                       ? "liquid-glass-pill text-[var(--md-sys-color-primary)]"
                       : "text-[var(--md-sys-color-on-surface-variant)] hover:text-[var(--md-sys-color-on-surface)] hover:bg-white/40 dark:hover:bg-white/[0.08]"
                   )}
                 >
                   <Mail
-                    className={cn("w-5 h-5", isMessagesActive ? "stroke-[2.2]" : "stroke-[1.8]")}
+                    className={cn(
+                      "w-5 h-5 icon-hover-lift",
+                      isMessagesActive ? "stroke-[2.2] icon-anim-pop" : "stroke-[1.8]"
+                    )}
                   />
                   {unreadMessages > 0 && (
-                    <span className="absolute top-1 right-1 min-w-[17px] h-[17px] px-1 rounded-full bg-[var(--md-sys-color-primary)] text-[10px] font-bold text-[var(--md-sys-color-on-primary)] flex items-center justify-center">
+                    <span
+                      key={unreadMessages}
+                      className="icon-anim-badge absolute top-1 right-1 min-w-[17px] h-[17px] px-1 rounded-full bg-[var(--md-sys-color-primary)] text-[10px] font-bold text-[var(--md-sys-color-on-primary)] flex items-center justify-center tabular-nums"
+                    >
                       {unreadMessages > 9 ? "9+" : unreadMessages}
                     </span>
                   )}
@@ -527,20 +551,31 @@ export function AppHeader({ onMenuClick }: AppHeaderProps) {
                   aria-label="Bildirimler"
                   title="Bildirimler"
                   className={cn(
-                    "relative flex items-center justify-center w-10 h-10 rounded-full transition-colors active:scale-95 cursor-pointer",
+                    "group relative flex items-center justify-center w-10 h-10 rounded-full transition-colors active:scale-90 cursor-pointer",
                     isNotificationsActive
                       ? "liquid-glass-pill text-[var(--md-sys-color-primary)]"
                       : "text-[var(--md-sys-color-on-surface-variant)] hover:text-[var(--md-sys-color-on-surface)] hover:bg-white/40 dark:hover:bg-white/[0.08]"
                   )}
                 >
-                  <Bell
+                  <span
+                    key={`d-bell-${unreadNotifications > 0 ? unreadNotifications : isNotificationsActive ? "on" : "off"}`}
                     className={cn(
-                      "w-5 h-5",
-                      isNotificationsActive ? "stroke-[2.2]" : "stroke-[1.8]"
+                      "inline-flex items-center justify-center",
+                      (unreadNotifications > 0 || isNotificationsActive) && "icon-anim-bell"
                     )}
-                  />
+                  >
+                    <Bell
+                      className={cn(
+                        "w-5 h-5 icon-hover-tilt",
+                        isNotificationsActive ? "stroke-[2.2]" : "stroke-[1.8]"
+                      )}
+                    />
+                  </span>
                   {unreadNotifications > 0 && (
-                    <span className="absolute top-1 right-1 min-w-[17px] h-[17px] px-1 rounded-full bg-[var(--md-sys-color-error)] text-[10px] font-bold text-[var(--md-sys-color-on-error)] flex items-center justify-center">
+                    <span
+                      key={unreadNotifications}
+                      className="icon-anim-badge absolute top-1 right-1 min-w-[17px] h-[17px] px-1 rounded-full bg-[var(--md-sys-color-error)] text-[10px] font-bold text-[var(--md-sys-color-on-error)] flex items-center justify-center tabular-nums"
+                    >
                       {unreadNotifications > 9 ? "9+" : unreadNotifications}
                     </span>
                   )}

@@ -1018,9 +1018,9 @@ export function PostCard({
                   navigate(`/post/${post.id}`);
                 }}
                 aria-label={`${post.commentCount || 0} yorum. Yorum yap.`}
-                className="group/btn inline-flex items-center gap-1.5 py-1 px-2 rounded-lg text-slate-500 dark:text-slate-400 hover:text-blue-600 dark:hover:text-blue-400 hover:bg-blue-50/70 dark:hover:bg-blue-950/30 transition-colors cursor-pointer"
+                className="group/btn inline-flex items-center gap-1.5 py-1 px-2 rounded-lg text-slate-500 dark:text-slate-400 hover:text-blue-600 dark:hover:text-blue-400 hover:bg-blue-50/70 dark:hover:bg-blue-950/30 transition-colors active:scale-95 cursor-pointer"
               >
-                <MessageCircle className="w-4 h-4 stroke-[1.8] transition-transform group-hover/btn:scale-110" />
+                <MessageCircle className="w-4 h-4 stroke-[1.8] icon-hover-lift" />
                 <span className="text-xs font-medium tabular-nums">
                   {post.commentCount || 0}
                 </span>
@@ -1034,18 +1034,23 @@ export function PostCard({
                       type="button"
                       aria-label={`${repostCount} yeniden paylaşım.`}
                       className={cn(
-                        "group/btn inline-flex items-center gap-1.5 py-1 px-2 rounded-lg transition-colors cursor-pointer",
+                        "group/btn inline-flex items-center gap-1.5 py-1 px-2 rounded-lg transition-colors active:scale-95 cursor-pointer",
                         reposted
                           ? "text-emerald-600 dark:text-emerald-400 bg-emerald-50/70 dark:bg-emerald-950/30 font-semibold"
                           : "text-slate-500 dark:text-slate-400 hover:text-emerald-600 dark:hover:text-emerald-400 hover:bg-emerald-50/70 dark:hover:bg-emerald-950/30"
                       )}
                     >
-                      <Repeat2
-                        className={cn(
-                          "w-4 h-4 transition-transform group-hover/btn:rotate-45",
-                          reposted ? "stroke-[2.2]" : "stroke-[1.8]"
-                        )}
-                      />
+                      <span
+                        key={`repost-${reposted ? "on" : "off"}`}
+                        className={cn("inline-flex items-center justify-center", reposted && "icon-anim-repost")}
+                      >
+                        <Repeat2
+                          className={cn(
+                            "w-4 h-4 transition-transform duration-200 group-hover/btn:rotate-45",
+                            reposted ? "stroke-[2.2]" : "stroke-[1.8]"
+                          )}
+                        />
+                      </span>
                       <span className="text-xs font-medium tabular-nums">
                         {repostCount}
                       </span>
@@ -1136,37 +1141,42 @@ export function PostCard({
                   onClick={(e) => handleReaction(e, reactionType || "like")}
                   aria-label={`${likeCount} tepki.`}
                   className={cn(
-                    "group/btn inline-flex items-center gap-1.5 py-1 px-2 rounded-lg transition-colors cursor-pointer",
+                    "group/btn inline-flex items-center gap-1.5 py-1 px-2 rounded-lg transition-colors active:scale-95 cursor-pointer",
                     reactionType
                       ? "text-rose-600 dark:text-rose-400 bg-rose-50/70 dark:bg-rose-950/30 font-semibold"
                       : "text-slate-500 dark:text-slate-400 hover:text-rose-600 dark:hover:text-rose-400 hover:bg-rose-50/70 dark:hover:bg-rose-950/30"
                   )}
                 >
-                  {reactionType === "love" ? (
-                    <Heart className="w-4 h-4 fill-rose-600 stroke-rose-600 dark:fill-rose-500 dark:stroke-rose-500 transition-transform group-hover/btn:scale-110" />
-                  ) : reactionType === "haha" ? (
-                    <span className="text-[15px] leading-none transition-transform group-hover/btn:scale-110">
-                      😂
-                    </span>
-                  ) : reactionType === "wow" ? (
-                    <span className="text-[15px] leading-none transition-transform group-hover/btn:scale-110">
-                      😮
-                    </span>
-                  ) : reactionType === "sad" ? (
-                    <span className="text-[15px] leading-none transition-transform group-hover/btn:scale-110">
-                      😢
-                    </span>
-                  ) : reactionType === "angry" ? (
-                    <span className="text-[15px] leading-none transition-transform group-hover/btn:scale-110">
-                      😡
-                    </span>
-                  ) : reactionType === "like" ? (
-                    <span className="text-[15px] leading-none transition-transform group-hover/btn:scale-110">
-                      👍
-                    </span>
-                  ) : (
-                    <Heart className="w-4 h-4 stroke-[1.8] transition-transform group-hover/btn:scale-110" />
-                  )}
+                  <span
+                    key={`reaction-${reactionType || "none"}`}
+                    className={cn("inline-flex items-center justify-center", reactionType && "icon-anim-heart")}
+                  >
+                    {reactionType === "love" ? (
+                      <Heart className="w-4 h-4 fill-rose-600 stroke-rose-600 dark:fill-rose-500 dark:stroke-rose-500 icon-hover-lift" />
+                    ) : reactionType === "haha" ? (
+                      <span className="text-[15px] leading-none icon-hover-lift">
+                        😂
+                      </span>
+                    ) : reactionType === "wow" ? (
+                      <span className="text-[15px] leading-none icon-hover-lift">
+                        😮
+                      </span>
+                    ) : reactionType === "sad" ? (
+                      <span className="text-[15px] leading-none icon-hover-lift">
+                        😢
+                      </span>
+                    ) : reactionType === "angry" ? (
+                      <span className="text-[15px] leading-none icon-hover-lift">
+                        😡
+                      </span>
+                    ) : reactionType === "like" ? (
+                      <span className="text-[15px] leading-none icon-hover-lift">
+                        👍
+                      </span>
+                    ) : (
+                      <Heart className="w-4 h-4 stroke-[1.8] icon-hover-lift" />
+                    )}
+                  </span>
                   <span className="text-xs font-medium tabular-nums">{likeCount}</span>
                 </button>
               </div>
@@ -1186,20 +1196,25 @@ export function PostCard({
                 onClick={handleBookmark}
                 aria-label={saved ? "Kaydedilenlerden kaldır" : "Kaydet"}
                 className={cn(
-                  "w-8 h-8 rounded-lg transition-colors flex items-center justify-center cursor-pointer",
+                  "group/btn w-8 h-8 rounded-lg transition-colors flex items-center justify-center active:scale-90 cursor-pointer",
                   saved
                     ? "text-blue-600 dark:text-blue-400 bg-blue-50/70 dark:bg-blue-950/30"
                     : "text-slate-500 dark:text-slate-400 hover:text-blue-600 dark:hover:text-blue-400 hover:bg-blue-50/70 dark:hover:bg-blue-950/30"
                 )}
               >
-                <Bookmark
-                  className={cn(
-                    "w-4 h-4 transition-transform active:scale-90",
-                    saved
-                      ? "fill-blue-600 dark:fill-blue-400 stroke-blue-600 dark:stroke-blue-400"
-                      : "stroke-[1.8]"
-                  )}
-                />
+                <span
+                  key={`bookmark-${saved ? "on" : "off"}`}
+                  className={cn("inline-flex items-center justify-center", saved && "icon-anim-bookmark")}
+                >
+                  <Bookmark
+                    className={cn(
+                      "w-4 h-4 icon-hover-lift",
+                      saved
+                        ? "fill-blue-600 dark:fill-blue-400 stroke-blue-600 dark:stroke-blue-400"
+                        : "stroke-[1.8]"
+                    )}
+                  />
+                </span>
               </button>
 
               <Dropdown>
@@ -1207,9 +1222,9 @@ export function PostCard({
                   <button
                     type="button"
                     aria-label="Paylaş"
-                    className="w-8 h-8 rounded-lg text-slate-500 dark:text-slate-400 hover:text-blue-600 dark:hover:text-blue-400 hover:bg-blue-50/70 dark:hover:bg-blue-950/30 transition-colors flex items-center justify-center cursor-pointer"
+                    className="group/btn w-8 h-8 rounded-lg text-slate-500 dark:text-slate-400 hover:text-blue-600 dark:hover:text-blue-400 hover:bg-blue-50/70 dark:hover:bg-blue-950/30 transition-colors flex items-center justify-center active:scale-90 cursor-pointer"
                   >
-                    <Share2 className="w-4 h-4 stroke-[1.8] active:scale-90" />
+                    <Share2 className="w-4 h-4 stroke-[1.8] icon-hover-tilt" />
                   </button>
                 </DropdownTrigger>
                 <DropdownContent align="right" className="w-52 rounded-xl p-1">

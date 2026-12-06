@@ -14,8 +14,10 @@ import {
   Zap,
 } from 'lucide-react';
 import { useAuthStore } from '../context/useAuth';
+import { useThemeStore } from '../context/useTheme';
 import { useSEO } from '../hooks/useSEO';
 import { toast } from '../components/ui/Toast';
+import { TurnstileWidget, type TurnstileWidgetHandle } from '../components/auth/TurnstileWidget';
 
 export function Login() {
   useSEO({
@@ -40,6 +42,9 @@ export function Login() {
 
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
+  const [turnstileToken, setTurnstileToken] = useState('');
+  const turnstileRef = useRef<TurnstileWidgetHandle | null>(null);
+  const actualTheme = useThemeStore((state) => state.actualTheme);
 
   const navigate = useNavigate();
   const location = useLocation();
@@ -90,12 +95,22 @@ export function Login() {
       return;
     }
 
+    if (!turnstileToken) {
+      setError('Lütfen güvenlik doğrulamasını tamamlayın.');
+      return;
+    }
+
     setLoading(true);
     try {
       const res = await fetch('/api/v1/auth/login', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ identifier: cleanId, password, rememberMe }),
+        body: JSON.stringify({
+          identifier: cleanId,
+          password,
+          rememberMe,
+          turnstileToken,
+        }),
       });
       const data = await res.json();
 
@@ -128,9 +143,14 @@ export function Login() {
 
       setAccessToken(data.data.accessToken, data.data.refreshToken);
       await handleFetchMe(data.data.accessToken, data.data.refreshToken, data.data.user);
-    } catch (err: any) {
-      setError(err.message || 'Giriş yapılırken bir sorun oluştu.');
+    } catch (err: unknown) {
+      const message =
+        err instanceof Error ? err.message : 'Giriş yapılırken bir sorun oluştu.';
+      setError(message || 'Giriş yapılırken bir sorun oluştu.');
       setLoading(false);
+    } finally {
+      setTurnstileToken('');
+      turnstileRef.current?.reset();
     }
   };
 
@@ -228,6 +248,7 @@ export function Login() {
               onClick={() => {
                 setStep(1);
                 setError('');
+                setTurnstileToken('');
               }}
               className="inline-flex items-center gap-1.5 text-xs font-semibold text-[var(--md-sys-color-on-surface-variant)] hover:text-[var(--md-sys-color-on-surface)] mb-4 transition-colors cursor-pointer"
             >
@@ -477,10 +498,26 @@ export function Login() {
                 </Link>
               </div>
 
+              {/* Cloudflare Turnstile Bot Koruması */}
+              <div className="pt-1">
+                <TurnstileWidget
+                  ref={turnstileRef}
+                  action="login"
+                  theme={actualTheme}
+                  language="tr"
+                  onVerify={(token) => {
+                    setTurnstileToken(token);
+                    if (error) setError('');
+                  }}
+                  onExpire={() => setTurnstileToken('')}
+                  onError={() => setTurnstileToken('')}
+                />
+              </div>
+
               {/* Primary Submit CTA */}
               <button
                 type="submit"
-                disabled={loading || !identifier.trim() || !password}
+                disabled={loading || !identifier.trim() || !password || !turnstileToken}
                 className="w-full py-3.5 px-6 rounded-full bg-[var(--md-sys-color-primary)] hover:opacity-95 disabled:opacity-50 text-[var(--md-sys-color-on-primary)] font-bold text-sm transition-all flex items-center justify-center gap-2 cursor-pointer active:scale-[0.98]"
               >
                 {loading ? (

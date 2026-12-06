@@ -21,7 +21,9 @@ import {
   Shield
 } from 'lucide-react';
 import { useAuthStore } from '../context/useAuth';
+import { useThemeStore } from '../context/useTheme';
 import { useSEO } from '../hooks/useSEO';
+import { TurnstileWidget, type TurnstileWidgetHandle } from '../components/auth/TurnstileWidget';
 
 export function Register() {
   useSEO({
@@ -80,6 +82,9 @@ export function Register() {
   // Submission state
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
+  const [turnstileToken, setTurnstileToken] = useState('');
+  const turnstileRef = useRef<TurnstileWidgetHandle | null>(null);
+  const actualTheme = useThemeStore((state) => state.actualTheme);
 
   // Cooldown countdown timer for OTP resend
   useEffect(() => {
@@ -208,6 +213,11 @@ export function Register() {
       return;
     }
 
+    if (!turnstileToken) {
+      setError('Lütfen güvenlik doğrulamasını tamamlayın.');
+      return;
+    }
+
     setLoading(true);
     try {
       const res = await fetch('/api/v1/auth/register/send-otp', {
@@ -219,6 +229,7 @@ export function Register() {
           email: email.trim(),
           password,
           birthDate,
+          turnstileToken,
         }),
       });
 
@@ -231,9 +242,13 @@ export function Register() {
       setCooldown(data?.data?.cooldownSeconds || 60);
       setOtpDigits(['', '', '', '', '', '']);
       setMode("otp");
-    } catch (err: any) {
-      setError(err.message || 'Kayıt talebi gönderilirken bir sorun oluştu.');
+    } catch (err: unknown) {
+      const message =
+        err instanceof Error ? err.message : 'Kayıt talebi gönderilirken bir sorun oluştu.';
+      setError(message || 'Kayıt talebi gönderilirken bir sorun oluştu.');
     } finally {
+      setTurnstileToken('');
+      turnstileRef.current?.reset();
       setLoading(false);
     }
   };
@@ -358,7 +373,7 @@ export function Register() {
           <div className="text-left">
             <button
               type="button"
-              onClick={() => { setMode("form"); setError(''); }}
+              onClick={() => { setMode("form"); setError(''); setTurnstileToken(''); }}
               className="inline-flex items-center gap-1.5 text-xs font-semibold text-[var(--md-sys-color-on-surface-variant)] hover:text-[var(--md-sys-color-on-surface)] mb-4 transition-colors cursor-pointer"
             >
               <ArrowLeft className="w-3.5 h-3.5" />
@@ -723,11 +738,33 @@ export function Register() {
                 </label>
               </div>
 
+              {/* Cloudflare Turnstile Bot Koruması */}
+              <div className="pt-1">
+                <TurnstileWidget
+                  ref={turnstileRef}
+                  action="register"
+                  theme={actualTheme}
+                  language="tr"
+                  onVerify={(token) => {
+                    setTurnstileToken(token);
+                    if (error) setError('');
+                  }}
+                  onExpire={() => setTurnstileToken('')}
+                  onError={() => setTurnstileToken('')}
+                />
+              </div>
+
               {/* Submit Button */}
               <div className="pt-2">
                 <button
                   type="submit"
-                  disabled={loading || !termsAccepted || usernameStatus === "taken" || usernameStatus === "invalid"}
+                  disabled={
+                    loading ||
+                    !termsAccepted ||
+                    usernameStatus === "taken" ||
+                    usernameStatus === "invalid" ||
+                    !turnstileToken
+                  }
                   className="w-full py-3.5 px-6 rounded-full bg-[var(--md-sys-color-primary)] hover:opacity-95 disabled:opacity-50 text-[var(--md-sys-color-on-primary)] font-bold text-sm transition-all flex items-center justify-center gap-2 cursor-pointer active:scale-[0.98]"
                 >
                   {loading ? (
