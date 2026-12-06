@@ -48,6 +48,7 @@ import {
   type SharedPostForStory,
 } from "../context/useStoryCreateModal";
 import { useFeedMusicPlayer } from "../context/useFeedMusicPlayer";
+import { videoPlaybackManager } from "./media/videoPlaybackManager";
 import { Avatar } from "./ui/Avatar";
 import { toast } from "./ui/Toast";
 import { confirmDialog } from "./ui/ConfirmDialog";
@@ -840,6 +841,7 @@ export function StoryCreateModal({ onClose, onSuccess }: StoryCreateModalProps =
   useEffect(() => {
     if (!isActuallyOpen) return;
     useFeedMusicPlayer.getState().stop();
+    videoPlaybackManager.pauseAll();
     const prevOverflow = document.body.style.overflow;
     document.body.style.overflow = "hidden";
     return () => {
@@ -2106,7 +2108,7 @@ export function StoryCreateModal({ onClose, onSuccess }: StoryCreateModalProps =
               className="relative z-[1] w-full h-full object-contain bg-black"
               autoPlay
               loop
-              muted={videoMuted}
+              muted={loading || videoMuted || Boolean(selectedMusic) || activeTool === "music"}
               playsInline
             />
           )}
@@ -2501,7 +2503,7 @@ export function StoryCreateModal({ onClose, onSuccess }: StoryCreateModalProps =
                       autoPlay
                       loop
                       playsInline
-                      muted={loading || videoMuted || Boolean(selectedMusic)}
+                      muted={loading || videoMuted || Boolean(selectedMusic) || activeTool === "music"}
                       onLoadedMetadata={(e) => {
                         const v = e.currentTarget;
                         if (v.videoWidth && v.videoHeight) {

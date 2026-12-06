@@ -1,8 +1,7 @@
-import { sql } from 'drizzle-orm';
+import { sql, eq, desc, isNull, inArray, and, or, lt, exists } from 'drizzle-orm';
 import { Router } from "express";
 import { db } from "../../src/db/index.js";
-import { posts, postMedia, users, profiles, follows, reposts, postCollaborators } from "../../src/db/schema.js";
-import { eq, desc, isNull, inArray, and, or, lt } from "drizzle-orm";
+import { posts, postMedia, users, profiles, follows, reposts, postCollaborators, reactions } from "../../src/db/schema.js";
 import { decodeCursor, encodeCursor } from "../utils/cursor.js";
 import { requireAuth, requireAuthContext, optionalAuthContext, optionalAuth } from "../middleware/auth.js";
 import { populatePostStats } from "../utils/postStats.js";
@@ -33,7 +32,31 @@ userPostsRouter.get("/:id/posts", optionalAuth, async (req, res) => {
       ? or(eq(posts.moderationStatus, 'APPROVED'), eq(posts.userId, currentUserId))
       : eq(posts.moderationStatus, 'APPROVED');
 
-    
+    const rawFilter = typeof req.query.filter === "string" ? req.query.filter.toLowerCase() : "all";
+    const mediaFilterCondition =
+      rawFilter === "videos"
+        ? exists(
+            db
+              .select({ id: postMedia.id })
+              .from(postMedia)
+              .where(and(eq(postMedia.postId, posts.id), eq(postMedia.mediaType, "video")))
+          )
+        : rawFilter === "photos"
+        ? exists(
+            db
+              .select({ id: postMedia.id })
+              .from(postMedia)
+              .where(and(eq(postMedia.postId, posts.id), eq(postMedia.mediaType, "image")))
+          )
+        : rawFilter === "media"
+        ? exists(
+            db
+              .select({ id: postMedia.id })
+              .from(postMedia)
+              .where(eq(postMedia.postId, posts.id))
+          )
+        : undefined;
+
     const p1 = db.select({
       id: posts.id,
       content: posts.content,
@@ -58,7 +81,7 @@ userPostsRouter.get("/:id/posts", optionalAuth, async (req, res) => {
     .from(posts)
     .innerJoin(users, eq(posts.userId, users.id))
     .leftJoin(profiles, eq(users.id, profiles.userId))
-    .where(and(eq(posts.userId, targetUserId), isNull(posts.communityId), moderationCondition, cursorCondition ? cursorCondition : undefined))
+    .where(and(eq(posts.userId, targetUserId), isNull(posts.communityId), moderationCondition, mediaFilterCondition, cursorCondition ? cursorCondition : undefined))
     .orderBy(desc(posts.createdAt), desc(posts.id))
     .limit(limit);
 
@@ -95,7 +118,7 @@ userPostsRouter.get("/:id/posts", optionalAuth, async (req, res) => {
     .innerJoin(posts, eq(reposts.postId, posts.id))
     .innerJoin(users, eq(posts.userId, users.id))
     .leftJoin(profiles, eq(users.id, profiles.userId))
-    .where(and(eq(reposts.userId, targetUserId), isNull(posts.communityId), moderationCondition, repostCursorCondition ? repostCursorCondition : undefined))
+    .where(and(eq(reposts.userId, targetUserId), isNull(posts.communityId), moderationCondition, mediaFilterCondition, repostCursorCondition ? repostCursorCondition : undefined))
     .orderBy(desc(reposts.createdAt), desc(reposts.id))
     .limit(limit);
 
@@ -137,6 +160,7 @@ userPostsRouter.get("/:id/posts", optionalAuth, async (req, res) => {
       eq(postCollaborators.status, 'accepted'),
       isNull(posts.communityId),
       moderationCondition,
+      mediaFilterCondition,
       collabCursorCondition ? collabCursorCondition : undefined
     ))
     .orderBy(desc(posts.createdAt), desc(posts.id))
@@ -214,5 +238,61 @@ userPostsRouter.get("/:id/posts", optionalAuth, async (req, res) => {
   } catch (error) {
     console.error("userPostsRouter error:", error);
     res.status(500).json({ success: false, error: { code: "INTERNAL_SERVER_ERROR", message: "Sunucu hatası." }});
+  }
+});
+
+// GET /api/v1/users/:id/likes — Profile owner's liked posts
+userPostsRouter.get("/:id/likes", requireAuth, async (req, res) => {
+  try {
+    const targetUserId = parseInt(req.params.id as string);
+    if (isNaN(targetUserId)) {
+      return res.status(400).json({ success: false, error: { code: "BAD_REQUEST", message: "Geçersiz kullanıcı ID'si." } });
+    }
+    const currentUserId = requireAuthContext(req);
+    if (currentUserId !== targetUserId) {
+      return res.status(403).json({
+        success: false,
+        error: { code: "FORBIDDEN", message: "Yalnızca kendi beğendiğiniz gönderileri görüntüleyebilirsiniz." },
+      });
+    }
+
+    const parsed = paginationSchema.safeParse(req.query);
+    const { page, limit } = parsed.success ? parsed.data : { page: 1, limit: 20 };
+    const offset = (page - 1) * limit;
+
+    const likedRows = await db
+      .select({
+        id: posts.id,
+        content: posts.content,
+        postType: posts.postType,
+        contentWarning: posts.contentWarning,
+        visibility: posts.visibility,
+        viewCount: posts.viewCount,
+        createdAt: posts.createdAt,
+        quotedPostId: posts.quotedPostId,
+        userId: posts.userId,
+        user: {
+          id: users.id,
+          username: users.username,
+          displayName: profiles.displayName,
+          avatarUrl: profiles.avatarUrl,
+          isVerified: users.isVerified,
+          verificationCategory: users.verificationCategory,
+        },
+      })
+      .from(reactions)
+      .innerJoin(posts, eq(reactions.postId, posts.id))
+      .innerJoin(users, eq(posts.userId, users.id))
+      .leftJoin(profiles, eq(users.id, profiles.userId))
+      .where(and(eq(reactions.userId, targetUserId), eq(posts.moderationStatus, "APPROVED")))
+      .orderBy(desc(reactions.createdAt), desc(reactions.id))
+      .limit(limit)
+      .offset(offset);
+
+    const populated = await populatePostStats(likedRows, currentUserId);
+    res.json({ success: true, data: populated });
+  } catch (error) {
+    console.error("userPostsRouter /likes error:", error);
+    res.status(500).json({ success: false, error: { code: "INTERNAL_SERVER_ERROR", message: "Sunucu hatası." } });
   }
 });

@@ -971,6 +971,56 @@ export async function runMigration(isStandalone = false) {
     await execSafe(`ALTER TABLE "posts" ADD COLUMN IF NOT EXISTS "music_snippet_sec" integer DEFAULT 15 NOT NULL;`);
     await execSafe(`CREATE INDEX IF NOT EXISTS "posts_music_track_id_idx" ON "posts" ("music_track_id");`);
 
+    await execSafe(`
+      CREATE TABLE IF NOT EXISTS "story_highlights" (
+        "id" serial PRIMARY KEY NOT NULL,
+        "user_id" integer NOT NULL REFERENCES "users"("id") ON DELETE CASCADE,
+        "title" varchar(40) NOT NULL,
+        "cover_url" text,
+        "sort_order" integer DEFAULT 0 NOT NULL,
+        "created_at" timestamp DEFAULT now() NOT NULL,
+        "updated_at" timestamp DEFAULT now() NOT NULL
+      );
+    `);
+    await execSafe(`CREATE INDEX IF NOT EXISTS "story_highlights_user_id_idx" ON "story_highlights" ("user_id");`);
+    await execSafe(`CREATE INDEX IF NOT EXISTS "story_highlights_user_sort_idx" ON "story_highlights" ("user_id", "sort_order");`);
+
+    await execSafe(`
+      CREATE TABLE IF NOT EXISTS "story_highlight_items" (
+        "id" serial PRIMARY KEY NOT NULL,
+        "highlight_id" integer NOT NULL REFERENCES "story_highlights"("id") ON DELETE CASCADE,
+        "story_id" integer REFERENCES "stories"("id") ON DELETE SET NULL,
+        "media_url" text NOT NULL,
+        "media_type" varchar(20) NOT NULL,
+        "caption" text,
+        "music_title" varchar(120),
+        "music_meta" jsonb,
+        "shared_post" jsonb,
+        "sort_order" integer DEFAULT 0 NOT NULL,
+        "story_created_at" timestamp DEFAULT now() NOT NULL,
+        "created_at" timestamp DEFAULT now() NOT NULL
+      );
+    `);
+    await execSafe(`CREATE INDEX IF NOT EXISTS "story_highlight_items_highlight_id_idx" ON "story_highlight_items" ("highlight_id");`);
+    await execSafe(`CREATE INDEX IF NOT EXISTS "story_highlight_items_sort_idx" ON "story_highlight_items" ("highlight_id", "sort_order");`);
+    await execSafe(`CREATE INDEX IF NOT EXISTS "story_highlight_items_story_id_idx" ON "story_highlight_items" ("story_id");`);
+
+    await execSafe(`
+      CREATE TABLE IF NOT EXISTS "push_subscriptions" (
+        "id" serial PRIMARY KEY NOT NULL,
+        "user_id" integer NOT NULL REFERENCES "users"("id") ON DELETE CASCADE,
+        "endpoint" text NOT NULL,
+        "p256dh" varchar(256) NOT NULL,
+        "auth" varchar(128) NOT NULL,
+        "device_label" varchar(120),
+        "user_agent" varchar(255),
+        "last_used_at" timestamp DEFAULT now() NOT NULL,
+        "created_at" timestamp DEFAULT now() NOT NULL
+      );
+    `);
+    await execSafe(`CREATE UNIQUE INDEX IF NOT EXISTS "push_subscriptions_endpoint_uidx" ON "push_subscriptions" ("endpoint");`);
+    await execSafe(`CREATE INDEX IF NOT EXISTS "push_subscriptions_user_id_idx" ON "push_subscriptions" ("user_id");`);
+
     console.log("✅ Database migrations completed successfully.");
   } catch (error: any) {
     console.error("❌ Database migration failed:", error);

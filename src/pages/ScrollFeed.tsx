@@ -39,6 +39,7 @@ import { useAuthStore } from "../context/useAuth";
 import { useAuthModalStore } from "../context/useAuthModal";
 import { useFollowStore } from "../context/useFollowStore";
 import { useStoryCreateModalStore } from "../context/useStoryCreateModal";
+import { useStoryViewerStore } from "../context/useStoryViewerStore";
 import {
   isSafeAppleMediaClientUrl,
   useFeedMusicPlayer,
@@ -137,6 +138,7 @@ interface ScrollSlideProps {
   post: ScrollPost;
   index: number;
   isActive: boolean;
+  isSuspended: boolean;
   isNearActive: boolean;
   isMuted: boolean;
   autoplayBlocked: boolean;
@@ -153,6 +155,7 @@ function ScrollSlide({
   post,
   index,
   isActive,
+  isSuspended,
   isNearActive,
   isMuted,
   autoplayBlocked,
@@ -220,21 +223,21 @@ function ScrollSlide({
     return () => window.removeEventListener("user_follow_toggled", handler as EventListener);
   }, [post.user]);
 
-  // Manage `<video>` playback strictly based on active state
+  // Manage `<video>` playback strictly based on active state & modal suspension
   useEffect(() => {
     const vid = videoRef.current;
     if (!vid) return;
 
-    // If the post also has an attached music track, mute raw video audio so tracks never overlap
-    vid.muted = isMuted || hasMusic;
+    // If suspended behind StoryCreateModal / StoryViewer or post has attached music, mute & pause cleanly
+    vid.muted = isMuted || hasMusic || isSuspended;
 
-    if (!isActive || isPaused || videoError) {
+    if (!isActive || isPaused || isSuspended || videoError) {
       if (!vid.paused) {
         try {
           vid.pause();
         } catch {}
       }
-      if (isActive) {
+      if (isActive && !isSuspended) {
         onVideoPlaybackStateChange?.(false, false);
       }
       return;
@@ -273,7 +276,7 @@ function ScrollSlide({
     return () => {
       cancelled = true;
     };
-  }, [isActive, isPaused, isMuted, hasMusic, videoError, onVideoPlaybackStateChange]);
+  }, [isActive, isPaused, isSuspended, isMuted, hasMusic, videoError, onVideoPlaybackStateChange]);
 
   // Clean up video element on unmount
   useEffect(() => {
@@ -442,6 +445,14 @@ function ScrollSlide({
     const resolvedUrl = primaryMedia ? resolveMediaUrl(primaryMedia) : null;
     const isVid = primaryMedia ? isVideoMedia(primaryMedia) : false;
 
+    // Synchronously mute & pause current slide video before opening Story Studio
+    if (videoRef.current) {
+      try {
+        videoRef.current.muted = true;
+        videoRef.current.pause();
+      } catch {}
+    }
+
     triggerHaptic("light");
     useStoryCreateModalStore.getState().openStoryCreateWithPost({
       id: Number(post.id),
@@ -464,6 +475,7 @@ function ScrollSlide({
   }, [imageItems, isAuthenticated, openModal, post, videoItem]);
 
   const handleStageTap = () => {
+    if (isSuspended) return;
     // If browser blocked initial unmuted playback, first tap unlocks sound immediately
     if ((autoplayBlocked || videoNeedsTap) && !isMuted) {
       onUnlockAudio();
@@ -950,6 +962,9 @@ export function ScrollFeed() {
   const [isMuted, setIsMuted] = useState(false); // Unmuted by default per user preference
   const [autoplayBlocked, setAutoplayBlocked] = useState(false);
   const [audioPausedExternal, setAudioPausedExternal] = useState(false);
+  const isStoryCreateOpen = useStoryCreateModalStore((s) => s.isOpen);
+  const isStoryViewerOpen = useStoryViewerStore((s) => s.isOpen);
+  const isBackgroundSuspended = isStoryCreateOpen || isStoryViewerOpen;
 
   // Comment Drawer state
   const [commentPost, setCommentPost] = useState<ScrollPost | null>(null);
@@ -1132,6 +1147,16 @@ export function ScrollFeed() {
     const audio = scrollAudioRef.current;
     if (!audio) return;
 
+    if (isBackgroundSuspended) {
+      audio.muted = true;
+      if (!audio.paused) {
+        try {
+          audio.pause();
+        } catch {}
+      }
+      return;
+    }
+
     if (!activePost || !activePost.musicTrack?.previewUrl || !isSafeAppleMediaClientUrl(activePost.musicTrack.previewUrl)) {
       stopScrollAudio();
       return;
@@ -1184,7 +1209,7 @@ export function ScrollFeed() {
           setAutoplayBlocked(true);
         }
       });
-  }, [activePost, audioPausedExternal, isMuted, stopScrollAudio]);
+  }, [activePost, audioPausedExternal, isBackgroundSuspended, isMuted, stopScrollAudio]);
 
   const handleUnlockAudio = useCallback(() => {
     const audio = scrollAudioRef.current;
@@ -1228,6 +1253,7 @@ export function ScrollFeed() {
   // Keyboard navigation on desktop (`ArrowUp`, `ArrowDown`, `m`)
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
+      if (isBackgroundSuspended) return;
       if (commentPost) {
         if (e.key === "Escape") setCommentPost(null);
         return;
@@ -1248,7 +1274,7 @@ export function ScrollFeed() {
     };
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
-  }, [activeIndex, commentPost, handleToggleMute, scrollToSlide]);
+  }, [activeIndex, commentPost, handleToggleMute, isBackgroundSuspended, scrollToSlide]);
 
   const handleUpdatePost = useCallback((postId: number, patch: Partial<ScrollPost>) => {
     setPosts((prev) => prev.map((p) => (p.id === postId ? { ...p, ...patch } : p)));
@@ -1444,6 +1470,7 @@ export function ScrollFeed() {
               post={post}
               index={idx}
               isActive={idx === activeIndex}
+              isSuspended={isBackgroundSuspended}
               isNearActive={Math.abs(idx - activeIndex) <= 1}
               isMuted={isMuted}
               autoplayBlocked={autoplayBlocked}

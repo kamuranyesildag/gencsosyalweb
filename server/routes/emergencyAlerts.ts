@@ -23,6 +23,7 @@ import {
   type EmergencyAlertCategory,
   type EmergencyAlertSeverity,
 } from "../utils/mailer.js";
+import { sendWebPushToUsers } from "../services/webPush.js";
 
 const SEVERITIES = ["CRITICAL", "HIGH", "ELEVATED"] as const;
 const CATEGORIES = [
@@ -570,6 +571,22 @@ adminEmergencyAlertsRouter.post("/", async (req: Request, res: Response): Promis
         .update(emergencyAlerts)
         .set({ notificationSentCount, updatedAt: new Date() })
         .where(eq(emergencyAlerts.id, createdAlert.id));
+
+      const recipientIds = recipients.map((r) => r.id);
+      setImmediate(() => {
+        sendWebPushToUsers(
+          recipientIds,
+          {
+            title: payload.title,
+            body: payload.message.slice(0, 140),
+            url: payload.actionUrl?.startsWith("/") ? payload.actionUrl : "/notifications?tab=security",
+            tag: `gs-emergency-${createdAlert.id}`,
+            renotify: true,
+            urgency: "high",
+          },
+          "security"
+        ).catch((err) => console.warn("[EmergencyAlerts] Web Push error:", err));
+      });
     }
 
     // 2. Audit log entry

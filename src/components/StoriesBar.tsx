@@ -2,7 +2,7 @@ import React, { useEffect, useState, useCallback } from "react";
 import { Avatar } from "./ui/Avatar";
 import { Plus, Camera } from "lucide-react";
 import { fetchApi } from "../lib/api";
-import { StoryViewer, type Story, type UserStories } from "./StoryViewer";
+import { StoryViewer, type Story, type UserStories, type StoryOriginRect } from "./StoryViewer";
 import { useAuthStore } from "../context/useAuth";
 import { useAuthModalStore } from "../context/useAuthModal";
 import { useStoryCreateModalStore } from "../context/useStoryCreateModal";
@@ -15,6 +15,7 @@ export function StoriesBar() {
   const [usersWithStories, setUsersWithStories] = useState<UserStories[]>([]);
   const [loading, setLoading] = useState(true);
   const [selectedUserIndex, setSelectedUserIndex] = useState<number | null>(null);
+  const [storyOriginRect, setStoryOriginRect] = useState<StoryOriginRect | null>(null);
 
   const { user: currentUser, isAuthenticated } = useAuthStore();
   const { openModal } = useAuthModalStore();
@@ -121,8 +122,15 @@ export function StoriesBar() {
             <div className="relative">
               <button
                 type="button"
-                onClick={() => {
+                onClick={(e) => {
                   if (hasCurrentUserStories) {
+                    const rect = e.currentTarget.getBoundingClientRect();
+                    setStoryOriginRect({
+                      left: rect.left,
+                      top: rect.top,
+                      width: rect.width,
+                      height: rect.height,
+                    });
                     const idx = usersWithStories.findIndex(
                       (u) => u.userId === currentUser?.id
                     );
@@ -187,7 +195,14 @@ export function StoriesBar() {
               <button
                 key={u.userId}
                 type="button"
-                onClick={() => {
+                onClick={(e) => {
+                  const rect = e.currentTarget.getBoundingClientRect();
+                  setStoryOriginRect({
+                    left: rect.left,
+                    top: rect.top,
+                    width: rect.width,
+                    height: rect.height,
+                  });
                   const firstStory = usersWithStories[idx]?.stories?.[0];
                   unlockStoryAudio(
                     firstStory?.musicMeta?.previewUrl,
@@ -242,7 +257,11 @@ export function StoriesBar() {
         <StoryViewer
           usersWithStories={usersWithStories}
           initialUserIndex={selectedUserIndex}
-          onClose={() => setSelectedUserIndex(null)}
+          originRect={storyOriginRect}
+          onClose={() => {
+            setSelectedUserIndex(null);
+            setStoryOriginRect(null);
+          }}
           onStoryDeleted={() => {
             loadStories();
           }}
