@@ -57,6 +57,10 @@ import {
   MusicPickerSheet,
   type SelectedMusicTrack,
 } from "./stories/MusicPickerSheet";
+import {
+  GencAiInlineAssistant,
+  GencAiTriggerButton,
+} from "./genai/GencAiInlineAssistant";
 
 interface StoryCreateModalProps {
   onClose?: () => void;
@@ -808,6 +812,7 @@ export function StoryCreateModal({ onClose, onSuccess }: StoryCreateModalProps =
   // Bottom caption ("Bir açıklama ekle...") & audience ("PUBLIC" | "CLOSE_FRIENDS")
   const [caption, setCaption] = useState("");
   const [audience, setAudience] = useState<"PUBLIC" | "CLOSE_FRIENDS">("PUBLIC");
+  const [aiAssistTarget, setAiAssistTarget] = useState<"overlay" | "caption" | null>(null);
 
   // Upload & publish state
   const [loading, setLoading] = useState(false);
@@ -2797,6 +2802,13 @@ export function StoryCreateModal({ onClose, onSuccess }: StoryCreateModalProps =
                         ? "Renkli Kutu"
                         : "Şeffaf"}
                     </button>
+
+                    <GencAiTriggerButton
+                      onClick={() => setAiAssistTarget("overlay")}
+                      label="AI Söz Öner"
+                      variant="glass"
+                      className="shrink-0"
+                    />
                   </div>
 
                   <button
@@ -3533,6 +3545,12 @@ export function StoryCreateModal({ onClose, onSuccess }: StoryCreateModalProps =
                 {caption.length}/280
               </span>
             )}
+            <GencAiTriggerButton
+              onClick={() => setAiAssistTarget("caption")}
+              label="AI Söz"
+              variant="glass"
+              className="h-8 px-2.5 text-[11.5px] shrink-0"
+            />
           </div>
 
           {/* 8. Upload Progress Overlay */}
@@ -3623,6 +3641,21 @@ export function StoryCreateModal({ onClose, onSuccess }: StoryCreateModalProps =
           )}
         </button>
       </div>
+
+      <GencAiInlineAssistant
+        open={aiAssistTarget !== null}
+        onClose={() => setAiAssistTarget(null)}
+        context="story"
+        currentText={aiAssistTarget === "caption" ? caption : overlayText}
+        maxLength={aiAssistTarget === "caption" ? 280 : 220}
+        onApplyText={(next) => {
+          if (aiAssistTarget === "caption") {
+            setCaption(next.slice(0, 280));
+          } else {
+            setOverlayText(next.slice(0, 220));
+          }
+        }}
+      />
     </div>,
     document.body
   );

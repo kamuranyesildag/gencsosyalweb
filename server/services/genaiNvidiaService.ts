@@ -61,7 +61,8 @@ const MAX_CONTEXT_MESSAGES = 24;
 const MAX_CONTEXT_CHARS = 24000;
 
 export function buildTrimmedContextMessages(
-  history: ConversationTurn[]
+  history: ConversationTurn[],
+  extraSystemInstruction?: string
 ): Array<{ role: "system" | "user" | "assistant"; content: string }> {
   const recent = history.slice(-MAX_CONTEXT_MESSAGES);
   const selected: ConversationTurn[] = [];
@@ -79,8 +80,12 @@ export function buildTrimmedContextMessages(
     charBudget -= trimmedContent.length;
   }
 
+  const systemPrompt = extraSystemInstruction
+    ? `${SERVER_SYSTEM_SAFETY_PROMPT}\n\n${extraSystemInstruction}`
+    : SERVER_SYSTEM_SAFETY_PROMPT;
+
   return [
-    { role: "system", content: SERVER_SYSTEM_SAFETY_PROMPT },
+    { role: "system", content: systemPrompt },
     ...selected,
   ];
 }
@@ -176,6 +181,9 @@ export async function generateChatCompletion(params: {
   stream: boolean;
   signal?: AbortSignal;
   onDelta?: (delta: string) => void;
+  extraSystemInstruction?: string;
+  maxTokensOverride?: number;
+  temperatureOverride?: number;
 }): Promise<GenAiCompletionResult> {
   const startedAt = Date.now();
   const resolved = await resolveServerModelForProfile(params.profile);
@@ -189,15 +197,26 @@ export async function generateChatCompletion(params: {
   }
 
   const { modelId, apiKey, baseUrl, adminConfig } = resolved;
-  const messages = buildTrimmedContextMessages(params.history);
+  const messages = buildTrimmedContextMessages(params.history, params.extraSystemInstruction);
   const endpoint = `${baseUrl}/chat/completions`;
   const timeoutMs = adminConfig.requestTimeoutMs;
+
+  const maxTokens =
+    typeof params.maxTokensOverride === "number"
+      ? Math.max(64, Math.min(adminConfig.maxOutputTokens, Math.round(params.maxTokensOverride)))
+      : adminConfig.maxOutputTokens;
+  const temperature =
+    typeof params.temperatureOverride === "number"
+      ? Math.max(0, Math.min(1.2, params.temperatureOverride))
+      : params.profile === "fast"
+      ? 0.6
+      : 0.7;
 
   const payload = {
     model: modelId,
     messages,
-    max_tokens: adminConfig.maxOutputTokens,
-    temperature: params.profile === "fast" ? 0.6 : 0.7,
+    max_tokens: maxTokens,
+    temperature,
     stream: params.stream,
   };
 

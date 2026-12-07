@@ -72,9 +72,13 @@ export interface GenAiEnvSnapshot {
   maxOutputTokens: number;
 }
 
+export type GenAiModelProfile = "huwen-1.1" | "huwen-1.9";
+
 export interface PublicProfileInfo {
   id: GenAiProfile;
+  modelProfile: GenAiModelProfile;
   label: string;
+  subtitle: string;
   shortDescription: string;
   description: string;
   available: boolean;
@@ -433,10 +437,12 @@ export async function getPublicGenAiConfig(): Promise<PublicGenAiConfig> {
   const profiles: PublicProfileInfo[] = [
     {
       id: "fast",
-      label: "Hızlı Yanıt",
-      shortDescription: "Günlük sorular, kısa açıklamalar ve hızlı fikirler",
+      modelProfile: "huwen-1.1",
+      label: "Huwen 1.1",
+      subtitle: "Hızlı Yanıt",
+      shortDescription: "Hızlı Yanıt · Günlük sorular, gönderi taslakları ve anlık fikirler",
       description:
-        "Günlük sorular, kavram özetleri, hızlı beyin fırtınası ve kısa metin düzenlemeleri için idealdir.",
+        "Huwen 1.1: Günlük sorular, hızlı beyin fırtınası, gönderi/hikâye metinleri ve kısa metin düzenlemeleri için optimize edildi.",
       available: fastAvailable,
       enabledByAdmin: adminConfig.fastEnabled,
       configured: fastConfigured,
@@ -444,10 +450,12 @@ export async function getPublicGenAiConfig(): Promise<PublicGenAiConfig> {
     },
     {
       id: "advanced",
-      label: "Derin Yanıt",
-      shortDescription: "Kapsamlı açıklama, çok aşamalı planlama ve kod analizi",
+      modelProfile: "huwen-1.9",
+      label: "Huwen 1.9",
+      subtitle: "Derin Yanıt",
+      shortDescription: "Derin Yanıt · Yaratıcı yazarlık, kod analizi ve çok aşamalı planlama",
       description:
-        "Çok aşamalı proje planları, detaylı teknik açıklamalar, uzun metinler ve karmaşık problemler için tasarlandı.",
+        "Huwen 1.9: Kapsamlı açıklamalar, yaratıcı içerik üretimi, kod mimarisi ve derin teknik analizler için tasarlandı.",
       available: advancedAvailable,
       enabledByAdmin: adminConfig.advancedEnabled,
       configured: advancedConfigured,

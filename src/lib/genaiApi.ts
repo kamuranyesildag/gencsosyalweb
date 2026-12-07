@@ -1,11 +1,77 @@
 import { fetchApi } from "./api";
 
 export type GenAiProfile = "fast" | "advanced";
+export type GenAiModelProfile = "huwen-1.1" | "huwen-1.9";
+export type GenAiChatMode = "general" | "creative" | "code" | "study";
 export type GenAiServiceStatus = "enabled" | "maintenance" | "disabled";
+
+export type GenAiAssistAction =
+  | "generate_post"
+  | "rewrite_post"
+  | "suggest_hashtags"
+  | "generate_bio"
+  | "story_caption";
+
+export type GenAiAssistTone =
+  | "samimi"
+  | "mizahi"
+  | "profesyonel"
+  | "bilgilendirici"
+  | "duyuru";
+
+export type GenAiRewriteMode =
+  | "fix_grammar"
+  | "improve"
+  | "shorten"
+  | "expand"
+  | "make_funny";
+
+export interface GenAiAssistRequest {
+  action: GenAiAssistAction;
+  prompt?: string;
+  currentText?: string;
+  tone?: GenAiAssistTone;
+  rewriteMode?: GenAiRewriteMode;
+  modelProfile?: GenAiModelProfile;
+}
+
+export interface GenAiAssistResult {
+  text: string;
+  hashtags: string[];
+  remainingDailyLimit?: number;
+  modelProfile: GenAiModelProfile;
+}
+
+export function getHuwenModelMeta(profile: GenAiProfile | GenAiModelProfile): {
+  profile: GenAiProfile;
+  modelProfile: GenAiModelProfile;
+  name: string;
+  subtitle: string;
+  badge: string;
+} {
+  if (profile === "advanced" || profile === "huwen-1.9") {
+    return {
+      profile: "advanced",
+      modelProfile: "huwen-1.9",
+      name: "Huwen 1.9",
+      subtitle: "Derin Yanıt",
+      badge: "Derin & Yaratıcı",
+    };
+  }
+  return {
+    profile: "fast",
+    modelProfile: "huwen-1.1",
+    name: "Huwen 1.1",
+    subtitle: "Hızlı Yanıt",
+    badge: "Hızlı",
+  };
+}
 
 export interface GenAiProfileInfo {
   id: GenAiProfile;
+  modelProfile?: GenAiModelProfile;
   label: string;
+  subtitle?: string;
   shortDescription: string;
   description: string;
   available: boolean;
@@ -186,9 +252,48 @@ async function parseJsonResponse<T>(res: Response): Promise<T> {
   return json.data as T;
 }
 
+let cachedPublicConfig: { value: GenAiPublicConfig; loadedAt: number } | null = null;
+let inflightPublicConfig: Promise<GenAiPublicConfig> | null = null;
+const PUBLIC_CONFIG_CACHE_TTL_MS = 60_000;
+
+export function invalidateCachedGenAiConfig(): void {
+  cachedPublicConfig = null;
+}
+
 export async function getGenAiConfig(): Promise<GenAiPublicConfig> {
   const res = await fetchApi("/genai/config");
-  return parseJsonResponse<GenAiPublicConfig>(res);
+  const data = await parseJsonResponse<GenAiPublicConfig>(res);
+  cachedPublicConfig = { value: data, loadedAt: Date.now() };
+  return data;
+}
+
+export async function getCachedGenAiConfig(force = false): Promise<GenAiPublicConfig> {
+  if (
+    !force &&
+    cachedPublicConfig &&
+    Date.now() - cachedPublicConfig.loadedAt < PUBLIC_CONFIG_CACHE_TTL_MS
+  ) {
+    return cachedPublicConfig.value;
+  }
+  if (!force && inflightPublicConfig) {
+    return inflightPublicConfig;
+  }
+  inflightPublicConfig = getGenAiConfig().finally(() => {
+    inflightPublicConfig = null;
+  });
+  return inflightPublicConfig;
+}
+
+export async function requestGenAiAssist(
+  input: GenAiAssistRequest,
+  signal?: AbortSignal
+): Promise<GenAiAssistResult> {
+  const res = await fetchApi("/genai/assist", {
+    method: "POST",
+    body: JSON.stringify(input),
+    signal,
+  });
+  return parseJsonResponse<GenAiAssistResult>(res);
 }
 
 export async function getGenAiOnboarding(): Promise<GenAiOnboardingState> {
@@ -418,7 +523,7 @@ async function consumeSseResponse(res: Response, callbacks: StreamCallbacks): Pr
 
 export async function streamGenAiMessage(
   chatId: number,
-  body: { content: string; profile: GenAiProfile; editMessageId?: number },
+  body: { content: string; profile: GenAiProfile; mode?: GenAiChatMode; editMessageId?: number },
   callbacks: StreamCallbacks,
   signal?: AbortSignal
 ): Promise<void> {

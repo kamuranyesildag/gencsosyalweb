@@ -25,6 +25,7 @@ import {
   PenSquare,
   Repeat,
   Clapperboard,
+  Bot,
 } from 'lucide-react';
 import { Avatar } from '../ui/Avatar';
 import { Tooltip } from '../ui/Tooltip';
@@ -62,6 +63,7 @@ export function DesktopSidebar() {
     { name: 'Ana Sayfa', path: '/', icon: Home, protected: false },
     { name: 'Keşfet', path: '/explore', icon: Search, protected: false },
     { name: 'Scroll', path: '/scroll', icon: Clapperboard, protected: false },
+    { name: 'Genç AI', path: '/ai', icon: Bot, protected: true },
     { name: 'Bildirimler', path: '/notifications', icon: Bell, protected: true, badge: unreadNotifications },
     { name: 'Mesajlar', path: '/messages', icon: Mail, protected: true, badge: unreadMessages },
   ];

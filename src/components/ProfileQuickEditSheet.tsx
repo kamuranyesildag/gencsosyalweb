@@ -16,6 +16,10 @@ import { fetchApi } from "../lib/api";
 import { useAuthStore } from "../context/useAuth";
 import { toast } from "./ui/Toast";
 import { cn } from "../lib/utils";
+import {
+  GencAiInlineAssistant,
+  GencAiTriggerButton,
+} from "./genai/GencAiInlineAssistant";
 
 const INTEREST_OPTIONS = [
   "Yazılım",
@@ -93,6 +97,7 @@ export function ProfileQuickEditSheet({
   const [highlightUrl, setHighlightUrl] = useState("");
   const [socialLinks, setSocialLinks] = useState<SocialLinkItem[]>([]);
   const [saving, setSaving] = useState(false);
+  const [showAiBio, setShowAiBio] = useState(false);
 
   useEffect(() => {
     if (!isOpen || !profile) return;
@@ -257,6 +262,7 @@ export function ProfileQuickEditSheet({
   if (typeof document === "undefined") return null;
 
   return createPortal(
+    <>
     <AnimatePresence>
       {isOpen && (
         <div
@@ -340,23 +346,34 @@ export function ProfileQuickEditSheet({
               </div>
 
               {/* Bio */}
-              <label className="block space-y-1.5">
-                <div className="flex items-center justify-between">
-                  <span className="text-xs font-semibold text-[var(--md-sys-color-on-surface-variant)]">
-                    Biyografi
-                  </span>
-                  <span
-                    className={cn(
-                      "text-[11px] tabular-nums",
-                      bio.length > 470
-                        ? "text-rose-500 font-semibold"
-                        : "text-[var(--md-sys-color-on-surface-variant)]"
-                    )}
+              <div className="block space-y-1.5">
+                <div className="flex items-center justify-between gap-2 flex-wrap">
+                  <label
+                    htmlFor="quick-edit-bio"
+                    className="text-xs font-semibold text-[var(--md-sys-color-on-surface-variant)]"
                   >
-                    {bio.length}/500
-                  </span>
+                    Biyografi
+                  </label>
+                  <div className="flex items-center gap-2">
+                    <GencAiTriggerButton
+                      onClick={() => setShowAiBio(true)}
+                      label="AI ile Biyo Yaz"
+                      variant="compact"
+                    />
+                    <span
+                      className={cn(
+                        "text-[11px] tabular-nums",
+                        bio.length > 470
+                          ? "text-rose-500 font-semibold"
+                          : "text-[var(--md-sys-color-on-surface-variant)]"
+                      )}
+                    >
+                      {bio.length}/500
+                    </span>
+                  </div>
                 </div>
                 <textarea
+                  id="quick-edit-bio"
                   value={bio}
                   onChange={(e) => setBio(e.target.value)}
                   maxLength={500}
@@ -364,7 +381,7 @@ export function ProfileQuickEditSheet({
                   placeholder="Kendinden, çalışmalarından ve toplulukta neler paylaştığından bahset..."
                   className="w-full px-3.5 py-2.5 rounded-xl bg-[var(--md-sys-color-surface-container)] border border-[var(--lg-border)] text-sm leading-relaxed resize-none focus:outline-none focus:ring-2 focus:ring-[var(--md-sys-color-primary)]"
                 />
-              </label>
+              </div>
 
               {/* Location & Website */}
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
@@ -558,7 +575,17 @@ export function ProfileQuickEditSheet({
           </motion.div>
         </div>
       )}
-    </AnimatePresence>,
+    </AnimatePresence>
+    <GencAiInlineAssistant
+      open={showAiBio}
+      onClose={() => setShowAiBio(false)}
+      context="bio"
+      currentText={bio}
+      maxLength={500}
+      initialPromptHint={interests.join(", ")}
+      onApplyText={(next) => setBio(next.slice(0, 500))}
+    />
+    </>,
     document.body
   );
 }

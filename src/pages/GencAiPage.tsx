@@ -5,20 +5,27 @@ import {
   AlertTriangle,
   ArrowLeft,
   ArrowUp,
+  BookOpen,
   Check,
+  ChevronDown,
   ChevronLeft,
   ChevronRight,
+  Code2,
   Compass,
   Copy,
   Layers,
   Loader2,
   Menu,
   MessageSquarePlus,
+  Moon,
   PanelLeftOpen,
   Paperclip,
+  PenTool,
   Pencil,
   RefreshCw,
+  Sparkles,
   Square,
+  Sun,
   ThumbsDown,
   ThumbsUp,
   WifiOff,
@@ -27,7 +34,9 @@ import {
 } from "lucide-react";
 import { useSEO } from "../hooks/useSEO";
 import { useAuthStore } from "../context/useAuth";
+import { useThemeStore } from "../context/useTheme";
 import { toast } from "../components/ui/Toast";
+import { Avatar } from "../components/ui/Avatar";
 import { cn } from "../lib/utils";
 import {
   activateMessageVersion,
@@ -37,6 +46,7 @@ import {
   getGenAiConfig,
   getGenAiOnboarding,
   getGenAiUsage,
+  getHuwenModelMeta,
   listGenAiChats,
   streamGenAiMessage,
   streamGenAiRegenerate,
@@ -44,6 +54,7 @@ import {
   updateGenAiChat,
   updateGenAiOnboarding,
   type GenAiChat,
+  type GenAiChatMode,
   type GenAiMessage,
   type GenAiOnboardingState,
   type GenAiProfile,
@@ -55,6 +66,44 @@ import { GencAiWelcome } from "../components/genai/GencAiWelcome";
 import { GencAiSpotlightTour } from "../components/genai/GencAiSpotlightTour";
 import { GencAiSidebar } from "../components/genai/GencAiSidebar";
 import { SafeMarkdown } from "../components/genai/SafeMarkdown";
+import { getSocialHomeHref } from "../layouts/GencAiStandaloneLayout";
+
+const CHAT_MODE_OPTIONS: Array<{
+  id: GenAiChatMode;
+  label: string;
+  shortLabel: string;
+  placeholder: string;
+  icon: React.ComponentType<{ className?: string }>;
+}> = [
+  {
+    id: "general",
+    label: "Genel",
+    shortLabel: "Genel",
+    placeholder: "Genç AI'a bir soru sor, fikir geliştir veya plan yap...",
+    icon: Sparkles,
+  },
+  {
+    id: "creative",
+    label: "Yaratıcı Yazar",
+    shortLabel: "Yazar",
+    placeholder: "Gönderi fikri, hikâye kurgusu veya yaratıcı metin iste...",
+    icon: PenTool,
+  },
+  {
+    id: "code",
+    label: "Kod & Teknoloji",
+    shortLabel: "Kod",
+    placeholder: "Kodunu yapıştır, hata ayıkla veya mimari tasarla...",
+    icon: Code2,
+  },
+  {
+    id: "study",
+    label: "Ders & Özet",
+    shortLabel: "Ders",
+    placeholder: "Anlamadığın konuyu veya özetlemek istediğin notu yaz...",
+    icon: BookOpen,
+  },
+];
 
 const EMPTY_SUGGESTIONS = [
   {
@@ -100,7 +149,9 @@ export function GencAiPage() {
   });
 
   const { user } = useAuthStore();
+  const { actualTheme, toggleTheme } = useThemeStore();
   const userDisplayName = user?.displayName || user?.username || "Üye";
+  const socialHome = useMemo(() => getSocialHomeHref(), []);
 
   // Boot & configuration state
   const [bootLoading, setBootLoading] = useState(true);
@@ -135,6 +186,7 @@ export function GencAiPage() {
   const [messages, setMessages] = useState<GenAiMessage[]>([]);
   const [chatLoading, setChatLoading] = useState(false);
   const [selectedProfile, setSelectedProfile] = useState<GenAiProfile>("fast");
+  const [selectedMode, setSelectedMode] = useState<GenAiChatMode>("general");
   const [profileMenuOpen, setProfileMenuOpen] = useState(false);
   const [attachmentsInfoOpen, setAttachmentsInfoOpen] = useState(false);
 
@@ -510,6 +562,7 @@ export function GencAiPage() {
         {
           content: trimmed,
           profile: selectedProfile,
+          mode: selectedMode,
           editMessageId: editId,
         },
         {
@@ -902,10 +955,13 @@ export function GencAiPage() {
   };
 
   const currentProfileInfo = useMemo(() => {
+    const huwen = getHuwenModelMeta(selectedProfile);
     return (
       config?.profiles.find((p) => p.id === selectedProfile) || {
         id: selectedProfile,
-        label: selectedProfile === "advanced" ? "Derin Yanıt" : "Hızlı Yanıt",
+        modelProfile: huwen.modelProfile,
+        label: huwen.name,
+        subtitle: huwen.subtitle,
         shortDescription: "",
         description: "",
         available: false,
@@ -915,6 +971,11 @@ export function GencAiPage() {
       }
     );
   }, [config, selectedProfile]);
+
+  const activeModeMeta = useMemo(
+    () => CHAT_MODE_OPTIONS.find((m) => m.id === selectedMode) || CHAT_MODE_OPTIONS[0],
+    [selectedMode]
+  );
 
   // Boot skeleton
   if (bootLoading) {
@@ -1068,181 +1129,273 @@ export function GencAiPage() {
 
       {/* Main Workspace */}
       <div className="flex-1 min-w-0 flex flex-col h-full">
-        {/* Top Workspace Bar */}
-        <header className="h-14 sm:h-15 px-3 sm:px-5 border-b border-[var(--lg-border)] bg-[var(--md-sys-color-surface)]/90 backdrop-blur-md flex items-center justify-between gap-2 shrink-0 z-20">
-          <div className="flex items-center gap-2 min-w-0">
-            {/* Mobile drawer button (acts as data-tour="genai-history" on mobile!) */}
-            <button
-              type="button"
-              data-tour={!sidebarOpenDesktop ? "genai-history" : undefined}
-              onClick={() => setMobileDrawerOpen(true)}
-              aria-label="Sohbet geçmişini aç"
-              className="lg:hidden p-2 rounded-xl text-[var(--md-sys-color-on-surface-variant)] hover:text-[var(--md-sys-color-on-surface)] hover:bg-[var(--md-sys-color-surface-container)] transition-colors cursor-pointer"
-            >
-              <Menu className="w-5 h-5" />
-            </button>
-
-            {/* Desktop reopen sidebar button */}
-            {!sidebarOpenDesktop && (
+        {/* Minimal Standalone Top Workspace Bar */}
+        <header className="border-b border-[var(--lg-border)] bg-[var(--md-sys-color-surface)]/92 backdrop-blur-md shrink-0 z-20">
+          <div className="h-14 sm:h-15 px-3 sm:px-5 flex items-center justify-between gap-2">
+            {/* Left: Sidebar Toggle + Genç AI Logo & Badge */}
+            <div className="flex items-center gap-2 min-w-0">
               <button
                 type="button"
-                data-tour="genai-history"
-                onClick={() => setSidebarOpenDesktop(true)}
-                aria-label="Sohbet geçmişi panelini aç"
-                className="hidden lg:inline-flex p-2 rounded-xl text-[var(--md-sys-color-on-surface-variant)] hover:text-[var(--md-sys-color-on-surface)] hover:bg-[var(--md-sys-color-surface-container)] transition-colors cursor-pointer"
+                data-tour={!sidebarOpenDesktop ? "genai-history" : undefined}
+                onClick={() => setMobileDrawerOpen(true)}
+                aria-label="Sohbet geçmişini aç"
+                className="lg:hidden min-w-[40px] min-h-[40px] rounded-xl flex items-center justify-center text-[var(--md-sys-color-on-surface-variant)] hover:text-[var(--md-sys-color-on-surface)] hover:bg-[var(--md-sys-color-surface-container)] transition-colors cursor-pointer"
               >
-                <PanelLeftOpen className="w-5 h-5" />
+                <Menu className="w-5 h-5" />
               </button>
-            )}
 
-            {/* Back to Genç Sosyal (mobile & when desktop sidebar collapsed) */}
-            <Link
-              to="/"
-              aria-label="Genç Sosyal'e dön"
-              className={cn(
-                "p-2 rounded-xl text-[var(--md-sys-color-on-surface-variant)] hover:text-[var(--md-sys-color-on-surface)] hover:bg-[var(--md-sys-color-surface-container)] transition-colors",
-                sidebarOpenDesktop ? "lg:hidden" : "inline-flex"
+              {!sidebarOpenDesktop && (
+                <button
+                  type="button"
+                  data-tour="genai-history"
+                  onClick={() => setSidebarOpenDesktop(true)}
+                  aria-label="Sohbet geçmişi panelini aç"
+                  className="hidden lg:inline-flex min-w-[40px] min-h-[40px] items-center justify-center rounded-xl text-[var(--md-sys-color-on-surface-variant)] hover:text-[var(--md-sys-color-on-surface)] hover:bg-[var(--md-sys-color-surface-container)] transition-colors cursor-pointer"
+                >
+                  <PanelLeftOpen className="w-5 h-5" />
+                </button>
               )}
-            >
-              <ArrowLeft className="w-4 h-4" />
-            </Link>
 
-            {/* Brand mark on mobile / collapsed desktop */}
-            <div
-              data-tour={sidebarOpenDesktop ? undefined : "genai-brand"}
-              className={cn(
-                "flex items-center gap-2 min-w-0",
-                sidebarOpenDesktop ? "lg:hidden" : "flex"
-              )}
-            >
-              <GencAiBrandMark size="xs" />
-              <span className="text-sm font-bold tracking-tight truncate">Genç AI</span>
+              <div
+                data-tour={sidebarOpenDesktop ? undefined : "genai-brand"}
+                className="flex items-center gap-2 min-w-0"
+              >
+                <GencAiBrandMark size="xs" />
+                <div className="flex items-center gap-1.5 min-w-0">
+                  <span className="text-sm sm:text-[15px] font-bold tracking-tight truncate">
+                    Genç AI
+                  </span>
+                  <span className="hidden sm:inline-flex items-center px-1.5 py-0.5 rounded-md bg-[var(--md-sys-color-primary)]/12 text-[var(--md-sys-color-primary)] text-[10px] font-bold tracking-wide">
+                    {getHuwenModelMeta(selectedProfile).name}
+                  </span>
+                </div>
+              </div>
+
+              {/* Desktop Mode Selector */}
+              <div
+                role="tablist"
+                aria-label="Genç AI çalışma modu"
+                className="hidden xl:flex items-center gap-1 ml-3 p-1 rounded-xl bg-[var(--md-sys-color-surface-container-low)] border border-[var(--lg-border)]"
+              >
+                {CHAT_MODE_OPTIONS.map((mode) => {
+                  const Icon = mode.icon;
+                  const active = selectedMode === mode.id;
+                  return (
+                    <button
+                      key={mode.id}
+                      type="button"
+                      role="tab"
+                      aria-selected={active}
+                      onClick={() => setSelectedMode(mode.id)}
+                      className={cn(
+                        "inline-flex items-center gap-1.5 px-2.5 h-7 rounded-lg text-xs font-semibold transition-all cursor-pointer whitespace-nowrap",
+                        active
+                          ? "bg-[var(--md-sys-color-surface)] text-[var(--md-sys-color-primary)] shadow-2xs border border-[var(--lg-border)]"
+                          : "text-[var(--md-sys-color-on-surface-variant)] hover:text-[var(--md-sys-color-on-surface)]"
+                      )}
+                    >
+                      <Icon className="w-3.5 h-3.5" />
+                      <span>{mode.label}</span>
+                    </button>
+                  );
+                })}
+              </div>
             </div>
 
-            {activeChat && (
-              <div className="hidden md:flex items-center gap-2 min-w-0 pl-1">
-                <span className="text-sm font-semibold text-[var(--md-sys-color-on-surface)] truncate max-w-[260px] lg:max-w-[340px]">
-                  {activeChat.title}
-                </span>
+            {/* Right Controls: Huwen Model Selector + Return to Genç Sosyal + Theme + Avatar */}
+            <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
+              {/* Huwen 1.1 / Huwen 1.9 Model Selector */}
+              <div className="relative" data-tour="genai-profile">
+                <button
+                  type="button"
+                  onClick={() => setProfileMenuOpen((v) => !v)}
+                  aria-haspopup="listbox"
+                  aria-expanded={profileMenuOpen}
+                  aria-label="Huwen model profilini seç"
+                  className="h-9 px-2.5 sm:px-3 rounded-xl bg-[var(--md-sys-color-surface-container)] hover:bg-[var(--md-sys-color-surface-container-high)] border border-[var(--lg-border)] flex items-center gap-1.5 text-xs font-semibold text-[var(--md-sys-color-on-surface)] transition-colors cursor-pointer"
+                >
+                  {selectedProfile === "advanced" ? (
+                    <Layers className="w-3.5 h-3.5 text-indigo-500 shrink-0" />
+                  ) : (
+                    <Zap className="w-3.5 h-3.5 text-[var(--md-sys-color-primary)] shrink-0" />
+                  )}
+                  <span className="truncate max-w-[92px] sm:max-w-none">
+                    {getHuwenModelMeta(selectedProfile).name}
+                  </span>
+                  <ChevronDown className="w-3.5 h-3.5 text-[var(--md-sys-color-on-surface-variant)] shrink-0" />
+                </button>
+
+                {profileMenuOpen && (
+                  <>
+                    <div
+                      className="fixed inset-0 z-30"
+                      onClick={() => setProfileMenuOpen(false)}
+                    />
+                    <div
+                      role="listbox"
+                      aria-label="Genç AI Huwen modelleri"
+                      className="absolute right-0 top-11 z-40 w-[290px] sm:w-[320px] rounded-2xl bg-[var(--md-sys-color-surface)] border border-[var(--lg-border)] shadow-2xl p-2 space-y-1.5"
+                    >
+                      <div className="px-2.5 pt-1 pb-0.5 flex items-center justify-between text-[11px] font-semibold text-[var(--md-sys-color-on-surface-variant)]">
+                        <span>Huwen Model Serisi</span>
+                        {usage && (
+                          <span className="tabular-nums">
+                            Kalan: {usage.remainingUnits}/{usage.dailyLimit}
+                          </span>
+                        )}
+                      </div>
+                      {(config?.profiles || []).map((prof) => {
+                        const isSelected = prof.id === selectedProfile;
+                        const huwen = getHuwenModelMeta(prof.id);
+                        return (
+                          <button
+                            key={prof.id}
+                            type="button"
+                            role="option"
+                            aria-selected={isSelected}
+                            onClick={() => handleProfileChange(prof.id)}
+                            className={cn(
+                              "w-full text-left p-3 rounded-xl border transition-all cursor-pointer",
+                              isSelected
+                                ? "bg-[var(--md-sys-color-primary-container)]/55 border-[var(--md-sys-color-primary)]/45"
+                                : "border-transparent hover:bg-[var(--md-sys-color-surface-container)]",
+                              !prof.available && "opacity-70"
+                            )}
+                          >
+                            <div className="flex items-center justify-between gap-2">
+                              <div className="flex items-center gap-2 min-w-0">
+                                {prof.id === "advanced" ? (
+                                  <Layers className="w-4 h-4 text-indigo-500 shrink-0" />
+                                ) : (
+                                  <Zap className="w-4 h-4 text-[var(--md-sys-color-primary)] shrink-0" />
+                                )}
+                                <span className="text-xs font-bold text-[var(--md-sys-color-on-surface)]">
+                                  {huwen.name}
+                                </span>
+                                <span className="text-[10.5px] font-medium text-[var(--md-sys-color-on-surface-variant)]">
+                                  · {prof.subtitle || huwen.subtitle}
+                                </span>
+                              </div>
+                              <div className="flex items-center gap-1.5 shrink-0">
+                                {!prof.available && (
+                                  <span className="text-[10px] font-semibold text-amber-600 dark:text-amber-400">
+                                    {!prof.enabledByAdmin ? "Kapalı" : "Yapılandırılmamış"}
+                                  </span>
+                                )}
+                                {isSelected && (
+                                  <Check className="w-4 h-4 text-[var(--md-sys-color-primary)]" />
+                                )}
+                              </div>
+                            </div>
+                            <p className="text-[11.5px] text-[var(--md-sys-color-on-surface-variant)] mt-1 leading-snug">
+                              {prof.description}
+                            </p>
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </>
+                )}
               </div>
-            )}
+
+              {/* Compact Return to Genç Sosyal Button */}
+              {socialHome.external ? (
+                <a
+                  href={socialHome.href}
+                  className="inline-flex items-center gap-1.5 h-9 px-2.5 sm:px-3 rounded-xl border border-[var(--lg-border)] bg-[var(--md-sys-color-surface-container-low)] hover:bg-[var(--md-sys-color-surface-container)] text-xs font-semibold text-[var(--md-sys-color-on-surface)] transition-colors whitespace-nowrap"
+                >
+                  <ArrowLeft className="w-3.5 h-3.5 text-[var(--md-sys-color-primary)]" />
+                  <span className="hidden md:inline">Genç Sosyal&apos;e Dön</span>
+                  <span className="md:hidden">Sosyal</span>
+                </a>
+              ) : (
+                <Link
+                  to={socialHome.href}
+                  className="inline-flex items-center gap-1.5 h-9 px-2.5 sm:px-3 rounded-xl border border-[var(--lg-border)] bg-[var(--md-sys-color-surface-container-low)] hover:bg-[var(--md-sys-color-surface-container)] text-xs font-semibold text-[var(--md-sys-color-on-surface)] transition-colors whitespace-nowrap"
+                >
+                  <ArrowLeft className="w-3.5 h-3.5 text-[var(--md-sys-color-primary)]" />
+                  <span className="hidden md:inline">Genç Sosyal&apos;e Dön</span>
+                  <span className="md:hidden">Sosyal</span>
+                </Link>
+              )}
+
+              {/* Theme Toggle */}
+              <button
+                type="button"
+                onClick={toggleTheme}
+                aria-label={actualTheme === "dark" ? "Açık temaya geç" : "Koyu temaya geç"}
+                title={actualTheme === "dark" ? "Açık Tema" : "Koyu Tema"}
+                className="w-9 h-9 rounded-xl flex items-center justify-center text-[var(--md-sys-color-on-surface-variant)] hover:text-[var(--md-sys-color-on-surface)] hover:bg-[var(--md-sys-color-surface-container)] transition-colors cursor-pointer shrink-0"
+              >
+                {actualTheme === "dark" ? (
+                  <Sun className="w-4 h-4 text-amber-400" />
+                ) : (
+                  <Moon className="w-4 h-4" />
+                )}
+              </button>
+
+              {/* Tour Helper (desktop) */}
+              <button
+                type="button"
+                onClick={handleRestartTour}
+                title="Nasıl çalışır?"
+                aria-label="İlk kullanım rehberini başlat"
+                className="hidden sm:inline-flex w-9 h-9 items-center justify-center rounded-xl text-[var(--md-sys-color-on-surface-variant)] hover:text-[var(--md-sys-color-on-surface)] hover:bg-[var(--md-sys-color-surface-container)] transition-colors cursor-pointer shrink-0"
+              >
+                <Compass className="w-4 h-4" />
+              </button>
+
+              {/* Mobile New Chat */}
+              <button
+                type="button"
+                onClick={handleNewChat}
+                aria-label="Yeni sohbet"
+                className="lg:hidden w-9 h-9 rounded-xl flex items-center justify-center text-[var(--md-sys-color-on-surface-variant)] hover:text-[var(--md-sys-color-on-surface)] hover:bg-[var(--md-sys-color-surface-container)] transition-colors cursor-pointer shrink-0"
+              >
+                <MessageSquarePlus className="w-4 h-4" />
+              </button>
+
+              {/* User Avatar */}
+              {user && (
+                <Link
+                  to={`/profile/${user.username}`}
+                  title={`${userDisplayName} (@${user.username})`}
+                  aria-label="Profiline git"
+                  className="hidden sm:inline-flex items-center justify-center rounded-full ring-1 ring-[var(--lg-border)] hover:ring-[var(--md-sys-color-primary)] transition-all shrink-0"
+                >
+                  <Avatar
+                    url={user.avatarUrl}
+                    name={userDisplayName}
+                    size="xs"
+                    className="w-8 h-8"
+                  />
+                </Link>
+              )}
+            </div>
           </div>
 
-          {/* Right controls: Profile Selector + Usage + Tour + New Chat (mobile) */}
-          <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
-            {/* Profile Selector */}
-            <div className="relative" data-tour="genai-profile">
-              <button
-                type="button"
-                onClick={() => setProfileMenuOpen((v) => !v)}
-                aria-haspopup="listbox"
-                aria-expanded={profileMenuOpen}
-                aria-label="Yanıt modunu seç"
-                className="h-9 px-3 rounded-xl bg-[var(--md-sys-color-surface-container)] hover:bg-[var(--md-sys-color-surface-container-high)] border border-[var(--lg-border)] flex items-center gap-2 text-xs font-semibold text-[var(--md-sys-color-on-surface)] transition-colors cursor-pointer"
-              >
-                {selectedProfile === "advanced" ? (
-                  <Layers className="w-3.5 h-3.5 text-indigo-500" />
-                ) : (
-                  <Zap className="w-3.5 h-3.5 text-[var(--md-sys-color-primary)]" />
-                )}
-                <span>{currentProfileInfo.label}</span>
-              </button>
-
-              {profileMenuOpen && (
-                <>
-                  <div
-                    className="fixed inset-0 z-30"
-                    onClick={() => setProfileMenuOpen(false)}
-                  />
-                  <div
-                    role="listbox"
-                    aria-label="Genç AI yanıt modları"
-                    className="absolute right-0 top-11 z-40 w-[290px] sm:w-[320px] rounded-2xl bg-[var(--md-sys-color-surface)] border border-[var(--lg-border)] shadow-2xl p-2 space-y-1.5"
-                  >
-                    <div className="px-2.5 pt-1 pb-0.5 text-[11px] font-semibold text-[var(--md-sys-color-on-surface-variant)]">
-                      Yanıt Modu Seç
-                    </div>
-                    {(config?.profiles || []).map((prof) => {
-                      const isSelected = prof.id === selectedProfile;
-                      return (
-                        <button
-                          key={prof.id}
-                          type="button"
-                          role="option"
-                          aria-selected={isSelected}
-                          onClick={() => handleProfileChange(prof.id)}
-                          className={cn(
-                            "w-full text-left p-3 rounded-xl border transition-all cursor-pointer",
-                            isSelected
-                              ? "bg-[var(--md-sys-color-primary-container)]/55 border-[var(--md-sys-color-primary)]/45"
-                              : "border-transparent hover:bg-[var(--md-sys-color-surface-container)]",
-                            !prof.available && "opacity-70"
-                          )}
-                        >
-                          <div className="flex items-center justify-between gap-2">
-                            <div className="flex items-center gap-2">
-                              {prof.id === "advanced" ? (
-                                <Layers className="w-4 h-4 text-indigo-500 shrink-0" />
-                              ) : (
-                                <Zap className="w-4 h-4 text-[var(--md-sys-color-primary)] shrink-0" />
-                              )}
-                              <span className="text-xs font-bold text-[var(--md-sys-color-on-surface)]">
-                                {prof.label}
-                              </span>
-                            </div>
-                            <div className="flex items-center gap-1.5">
-                              {!prof.available && (
-                                <span className="text-[10px] font-semibold text-amber-600 dark:text-amber-400">
-                                  {!prof.enabledByAdmin ? "Kapalı" : "Yapılandırılmamış"}
-                                </span>
-                              )}
-                              {isSelected && (
-                                <Check className="w-4 h-4 text-[var(--md-sys-color-primary)]" />
-                              )}
-                            </div>
-                          </div>
-                          <p className="text-[11.5px] text-[var(--md-sys-color-on-surface-variant)] mt-1 leading-snug">
-                            {prof.description}
-                          </p>
-                        </button>
-                      );
-                    })}
-                  </div>
-                </>
-              )}
-            </div>
-
-            {/* Daily Quota Indicator */}
-            {usage && (
-              <div
-                title={`Günlük kullanım: ${usage.usedUnitsToday} / ${usage.dailyLimit}`}
-                className="hidden sm:flex items-center gap-1.5 px-2.5 h-9 rounded-xl bg-[var(--md-sys-color-surface-container-low)] border border-[var(--lg-border)] text-[11.5px] text-[var(--md-sys-color-on-surface-variant)] tabular-nums"
-              >
-                <span>Kalan:</span>
-                <strong className="text-[var(--md-sys-color-on-surface)]">
-                  {usage.remainingUnits}/{usage.dailyLimit}
-                </strong>
-              </div>
-            )}
-
-            <button
-              type="button"
-              onClick={handleRestartTour}
-              title="Nasıl çalışır? (Rehberi başlat)"
-              aria-label="İlk kullanım rehberini başlat"
-              className="hidden sm:inline-flex p-2 rounded-xl text-[var(--md-sys-color-on-surface-variant)] hover:text-[var(--md-sys-color-on-surface)] hover:bg-[var(--md-sys-color-surface-container)] transition-colors cursor-pointer"
-            >
-              <Compass className="w-4 h-4" />
-            </button>
-
-            <button
-              type="button"
-              onClick={handleNewChat}
-              aria-label="Yeni sohbet"
-              className="lg:hidden p-2 rounded-xl text-[var(--md-sys-color-on-surface-variant)] hover:text-[var(--md-sys-color-on-surface)] hover:bg-[var(--md-sys-color-surface-container)] transition-colors cursor-pointer"
-            >
-              <MessageSquarePlus className="w-4 h-4" />
-            </button>
+          {/* Compact Mode Bar for Tablet & Mobile (< xl) */}
+          <div className="xl:hidden px-3 sm:px-5 pb-2.5 flex items-center gap-1.5 overflow-x-auto no-scrollbar">
+            {CHAT_MODE_OPTIONS.map((mode) => {
+              const Icon = mode.icon;
+              const active = selectedMode === mode.id;
+              return (
+                <button
+                  key={mode.id}
+                  type="button"
+                  onClick={() => setSelectedMode(mode.id)}
+                  className={cn(
+                    "inline-flex items-center gap-1.5 px-3 h-8 rounded-xl text-xs font-semibold border transition-colors cursor-pointer whitespace-nowrap shrink-0",
+                    active
+                      ? "bg-[var(--md-sys-color-primary-container)] text-[var(--md-sys-color-on-primary-container)] border-[var(--md-sys-color-primary)]/40"
+                      : "bg-[var(--md-sys-color-surface-container-low)] text-[var(--md-sys-color-on-surface-variant)] border-[var(--lg-border)] hover:text-[var(--md-sys-color-on-surface)]"
+                  )}
+                >
+                  <Icon className="w-3.5 h-3.5" />
+                  <span>{mode.label}</span>
+                </button>
+              );
+            })}
           </div>
         </header>
 
@@ -1367,7 +1520,7 @@ export function GencAiPage() {
                           Genç AI
                         </span>
                         <span className="text-[11px] text-[var(--md-sys-color-on-surface-variant)]">
-                          {message.profile === "advanced" ? "Derin Yanıt" : "Hızlı Yanıt"}
+                          {getHuwenModelMeta(message.profile).name} · {getHuwenModelMeta(message.profile).subtitle}
                         </span>
                         {isThisStreaming && (
                           <span className="inline-flex items-center gap-1 text-[11px] font-medium text-[var(--md-sys-color-primary)]">
@@ -1587,7 +1740,7 @@ export function GencAiPage() {
                 placeholder={
                   isServiceUnavailable
                     ? "Genç AI şu anda yanıt üretemiyor..."
-                    : "Genç AI'a bir soru sor, fikir geliştir veya kodunu paylaş..."
+                    : activeModeMeta.placeholder
                 }
                 aria-label="Genç AI mesaj yazma alanı"
                 className="w-full resize-none bg-transparent px-2 py-1.5 text-[14.5px] leading-relaxed text-[var(--md-sys-color-on-surface)] placeholder:text-[var(--md-sys-color-on-surface-variant)] focus:outline-none max-h-[180px]"

@@ -48,6 +48,8 @@ import { AuthWrapper } from "./components/AuthWrapper";
 import { useAuthStore } from "./context/useAuth";
 import { BaseLayout } from "./layouts/BaseLayout";
 import { AuthLayout } from "./layouts/AuthLayout";
+import { GencAiStandaloneLayout, isGenAiSubdomain } from "./layouts/GencAiStandaloneLayout";
+import { GencAiPage } from "./pages/GencAiPage";
 import { ToastContainer } from "./components/ui/Toast";
 import { ConfirmDialogContainer } from "./components/ui/ConfirmDialog"; // for logged out
 import { SplashScreen } from "./components/ui/SplashScreen";
@@ -103,6 +105,8 @@ const PublicRoute = ({ children }: { children: React.ReactNode }) => {
 };
 
 export default function App() {
+  const aiSubdomain = isGenAiSubdomain();
+
   return (
     <MotionConfig reducedMotion="user">
       <BrowserRouter>
@@ -135,9 +139,19 @@ export default function App() {
                 <Route path="/account-suspended" element={<AccountSuspended />} />
               </Route>
 
+              {/* 4. Standalone Genç AI Product Layout (Completely Detached from Social AppLayout) */}
+              <Route element={<GencAiStandaloneLayout />}>
+                {aiSubdomain && (
+                  <Route path="/" element={<ProtectedRoute><GencAiPage /></ProtectedRoute>} />
+                )}
+                <Route path="/ai" element={<ProtectedRoute><GencAiPage /></ProtectedRoute>} />
+                <Route path="/genai" element={<ProtectedRoute><GencAiPage /></ProtectedRoute>} />
+                <Route path="/genc-ai" element={<Navigate to="/ai" replace />} />
+              </Route>
+
               {/* Core Feed & Logged In Routes using AppLayout (Sidebars) */}
               <Route element={<AppLayout />}>
-                <Route path="/" element={<Feed />} />
+                {!aiSubdomain && <Route path="/" element={<Feed />} />}
                 <Route path="/home" element={<Navigate to="/" replace />} />
                 <Route path="/create" element={<ProtectedRoute><CreatePostPage /></ProtectedRoute>} />
                 <Route path="/explore" element={<Explore />} />

@@ -315,6 +315,10 @@ async function startServer() {
     // Takım Kurma & Güvenli Yönetim
     const { teamsRouter } = await import("./server/routes/teams.js");
     app.use("/api/v1/teams", teamsRouter);
+
+    // Genç AI (Huwen 1.1 & Huwen 1.9 + Hızlı Asistan)
+    const { genaiRouter } = await import("./server/routes/genai.js");
+    app.use("/api/v1/genai", genaiRouter);
   
 // --- API Routes End ---
 

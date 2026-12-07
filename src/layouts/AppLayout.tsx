@@ -14,6 +14,7 @@ import { AnnouncementPopup } from "../components/announcement/AnnouncementPopup"
 import { EmergencyAlertBanner } from "../components/emergency/EmergencyAlertBanner";
 import { GencOneCenterSheet } from "../components/settings/GencOneCenterSheet";
 import { AccountSwitcherSheet } from "../components/auth/AccountSwitcherSheet";
+import { WelcomeIntroSheet } from "../components/ui/WelcomeIntroSheet";
 
 export function AppLayout() {
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
@@ -116,6 +117,7 @@ export function AppLayout() {
       <AnnouncementPopup />
       <GencOneCenterSheet />
       <AccountSwitcherSheet />
+      <WelcomeIntroSheet />
     </div>
   );
 }
