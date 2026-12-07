@@ -2,14 +2,18 @@
 User-agent: *
 Allow: /
 Allow: /explore
-Allow: /projects
 Allow: /communities
+Allow: /projects
 Allow: /teams
 Allow: /teknofest
+Allow: /ai
+Allow: /genai
 Allow: /quiz
+Allow: /scroll
 Allow: /youth-league
 Allow: /hashtags/
 Allow: /profile/
+Allow: /@
 Allow: /post/
 Allow: /welcome
 Allow: /sitemap
@@ -17,6 +21,7 @@ Allow: /privacy
 Allow: /terms
 Allow: /kvkk
 
+# Private, authenticated, and dynamic query endpoints
 Disallow: /api/
 Disallow: /admin
 Disallow: /settings

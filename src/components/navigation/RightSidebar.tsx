@@ -229,10 +229,9 @@ export function RightSidebar() {
         ) : (
           <div className="space-y-1.5">
             {popularCommunities.map((c) => (
-              <button
+              <Link
                 key={c.id}
-                type="button"
-                onClick={() => navigate(`/communities/${c.slug}`)}
+                to={`/communities/${encodeURIComponent(c.slug)}`}
                 className="flex items-center justify-between w-full p-2.5 rounded-2xl bg-white/40 dark:bg-white/[0.05] hover:bg-white/70 dark:hover:bg-white/[0.09] border border-[var(--lg-border)] transition-colors cursor-pointer text-left group"
               >
                 <div className="flex items-center gap-2.5 min-w-0 flex-1">
@@ -249,7 +248,7 @@ export function RightSidebar() {
                   </div>
                 </div>
                 <ArrowRight className="w-3.5 h-3.5 text-[var(--md-sys-color-on-surface-variant)] group-hover:text-[var(--md-sys-color-primary)] group-hover:translate-x-0.5 transition-all shrink-0 ml-1.5" />
-              </button>
+              </Link>
             ))}
           </div>
         )}
@@ -264,10 +263,30 @@ export function RightSidebar() {
       {/* 6. Infrastructure Sponsor: Bilhost */}
       <BilhostSponsor variant="card" />
 
-      {/* 7. Subtle Footer */}
-      <footer className="px-2 pt-2 flex flex-wrap gap-x-3 gap-y-1 text-[11px] text-[var(--md-sys-color-on-surface-variant)]">
-        <Link to="/terms" className="hover:text-[var(--md-sys-color-on-surface)] transition-colors">
-          Kullanım Şartları
+      {/* 7. Subtle Footer with Real Crawl-Friendly Internal Links */}
+      <footer className="px-2 pt-2 flex flex-wrap gap-x-2.5 gap-y-1 text-[11px] text-[var(--md-sys-color-on-surface-variant)]">
+        <Link to="/explore" className="hover:text-[var(--md-sys-color-on-surface)] transition-colors">
+          Keşfet
+        </Link>
+        <span>&bull;</span>
+        <Link to="/communities" className="hover:text-[var(--md-sys-color-on-surface)] transition-colors">
+          Topluluklar
+        </Link>
+        <span>&bull;</span>
+        <Link to="/projects" className="hover:text-[var(--md-sys-color-on-surface)] transition-colors">
+          Projeler
+        </Link>
+        <span>&bull;</span>
+        <Link to="/ai" className="hover:text-[var(--md-sys-color-on-surface)] transition-colors">
+          Genç AI
+        </Link>
+        <span>&bull;</span>
+        <Link to="/quiz" className="hover:text-[var(--md-sys-color-on-surface)] transition-colors">
+          Genç Quiz
+        </Link>
+        <span>&bull;</span>
+        <Link to="/profile/gencsosyal" className="hover:text-[var(--md-sys-color-primary)] font-semibold transition-colors">
+          @gencsosyal
         </Link>
         <span>&bull;</span>
         <Link to="/privacy" className="hover:text-[var(--md-sys-color-on-surface)] transition-colors">
@@ -278,12 +297,8 @@ export function RightSidebar() {
           KVKK Aydınlatma Metni
         </Link>
         <span>&bull;</span>
-        <Link to="/projects" className="hover:text-[var(--md-sys-color-on-surface)] transition-colors">
-          Projeler
-        </Link>
-        <span>&bull;</span>
-        <Link to="/communities" className="hover:text-[var(--md-sys-color-on-surface)] transition-colors">
-          Topluluklar
+        <Link to="/terms" className="hover:text-[var(--md-sys-color-on-surface)] transition-colors">
+          Kullanım Şartları
         </Link>
         <div className="w-full mt-1.5 text-[11px] opacity-75">
           &copy; {new Date().getFullYear()} Genç Sosyal

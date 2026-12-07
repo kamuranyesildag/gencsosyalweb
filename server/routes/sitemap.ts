@@ -13,6 +13,8 @@ import { eq, and, isNull, desc, gt, sql } from "drizzle-orm";
 
 export const sitemapRouter = Router();
 
+const OFFICIAL_HANDLES = new Set(["gencsosyal"]);
+
 function escapeXml(str: string): string {
   if (!str) return "";
   return str
@@ -46,10 +48,10 @@ function sendXml(res: Response, xml: string, maxAgeSeconds = 1800) {
 
 /**
  * 1. Main Sitemap Index (/sitemap.xml)
- * Links to:
- *  - /sitemap-pages.xml    (Static hubs, legal pages, communities, teams, projects, hashtags)
+ * Links strictly to redirect-free, 200 OK, indexable sub-sitemaps:
+ *  - /sitemap-pages.xml    (Core hubs, Genç AI, legal pages, communities, teams, projects, hashtags)
  *  - /sitemap-posts.xml    (Public approved posts)
- *  - /sitemap-profiles.xml (Public indexable user profiles)
+ *  - /sitemap-profiles.xml (Public indexable user profiles, prioritizing @gencsosyal)
  */
 sitemapRouter.get("/sitemap.xml", async (_req: Request, res: Response) => {
   const domain = getDomain();
@@ -135,7 +137,11 @@ sitemapRouter.get("/sitemap.xml", async (_req: Request, res: Response) => {
 
 /**
  * 2. Pages Sitemap (/sitemap-pages.xml)
- * Static canonical hubs + communities, teams, projects, and active hashtags
+ * Strategic priority hierarchy:
+ *  - / -> 1.0
+ *  - Core hubs (/explore, /communities, /projects, /ai, /quiz, /teams, /teknofest) -> 0.9
+ *  - Dynamic public communities, teams, projects -> 0.7
+ *  - Legal & index pages (/privacy, /kvkk, /terms, /sitemap, /welcome) -> 0.5
  */
 sitemapRouter.get("/sitemap-pages.xml", async (_req: Request, res: Response) => {
   const domain = getDomain();
@@ -216,43 +222,46 @@ sitemapRouter.get("/sitemap-pages.xml", async (_req: Request, res: Response) => 
   const statics = [
     { path: "/", priority: "1.0", changefreq: "daily" },
     { path: "/explore", priority: "0.9", changefreq: "hourly" },
-    { path: "/projects", priority: "0.9", changefreq: "daily" },
     { path: "/communities", priority: "0.9", changefreq: "daily" },
+    { path: "/projects", priority: "0.9", changefreq: "daily" },
+    { path: "/ai", priority: "0.9", changefreq: "weekly" },
+    { path: "/quiz", priority: "0.9", changefreq: "daily" },
     { path: "/teams", priority: "0.9", changefreq: "daily" },
     { path: "/teknofest", priority: "0.9", changefreq: "daily" },
-    { path: "/quiz", priority: "0.8", changefreq: "daily" },
-    { path: "/youth-league", priority: "0.8", changefreq: "daily" },
+    { path: "/scroll", priority: "0.7", changefreq: "daily" },
+    { path: "/youth-league", priority: "0.7", changefreq: "daily" },
     { path: "/youth-league/leaderboard", priority: "0.7", changefreq: "daily" },
-    { path: "/youth-league/archive", priority: "0.6", changefreq: "weekly" },
-    { path: "/welcome", priority: "0.8", changefreq: "weekly" },
+    { path: "/youth-league/archive", priority: "0.5", changefreq: "weekly" },
+    { path: "/welcome", priority: "0.5", changefreq: "weekly" },
+    { path: "/privacy", priority: "0.5", changefreq: "monthly" },
+    { path: "/kvkk", priority: "0.5", changefreq: "monthly" },
+    { path: "/terms", priority: "0.5", changefreq: "monthly" },
     { path: "/sitemap", priority: "0.5", changefreq: "weekly" },
-    { path: "/privacy", priority: "0.4", changefreq: "monthly" },
-    { path: "/terms", priority: "0.4", changefreq: "monthly" },
-    { path: "/kvkk", priority: "0.4", changefreq: "monthly" },
   ];
 
   statics.forEach((s) => {
-    xml += `  <url>\n    <loc>${escapeXml(`${domain}${s.path}`)}</loc>\n    <lastmod>${today}</lastmod>\n    <changefreq>${s.changefreq}</changefreq>\n    <priority>${s.priority}</priority>\n  </url>\n`;
+    const loc = s.path === "/" ? `${domain}/` : `${domain}${s.path}`;
+    xml += `  <url>\n    <loc>${escapeXml(loc)}</loc>\n    <lastmod>${today}</lastmod>\n    <changefreq>${s.changefreq}</changefreq>\n    <priority>${s.priority}</priority>\n  </url>\n`;
   });
 
   publicCommunities.forEach((c) => {
     if (!c.slug) return;
     const lastmod = formatDate(c.updatedAt, today);
     const url = `${domain}/communities/${encodeURIComponent(c.slug)}`;
-    xml += `  <url>\n    <loc>${escapeXml(url)}</loc>\n    <lastmod>${lastmod}</lastmod>\n    <changefreq>daily</changefreq>\n    <priority>0.8</priority>\n  </url>\n`;
+    xml += `  <url>\n    <loc>${escapeXml(url)}</loc>\n    <lastmod>${lastmod}</lastmod>\n    <changefreq>daily</changefreq>\n    <priority>0.7</priority>\n  </url>\n`;
   });
 
   publicTeams.forEach((t) => {
     if (!t.slug) return;
     const lastmod = formatDate(t.updatedAt, today);
     const url = `${domain}/teams/${encodeURIComponent(t.slug)}`;
-    xml += `  <url>\n    <loc>${escapeXml(url)}</loc>\n    <lastmod>${lastmod}</lastmod>\n    <changefreq>daily</changefreq>\n    <priority>0.8</priority>\n  </url>\n`;
+    xml += `  <url>\n    <loc>${escapeXml(url)}</loc>\n    <lastmod>${lastmod}</lastmod>\n    <changefreq>daily</changefreq>\n    <priority>0.7</priority>\n  </url>\n`;
   });
 
   publicProjects.forEach((p) => {
     const lastmod = formatDate(p.updatedAt, today);
     const url = `${domain}/projects/${p.id}`;
-    xml += `  <url>\n    <loc>${escapeXml(url)}</loc>\n    <lastmod>${lastmod}</lastmod>\n    <changefreq>weekly</changefreq>\n    <priority>0.8</priority>\n  </url>\n`;
+    xml += `  <url>\n    <loc>${escapeXml(url)}</loc>\n    <lastmod>${lastmod}</lastmod>\n    <changefreq>weekly</changefreq>\n    <priority>0.7</priority>\n  </url>\n`;
   });
 
   publicHashtags.forEach((h) => {
@@ -268,7 +277,7 @@ sitemapRouter.get("/sitemap-pages.xml", async (_req: Request, res: Response) => 
 
 /**
  * 3. Posts Sitemap (/sitemap-posts.xml)
- * All public, moderation-approved posts from active indexable users
+ * Strictly public, moderation-approved posts from active, public, indexable accounts
  */
 sitemapRouter.get("/sitemap-posts.xml", async (_req: Request, res: Response) => {
   const domain = getDomain();
@@ -316,7 +325,8 @@ sitemapRouter.get("/sitemap-posts.xml", async (_req: Request, res: Response) => 
 
 /**
  * 4. Profiles Sitemap (/sitemap-profiles.xml)
- * All active, public, search-engine-indexable user profiles
+ * Active, public, search-engine-indexable user profiles.
+ * Official @gencsosyal profile is prioritized at 0.9; other public profiles at 0.7.
  */
 sitemapRouter.get("/sitemap-profiles.xml", async (_req: Request, res: Response) => {
   const domain = getDomain();
@@ -345,14 +355,22 @@ sitemapRouter.get("/sitemap-profiles.xml", async (_req: Request, res: Response) 
     console.warn("[Sitemap Profiles] Profiles query skipped:", err);
   }
 
+  // Place official @gencsosyal profile first when present
+  const sortedProfiles = [...publicProfiles].sort((a, b) => {
+    const aOfficial = OFFICIAL_HANDLES.has(a.username.toLowerCase()) ? 1 : 0;
+    const bOfficial = OFFICIAL_HANDLES.has(b.username.toLowerCase()) ? 1 : 0;
+    return bOfficial - aOfficial;
+  });
+
   let xml = `<?xml version="1.0" encoding="UTF-8"?>\n`;
   xml += `<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n`;
 
-  publicProfiles.forEach((p) => {
+  sortedProfiles.forEach((p) => {
     if (!p.username) return;
+    const isOfficial = OFFICIAL_HANDLES.has(p.username.toLowerCase());
     const lastmod = formatDate(p.updatedAt, today);
     const url = `${domain}/profile/${encodeURIComponent(p.username)}`;
-    xml += `  <url>\n    <loc>${escapeXml(url)}</loc>\n    <lastmod>${lastmod}</lastmod>\n    <changefreq>daily</changefreq>\n    <priority>0.8</priority>\n  </url>\n`;
+    xml += `  <url>\n    <loc>${escapeXml(url)}</loc>\n    <lastmod>${lastmod}</lastmod>\n    <changefreq>daily</changefreq>\n    <priority>${isOfficial ? "0.9" : "0.7"}</priority>\n  </url>\n`;
   });
 
   xml += `</urlset>\n`;

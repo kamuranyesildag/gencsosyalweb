@@ -143,12 +143,14 @@ function formatResetTime(iso: string): string {
 
 export function GencAiPage() {
   useSEO({
-    title: "Genç AI | Genç Sosyal",
-    description: "Genç AI — Fikirlerini geliştir, öğren, üret ve keşfet.",
-    allowIndexing: false,
+    title: "Genç AI (Huwen) — Yapay Zeka Asistanı | Genç Sosyal",
+    description:
+      "Huwen 1.1 ve Huwen 1.9 modelleriyle güçlendirilen Genç AI; kodlama, ders özeti, yaratıcı yazarlık ve Genç Sosyal gönderi yazımı için tam ekran yapay zekâ asistanı.",
+    canonicalPath: "/ai",
+    allowIndexing: true,
   });
 
-  const { user } = useAuthStore();
+  const { user, isAuthenticated, isLoading: authLoading } = useAuthStore();
   const { actualTheme, toggleTheme } = useThemeStore();
   const userDisplayName = user?.displayName || user?.username || "Üye";
   const socialHome = useMemo(() => getSocialHomeHref(), []);
@@ -299,14 +301,19 @@ export function GencAiPage() {
   }, []);
 
   useEffect(() => {
+    if (authLoading) return;
+    if (!isAuthenticated) {
+      setBootLoading(false);
+      return;
+    }
     loadBootData();
-  }, [loadBootData]);
+  }, [authLoading, isAuthenticated, loadBootData]);
 
   useEffect(() => {
-    if (!bootLoading && !bootError) {
+    if (isAuthenticated && !bootLoading && !bootError) {
       loadChatList(1, false);
     }
-  }, [bootLoading, bootError, loadChatList]);
+  }, [isAuthenticated, bootLoading, bootError, loadChatList]);
 
   const scrollToBottom = useCallback((instant = false) => {
     const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -977,8 +984,108 @@ export function GencAiPage() {
     [selectedMode]
   );
 
+  // Public SEO-friendly Genç AI showcase when visitor is not logged in
+  if (!authLoading && !isAuthenticated) {
+    return (
+      <div className="min-h-[100dvh] w-full bg-[var(--md-sys-color-surface)] text-[var(--md-sys-color-on-surface)] flex flex-col">
+        <header className="h-14 px-4 sm:px-6 border-b border-[var(--md-sys-color-outline-variant)]/45 flex items-center justify-between gap-3">
+          <div className="flex items-center gap-2.5">
+            <GencAiBrandMark size="sm" />
+            <span className="font-bold text-[15px] tracking-tight">Genç AI</span>
+            <span className="text-[11px] font-semibold px-2 py-0.5 rounded-md bg-[var(--md-sys-color-primary)]/12 text-[var(--md-sys-color-primary)]">
+              Huwen 1.1 &amp; 1.9
+            </span>
+          </div>
+          <div className="flex items-center gap-2">
+            {socialHome.external ? (
+              <a
+                href={socialHome.href}
+                className="px-3 py-1.5 rounded-xl text-xs font-semibold border border-[var(--md-sys-color-outline-variant)] hover:bg-[var(--md-sys-color-surface-container-high)] transition-colors"
+              >
+                Genç Sosyal&apos;e Dön
+              </a>
+            ) : (
+              <Link
+                to={socialHome.href}
+                className="px-3 py-1.5 rounded-xl text-xs font-semibold border border-[var(--md-sys-color-outline-variant)] hover:bg-[var(--md-sys-color-surface-container-high)] transition-colors"
+              >
+                Genç Sosyal&apos;e Dön
+              </Link>
+            )}
+            <Link
+              to="/login"
+              className="px-3.5 py-1.5 rounded-xl text-xs font-semibold bg-[var(--md-sys-color-primary)] text-[var(--md-sys-color-on-primary)] hover:brightness-105 transition-all"
+            >
+              Giriş Yap
+            </Link>
+          </div>
+        </header>
+
+        <main className="flex-1 max-w-4xl w-full mx-auto px-4 sm:px-6 py-12 sm:py-16 flex flex-col justify-center gap-8">
+          <div className="space-y-4 max-w-2xl">
+            <GencAiBrandMark size="lg" />
+            <h1 className="text-3xl sm:text-4xl font-black tracking-tight">
+              Genç AI (Huwen) — Yapay Zeka Asistanı
+            </h1>
+            <p className="text-base text-[var(--md-sys-color-on-surface-variant)] leading-relaxed">
+              Huwen 1.1 (Hızlı Yanıt) ve Huwen 1.9 (Derin Yanıt) modelleriyle kodlama, ders özeti,
+              yaratıcı yazarlık ve Genç Sosyal gönderi taslaklarını tek yerden üret.
+            </p>
+            <div className="flex flex-wrap items-center gap-3 pt-2">
+              <Link
+                to="/login"
+                className="min-h-[44px] px-6 rounded-2xl bg-[var(--md-sys-color-primary)] text-[var(--md-sys-color-on-primary)] font-bold text-sm inline-flex items-center justify-center hover:brightness-105 transition-all"
+              >
+                Giriş Yap ve Sohbete Başla
+              </Link>
+              <Link
+                to="/register"
+                className="min-h-[44px] px-6 rounded-2xl border border-[var(--md-sys-color-outline-variant)] bg-[var(--md-sys-color-surface-container-low)] font-semibold text-sm inline-flex items-center justify-center hover:bg-[var(--md-sys-color-surface-container-high)] transition-colors"
+              >
+                Ücretsiz Hesap Oluştur
+              </Link>
+            </div>
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+            <div className="rounded-2xl border border-[var(--md-sys-color-outline-variant)]/55 bg-[var(--md-sys-color-surface-container-low)] p-5 space-y-1.5">
+              <h2 className="text-sm font-bold">Huwen 1.1 · Hızlı Yanıt</h2>
+              <p className="text-xs text-[var(--md-sys-color-on-surface-variant)] leading-relaxed">
+                Günlük sorular, hızlı özetler, hikâye sözleri ve sosyal medya metinleri için saniyeler içinde yanıt.
+              </p>
+            </div>
+            <div className="rounded-2xl border border-[var(--md-sys-color-outline-variant)]/55 bg-[var(--md-sys-color-surface-container-low)] p-5 space-y-1.5">
+              <h2 className="text-sm font-bold">Huwen 1.9 · Derin Yanıt</h2>
+              <p className="text-xs text-[var(--md-sys-color-on-surface-variant)] leading-relaxed">
+                Algoritma, yazılım geliştirme, TEKNOFEST proje planlama ve kapsamlı ders analizleri için derin muhakeme.
+              </p>
+            </div>
+            <div className="rounded-2xl border border-[var(--md-sys-color-outline-variant)]/55 bg-[var(--md-sys-color-surface-container-low)] p-5 space-y-1.5">
+              <h2 className="text-sm font-bold">Platform İçi Yazım Asistanı</h2>
+              <p className="text-xs text-[var(--md-sys-color-on-surface-variant)] leading-relaxed">
+                Gönderi oluştururken, hikâye düzenlerken veya biyografini yazarken sohbet geçmişini kirletmeden tek tıkla destek.
+              </p>
+            </div>
+          </div>
+        </main>
+
+        <footer className="px-4 sm:px-6 py-4 border-t border-[var(--md-sys-color-outline-variant)]/40 text-xs text-[var(--md-sys-color-on-surface-variant)]">
+          <div className="max-w-4xl mx-auto flex flex-wrap items-center gap-x-4 gap-y-2">
+            <Link to="/explore" className="hover:text-[var(--md-sys-color-primary)]">Keşfet</Link>
+            <Link to="/communities" className="hover:text-[var(--md-sys-color-primary)]">Topluluklar</Link>
+            <Link to="/projects" className="hover:text-[var(--md-sys-color-primary)]">Projeler</Link>
+            <Link to="/quiz" className="hover:text-[var(--md-sys-color-primary)]">Genç Quiz</Link>
+            <Link to="/profile/gencsosyal" className="hover:text-[var(--md-sys-color-primary)]">@gencsosyal</Link>
+            <Link to="/privacy" className="hover:text-[var(--md-sys-color-primary)]">Gizlilik Politikası</Link>
+            <Link to="/kvkk" className="hover:text-[var(--md-sys-color-primary)]">KVKK Aydınlatma Metni</Link>
+          </div>
+        </footer>
+      </div>
+    );
+  }
+
   // Boot skeleton
-  if (bootLoading) {
+  if (bootLoading || authLoading) {
     return (
       <div className="h-[100dvh] w-full bg-[var(--md-sys-color-surface)] flex items-center justify-center p-6">
         <div className="flex flex-col items-center gap-3 text-center">
