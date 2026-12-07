@@ -70,6 +70,15 @@ const HashtagLegacyRedirect = () => {
   return <Navigate to={name ? `/hashtags/${encodeURIComponent(name)}` : "/explore"} replace />;
 };
 
+const AtHandleOrNotFound = () => {
+  const { pathname } = useLocation();
+  const match = pathname.match(/^\/@([a-zA-Z0-9_]{2,40})$/);
+  if (match) {
+    return <Navigate to={`/profile/${encodeURIComponent(match[1])}`} replace />;
+  }
+  return <NotFound />;
+};
+
 const AdminRoute = ({ children }: { children: React.ReactNode }) => {
   const { user, isLoading } = useAuthStore();
   if (isLoading) return null;
@@ -141,11 +150,9 @@ export default function App() {
 
               {/* 4. Standalone Genç AI Product Layout (Completely Detached from Social AppLayout) */}
               <Route element={<GencAiStandaloneLayout />}>
-                {aiSubdomain && (
-                  <Route path="/" element={<ProtectedRoute><GencAiPage /></ProtectedRoute>} />
-                )}
-                <Route path="/ai" element={<ProtectedRoute><GencAiPage /></ProtectedRoute>} />
-                <Route path="/genai" element={<ProtectedRoute><GencAiPage /></ProtectedRoute>} />
+                {aiSubdomain && <Route path="/" element={<GencAiPage />} />}
+                <Route path="/ai" element={<GencAiPage />} />
+                <Route path="/genai" element={<GencAiPage />} />
                 <Route path="/genc-ai" element={<Navigate to="/ai" replace />} />
               </Route>
 
@@ -196,7 +203,7 @@ export default function App() {
               <Route path="/500" element={<ServerErrorPage code={500} />} />
               <Route path="/503" element={<ServerErrorPage code={503} />} />
               <Route path="/error/:code" element={<ServerErrorPage />} />
-              <Route path="*" element={<NotFound />} />
+              <Route path="*" element={<AtHandleOrNotFound />} />
             </Routes>
             </AuthWrapper>
           </FeatureTourProvider>

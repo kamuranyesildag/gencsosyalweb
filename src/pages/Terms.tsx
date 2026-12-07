@@ -40,10 +40,11 @@ export function Terms() {
   const navigate = useNavigate();
 
   useSEO({
-    title: "Kullanım Şartları, Üyelik Sözleşmesi ve Topluluk Kuralları | Genç Sosyal",
+    title: "Kullanım Şartları | Genç Sosyal",
     description:
-      "Genç Sosyal platformu üyelik sözleşmesi, kullanım şartları, fikri mülkiyet ve telif hakları, Genç AI, Scroll, Hikâyeler, TEKNOFEST, Genç Lig, mavi tik ve moderasyon kuralları.",
+      "Genç Sosyal platformu üyelik sözleşmesi, kullanım şartları, 15 yaş altı çocuk güvenliği, Cloudflare Turnstile, Genç AI (Huwen 1.1 & 1.9), iTunes Search API müzik ön izlemeleri ve topluluk kuralları.",
     canonicalPath: "/terms",
+    allowIndexing: true,
   });
 
   useEffect(() => {
@@ -109,7 +110,7 @@ export function Terms() {
             <div className="flex items-start justify-between gap-4">
               <div className="space-y-2.5">
                 <span className="inline-flex items-center gap-1.5 px-3.5 py-1 rounded-full text-xs font-bold uppercase tracking-wider bg-[var(--md-sys-color-primary-container)] text-[var(--md-sys-color-on-primary-container)]">
-                  Üyelik Sözleşmesi &amp; Topluluk Kuralları • Sürüm 2026.3
+                  Üyelik Sözleşmesi &amp; Topluluk Kuralları • Sürüm 2026.4
                 </span>
                 <h1 className="text-2xl sm:text-3xl font-black text-[var(--md-sys-color-on-surface)] tracking-tight">
                   Kullanım Şartları ve Hizmet Sözleşmesi
@@ -121,7 +122,7 @@ export function Terms() {
                   ve moderasyon süreçlerini düzenleyen hukuken bağlayıcı hükümleri içerir.
                 </p>
                 <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs font-semibold text-[var(--md-sys-color-on-surface-variant)] opacity-85 pt-1 tabular-nums">
-                  <span>Yürürlük ve Son Güncelleme: 6 Aralık 2026</span>
+                  <span>Son Güncelleme: Aralık 2026</span>
                   <span>•</span>
                   <span>Geçerli Hukuk: Türkiye Cumhuriyeti Hukuku</span>
                   <span>•</span>
@@ -204,7 +205,7 @@ export function Terms() {
                 işleticisi, 5651 sayılı Kanun kapsamında yer sağlayıcı ve 6698 sayılı KVKK
                 kapsamında veri sorumlusu sıfatını haiz{" "}
                 <strong className="text-[var(--md-sys-color-on-surface)]">
-                  Genç Sosyal Dijital Üretim ve Teknoloji Platformu
+                  Genç Sosyal Platformu Yönetimi (Bitlis / Türkiye)
                 </strong>{" "}
                 (&quot;Genç Sosyal&quot; veya &quot;Platform&quot;) ile{" "}
                 <strong className="text-[var(--md-sys-color-on-surface)]">gencsosyal.com</strong>{" "}
@@ -406,6 +407,17 @@ export function Terms() {
                 amaçla dağıtamaz veya gönderi/video hikâyeye aktarım özelliğini başka kullanıcıları
                 taciz/hedef gösterme aracı olarak kullanamaz.
               </p>
+              <p>
+                <strong className="text-[var(--md-sys-color-on-surface)]">
+                  iTunes Search API Müzik Ön İzlemeleri:
+                </strong>{" "}
+                Hikâyeler ve gönderiler için sunulan şarkı arama, albüm kapağı ve 30 saniyelik ses
+                ön izleme eşleştirmeleri{" "}
+                <strong className="text-[var(--md-sys-color-on-surface)]">iTunes Search API</strong>{" "}
+                üzerinden yalnızca platform içi etkileşim amacıyla sağlanır. Bu ön izleme akışlarının
+                kaydedilmesi, harici mecralarda yeniden dağıtılması veya ticari amaçla kullanılması
+                kesinlikle yasaktır; tüm eser hakları ilgili sanatçı ve yapımcılara aittir.
+              </p>
             </section>
 
             {/* MADDE 8 */}
@@ -453,10 +465,14 @@ export function Terms() {
                 Genç AI (Yapay Zekâ) Kullanım Kuralları ve Sorumluluk Reddi
               </h2>
               <p>
-                Platform bünyesinde sunulan <strong className="text-[var(--md-sys-color-on-surface)]">Genç AI</strong>,
-                eğitim, yazılım geliştirme, beyin fırtınası ve genel bilgi desteği sağlamak amacıyla
-                tasarlanmış üretken bir yapay zekâ aracıdır. Kullanıcılar Genç AI&apos;ı kullanırken
-                aşağıdaki hususları kabul eder:
+                <strong className="text-[var(--md-sys-color-on-surface)]">
+                  Genç AI (Huwen 1.1 &amp; Huwen 1.9)
+                </strong>
+                ; hem bağımsız tam ekran sohbet ekranı (<code className="font-mono text-xs">/ai</code>)
+                hem de gönderi/biyografi içi hızlı yazım, düzenleme ve etiket önerme asistanı
+                olarak eğitim, yazılım geliştirme, beyin fırtınası ve içerik üretimi desteği sağlamak
+                amacıyla tasarlanmış üretken yapay zekâ araçlarıdır. Kullanıcılar Genç AI&apos;ı
+                kullanırken aşağıdaki hususları kabul eder:
               </p>
               <ul className="list-disc pl-5 space-y-2">
                 <li>

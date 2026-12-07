@@ -85,10 +85,10 @@ export function Explore() {
 
   useSEO({
     title: query.trim()
-      ? `"${query}" Arama | Genç Sosyal`
-      : "Keşfet | Genç Sosyal",
+      ? `"${query}" Arama Sonuçları | Genç Sosyal`
+      : "Keşfet — Gündem, Etiketler ve Topluluk | Genç Sosyal",
     description:
-      "Genç Sosyal Keşfet ile görsel paylaşımları, üretici hesapları, teknoloji projelerini ve popüler etiketleri keşfedin.",
+      "Genç Sosyal Keşfet ile güncel paylaşımları, popüler etiketleri, teknoloji projelerini, aktif toplulukları ve genç geliştiricileri keşfet.",
     canonicalPath: "/explore",
     allowIndexing: !query.trim(),
   });

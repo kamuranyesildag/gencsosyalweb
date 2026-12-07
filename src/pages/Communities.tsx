@@ -85,10 +85,11 @@ function getCategoryCoverGradient(category?: string): string {
 
 export function Communities() {
   useSEO({
-    title: "Topluluklar — Teknoloji ve Üretim Kulüpleri | Genç Sosyal",
+    title: "Topluluklar — İlgi Alanına Göre Gruplar | Genç Sosyal",
     description:
-      "Yazılım, yapay zeka, tasarım, robotik ve girişimcilik alanındaki genç topluluklara katılın; projeler geliştirin ve birlikte üretin.",
+      "Yazılım, yapay zekâ, tasarım, robotik, üniversite kulüpleri ve girişimcilik topluluklarına katıl; etkinlikler düzenle ve birlikte üret.",
     canonicalPath: "/communities",
+    allowIndexing: true,
   });
 
   const [communities, setCommunities] = useState<any[]>([]);

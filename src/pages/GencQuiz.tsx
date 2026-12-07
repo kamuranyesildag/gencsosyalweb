@@ -247,10 +247,11 @@ const MAIN_TABS: { id: "solo" | "hub" | "sets" | "leaderboard" | "history"; labe
 
 export function GencQuiz() {
   useSEO({
-    title: "Genç Quiz — Canlı Çok Oyunculu Bilgi Yarışması | Genç Sosyal",
+    title: "Genç Quiz — Canlı Bilgi Yarışması | Genç Sosyal",
     description:
-      "Arkadaşlarınla canlı bilgi yarışması odaları kur, oda kodunu paylaş, genel kültür ve teknoloji sorularıyla yarış ve zirveye yerleş!",
+      "Arkadaşlarınla veya toplulukla canlı bilgi yarışması odaları kur, oda kodunu paylaş, düellolara katıl ve bilgini gerçek zamanlı test et.",
     canonicalPath: "/quiz",
+    allowIndexing: true,
   });
 
   const { user, isAuthenticated } = useAuthStore();

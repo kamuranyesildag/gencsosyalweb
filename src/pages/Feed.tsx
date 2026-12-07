@@ -155,9 +155,9 @@ const PLATFORM_MODULES = [
 
 export function Feed() {
   useSEO({
-    title: "Genç Sosyal — Genç Üretici ve Yazılımcı Platformu",
+    title: "Genç Sosyal — Türkiye'nin Gençlik Sosyal Ağı",
     description:
-      "Genç üreticilerin, yazılımcıların ve tasarımcıların projelerini, takımlarını, topluluklarını ve fikirlerini paylaştığı yeni nesil sosyal platform.",
+      "Türkiye'nin gençlik sosyal ağı Genç Sosyal'de gündemi keşfet, topluluklara ve TEKNOFEST takımlarına katıl, projelerini sergile ve Genç AI (Huwen) ile üret.",
     canonicalPath: "/",
     allowIndexing: true,
   });
@@ -1220,6 +1220,51 @@ export function Feed() {
               )}
             </div>
           )}
+
+          {/* Semantic Internal-Linking Footer for Guests, Users & Search Crawlers */}
+          <footer
+            aria-label="Genç Sosyal Alt Bağlantıları"
+            className="mt-6 pt-5 pb-4 px-2 border-t border-[var(--md-sys-color-outline-variant)]/35 flex flex-col gap-2.5 text-[12px] text-[var(--md-sys-color-on-surface-variant)]"
+          >
+            <nav aria-label="Platform Bağlantıları" className="flex flex-wrap items-center gap-x-3.5 gap-y-1.5 font-medium">
+              <Link to="/explore" className="hover:text-[var(--md-sys-color-primary)] transition-colors">
+                Keşfet
+              </Link>
+              <Link to="/communities" className="hover:text-[var(--md-sys-color-primary)] transition-colors">
+                Topluluklar
+              </Link>
+              <Link to="/projects" className="hover:text-[var(--md-sys-color-primary)] transition-colors">
+                Projeler
+              </Link>
+              <Link to="/ai" className="hover:text-[var(--md-sys-color-primary)] transition-colors">
+                Genç AI
+              </Link>
+              <Link to="/quiz" className="hover:text-[var(--md-sys-color-primary)] transition-colors">
+                Genç Quiz
+              </Link>
+              <Link to="/profile/gencsosyal" className="hover:text-[var(--md-sys-color-primary)] transition-colors font-semibold">
+                @gencsosyal
+              </Link>
+            </nav>
+            <nav aria-label="Yasal Bağlantılar" className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px] opacity-85">
+              <Link to="/privacy" className="hover:text-[var(--md-sys-color-on-surface)] transition-colors">
+                Gizlilik Politikası
+              </Link>
+              <span>·</span>
+              <Link to="/kvkk" className="hover:text-[var(--md-sys-color-on-surface)] transition-colors">
+                KVKK Aydınlatma Metni
+              </Link>
+              <span>·</span>
+              <Link to="/terms" className="hover:text-[var(--md-sys-color-on-surface)] transition-colors">
+                Kullanım Şartları
+              </Link>
+              <span>·</span>
+              <Link to="/sitemap" className="hover:text-[var(--md-sys-color-on-surface)] transition-colors">
+                Site Haritası
+              </Link>
+              <span className="ml-auto">© {new Date().getFullYear()} Genç Sosyal</span>
+            </nav>
+          </footer>
         </div>
       </div>
 

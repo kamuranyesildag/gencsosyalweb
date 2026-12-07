@@ -36,10 +36,11 @@ export function KvkkDisclosure() {
   const navigate = useNavigate();
 
   useSEO({
-    title: "KVKK Aydınlatma Metni (6698 Sayılı Kanun) | Genç Sosyal",
+    title: "KVKK Aydınlatma Metni | Genç Sosyal",
     description:
-      "6698 sayılı Kişisel Verilerin Korunması Kanunu (KVKK) m.10 uyarınca Genç Sosyal veri sorumlusu aydınlatma metni, kişisel veri işleme envanteri, hukuki sebepler, aktarım ve ilgili kişi başvuru hakları.",
+      "6698 sayılı KVKK m.10 uyarınca Genç Sosyal Platformu Yönetimi (Bitlis / Türkiye) veri sorumlusu aydınlatma metni, Cloudflare Turnstile, Genç AI (Huwen 1.1 & 1.9), iTunes Search API ve 15 yaş altı çocuk güvenliği esasları.",
     canonicalPath: "/kvkk",
+    allowIndexing: true,
   });
 
   useEffect(() => {
@@ -105,7 +106,7 @@ export function KvkkDisclosure() {
             <div className="flex items-start justify-between gap-4">
               <div className="space-y-2.5">
                 <span className="inline-flex items-center gap-1.5 px-3.5 py-1 rounded-full text-xs font-bold uppercase tracking-wider bg-[var(--md-sys-color-primary-container)] text-[var(--md-sys-color-on-primary-container)]">
-                  6698 Sayılı Kanun m.10 Uyarınca • Sürüm 2026.3
+                  6698 Sayılı Kanun m.10 Uyarınca • Sürüm 2026.4
                 </span>
                 <h1 className="text-2xl sm:text-3xl font-black text-[var(--md-sys-color-on-surface)] tracking-tight">
                   Kişisel Verilerin İşlenmesine İlişkin KVKK Aydınlatma Metni
@@ -119,7 +120,7 @@ export function KvkkDisclosure() {
                   bilgilendirmek amacıyla hazırlanmıştır.
                 </p>
                 <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs font-semibold text-[var(--md-sys-color-on-surface-variant)] opacity-85 pt-1 tabular-nums">
-                  <span>Yürürlük ve Son Güncelleme: 6 Aralık 2026</span>
+                  <span>Son Güncelleme: Aralık 2026</span>
                   <span>•</span>
                   <span>KVKK Başvuru: gencsosyall@gmail.com</span>
                 </div>
@@ -202,9 +203,9 @@ export function KvkkDisclosure() {
                 veri kayıt sisteminin kurulmasından ve yönetilmesinden sorumlu olan{" "}
                 <strong className="text-[var(--md-sys-color-on-surface)]">Veri Sorumlusu</strong>;{" "}
                 <strong className="text-[var(--md-sys-color-on-surface)]">
-                  Genç Sosyal Dijital Üretim ve Teknoloji Platformu
+                  Genç Sosyal Platformu Yönetimi (Bitlis / Türkiye)
                 </strong>
-                &apos;dur. Veri Sorumlusu, kişisel verilerin hukuka uygun olarak işlenmesi,
+                &apos;dir. Veri Sorumlusu, kişisel verilerin hukuka uygun olarak işlenmesi,
                 muhafazası ve ilgili kişi başvurularının yasal süresi içinde sonuçlandırılması için
                 bünyesinde{" "}
                 <strong className="text-[var(--md-sys-color-on-surface)]">
@@ -365,15 +366,18 @@ export function KvkkDisclosure() {
                     </tr>
                     <tr>
                       <td className="p-4 font-bold text-[var(--md-sys-color-on-surface)] align-top">
-                        7. Genç AI ve Hukuki İşlem / İtiraz Verisi
+                        7. Genç AI (Huwen 1.1 &amp; 1.9), Müzik Arama ve Hukuki İşlem / İtiraz Verisi
                       </td>
                       <td className="p-4 align-top">
-                        Genç AI sohbet istemleri, içerik şikâyet kayıtları, moderasyon karar
+                        Genç AI (Huwen 1.1 &amp; Huwen 1.9) bağımsız sohbet ve gönderi içi hızlı
+                        asistan istemleri, anonim iTunes Search API müzik arama sorguları (kişisel
+                        kimlik aktarımı olmaksızın), içerik şikâyet kayıtları, moderasyon karar
                         gerekçeleri ve askıya alınmış hesap itiraz (appeal) metinleri.
                       </td>
                       <td className="p-4 align-top">
-                        Talep edilen yapay zekâ hizmetinin sunulması (m.5/2-c), hukuki
-                        uyuşmazlıklarda ispat ve savunma hakkının korunması (m.5/2-e, m.5/2-f).
+                        Talep edilen yapay zekâ ve medya arama hizmetlerinin sunulması (m.5/2-c),
+                        hukuki uyuşmazlıklarda ispat ve savunma hakkının korunması (m.5/2-e,
+                        m.5/2-f).
                       </td>
                     </tr>
                   </tbody>
@@ -400,11 +404,16 @@ export function KvkkDisclosure() {
                 nitelikte bilgileri kendi iradeleriyle paylaşmamaları tavsiye edilir.
               </p>
               <p>
-                18 yaşından küçük genç kullanıcılarımızın kişisel verileri üstün yarar ilkesi ve
-                10 Ekim 2026 Yönetmeliği gözetilerek ilave gizlilik kısıtlamalarına (varsayılan
-                gizli hesap, harici indeksleme yasağı, mesaj kalkanı ve ebeveyn refah denetimi)
-                tabi tutulur; genç kullanıcılardan hiçbir aşamada açık T.C. Kimlik Numarası veya
-                kimlik kartı görseli toplanmaz.
+                <strong className="text-[var(--md-sys-color-on-surface)]">
+                  15 Yaş Altı ve Çocuk Güvenliği Tedbirleri:
+                </strong>{" "}
+                15 yaşından küçük bireylerin standart kamuya açık sosyal ağ hesapları açması çocuk
+                güvenliği ilkeleri ve 10 Ekim 2026 Yönetmeliği uyarınca kısıtlanmıştır. 15–18 yaş
+                aralığındaki genç kullanıcılarımızın kişisel verileri ise üstün yarar ilkesi
+                gözetilerek ilave gizlilik kısıtlamalarına (varsayılan gizli hesap, harici arama
+                motoru indeksleme yasağı, yabancılardan mesaj kalkanı, gece kullanım sınırı ve
+                ebeveyn refah denetimi) tabi tutulur; çocuk ve genç kullanıcılardan hiçbir aşamada
+                açık T.C. Kimlik Numarası veya kimlik kartı görseli toplanmaz.
               </p>
             </section>
 
@@ -476,11 +485,14 @@ export function KvkkDisclosure() {
                 Kişisel Verilerin Yurt Dışına Aktarımı (Güncel KVKK m.9)
               </h2>
               <p>
-                Platform güvenliği ve belirli teknik işlevlerin (Cloudflare Turnstile bot
-                doğrulaması, tarayıcı Web Push dağıtım servisleri, e-posta iletim altyapısı veya
-                Genç AI sunucu taraflı model çıkarım servisleri) yerine getirilmesi sırasında teknik
-                nitelikli sınırlı verilerin yurt dışında bulunan sunucular üzerinden işlenmesi söz
-                konusu olabilir.
+                Platform güvenliği ve belirli teknik işlevlerin (
+                <strong className="text-[var(--md-sys-color-on-surface)]">Cloudflare Turnstile</strong>{" "}
+                bot doğrulaması, tarayıcı Web Push dağıtım servisleri, e-posta iletim altyapısı,{" "}
+                <strong className="text-[var(--md-sys-color-on-surface)]">Genç AI (Huwen 1.1 &amp; Huwen 1.9)</strong>{" "}
+                sunucu taraflı model çıkarım servisleri veya sunucu üzerinden kimliksiz iletilen{" "}
+                <strong className="text-[var(--md-sys-color-on-surface)]">iTunes Search API</strong>{" "}
+                müzik arama sorguları) yerine getirilmesi sırasında teknik nitelikli sınırlı
+                verilerin yurt dışında bulunan sunucular üzerinden işlenmesi söz konusu olabilir.
               </p>
               <p>
                 Bu nitelikteki her türlü yurt dışı veri aktarımı, 6698 sayılı KVKK&apos;nın 2024

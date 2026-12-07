@@ -40,10 +40,11 @@ export function Privacy() {
   const navigate = useNavigate();
 
   useSEO({
-    title: "Gizlilik Politikası ve Veri Güvenliği İlkeleri | Genç Sosyal",
+    title: "Gizlilik Politikası | Genç Sosyal",
     description:
-      "Genç Sosyal kullanıcı gizliliği, kişisel verilerin korunması, çocuk ve genç güvenliği, çerez yönetimi, Cloudflare Turnstile güvenliği, Web Push bildirimleri ve veri saklama politikası.",
+      "Genç Sosyal kullanıcı gizliliği, kişisel verilerin korunması, 15 yaş altı çocuk güvenliği, Cloudflare Turnstile, Genç AI (Huwen 1.1 & 1.9), iTunes Search API ve veri saklama politikası.",
     canonicalPath: "/privacy",
+    allowIndexing: true,
   });
 
   useEffect(() => {
@@ -110,7 +111,7 @@ export function Privacy() {
             <div className="flex items-start justify-between gap-4">
               <div className="space-y-2.5">
                 <span className="inline-flex items-center gap-1.5 px-3.5 py-1 rounded-full text-xs font-bold uppercase tracking-wider bg-[var(--md-sys-color-primary-container)] text-[var(--md-sys-color-on-primary-container)]">
-                  Resmî Yasal Doküman • Sürüm 2026.3
+                  Resmî Yasal Doküman • Sürüm 2026.4
                 </span>
                 <h1 className="text-2xl sm:text-3xl font-black text-[var(--md-sys-color-on-surface)] tracking-tight">
                   Gizlilik Politikası ve Veri Güvenliği İlkeleri
@@ -123,7 +124,7 @@ export function Privacy() {
                   ve gizlilik haklarınızı nasıl kullanabileceğinizi tüm ayrıntılarıyla açıklar.
                 </p>
                 <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs font-semibold text-[var(--md-sys-color-on-surface-variant)] opacity-85 pt-1 tabular-nums">
-                  <span>Yürürlük ve Son Güncelleme: 6 Aralık 2026</span>
+                  <span>Son Güncelleme: Aralık 2026</span>
                   <span>•</span>
                   <span>Alan Adı: gencsosyal.com</span>
                   <span>•</span>
@@ -209,7 +210,7 @@ export function Privacy() {
                 <strong className="text-[var(--md-sys-color-on-surface)]">veri sorumlusu</strong>{" "}
                 sıfatıyla{" "}
                 <strong className="text-[var(--md-sys-color-on-surface)]">
-                  Genç Sosyal Dijital Üretim ve Teknoloji Platformu
+                  Genç Sosyal Platformu Yönetimi (Bitlis / Türkiye)
                 </strong>{" "}
                 (&quot;Genç Sosyal&quot; veya &quot;Platform&quot;) tarafından işlenmektedir.
                 Politika;{" "}
@@ -553,13 +554,28 @@ export function Privacy() {
                 </li>
                 <li>
                   <strong className="text-[var(--md-sys-color-on-surface)]">
-                    Genç AI (Yapay Zekâ Asistanı):
+                    Genç AI (Huwen 1.1 &amp; Huwen 1.9 Yapay Zekâ Asistanı):
                   </strong>{" "}
-                  Genç AI sohbet ekranına girdiğiniz istemler (prompt), size yanıt üretilebilmesi
-                  amacıyla sunucu taraflı güvenli geçit üzerinden işlenir. Kullanıcıların Genç AI
-                  içerisine T.C. Kimlik Numarası, banka kartı bilgisi, şifre veya üçüncü kişilere
-                  ait hassas kişisel verileri girmemesi gerekir. Genç AI sohbet geçmişiniz yalnızca
-                  kendi hesabınızla ilişkilendirilir ve diğer kullanıcılara açılmaz.
+                  Bağımsız Genç AI sohbet arayüzünde (<code className="font-mono text-xs">/ai</code>)
+                  veya gönderi/biyografi oluşturma ekranlarındaki satır içi hızlı asistan araçlarında
+                  (Huwen 1.1 ve Huwen 1.9 modelleri) girdiğiniz istemler (prompt), yanıt üretilebilmesi
+                  amacıyla sunucu taraflı güvenli geçit üzerinden işlenir. Gönderi içi hızlı metin/etiket
+                  asistanı taslakları sohbet geçmişinize kaydedilmez; bağımsız Genç AI sohbet geçmişiniz
+                  ise yalnızca kendi hesabınızla ilişkilendirilir, diğer kullanıcılara açılmaz ve
+                  dilediğiniz an silinebilir. Kullanıcıların Genç AI içerisine T.C. Kimlik Numarası,
+                  banka kartı bilgisi, şifre veya üçüncü kişilere ait hassas kişisel verileri girmemesi
+                  gerekir.
+                </li>
+                <li>
+                  <strong className="text-[var(--md-sys-color-on-surface)]">
+                    Müzik Arama ve Ön İzleme (iTunes Search API):
+                  </strong>{" "}
+                  Hikâyelerinizde veya gönderilerinizde müzik aradığınızda, yalnızca yazdığınız şarkı/sanatçı
+                  arama sorgusu Genç Sosyal sunucusu aracılığıyla kimliksiz (anonim) olarak{" "}
+                  <strong className="text-[var(--md-sys-color-on-surface)]">iTunes Search API</strong>{" "}
+                  servisine iletilir. Kullanıcı adınız, e-posta adresiniz veya profil bilgileriniz bu
+                  servisle paylaşılmaz; yalnızca parça adı, sanatçı, albüm kapağı ve 30 saniyelik ön
+                  izleme akış bağlantısı platform arayüzüne döndürülür.
                 </li>
               </ul>
             </section>
@@ -768,9 +784,12 @@ export function Privacy() {
                   <strong className="text-[var(--md-sys-color-on-surface)]">
                     Zorunlu Teknik Altyapı Sağlayıcıları:
                   </strong>{" "}
-                  DDoS/bot koruması (Cloudflare), işlem e-postalarının (OTP, şifre sıfırlama)
-                  iletimi için SMTP e-posta servisleri, sunucu barındırma hizmetleri ve Genç AI
-                  çıkarım servisleri ile yalnızca ilgili işlemin gerektirdiği asgari veri paylaşılır.
+                  DDoS ve bot koruması (<strong className="text-[var(--md-sys-color-on-surface)]">Cloudflare Turnstile</strong>),
+                  işlem e-postalarının (OTP, şifre sıfırlama) iletimi için SMTP e-posta servisleri,
+                  sunucu barındırma hizmetleri, <strong className="text-[var(--md-sys-color-on-surface)]">Genç AI (Huwen 1.1 &amp; Huwen 1.9)</strong>{" "}
+                  sunucu taraflı çıkarım servisleri ve hikâye/gönderi müzik araması için anonim{" "}
+                  <strong className="text-[var(--md-sys-color-on-surface)]">iTunes Search API</strong>{" "}
+                  geçidi ile yalnızca ilgili işlemin gerektirdiği asgari teknik veri paylaşılır.
                 </li>
                 <li>
                   <strong className="text-[var(--md-sys-color-on-surface)]">

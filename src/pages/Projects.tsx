@@ -35,10 +35,12 @@ const getStatusText = (status: string) => {
 };
 
 export function Projects() {
-  useSEO({ 
-    title: "Projeler — Genç Üretici ve Yazılım Projeleri | Genç Sosyal", 
-    description: "Genç yazılımcı, tasarımcı ve mühendislerin geliştirdiği açık kaynak ve yenilikçi projeleri inceleyin, geri bildirim verin ve ortaklık kurun.",
-    canonicalPath: "/projects"
+  useSEO({
+    title: "Projeler ve TEKNOFEST — Genç Geliştirici Vitrini | Genç Sosyal",
+    description:
+      "Genç yazılımcı, mühendis ve tasarımcıların açık kaynak, yapay zekâ, mobil ve TEKNOFEST projelerini incele, geri bildirim ver ve ortaklık kur.",
+    canonicalPath: "/projects",
+    allowIndexing: true,
   });
   const navigate = useNavigate();
   const [searchParams, setSearchParams] = useSearchParams();

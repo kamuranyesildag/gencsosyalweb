@@ -2,21 +2,25 @@ import { Router } from "express";
 
 export const robotsRouter = Router();
 
-robotsRouter.get("/robots.txt", (req, res) => {
+robotsRouter.get("/robots.txt", (_req, res) => {
   const domain = (process.env.CANONICAL_DOMAIN || "https://gencsosyal.com").replace(/\/+$/, "");
 
   const content = `# Robots.txt for Genç Sosyal (${domain})
 User-agent: *
 Allow: /
 Allow: /explore
-Allow: /projects
 Allow: /communities
+Allow: /projects
 Allow: /teams
 Allow: /teknofest
+Allow: /ai
+Allow: /genai
 Allow: /quiz
+Allow: /scroll
 Allow: /youth-league
 Allow: /hashtags/
 Allow: /profile/
+Allow: /@
 Allow: /post/
 Allow: /welcome
 Allow: /sitemap

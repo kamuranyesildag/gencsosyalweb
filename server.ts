@@ -186,6 +186,7 @@ async function startServer() {
     "/genc-lig": "/youth-league",
     "/teknofest-kosesi": "/teknofest",
     "/genc-quiz": "/quiz",
+    "/genc-ai": "/ai",
   };
   app.use((req, res, next) => {
     if ((req.method === "GET" || req.method === "HEAD") && canonicalRedirects[req.path]) {

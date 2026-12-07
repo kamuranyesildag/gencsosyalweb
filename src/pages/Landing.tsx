@@ -146,6 +146,18 @@ export function Landing() {
               Topluluklar
             </Link>
             <Link 
+              to="/ai" 
+              className="px-3.5 py-2 rounded-full hover:text-[var(--md-sys-color-primary)] hover:bg-[var(--md-sys-color-surface-container-high)] transition-all"
+            >
+              Genç AI
+            </Link>
+            <Link 
+              to="/quiz" 
+              className="px-3.5 py-2 rounded-full hover:text-[var(--md-sys-color-on-surface)] hover:bg-[var(--md-sys-color-surface-container-high)] transition-all"
+            >
+              Genç Quiz
+            </Link>
+            <Link 
               to="/teknofest" 
               className="px-3.5 py-2 rounded-full hover:text-[var(--md-sys-color-on-surface)] hover:bg-[var(--md-sys-color-surface-container-high)] transition-all flex items-center gap-1.5"
             >
@@ -877,9 +889,11 @@ export function Landing() {
               <ul className="space-y-2 text-xs text-[var(--md-sys-color-on-surface-variant)]">
                 <li><Link to="/" className="hover:text-[var(--md-sys-color-primary)] transition-colors font-medium">Canlı Akış</Link></li>
                 <li><Link to="/explore" className="hover:text-[var(--md-sys-color-primary)] transition-colors">Keşfet</Link></li>
-                <li><Link to="/projects" className="hover:text-[var(--md-sys-color-primary)] transition-colors">Projeler</Link></li>
                 <li><Link to="/communities" className="hover:text-[var(--md-sys-color-primary)] transition-colors">Topluluklar</Link></li>
-                <li><Link to="/teknofest" className="hover:text-[var(--md-sys-color-primary)] transition-colors">TEKNOFEST</Link></li>
+                <li><Link to="/projects" className="hover:text-[var(--md-sys-color-primary)] transition-colors">Projeler</Link></li>
+                <li><Link to="/ai" className="hover:text-[var(--md-sys-color-primary)] transition-colors">Genç AI</Link></li>
+                <li><Link to="/quiz" className="hover:text-[var(--md-sys-color-primary)] transition-colors">Genç Quiz</Link></li>
+                <li><Link to="/profile/gencsosyal" className="hover:text-[var(--md-sys-color-primary)] transition-colors font-semibold">Resmî @gencsosyal</Link></li>
               </ul>
             </div>
 
@@ -892,6 +906,7 @@ export function Landing() {
                 <li><Link to="/login" className="hover:text-[var(--md-sys-color-primary)] transition-colors">Giriş Yap</Link></li>
                 <li><Link to="/register" className="hover:text-[var(--md-sys-color-primary)] transition-colors">Kayıt Ol</Link></li>
                 <li><Link to="/forgot-password" className="hover:text-[var(--md-sys-color-primary)] transition-colors">Şifremi Unuttum</Link></li>
+                <li><Link to="/sitemap" className="hover:text-[var(--md-sys-color-primary)] transition-colors">Site Haritası</Link></li>
               </ul>
             </div>
 
@@ -904,8 +919,8 @@ export function Landing() {
                 <li><Link to="/privacy" className="hover:text-[var(--md-sys-color-primary)] transition-colors">Gizlilik Politikası</Link></li>
                 <li><Link to="/terms" className="hover:text-[var(--md-sys-color-primary)] transition-colors">Kullanım Şartları</Link></li>
                 <li><Link to="/kvkk" className="hover:text-[var(--md-sys-color-primary)] transition-colors">KVKK Aydınlatma Metni</Link></li>
-                <li><a href="/robots.txt" target="_blank" className="hover:text-[var(--md-sys-color-primary)] transition-colors">Robots.txt</a></li>
-                <li><a href="/sitemap.xml" target="_blank" className="hover:text-[var(--md-sys-color-primary)] transition-colors">Sitemap.xml</a></li>
+                <li><a href="/robots.txt" target="_blank" rel="noopener noreferrer" className="hover:text-[var(--md-sys-color-primary)] transition-colors">Robots.txt</a></li>
+                <li><a href="/sitemap.xml" target="_blank" rel="noopener noreferrer" className="hover:text-[var(--md-sys-color-primary)] transition-colors">Sitemap.xml</a></li>
               </ul>
             </div>
           </div>
@@ -915,7 +930,7 @@ export function Landing() {
             <div className="flex items-center gap-4">
               <span>https://gencsosyal.com</span>
               <span>·</span>
-              <span>İstanbul, Türkiye</span>
+              <span>Bitlis, Türkiye</span>
             </div>
           </div>
         </div>

@@ -34,10 +34,10 @@ export function DataControllerCard({ compact = false }: DataControllerCardProps)
             Veri Sorumlusu / Unvan
           </span>
           <span className="font-bold text-[var(--md-sys-color-on-surface)]">
-            Genç Sosyal Dijital Üretim ve Teknoloji Platformu
+            Genç Sosyal Platformu Yönetimi (Bitlis / Türkiye)
           </span>
           <span className="block text-[11.5px] text-[var(--md-sys-color-on-surface-variant)] mt-0.5">
-            5651 sayılı Kanun kapsamında Yer Sağlayıcı &amp; Veri Sorumlusu
+            5651 sayılı Kanun kapsamında Yer Sağlayıcı &amp; 6698 KVKK Veri Sorumlusu
           </span>
         </div>
 
