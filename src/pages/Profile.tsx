@@ -129,6 +129,7 @@ export function Profile() {
 
   const [profile, setProfile] = useState<any>(null);
   const [loading, setLoading] = useState(true);
+  const [notFound, setNotFound] = useState(false);
   const [following, setFollowing] = useState(false);
   const [followStatus, setFollowStatus] = useState<"none" | "pending" | "accepted">("none");
   const [notificationPref, setNotificationPref] = useState<"none" | "standard" | "all">("standard");
@@ -168,22 +169,37 @@ export function Profile() {
   const avatarFileRef = useRef<HTMLInputElement>(null);
   const coverFileRef = useRef<HTMLInputElement>(null);
 
+  const profileExplicitlyHidden = Boolean(
+    profile &&
+      (profile.allowSearchEngineIndexing === false ||
+        profile.allowSearchIndexing === false ||
+        profile.hideFromSearch === true ||
+        profile.isPrivate === true ||
+        profile.isMinor === true)
+  );
+
   useSEO({
+    // Loading, network failure, or crawler-blocked API: leave undefined so server's index, follow stays intact.
+    // Only set noindex when API explicitly returns 404 or user explicitly opted out / is private.
     allowIndexing: loading
       ? undefined
       : profile
-      ? (profile.allowSearchEngineIndexing ?? true) && !profile.isPrivate
-      : false,
+      ? !profileExplicitlyHidden
+      : notFound
+      ? false
+      : undefined,
     title: profile
       ? `${profile.displayName || profile.username} (@${profile.username}) | Genç Sosyal`
-      : "Kullanıcı Profili | Genç Sosyal",
+      : notFound
+      ? "Kullanıcı Bulunamadı | Genç Sosyal"
+      : undefined,
     description: profile?.bio
       ? profile.bio.length < 110
         ? `${profile.bio}. ${profile.displayName || profile.username} profilini Genç Sosyal'de keşfedin, projelerini inceleyin.`
         : profile.bio.substring(0, 155)
       : profile
       ? `${profile.displayName || profile.username} (@${profile.username}) üretici profilini Genç Sosyal'de keşfedin. Projelerini, paylaşımlarını ve topluluklarını inceleyin.`
-      : "Genç Sosyal üretici profilini inceleyin, projelerini ve paylaşımlarını keşfedin.",
+      : undefined,
     canonicalPath: profile?.username
       ? `/profile/${profile.username}`
       : username
@@ -246,12 +262,19 @@ export function Profile() {
   useEffect(() => {
     setActiveTab("posts");
     setHighlights([]);
+    setNotFound(false);
     const load = async () => {
       setLoading(true);
       try {
         const res = await fetchApi(`/users/${username}`);
+        if (res.status === 404) {
+          setProfile(null);
+          setNotFound(true);
+          return;
+        }
         const json = await res.json();
-        if (json.success) {
+        if (res.ok && json.success && json.data) {
+          setNotFound(false);
           setProfile(json.data);
           setFollowing(json.data.isFollowing);
           setFollowStatus(
@@ -279,11 +302,16 @@ export function Profile() {
               if (resData.success) setQuizStats(resData.stats);
             })
             .catch(() => {});
+        } else if (json?.error?.code === "NOT_FOUND") {
+          setProfile(null);
+          setNotFound(true);
         } else {
+          // Non-404 error: do not flag as notFound so server SEO robots tag is preserved
           setProfile(null);
         }
       } catch (e) {
         console.error(e);
+        // Network error / crawler blocked API: preserve server SEO metadata
         setProfile(null);
       } finally {
         setLoading(false);
@@ -646,8 +674,23 @@ export function Profile() {
     );
   }
 
-  // 2. User Not Found State
+  // 2. User Not Found or Temporary Load Failure State
   if (!profile) {
+    if (!notFound) {
+      return (
+        <div className="flex flex-col items-center justify-center p-8 sm:p-16 min-h-[70vh]">
+          <EmptyState
+            icon={<Users className="w-8 h-8" />}
+            title={username ? `@${username} Profili` : "Profil Yüklenemedi"}
+            description="Profil verileri şu anda yüklenemedi. Bağlantınızı kontrol edip tekrar deneyebilirsiniz."
+            action={{
+              label: "Tekrar Dene",
+              onClick: () => window.location.reload(),
+            }}
+          />
+        </div>
+      );
+    }
     return (
       <div className="flex flex-col items-center justify-center p-8 sm:p-16 min-h-[70vh]">
         <EmptyState

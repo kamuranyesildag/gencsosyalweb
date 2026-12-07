@@ -176,6 +176,7 @@ export function Teknofest() {
     title: `TEKNOFEST Köşesi — Anılar, Fotoğraf ve Festival Arşivi | Genç Sosyal`,
     description: `TEKNOFEST ${currentSlug} gençlerin unutulmaz anıları, fotoğraf ve video galerisi, festival projeleri ve zaman tüneli arşivi.`,
     canonicalPath: `/teknofest/${currentSlug}`,
+    allowIndexing: true,
   });
 
   // Event Metadata

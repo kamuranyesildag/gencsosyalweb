@@ -11,7 +11,7 @@ export const users = pgTable('users', {
   username: varchar('username', { length: 50 }).notNull().unique(),
   email: varchar('email', { length: 255 }).notNull().unique(),
   passwordHash: text('password_hash').notNull(),
-  role: varchar('role', { length: 20 }).default('USER').notNull(), // USER, MODERATOR, ADMIN
+  role: varchar('role', { length: 32 }).default('USER').notNull(), // USER, MODERATOR, COMPLIANCE_OFFICER, ADMIN, SUPER_ADMIN
   isActive: boolean('is_active').default(true).notNull(),
   isVerified: boolean('is_verified').default(false).notNull(),
   verificationCategory: varchar('verification_category', { length: 50 }), // INDIVIDUAL, CREATOR, ORGANIZATION, COMMUNITY, PROJECT
@@ -615,14 +615,22 @@ export const notificationPreferencesRelations = relations(notificationPreference
 export const adminAuditLogs = pgTable('admin_audit_logs', {
   id: serial('id').primaryKey(),
   adminUserId: integer('admin_user_id').notNull().references(() => users.id, { onDelete: 'cascade' }),
+  actorId: integer('actor_id').references(() => users.id, { onDelete: 'set null' }),
   action: varchar('action', { length: 100 }).notNull(),
-  targetType: varchar('target_type', { length: 50 }).notNull(), // e.g., 'user', 'verification_request'
-  targetId: varchar('target_id', { length: 50 }).notNull(),
+  targetType: varchar('target_type', { length: 50 }).notNull(), // e.g., 'user', 'post', 'legal_request', 'platform_settings'
+  targetId: varchar('target_id', { length: 64 }).notNull(),
+  reason: text('reason'),
+  ipAddress: varchar('ip_address', { length: 64 }),
+  userAgent: varchar('user_agent', { length: 255 }),
   metadata: jsonb('metadata'),
+  metadataJson: jsonb('metadata_json'),
   createdAt: timestamp('created_at').defaultNow().notNull(),
 }, (t) => ({
   adminUserIdIdx: index('admin_audit_logs_admin_user_id_idx').on(t.adminUserId),
+  actorIdIdx: index('admin_audit_logs_actor_id_idx').on(t.actorId),
   actionIdx: index('admin_audit_logs_action_idx').on(t.action),
+  createdAtIdx: index('admin_audit_logs_created_at_idx').on(t.createdAt),
+  ipAddressIdx: index('admin_audit_logs_ip_address_idx').on(t.ipAddress),
 }));
 
 
@@ -2123,6 +2131,88 @@ export const pushSubscriptionsRelations = relations(pushSubscriptions, ({ one })
 }));
 
 export type PushSubscriptionRow = typeof pushSubscriptions.$inferSelect;
+
+// --- TURKISH LEGAL COMPLIANCE (5651, 6698 KVKK, CHILD SAFETY) & GOVERNANCE ---
+
+export const legalRequests = pgTable('legal_requests', {
+  id: serial('id').primaryKey(),
+  requestCode: varchar('request_code', { length: 40 }).notNull().unique(),
+  type: varchar('type', { length: 32 }).notNull(), // '5651_takedown' | 'kvkk_export' | 'kvkk_erasure' | 'child_safety' | 'copyright'
+  status: varchar('status', { length: 24 }).default('open').notNull(), // 'open' | 'in_review' | 'resolved' | 'rejected'
+  priority: varchar('priority', { length: 16 }).default('normal').notNull(), // 'critical' | 'high' | 'normal' | 'low'
+  requesterInfo: text('requester_info').notNull(),
+  targetType: varchar('target_type', { length: 32 }).default('content').notNull(), // 'post' | 'comment' | 'user' | 'community' | 'content'
+  targetRef: text('target_ref').notNull(),
+  legalBasis: text('legal_basis').notNull(),
+  dueAt: timestamp('due_at').notNull(),
+  resolutionNote: text('resolution_note'),
+  snapshotJson: jsonb('snapshot_json'), // AES-256-GCM encrypted archival envelope of original content
+  assignedTo: integer('assigned_to').references(() => users.id, { onDelete: 'set null' }),
+  resolvedBy: integer('resolved_by').references(() => users.id, { onDelete: 'set null' }),
+  resolvedAt: timestamp('resolved_at'),
+  createdAt: timestamp('created_at').defaultNow().notNull(),
+  updatedAt: timestamp('updated_at').defaultNow().notNull(),
+}, (t) => ({
+  typeIdx: index('legal_requests_type_idx').on(t.type),
+  statusIdx: index('legal_requests_status_idx').on(t.status),
+  priorityIdx: index('legal_requests_priority_idx').on(t.priority),
+  dueAtIdx: index('legal_requests_due_at_idx').on(t.dueAt),
+}));
+
+export const userConsents = pgTable('user_consents', {
+  id: serial('id').primaryKey(),
+  userId: integer('user_id').notNull().references(() => users.id, { onDelete: 'cascade' }),
+  policyType: varchar('policy_type', { length: 24 }).notNull(), // 'terms' | 'privacy' | 'kvkk'
+  policyVersion: varchar('policy_version', { length: 32 }).notNull(),
+  acceptedAt: timestamp('accepted_at').defaultNow().notNull(),
+  ipAddress: varchar('ip_address', { length: 64 }),
+  userAgent: varchar('user_agent', { length: 255 }),
+}, (t) => ({
+  userIdIdx: index('user_consents_user_id_idx').on(t.userId),
+  policyTypeIdx: index('user_consents_policy_type_idx').on(t.policyType),
+  acceptedAtIdx: index('user_consents_accepted_at_idx').on(t.acceptedAt),
+}));
+
+export const moderationActions = pgTable('moderation_actions', {
+  id: serial('id').primaryKey(),
+  userId: integer('user_id').notNull().references(() => users.id, { onDelete: 'cascade' }),
+  actorId: integer('actor_id').references(() => users.id, { onDelete: 'set null' }),
+  reportId: integer('report_id').references(() => reports.id, { onDelete: 'set null' }),
+  actionType: varchar('action_type', { length: 24 }).notNull(), // 'warn' | 'mute' | 'suspend' | 'ban'
+  expiresAt: timestamp('expires_at'),
+  ruleCode: varchar('rule_code', { length: 48 }).notNull(),
+  reason: text('reason').notNull(),
+  appealStatus: varchar('appeal_status', { length: 24 }).default('none').notNull(), // 'none' | 'pending' | 'approved' | 'rejected'
+  targetContentType: varchar('target_content_type', { length: 32 }),
+  targetContentId: varchar('target_content_id', { length: 64 }),
+  createdAt: timestamp('created_at').defaultNow().notNull(),
+}, (t) => ({
+  userIdIdx: index('moderation_actions_user_id_idx').on(t.userId),
+  actorIdIdx: index('moderation_actions_actor_id_idx').on(t.actorId),
+  actionTypeIdx: index('moderation_actions_action_type_idx').on(t.actionType),
+  createdAtIdx: index('moderation_actions_created_at_idx').on(t.createdAt),
+}));
+
+export const platformSettings = pgTable('platform_settings', {
+  id: integer('id').primaryKey().default(1),
+  maintenanceMode: boolean('maintenance_mode').default(false).notNull(),
+  maintenanceMessage: text('maintenance_message').default('Genç Sosyal şu anda planlı bakım çalışması nedeniyle kısa süreliğine kapalıdır. En kısa sürede geri döneceğiz.').notNull(),
+  bannerEnabled: boolean('banner_enabled').default(false).notNull(),
+  bannerText: text('banner_text').default('').notNull(),
+  bannerSeverity: varchar('banner_severity', { length: 20 }).default('info').notNull(), // 'info' | 'warning' | 'critical'
+  bannerLink: varchar('banner_link', { length: 255 }),
+  registrationEnabled: boolean('registration_enabled').default(true).notNull(),
+  genaiFastDailyLimit: integer('genai_fast_daily_limit').default(60).notNull(), // Huwen 1.1 daily quota
+  genaiDeepDailyLimit: integer('genai_deep_daily_limit').default(25).notNull(), // Huwen 1.9 daily quota
+  updatedBy: integer('updated_by').references(() => users.id, { onDelete: 'set null' }),
+  updatedAt: timestamp('updated_at').defaultNow().notNull(),
+});
+
+export type LegalRequestRow = typeof legalRequests.$inferSelect;
+export type UserConsentRow = typeof userConsents.$inferSelect;
+export type ModerationActionRow = typeof moderationActions.$inferSelect;
+export type PlatformSettingsRow = typeof platformSettings.$inferSelect;
+
 
 
 

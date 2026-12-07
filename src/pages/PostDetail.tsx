@@ -257,6 +257,7 @@ export function PostDetail() {
   const navigate = useNavigate();
   const [post, setPost] = useState<any>(null);
   const [loadingPost, setLoadingPost] = useState(true);
+  const [postNotFound, setPostNotFound] = useState(false);
   const [commentText, setCommentText] = useState("");
   const [isSubmitting, setIsSubmitting] = useState(false);
   const { user, isAuthenticated } = useAuthStore();
@@ -278,10 +279,23 @@ export function PostDetail() {
     addItem,
   } = usePagination(`/posts/${id}/comments`);
 
+  const postExplicitlyHidden = Boolean(
+    post &&
+      ((post.visibility && post.visibility !== "PUBLIC") ||
+        (post.moderationStatus && post.moderationStatus !== "APPROVED") ||
+        post.user?.allowSearchEngineIndexing === false ||
+        post.user?.allowSearchIndexing === false ||
+        post.user?.hideFromSearch === true ||
+        post.user?.isPrivate === true ||
+        post.user?.isMinor === true)
+  );
+
   useSEO({
     title: post
       ? `${post.user?.displayName || post.user?.username} (@${post.user?.username}) Gönderisi | Genç Sosyal`
-      : "Gönderi Detayı | Genç Sosyal",
+      : postNotFound
+      ? "Gönderi Bulunamadı | Genç Sosyal"
+      : undefined,
     description: post?.content
       ? post.content.length < 110
         ? `${post.content}. Genç Sosyal'de ${post.user?.displayName || post.user?.username} tarafından paylaşılan gönderiyi ve tartışmaları inceleyin.`
@@ -290,25 +304,31 @@ export function PostDetail() {
         : post.content
       : post
       ? `${post.user?.displayName || post.user?.username} tarafından paylaşılan gönderiyi ve yorumları Genç Sosyal'de inceleyin.`
-      : "Genç Sosyal topluluğunda paylaşılan gönderiyi ve tartışmaları inceleyin.",
+      : undefined,
     canonicalPath: id ? `/post/${id}` : undefined,
     allowIndexing: loadingPost
       ? undefined
       : post
-      ? post.visibility === "PUBLIC" &&
-        post.moderationStatus === "APPROVED" &&
-        (post.user?.allowSearchEngineIndexing ?? true) &&
-        !post.user?.isPrivate
-      : false,
+      ? !postExplicitlyHidden
+      : postNotFound
+      ? false
+      : undefined,
     ogImage: post?.mediaUrls?.[0] || post?.user?.avatarUrl,
   });
 
   useEffect(() => {
+    setPostNotFound(false);
     const loadPost = async () => {
       try {
         const res = await fetchApi(`/posts/${id}`);
+        if (res.status === 404 || res.status === 403) {
+          setPost(null);
+          setPostNotFound(true);
+          return;
+        }
         const json = await res.json();
-        if (json.success) {
+        if (res.ok && json.success && json.data) {
+          setPostNotFound(false);
           setPost(json.data);
           api
             .get(`/api/v1/posts/${json.data.id}/collaborators`)
@@ -322,6 +342,9 @@ export function PostDetail() {
               }
             })
             .catch(console.error);
+        } else if (json?.error?.code === "NOT_FOUND" || json?.error?.code === "FORBIDDEN") {
+          setPost(null);
+          setPostNotFound(true);
         }
       } catch (e) {
         console.error(e);

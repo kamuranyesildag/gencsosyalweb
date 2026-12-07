@@ -207,6 +207,40 @@ async function startServer() {
   app.use("/api/v1/health", healthRouter);
   app.use("/api/health", healthRouter);
 
+  // Public Platform Status & Maintenance Mode Guard (before domain API routes)
+  const { getPlatformSettings, maintenanceGuardMiddleware, registerWsServer } = await import("./server/services/platformSettingsService.js");
+  app.get("/api/v1/platform/status", async (_req, res) => {
+    try {
+      const s = await getPlatformSettings();
+      res.json({
+        success: true,
+        data: {
+          maintenanceMode: s.maintenanceMode,
+          maintenanceMessage: s.maintenanceMessage,
+          bannerEnabled: s.bannerEnabled,
+          bannerText: s.bannerText,
+          bannerSeverity: s.bannerSeverity,
+          bannerLink: s.bannerLink,
+          registrationEnabled: s.registrationEnabled,
+        },
+      });
+    } catch {
+      res.json({
+        success: true,
+        data: {
+          maintenanceMode: false,
+          maintenanceMessage: "",
+          bannerEnabled: false,
+          bannerText: "",
+          bannerSeverity: "info",
+          bannerLink: null,
+          registrationEnabled: true,
+        },
+      });
+    }
+  });
+  app.use(maintenanceGuardMiddleware);
+
   
     const { robotsRouter } = await import("./server/routes/robots.js");
     app.use("/", robotsRouter);
@@ -247,6 +281,7 @@ async function startServer() {
     const { blocksRouter } = await import("./server/routes/blocks.js");
     app.use("/api/v1/users", blocksRouter);
     app.use("/api/v1/blocks", blocksRouter);
+
     const { mediaRouter } = await import("./server/routes/media.js");
     app.use("/api/v1/media", mediaRouter);
 
@@ -399,14 +434,16 @@ async function startServer() {
 
   try {
     const { setupQuizWebSocketServer } = await import("./server/services/quizWebSocket.js");
-    setupQuizWebSocketServer(httpServer);
+    const quizWss = setupQuizWebSocketServer(httpServer);
+    if (quizWss) registerWsServer("quiz", quizWss);
   } catch (wsErr) {
     console.error("Failed to initialize Quiz WebSocket Server:", wsErr);
   }
 
   try {
     const { setupMessagesWebSocketServer } = await import("./server/services/messagesWebSocket.js");
-    setupMessagesWebSocketServer(httpServer);
+    const msgWss = setupMessagesWebSocketServer(httpServer);
+    if (msgWss) registerWsServer("messages", msgWss);
   } catch (wsErr) {
     console.error("Failed to initialize Messages WebSocket Server:", wsErr);
   }

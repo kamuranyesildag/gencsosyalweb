@@ -62,6 +62,7 @@ export function ProjectDetail() {
 
   const [project, setProject] = useState<Project | null>(null);
   const [loading, setLoading] = useState(true);
+  const [notFound, setNotFound] = useState(false);
   const [error, setError] = useState("");
 
   const [likesCount, setLikesCount] = useState(0);
@@ -78,14 +79,26 @@ export function ProjectDetail() {
   const [copied, setCopied] = useState(false);
 
   useSEO({
-    title: project ? `${project.title} — Proje Detayı | Genç Sosyal` : "Proje Detayı | Genç Sosyal",
-    description: project?.description 
-      ? (project.description.length < 120 
-          ? `${project.description}. Genç Sosyal'de projeyi inceleyin, geliştiriciye destek olun ve yorum yapın.`
-          : project.description.substring(0, 155))
-      : "Genç Sosyal'de geliştirilen yenilikçi projeyi inceleyin, geri bildirimde bulunun.",
+    title: project
+      ? `${project.title} — Proje Detayı | Genç Sosyal`
+      : notFound
+      ? "Proje Bulunamadı | Genç Sosyal"
+      : undefined,
+    description: project?.description
+      ? project.description.length < 120
+        ? `${project.description}. Genç Sosyal'de projeyi inceleyin, geliştiriciye destek olun ve yorum yapın.`
+        : project.description.substring(0, 155)
+      : project
+      ? "Genç Sosyal'de geliştirilen yenilikçi projeyi inceleyin, geri bildirimde bulunun."
+      : undefined,
     canonicalPath: id ? `/projects/${id}` : undefined,
-    allowIndexing: loading ? undefined : !error && !!project,
+    allowIndexing: loading
+      ? undefined
+      : project
+      ? true
+      : notFound
+      ? false
+      : undefined,
     ogImage: project?.imageUrl || undefined,
   });
 
@@ -99,11 +112,15 @@ export function ProjectDetail() {
 
   const loadProject = async (projectId: number) => {
     setLoading(true);
+    setNotFound(false);
     setError("");
     try {
       const data = await getProject(projectId);
       setProject(data);
     } catch (e: any) {
+      if (e?.status === 404) {
+        setNotFound(true);
+      }
       setError(e.message || "Proje yüklenirken bir hata oluştu.");
     } finally {
       setLoading(false);

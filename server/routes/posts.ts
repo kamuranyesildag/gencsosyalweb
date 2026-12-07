@@ -142,6 +142,7 @@ postsRouter.get("/:id", optionalAuth, async (req, res) => {
       postType: posts.postType,
       contentWarning: posts.contentWarning,
       visibility: posts.visibility,
+      moderationStatus: posts.moderationStatus,
       viewCount: posts.viewCount,
       createdAt: posts.createdAt,
       quotedPostId: posts.quotedPostId,
@@ -156,6 +157,8 @@ postsRouter.get("/:id", optionalAuth, async (req, res) => {
         avatarUrl: profiles.avatarUrl,
         isVerified: users.isVerified,
         verificationCategory: users.verificationCategory,
+        isMinor: users.isMinor,
+        isPrivate: profiles.isPrivate,
         allowSearchEngineIndexing: profiles.allowSearchEngineIndexing
       }
     }).from(posts)

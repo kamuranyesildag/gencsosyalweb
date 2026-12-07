@@ -19,7 +19,13 @@ const INDEX_ROBOTS =
   "index, follow, max-image-preview:large, max-snippet:-1, max-video-preview:-1";
 
 function upsertMeta(attr: "name" | "property", key: string, value: string) {
-  let el = document.querySelector(`meta[${attr}="${key}"]`);
+  const existing = document.querySelectorAll(`meta[${attr}="${key}"]`);
+  let el: Element | null = existing[0] || null;
+  if (existing.length > 1) {
+    for (let i = 1; i < existing.length; i++) {
+      existing[i].remove();
+    }
+  }
   if (!el) {
     el = document.createElement("meta");
     el.setAttribute(attr, key);

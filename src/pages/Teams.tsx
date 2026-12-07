@@ -41,6 +41,8 @@ export function Teams() {
     title: "Takımlar | Genç Sosyal",
     description:
       "TEKNOFEST, yazılım, tasarım ve bilgi yarışmaları için kendi güvenli takımını kur veya açık takımlara katıl.",
+    canonicalPath: "/teams",
+    allowIndexing: true,
   });
 
   const navigate = useNavigate();

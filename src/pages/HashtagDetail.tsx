@@ -18,6 +18,7 @@ export function HashtagDetail() {
     title: name ? `#${name} Etiketi — Trend Gönderiler | Genç Sosyal` : "Hashtag | Genç Sosyal",
     description: name ? `#${name} etiketi altındaki en popüler yazılım projelerini, teknoloji gönderilerini ve genç üretici tartışmalarını hemen keşfedin.` : "Genç Sosyal etiket akışındaki popüler içerikleri keşfedin.",
     canonicalPath: name ? `/hashtags/${encodeURIComponent(name)}` : undefined,
+    allowIndexing: true,
   });
 
   const { data: posts, setData: setPosts, loading, loadingMore, hasMore, loadInitial, loadMore } = usePagination(`/hashtags/${name}`);

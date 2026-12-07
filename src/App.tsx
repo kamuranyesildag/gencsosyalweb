@@ -79,16 +79,20 @@ const AtHandleOrNotFound = () => {
   return <NotFound />;
 };
 
+const ALLOWED_ADMIN_ROLES = new Set([
+  "ADMIN",
+  "SUPERADMIN",
+  "SUPER_ADMIN",
+  "MODERATOR",
+  "COMPLIANCE_OFFICER",
+]);
+
 const AdminRoute = ({ children }: { children: React.ReactNode }) => {
   const { user, isLoading } = useAuthStore();
   if (isLoading) return null;
   if (!user) return <Navigate to="/login" replace />;
-  if (
-    user.role !== "admin" &&
-    user.role !== "superadmin" &&
-    user.role !== "ADMIN" &&
-    user.role !== "SUPERADMIN"
-  ) {
+  const normalizedRole = (user.role || "").trim().toUpperCase();
+  if (!ALLOWED_ADMIN_ROLES.has(normalizedRole)) {
     return (
       <ServerErrorPage
         code={403}
@@ -192,8 +196,10 @@ export default function App() {
                 <Route path="/sitemap" element={<HtmlSitemap />} />
                 <Route path="/settings" element={<ProtectedRoute><Settings /></ProtectedRoute>} />
                 <Route path="/support/:id" element={<ProtectedRoute><SupportDetail /></ProtectedRoute>} />
-                <Route path="/admin" element={<AdminRoute><Admin /></AdminRoute>} />
               </Route>
+
+              {/* 5. Standalone Material Design 3 Expressive Admin & Compliance Console */}
+              <Route path="/admin/*" element={<AdminRoute><Admin /></AdminRoute>} />
               <Route path="/profile/customize" element={<Navigate to="/settings" replace />} />
               <Route path="/onboarding" element={<ProtectedRoute><Onboarding /></ProtectedRoute>} />
               <Route path="/401" element={<ServerErrorPage code={401} />} />

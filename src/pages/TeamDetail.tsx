@@ -62,6 +62,7 @@ export function TeamDetail() {
 
   const [team, setTeam] = useState<TeamItem | null>(null);
   const [loading, setLoading] = useState(true);
+  const [notFound, setNotFound] = useState(false);
   const [activeTab, setActiveTab] = useState<DetailTab>("members");
 
   // Leadership data
@@ -108,12 +109,23 @@ export function TeamDetail() {
   const [rotatingCode, setRotatingCode] = useState(false);
 
   useSEO({
-    title: team ? `${team.name} — Takım | Genç Sosyal` : "Takım Detayı | Genç Sosyal",
-    description:
-      team?.description ||
-      "Genç Sosyal takımlarını inceleyin, ekip arkadaşlarıyla tanışın ve birlikte proje geliştirin.",
+    title: team
+      ? `${team.name} — Takım | Genç Sosyal`
+      : notFound
+      ? "Takım Bulunamadı | Genç Sosyal"
+      : undefined,
+    description: team
+      ? team.description ||
+        "Genç Sosyal takımlarını inceleyin, ekip arkadaşlarıyla tanışın ve birlikte proje geliştirin."
+      : undefined,
     canonicalPath: team?.slug ? `/teams/${team.slug}` : slug ? `/teams/${slug}` : undefined,
-    allowIndexing: loading ? undefined : team ? team.visibility === "PUBLIC" : false,
+    allowIndexing: loading
+      ? undefined
+      : team
+      ? team.visibility !== "PRIVATE" && team.visibility !== "INVITE_ONLY"
+      : notFound
+      ? false
+      : undefined,
     ogImage: team?.avatarUrl || undefined,
   });
 
@@ -143,16 +155,22 @@ export function TeamDetail() {
   const loadTeam = useCallback(async () => {
     if (!slug) return;
     setLoading(true);
+    setNotFound(false);
     try {
       const res = await teamsFetch<TeamItem>(`/teams/${encodeURIComponent(slug)}`);
       if (res.success && res.data) {
+        setNotFound(false);
         setTeam(res.data);
         syncSettingsForm(res.data);
       } else {
         setTeam(null);
       }
     } catch (err: any) {
-      toast.error(err?.message || "Takım bilgileri yüklenemedi.");
+      if (err?.status === 404) {
+        setNotFound(true);
+      } else {
+        toast.error(err?.message || "Takım bilgileri yüklenemedi.");
+      }
       setTeam(null);
     } finally {
       setLoading(false);

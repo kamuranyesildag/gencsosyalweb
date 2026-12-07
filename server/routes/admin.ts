@@ -7,6 +7,8 @@ import type { DbTransaction } from "../../src/db/index.js";
 import { users, profiles, verificationRequests, adminAuditLogs, securityAuditLogs, moderationLogs, posts, comments, projectComments, projects, reports, communities, systemSettings, recoveryCodes, refreshTokens, notifications, notificationPreferences, announcements, announcementViews, featureAnnouncements, featureAnnouncementSteps, userSeenAnnouncements, appeals, supportTickets, supportTicketMessages, parentalControls, ageVerificationLogs } from "../../src/db/schema.js";
 import { eq, ilike, or, desc, asc, sql, and, inArray, isNull, gt, gte, ne } from "drizzle-orm";
 import { requireAuth, requireAuthContext, optionalAuthContext, requireRole } from "../middleware/auth.js";
+import { adminRateLimiter } from "../middleware/rateLimiter.js";
+import { adminComplianceRouter } from "./adminCompliance.js";
 import {
   featureAnnouncementCreateSchema,
   featureAnnouncementUpdateSchema,
@@ -53,7 +55,19 @@ const getPagination = (req: Request) => {
   return { page, limit, offset: (page - 1) * limit };
 };
 
-// Apply auth and admin role check to all admin routes
+// Enforce noindex/nofollow, no-store, and strict admin rate limiting on ALL admin endpoints
+adminRouter.use((_req, res, next) => {
+  res.setHeader("X-Robots-Tag", "noindex, nofollow, noarchive, nosnippet");
+  res.setHeader("Cache-Control", "no-store, no-cache, must-revalidate, private");
+  next();
+});
+adminRouter.use(adminRateLimiter);
+
+// Mount M3 Expressive RBAC Compliance & Governance API (/api/v1/admin/v2/*)
+// Supports super_admin, moderator, and compliance_officer with granular per-route RBAC
+adminRouter.use("/v2", adminComplianceRouter);
+
+// Apply auth and super-admin role check to legacy admin routes
 adminRouter.use(requireAuth, requireRole("ADMIN"));
 
 // GET /api/v1/admin/stats - Comprehensive admin dashboard & security stats
