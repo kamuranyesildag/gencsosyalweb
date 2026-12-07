@@ -12,7 +12,6 @@ import { MobileSidebarDrawer } from "../components/navigation/MobileSidebarDrawe
 import { StoryCreateModal } from "../components/StoryCreateModal";
 import { AnnouncementPopup } from "../components/announcement/AnnouncementPopup";
 import { EmergencyAlertBanner } from "../components/emergency/EmergencyAlertBanner";
-import { PlatformStatusBanner } from "../components/ui/PlatformStatusBanner";
 import { GencOneCenterSheet } from "../components/settings/GencOneCenterSheet";
 import { AccountSwitcherSheet } from "../components/auth/AccountSwitcherSheet";
 import { WelcomeIntroSheet } from "../components/ui/WelcomeIntroSheet";
@@ -55,8 +54,7 @@ export function AppLayout() {
         <AppHeader onMenuClick={() => setIsMobileMenuOpen(true)} />
       )}
 
-      {/* 1.5 Active Platform Announcement / Maintenance & Emergency Security Alert Banners */}
-      <PlatformStatusBanner />
+      {/* 1.5 Active Emergency Security Alert Banner */}
       <EmergencyAlertBanner />
 
       {/* 2. Mobile Navigation Drawer */}
