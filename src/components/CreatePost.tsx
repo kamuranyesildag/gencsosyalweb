@@ -28,6 +28,10 @@ import { MediaUploadItem } from "./media/MediaUploadItem";
 import { MusicPickerSheet, type SelectedMusicTrack } from "./stories/MusicPickerSheet";
 import { SelectedPostMusicCard } from "./posts/SelectedPostMusicCard";
 import { toPostMusicPayload } from "../context/useFeedMusicPlayer";
+import {
+  GencAiInlineAssistant,
+  GencAiTriggerButton,
+} from "./genai/GencAiInlineAssistant";
 
 export type PostType = "NORMAL" | "POLL" | "SENSITIVE";
 export type PostVisibility = "PUBLIC" | "FOLLOWERS" | "PRIVATE";
@@ -94,6 +98,7 @@ export function CreatePost({
   const [activeQuoteId, setActiveQuoteId] = useState<number | null | undefined>(quoteId);
   const [quotedPost, setQuotedPost] = useState<any>(null);
   const [loadingQuote, setLoadingQuote] = useState(false);
+  const [showAiAssistant, setShowAiAssistant] = useState(false);
 
   useEffect(() => {
     setActiveQuoteId(quoteId);
@@ -778,6 +783,16 @@ export function CreatePost({
                   {selectedMusic ? "Müzik" : "Müzik Ekle"}
                 </span>
               </button>
+
+              <GencAiTriggerButton
+                onClick={() => {
+                  if (!isAuthenticated) return openModal();
+                  setShowAiAssistant(true);
+                }}
+                label="Genç AI ile Yaz"
+                variant="compact"
+                className="shrink-0"
+              />
             </div>
 
             <div className="flex items-center gap-3">
@@ -834,6 +849,18 @@ export function CreatePost({
           />
         )}
       </AnimatePresence>
+
+      <GencAiInlineAssistant
+        open={showAiAssistant}
+        onClose={() => setShowAiAssistant(false)}
+        context="post"
+        currentText={content}
+        maxLength={2000}
+        onApplyText={(next) => setContent(next.slice(0, 2000))}
+        onAppendText={(next) =>
+          setContent((prev) => (prev.trim() ? `${prev.trim()}\n\n${next}` : next).slice(0, 2000))
+        }
+      />
     </div>
   );
 }

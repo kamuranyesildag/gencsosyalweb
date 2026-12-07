@@ -79,7 +79,7 @@ export function SettingsGencAi({ showMsg }: SettingsGencAiProps) {
     try {
       await updateGenAiOnboarding({ restartTour: true });
       showMsg("İlk kullanım tanıtımı sıfırlandı. Genç AI açılıyor...");
-      navigate("/genc-ai");
+      navigate("/ai");
     } catch (err: any) {
       showMsg(err?.message || "Tanıtım sıfırlanamadı.", "error");
     } finally {
@@ -128,7 +128,7 @@ export function SettingsGencAi({ showMsg }: SettingsGencAiProps) {
           </div>
         </div>
         <Link
-          to="/genc-ai"
+          to="/ai"
           className="inline-flex items-center justify-center gap-1.5 px-4 h-10 rounded-xl bg-[var(--md-sys-color-primary)] text-[var(--md-sys-color-on-primary)] text-xs font-semibold hover:opacity-95 transition-opacity shrink-0"
         >
           <span>Genç AI&apos;ı Aç</span>
@@ -178,10 +178,10 @@ export function SettingsGencAi({ showMsg }: SettingsGencAiProps) {
           >
             <div className="flex items-center gap-1.5 text-xs font-bold text-[var(--md-sys-color-on-surface)]">
               <Zap className="w-3.5 h-3.5 text-[var(--md-sys-color-primary)]" />
-              <span>Hızlı Yanıt</span>
+              <span>Huwen 1.1 · Hızlı Yanıt</span>
             </div>
             <p className="text-[11px] text-[var(--md-sys-color-on-surface-variant)] mt-1">
-              Günlük sorular, kısa açıklamalar ve hızlı fikirler.
+              Günlük sorular, gönderi taslakları ve hızlı fikirler.
             </p>
           </button>
 
@@ -197,10 +197,10 @@ export function SettingsGencAi({ showMsg }: SettingsGencAiProps) {
           >
             <div className="flex items-center gap-1.5 text-xs font-bold text-[var(--md-sys-color-on-surface)]">
               <Layers className="w-3.5 h-3.5 text-indigo-500" />
-              <span>Derin Yanıt</span>
+              <span>Huwen 1.9 · Derin Yanıt</span>
             </div>
             <p className="text-[11px] text-[var(--md-sys-color-on-surface-variant)] mt-1">
-              Kapsamlı açıklamalar, çok aşamalı planlama ve kod analizi.
+              Kapsamlı açıklamalar, yaratıcı içerikler ve kod analizi.
             </p>
           </button>
         </div>
@@ -258,7 +258,7 @@ export function SettingsGencAi({ showMsg }: SettingsGencAiProps) {
                 />
               </div>
               <p className="text-[11px] text-[var(--md-sys-color-on-surface-variant)]">
-                Hızlı Yanıt: {usage.profileWeights.fast} birim · Derin Yanıt: {usage.profileWeights.advanced} birim
+                Huwen 1.1: {usage.profileWeights.fast} birim · Huwen 1.9: {usage.profileWeights.advanced} birim
               </p>
             </div>
           ) : (

@@ -14,6 +14,7 @@ import {
   X,
   ArrowRight,
   Compass,
+  Sparkles,
 } from "lucide-react";
 import { Button } from "../ui/Button";
 import { Avatar } from "../ui/Avatar";
@@ -340,8 +341,20 @@ export function AppHeader({ onMenuClick }: AppHeaderProps) {
                   </Link>
                 </div>
 
-                {/* Right: Theme + Notifications / Giriş */}
+                {/* Right: Genç AI + Theme + Notifications / Giriş */}
                 <div className="flex items-center gap-0.5 shrink-0 z-10">
+                  {isAuthenticated && (
+                    <button
+                      type="button"
+                      onClick={() => navigate("/ai")}
+                      aria-label="Genç AI"
+                      title="Genç AI"
+                      className="group flex items-center justify-center w-9 h-9 rounded-full text-[var(--md-sys-color-primary)] hover:bg-[var(--md-sys-color-primary)]/10 transition-colors active:scale-90 cursor-pointer"
+                    >
+                      <Sparkles className="w-[18px] h-[18px] stroke-[2]" />
+                    </button>
+                  )}
+
                   <button
                     type="button"
                     onClick={toggleTheme}
@@ -477,6 +490,19 @@ export function AppHeader({ onMenuClick }: AppHeaderProps) {
 
           {/* Right: Actions */}
           <div className="flex items-center justify-end gap-1 justify-self-end shrink-0">
+            {isAuthenticated && (
+              <button
+                type="button"
+                onClick={() => navigate("/ai")}
+                aria-label="Genç AI'ı Aç"
+                title="Bağımsız Genç AI'ı Aç"
+                className="inline-flex items-center gap-1.5 h-9 px-3 mr-1 rounded-full bg-[var(--md-sys-color-primary)]/12 hover:bg-[var(--md-sys-color-primary)]/20 text-[var(--md-sys-color-primary)] border border-[var(--md-sys-color-primary)]/25 text-xs font-bold transition-all active:scale-95 cursor-pointer"
+              >
+                <Sparkles className="w-3.5 h-3.5" />
+                <span className="hidden lg:inline">Genç AI</span>
+              </button>
+            )}
+
             <button
               type="button"
               data-tour="nav-explore"

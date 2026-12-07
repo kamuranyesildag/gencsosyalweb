@@ -15,6 +15,10 @@ import {
 import { useAuthStore } from "../../context/useAuth";
 import { fetchApi } from "../../lib/api";
 import { VerifiedBadge } from "../VerifiedBadge";
+import {
+  GencAiInlineAssistant,
+  GencAiTriggerButton,
+} from "../genai/GencAiInlineAssistant";
 
 interface SettingsProfileProps {
   profileData: any;
@@ -37,6 +41,7 @@ export function SettingsProfile({
   const [uploadingAvatar, setUploadingAvatar] = useState(false);
   const [uploadingCover, setUploadingCover] = useState(false);
   const [copiedUrl, setCopiedUrl] = useState(false);
+  const [showAiBio, setShowAiBio] = useState(false);
 
   const safeProfile = profileData || {};
   const effectiveUsername = username || user?.username || "";
@@ -414,22 +419,29 @@ export function SettingsProfile({
 
           {/* Bio */}
           <div className="space-y-1.5">
-            <div className="flex justify-between items-center">
+            <div className="flex justify-between items-center gap-2 flex-wrap">
               <label
                 htmlFor="profile-bio"
                 className="block text-xs font-bold text-[var(--md-sys-color-on-surface)]"
               >
                 Biyografi
               </label>
-              <span
-                className={`text-[11px] font-semibold tabular-nums ${
-                  bioLength >= 150
-                    ? "text-amber-600 dark:text-amber-400"
-                    : "text-[var(--md-sys-color-on-surface-variant)]"
-                }`}
-              >
-                {bioLength} / 160
-              </span>
+              <div className="flex items-center gap-2">
+                <GencAiTriggerButton
+                  onClick={() => setShowAiBio(true)}
+                  label="AI ile Biyo Yaz"
+                  variant="compact"
+                />
+                <span
+                  className={`text-[11px] font-semibold tabular-nums ${
+                    bioLength >= 150
+                      ? "text-amber-600 dark:text-amber-400"
+                      : "text-[var(--md-sys-color-on-surface-variant)]"
+                  }`}
+                >
+                  {bioLength} / 160
+                </span>
+              </div>
             </div>
             <textarea
               id="profile-bio"
@@ -509,6 +521,17 @@ export function SettingsProfile({
           </button>
         </div>
       </section>
+
+      <GencAiInlineAssistant
+        open={showAiBio}
+        onClose={() => setShowAiBio(false)}
+        context="bio"
+        currentText={profileData?.bio ?? ""}
+        maxLength={160}
+        onApplyText={(next) =>
+          setProfileData((prev: any) => ({ ...(prev || {}), bio: next.slice(0, 160) }))
+        }
+      />
     </form>
   );
 }

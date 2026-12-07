@@ -32,6 +32,10 @@ import { MediaUploadItem } from "./media/MediaUploadItem";
 import { MusicPickerSheet, type SelectedMusicTrack } from "./stories/MusicPickerSheet";
 import { SelectedPostMusicCard } from "./posts/SelectedPostMusicCard";
 import { toPostMusicPayload } from "../context/useFeedMusicPlayer";
+import {
+  GencAiInlineAssistant,
+  GencAiTriggerButton,
+} from "./genai/GencAiInlineAssistant";
 
 export type PostType = "NORMAL" | "POLL" | "SENSITIVE";
 export type PostVisibility = "PUBLIC" | "FOLLOWERS" | "PRIVATE";
@@ -94,6 +98,7 @@ export function HomeCreatePost({ onPostCreated, className }: HomeCreatePostProps
   const [showVisibilityMenu, setShowVisibilityMenu] = useState(false);
   const [selectedMusic, setSelectedMusic] = useState<SelectedMusicTrack | null>(null);
   const [showMusicPicker, setShowMusicPicker] = useState(false);
+  const [showAiAssistant, setShowAiAssistant] = useState(false);
 
   const fileInputRef = useRef<HTMLInputElement>(null);
   const textareaRef = useRef<HTMLTextAreaElement>(null);
@@ -341,6 +346,16 @@ export function HomeCreatePost({ onPostCreated, className }: HomeCreatePostProps
                 <Hash className="w-3.5 h-3.5 text-amber-600 dark:text-amber-400" />
                 <span>Etiket</span>
               </button>
+
+              <GencAiTriggerButton
+                onClick={() => {
+                  handleOpenComposer("NORMAL");
+                  setShowAiAssistant(true);
+                }}
+                label="Genç AI"
+                variant="compact"
+                className="rounded-full shrink-0"
+              />
             </div>
 
             <div className="flex items-center gap-1.5 shrink-0">
@@ -622,6 +637,13 @@ export function HomeCreatePost({ onPostCreated, className }: HomeCreatePostProps
                   {selectedMusic ? "Müzik Değiştir" : "Müzik Ekle"}
                 </span>
               </button>
+
+              <GencAiTriggerButton
+                onClick={() => setShowAiAssistant(true)}
+                label="Genç AI ile Yaz"
+                variant="compact"
+                className="rounded-full shrink-0"
+              />
             </div>
 
             <div className="flex items-center gap-3">
@@ -684,6 +706,18 @@ export function HomeCreatePost({ onPostCreated, className }: HomeCreatePostProps
           />
         )}
       </AnimatePresence>
+
+      <GencAiInlineAssistant
+        open={showAiAssistant}
+        onClose={() => setShowAiAssistant(false)}
+        context="post"
+        currentText={content}
+        maxLength={2000}
+        onApplyText={(next) => setContent(next.slice(0, 2000))}
+        onAppendText={(next) =>
+          setContent((prev) => (prev.trim() ? `${prev.trim()}\n\n${next}` : next).slice(0, 2000))
+        }
+      />
     </div>
   );
 }

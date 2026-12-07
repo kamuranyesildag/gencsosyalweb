@@ -51,6 +51,10 @@ import type { PostType, PostVisibility } from "../components/CreatePost";
 import { MusicPickerSheet, type SelectedMusicTrack } from "../components/stories/MusicPickerSheet";
 import { SelectedPostMusicCard } from "../components/posts/SelectedPostMusicCard";
 import { toPostMusicPayload } from "../context/useFeedMusicPlayer";
+import {
+  GencAiInlineAssistant,
+  GencAiTriggerButton,
+} from "../components/genai/GencAiInlineAssistant";
 
 type AspectRatioOption = "1:1" | "4:5" | "16:9" | "original";
 type ComposerStep = 1 | 2;
@@ -189,6 +193,7 @@ export function CreatePostPage() {
   const [locationText, setLocationText] = useState("");
   const [selectedMusic, setSelectedMusic] = useState<SelectedMusicTrack | null>(null);
   const [showMusicPicker, setShowMusicPicker] = useState(false);
+  const [showAiAssistant, setShowAiAssistant] = useState(false);
 
   // Optional Project Card
   const [showProjectCard, setShowProjectCard] = useState(false);
@@ -1398,11 +1403,19 @@ export function CreatePostPage() {
                     className="shrink-0 mt-0.5"
                   />
                   <div className="flex-1 min-w-0 relative">
-                    <div className="flex items-center gap-1.5 mb-1.5">
-                      <span className="text-sm font-bold truncate">
-                        {user?.displayName || user?.username}
-                      </span>
-                      {user?.isVerified && <VerifiedBadge iconClassName="w-3.5 h-3.5" />}
+                    <div className="flex items-center justify-between gap-2 mb-1.5">
+                      <div className="flex items-center gap-1.5 min-w-0">
+                        <span className="text-sm font-bold truncate">
+                          {user?.displayName || user?.username}
+                        </span>
+                        {user?.isVerified && <VerifiedBadge iconClassName="w-3.5 h-3.5" />}
+                      </div>
+                      <GencAiTriggerButton
+                        onClick={() => setShowAiAssistant(true)}
+                        label="Genç AI ile Yaz"
+                        variant="compact"
+                        className="shrink-0"
+                      />
                     </div>
 
                     <textarea
@@ -2131,6 +2144,33 @@ export function CreatePostPage() {
           />
         )}
       </AnimatePresence>
+
+      <GencAiInlineAssistant
+        open={showAiAssistant}
+        onClose={() => setShowAiAssistant(false)}
+        context="post"
+        currentText={content}
+        maxLength={2000}
+        onApplyText={(next) => setContent(next.slice(0, 2000))}
+        onAppendText={(next) =>
+          setContent((prev) => (prev.trim() ? `${prev.trim()}\n\n${next}` : next).slice(0, 2000))
+        }
+        onApplyHashtags={(hashtags) => {
+          setTags((prev) => {
+            const next = [...prev];
+            for (const raw of hashtags) {
+              const clean = raw
+                .replace(/^#+/, "")
+                .replace(/[^a-zA-Z0-9ğüşıöçĞÜŞİÖÇ_]/g, "")
+                .toLowerCase();
+              if (clean && !next.includes(clean) && next.length < 15) {
+                next.push(clean);
+              }
+            }
+            return next;
+          });
+        }}
+      />
     </div>
   );
 }

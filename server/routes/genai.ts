@@ -797,10 +797,24 @@ function initSseHeaders(res: Response): void {
   }
 }
 
+const ChatModeEnum = z.enum(["general", "creative", "code", "study"]);
+type GenAiChatMode = z.infer<typeof ChatModeEnum>;
+
+const CHAT_MODE_INSTRUCTIONS: Record<GenAiChatMode, string> = {
+  general: "",
+  creative:
+    "Aktif Mod — Yaratıcı Yazar: Akıcı, özgün, güçlü anlatımlı ve ilham verici Türkçe içerikler üret. Sosyal medya gönderileri, hikâye kurguları, sloganlar ve metin düzenlemelerinde doğal bir üslup kullan; klişe ve robotik ifadelerden kaçın.",
+  code:
+    "Aktif Mod — Kod & Teknoloji: Temiz, modern, güvenli ve çalışır kod örnekleri ver. Hata ayıklarken kök nedeni açıkla, kod bloklarını ilgili dil etiketiyle (```ts, ```py vb.) biçimlendir ve en iyi mühendislik pratiklerini kısaca vurgula.",
+  study:
+    "Aktif Mod — Ders & Özet: Karmaşık konuları adım adım, maddeler ve somut örneklerle sadeleştir. Önemli kavramları öne çıkar, sınav ve ödev hazırlığı için akılda kalıcı kısa özetler sun.",
+};
+
 const SendMessageSchema = z
   .object({
     content: z.string().trim().min(1, "Boş mesaj gönderilemez."),
     profile: ProfileEnum.optional(),
+    mode: ChatModeEnum.optional().default("general"),
     stream: z.boolean().optional().default(true),
     editMessageId: z.number().int().positive().optional(),
   })
@@ -834,7 +848,7 @@ genaiRouter.post("/chats/:chatId/messages", async (req: Request, res: Response) 
 
   const userId = req.user!.userId;
   const adminConfig = await getGenAiAdminRuntimeConfig();
-  const { content, stream, editMessageId } = parsed.data;
+  const { content, stream, editMessageId, mode } = parsed.data;
 
   if (content.length > adminConfig.maxInputChars) {
     return sendError(
@@ -1016,6 +1030,7 @@ genaiRouter.post("/chats/:chatId/messages", async (req: Request, res: Response) 
         history: historyTurns,
         stream,
         signal: abortController.signal,
+        extraSystemInstruction: CHAT_MODE_INSTRUCTIONS[mode] || undefined,
         onDelta: (delta) => {
           accumulated += delta;
           if (stream && !res.writableEnded) {
@@ -1546,6 +1561,400 @@ genaiRouter.post("/messages/:messageId/feedback", async (req: Request, res: Resp
     });
   } catch {
     return sendError(res, 500, "FEEDBACK_FAILED", "Geri bildirim kaydedilemedi.");
+  }
+});
+
+// --- 4.5 FAST INLINE ASSISTANT (NO CHAT HISTORY POLLUTION) ---
+
+const AssistActionEnum = z.enum([
+  "generate_post",
+  "rewrite_post",
+  "suggest_hashtags",
+  "generate_bio",
+  "story_caption",
+]);
+
+const AssistToneEnum = z.enum([
+  "samimi",
+  "mizahi",
+  "profesyonel",
+  "bilgilendirici",
+  "duyuru",
+]);
+
+const AssistRewriteModeEnum = z.enum([
+  "fix_grammar",
+  "improve",
+  "shorten",
+  "expand",
+  "make_funny",
+]);
+
+const AssistModelProfileEnum = z.enum([
+  "huwen-1.1",
+  "huwen-1.9",
+  "fast",
+  "advanced",
+]);
+
+const AssistRequestSchema = z
+  .object({
+    action: AssistActionEnum,
+    prompt: z.string().trim().max(1500, "İstem en fazla 1500 karakter olabilir.").optional(),
+    currentText: z.string().trim().max(4000, "Mevcut metin en fazla 4000 karakter olabilir.").optional(),
+    tone: AssistToneEnum.optional().default("samimi"),
+    rewriteMode: AssistRewriteModeEnum.optional(),
+    modelProfile: AssistModelProfileEnum.optional().default("huwen-1.1"),
+  })
+  .strict();
+
+type AssistAction = z.infer<typeof AssistActionEnum>;
+type AssistTone = z.infer<typeof AssistToneEnum>;
+type AssistRewriteMode = z.infer<typeof AssistRewriteModeEnum>;
+
+const TONE_GUIDANCE: Record<AssistTone, string> = {
+  samimi: "Samimi, sıcak, doğal ve gençlerin günlük konuşma diline yakın (abartısız) bir üslup kullan.",
+  mizahi: "Esprili, zeki, güldüren ama saygılı ve doğal bir mizah dili kullan.",
+  profesyonel: "Net, derli toplu, güven veren ve profesyonel bir üslup kullan.",
+  bilgilendirici: "Açık, öğretici, somut ve kolay okunan bilgilendirici bir üslup kullan.",
+  duyuru: "Dikkat çekici, net, aksiyon odaklı ve önemli bilgileri öne çıkaran bir duyuru üslubu kullan.",
+};
+
+const REWRITE_GUIDANCE: Record<AssistRewriteMode, string> = {
+  fix_grammar: "Sadece yazım, noktalama ve anlatım bozukluklarını düzelt; anlamı ve üslubu koru.",
+  improve: "Metni daha akıcı, doğal ve etkileyici hale getir; gereksiz tekrarları temizle.",
+  shorten: "Ana fikri kaybetmeden metni belirgin şekilde kısalt ve vurucu hale getir.",
+  expand: "Mevcut fikri bozmadan biraz daha zenginleştir, akıcı detay ve doğal bir kapanış ekle.",
+  make_funny: "Ana fikri koruyarak metne akıllı, doğal ve samimi bir mizah dokunuşu kat.",
+};
+
+function buildAssistSystemInstruction(
+  action: AssistAction,
+  tone: AssistTone,
+  rewriteMode?: AssistRewriteMode
+): string {
+  const baseRules = [
+    "Sen Genç Sosyal platformunun satır içi hızlı yazım asistanısın.",
+    "Çıktını SADECE geçerli bir JSON nesnesi olarak döndür: {\"text\": \"...\", \"hashtags\": [\"#etiket1\", \"#etiket2\"]}.",
+    "JSON dışında hiçbir açıklama, markdown kod bloğu, ön söz veya robotik giriş cümlesi ('İşte metniniz:', 'Tabii ki:', 'Aşağıda bulabilirsiniz:') YAZMA.",
+    "Metnin içine tırnak işareti sarması koyma; doğrudan yayınlanmaya hazır temiz Türkçe metin ver.",
+    "Genç Sosyal topluluk kurallarına uy; hakaret, nefret söylemi, spam veya zararlı içerik üretme.",
+    `Üslup: ${TONE_GUIDANCE[tone]}`,
+  ];
+
+  if (action === "generate_post") {
+    baseRules.push(
+      "Görev: Verilen fikir veya konudan Genç Sosyal akışında paylaşılmaya hazır, doğal ve etkileşim alan bir gönderi metni yaz (en fazla 900 karakter). Metin gövdesinin sonuna etiket yığma; en uygun 3-5 Türkçe etiketi sadece 'hashtags' dizisine yaz."
+    );
+  } else if (action === "rewrite_post") {
+    baseRules.push(
+      `Görev: Kullanıcının mevcut gönderi metnini yeniden düzenle (en fazla 1400 karakter). ${
+        rewriteMode ? REWRITE_GUIDANCE[rewriteMode] : REWRITE_GUIDANCE.improve
+      } Metinle uyumlu 2-4 Türkçe etiketi 'hashtags' dizisine yaz.`
+    );
+  } else if (action === "suggest_hashtags") {
+    baseRules.push(
+      "Görev: Verilen metin veya konu için Genç Sosyal'de keşfedilebilirliği artıracak 5-8 adet özgün, alakalı Türkçe hashtag öner. 'hashtags' dizisini '#etiket' biçiminde boşluksuz doldur, 'text' alanını boş string (\"\") bırak."
+    );
+  } else if (action === "generate_bio") {
+    baseRules.push(
+      "Görev: Kullanıcının ilgi alanları veya kısa tarifine göre etkileyici, samimi ve özgün bir Genç Sosyal profil biyografisi yaz. Kesinlikle EN FAZLA 155 karakter olsun. 'hashtags' dizisini boş ([]) bırak."
+    );
+  } else if (action === "story_caption") {
+    baseRules.push(
+      "Görev: Hikâye (Story) görselinin üzerine veya altına konacak 1-2 satırlık, çok vurucu ve doğal bir söz/başlık yaz. Kesinlikle EN FAZLA 130 karakter olsun. İstersen 1-2 kısa etiketi 'hashtags' dizisine ekleyebilirsin."
+    );
+  }
+
+  return baseRules.join("\n");
+}
+
+function stripRoboticPreamble(raw: string): string {
+  let cleaned = raw.trim();
+  // Remove leading/trailing markdown code fences if any leaked into text
+  cleaned = cleaned.replace(/^```(?:json|text|markdown)?\s*/i, "").replace(/\s*```$/i, "").trim();
+  // Remove common robotic Turkish intros
+  cleaned = cleaned
+    .replace(
+      /^(?:işte\s+(?:gönderi\s+metniniz|önerilen\s+metin|düzenlenmiş\s+metin|biyografiniz|hik[aâ]ye\s+başlığınız|metniniz|yanıtınız)\s*[:：-]\s*|tabii(?:\s+ki)?[,!.]?\s*işte[^:\n]*[:：]\s*|elbette[,!.]?\s*işte[^:\n]*[:：]\s*)/i,
+      ""
+    )
+    .trim();
+  // Strip wrapping quotes if the entire text is quoted
+  if (
+    (cleaned.startsWith('"') && cleaned.endsWith('"')) ||
+    (cleaned.startsWith("“") && cleaned.endsWith("”"))
+  ) {
+    cleaned = cleaned.slice(1, -1).trim();
+  }
+  return cleaned;
+}
+
+function normalizeHashtagList(rawTags: unknown): string[] {
+  const items: string[] = [];
+  if (Array.isArray(rawTags)) {
+    for (const item of rawTags) {
+      if (typeof item === "string") items.push(item);
+    }
+  } else if (typeof rawTags === "string") {
+    items.push(...rawTags.split(/[\s,;]+/));
+  }
+
+  const seen = new Set<string>();
+  const normalized: string[] = [];
+
+  for (const candidate of items) {
+    const body = candidate
+      .trim()
+      .replace(/^#+/, "")
+      .replace(/[^a-zA-Z0-9ğüşıöçĞÜŞİÖÇ_]/g, "");
+    if (!body || body.length < 2 || body.length > 36) continue;
+    const key = body.toLocaleLowerCase("tr-TR");
+    if (seen.has(key)) continue;
+    seen.add(key);
+    normalized.push(`#${body}`);
+    if (normalized.length >= 8) break;
+  }
+
+  return normalized;
+}
+
+function parseAssistOutput(
+  rawContent: string,
+  action: AssistAction
+): { text: string; hashtags: string[] } {
+  const trimmed = rawContent.trim();
+  const unfenced = trimmed
+    .replace(/^```(?:json)?\s*/i, "")
+    .replace(/\s*```$/i, "")
+    .trim();
+
+  let parsedObj: Record<string, unknown> | null = null;
+  try {
+    const candidate = JSON.parse(unfenced);
+    if (candidate && typeof candidate === "object" && !Array.isArray(candidate)) {
+      parsedObj = candidate as Record<string, unknown>;
+    }
+  } catch {
+    // Try extracting the first JSON object block if extra text surrounds it
+    const firstBrace = unfenced.indexOf("{");
+    const lastBrace = unfenced.lastIndexOf("}");
+    if (firstBrace !== -1 && lastBrace > firstBrace) {
+      try {
+        const slice = unfenced.slice(firstBrace, lastBrace + 1);
+        const candidate = JSON.parse(slice);
+        if (candidate && typeof candidate === "object" && !Array.isArray(candidate)) {
+          parsedObj = candidate as Record<string, unknown>;
+        }
+      } catch {
+        parsedObj = null;
+      }
+    }
+  }
+
+  let text = "";
+  let hashtags: string[] = [];
+
+  if (parsedObj) {
+    text = typeof parsedObj.text === "string" ? stripRoboticPreamble(parsedObj.text) : "";
+    hashtags = normalizeHashtagList(parsedObj.hashtags);
+  } else {
+    const cleanedPlain = stripRoboticPreamble(unfenced);
+    const extractedTags = cleanedPlain.match(/#[a-zA-Z0-9ğüşıöçĞÜŞİÖÇ_]{2,36}/g) || [];
+    hashtags = normalizeHashtagList(extractedTags);
+    text = action === "suggest_hashtags" ? "" : cleanedPlain;
+  }
+
+  if (action === "suggest_hashtags") {
+    if (hashtags.length === 0 && text) {
+      hashtags = normalizeHashtagList(text.match(/#[a-zA-Z0-9ğüşıöçĞÜŞİÖÇ_]{2,36}/g) || text.split(/[\s,\n]+/));
+    }
+    text = "";
+  } else if (action === "generate_bio") {
+    hashtags = [];
+    if (text.length > 160) {
+      text = text.slice(0, 157).trimEnd() + "...";
+    }
+  } else if (action === "story_caption") {
+    if (text.length > 180) {
+      text = text.slice(0, 177).trimEnd() + "...";
+    }
+  } else if (text.length > 1900) {
+    text = text.slice(0, 1900).trimEnd();
+  }
+
+  return { text, hashtags };
+}
+
+genaiRouter.post("/assist", async (req: Request, res: Response) => {
+  const forbiddenKey = hasForbiddenClientKeys(req.body);
+  if (forbiddenKey) {
+    return sendError(
+      res,
+      400,
+      "FORBIDDEN_PARAMETER",
+      "İstekte izin verilmeyen bir parametre bulunuyor."
+    );
+  }
+
+  const parsed = AssistRequestSchema.safeParse(req.body);
+  if (!parsed.success) {
+    return sendError(
+      res,
+      400,
+      "VALIDATION_ERROR",
+      parsed.error.issues[0]?.message || "Asistan isteği geçersiz."
+    );
+  }
+
+  const { action, prompt, currentText, tone, rewriteMode, modelProfile } = parsed.data;
+  const cleanPrompt = prompt?.trim() || "";
+  const cleanCurrentText = currentText?.trim() || "";
+
+  if ((action === "rewrite_post" || action === "suggest_hashtags") && !cleanCurrentText && !cleanPrompt) {
+    return sendError(
+      res,
+      400,
+      "VALIDATION_ERROR",
+      "Düzenlemek veya etiket önermek için önce bir metin yazmalısın."
+    );
+  }
+
+  if (
+    (action === "generate_post" || action === "generate_bio" || action === "story_caption") &&
+    !cleanPrompt &&
+    !cleanCurrentText
+  ) {
+    return sendError(
+      res,
+      400,
+      "VALIDATION_ERROR",
+      "Lütfen ne hakkında yazmak istediğini kısaca belirt."
+    );
+  }
+
+  const userId = req.user!.userId;
+  const adminConfig = await getGenAiAdminRuntimeConfig();
+
+  const internalProfile: GenAiProfile =
+    modelProfile === "huwen-1.9" || modelProfile === "advanced" ? "advanced" : "fast";
+  const publicModelProfile = internalProfile === "advanced" ? "huwen-1.9" : "huwen-1.1";
+
+  const quota = await acquireRequestQuota(userId, internalProfile, adminConfig);
+  if (!quota.ok) {
+    await recordUsageEvent({
+      userId,
+      chatId: null,
+      profile: internalProfile,
+      status: "rate_limited",
+      errorClass: quota.code,
+    });
+    return sendError(res, quota.status, quota.code, quota.message, {
+      retryAfterSec: quota.retryAfterSec,
+      resetAt: quota.resetAt,
+    });
+  }
+
+  const abortController = new AbortController();
+  const onClientClose = () => {
+    if (!res.writableEnded) {
+      abortController.abort("client_disconnected");
+    }
+  };
+  req.on("aborted", onClientClose);
+  res.on("close", onClientClose);
+
+  try {
+    const userPromptParts: string[] = [];
+    if (action === "generate_post") {
+      userPromptParts.push(`Konu / Fikir: ${cleanPrompt || cleanCurrentText}`);
+      if (cleanPrompt && cleanCurrentText) {
+        userPromptParts.push(`Mevcut taslak notu: ${cleanCurrentText}`);
+      }
+    } else if (action === "rewrite_post") {
+      userPromptParts.push(`Mevcut gönderi metni:\n${cleanCurrentText || cleanPrompt}`);
+      if (cleanPrompt && cleanCurrentText) {
+        userPromptParts.push(`Ek istek: ${cleanPrompt}`);
+      }
+    } else if (action === "suggest_hashtags") {
+      userPromptParts.push(`İçerik:\n${cleanCurrentText || cleanPrompt}`);
+    } else if (action === "generate_bio") {
+      if (cleanPrompt) userPromptParts.push(`İlgi alanları / kendini tanıtım notu: ${cleanPrompt}`);
+      if (cleanCurrentText) userPromptParts.push(`Mevcut biyografi: ${cleanCurrentText}`);
+    } else if (action === "story_caption") {
+      if (cleanPrompt) userPromptParts.push(`Hikâye konusu / atmosferi: ${cleanPrompt}`);
+      if (cleanCurrentText) userPromptParts.push(`Mevcut hikâye metni: ${cleanCurrentText}`);
+    }
+
+    const result = await generateChatCompletion({
+      profile: internalProfile,
+      history: [{ role: "user", content: userPromptParts.join("\n\n") }],
+      stream: false,
+      signal: abortController.signal,
+      extraSystemInstruction: buildAssistSystemInstruction(action, tone, rewriteMode),
+      maxTokensOverride: action === "generate_bio" || action === "story_caption" ? 320 : 700,
+      temperatureOverride: tone === "mizahi" ? 0.8 : internalProfile === "advanced" ? 0.7 : 0.6,
+    });
+
+    const parsedOutput = parseAssistOutput(result.content, action);
+    if (!parsedOutput.text && parsedOutput.hashtags.length === 0) {
+      throw new GenAiServiceError(
+        "PROVIDER_EMPTY_RESPONSE",
+        502,
+        "Öneri oluşturulamadı. Lütfen tekrar dene.",
+        "empty_assist_response"
+      );
+    }
+
+    await recordUsageEvent({
+      userId,
+      chatId: null,
+      profile: internalProfile,
+      status: "completed",
+      promptTokens: result.usage.promptTokens,
+      completionTokens: result.usage.completionTokens,
+      totalTokens: result.usage.totalTokens,
+      latencyMs: result.latencyMs,
+    });
+
+    const updatedUsage = await computeUserDailyUsage(userId, adminConfig).catch(() => null);
+    const remainingDailyLimit = updatedUsage
+      ? Math.max(0, updatedUsage.remainingUnits)
+      : undefined;
+
+    return res.json({
+      success: true,
+      data: {
+        text: parsedOutput.text,
+        hashtags: parsedOutput.hashtags,
+        remainingDailyLimit,
+        modelProfile: publicModelProfile,
+      },
+    });
+  } catch (err: unknown) {
+    const isServiceErr = err instanceof GenAiServiceError;
+    const statusCode = isServiceErr ? err.statusCode : 502;
+    const code = isServiceErr ? err.code : "ASSIST_FAILED";
+    const message = isServiceErr
+      ? err.userMessage
+      : "Genç AI şu anda öneri üretemedi. Lütfen tekrar dene.";
+
+    await recordUsageEvent({
+      userId,
+      chatId: null,
+      profile: internalProfile,
+      status: code === "CLIENT_CANCELLED" ? "cancelled" : "failed",
+      errorClass: isServiceErr ? err.errorClass : "unknown_error",
+    });
+
+    if (!res.writableEnded) {
+      return sendError(res, statusCode, code, message);
+    }
+    return;
+  } finally {
+    req.off("aborted", onClientClose);
+    res.off("close", onClientClose);
+    quota.release();
   }
 });
 
