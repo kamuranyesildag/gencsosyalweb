@@ -54,6 +54,7 @@ export function CommunityDetail() {
   const { openModal } = useAuthModalStore();
   const [community, setCommunity] = useState<any>(null);
   const [loading, setLoading] = useState(true);
+  const [notFound, setNotFound] = useState(false);
 
   const [activeTab, setActiveTab] = useState<"posts" | "members" | "about">("posts");
   const [showManageModal, setShowManageModal] = useState(false);
@@ -74,23 +75,43 @@ export function CommunityDetail() {
   useSEO({
     title: community
       ? `${community.name} — Topluluk | Genç Sosyal`
-      : "Topluluk Detayı | Genç Sosyal",
+      : notFound
+      ? "Topluluk Bulunamadı | Genç Sosyal"
+      : undefined,
     description: community?.description
       ? community.description.length < 110
         ? `${community.description}. ${community.name} topluluğuna katılın, tartışmalara dahil olun ve üretin.`
         : community.description.substring(0, 155)
-      : "Genç Sosyal topluluğuna katılın, tartışmalara dahil olun ve genç üreticilerle iş birliği yapın.",
+      : community
+      ? `${community.name} topluluğuna katılın, tartışmalara dahil olun ve genç üreticilerle iş birliği yapın.`
+      : undefined,
     canonicalPath: community?.slug ? `/communities/${community.slug}` : slug ? `/communities/${slug}` : undefined,
-    allowIndexing: loading ? undefined : community ? community.isPublic !== false : false,
+    allowIndexing: loading
+      ? undefined
+      : community
+      ? community.isPrivate !== true
+      : notFound
+      ? false
+      : undefined,
     ogImage: community?.avatarUrl,
   });
 
   const loadCommunity = async () => {
+    setNotFound(false);
     try {
       const res = await fetchApi(`/communities/${slug}`);
+      if (res.status === 404) {
+        setCommunity(null);
+        setNotFound(true);
+        return;
+      }
       const json = await res.json();
-      if (json.success) {
+      if (res.ok && json.success && json.data) {
+        setNotFound(false);
         setCommunity(json.data);
+      } else if (json?.error?.code === "NOT_FOUND") {
+        setCommunity(null);
+        setNotFound(true);
       } else {
         setCommunity(null);
       }

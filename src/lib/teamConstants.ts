@@ -10,7 +10,9 @@ export async function teamsFetch<T = any>(
     error: { message: "Sunucudan geçersiz yanıt alındı." },
   }));
   if (!res.ok || !json.success) {
-    throw new Error(json?.error?.message || "İşlem gerçekleştirilemedi.");
+    const err = new Error(json?.error?.message || "İşlem gerçekleştirilemedi.") as Error & { status?: number };
+    err.status = res.status;
+    throw err;
   }
   return json;
 }

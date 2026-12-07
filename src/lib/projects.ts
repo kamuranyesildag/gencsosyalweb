@@ -30,8 +30,10 @@ export async function getUserProjects(userId: number): Promise<Project[]> {
 export async function getProject(id: number): Promise<Project> {
   const response = await fetchApi(`/projects/${id}`);
   if (!response.ok) {
-    const err = await response.json();
-    throw new Error(err.error?.message || "Proje yüklenemedi.");
+    const err = await response.json().catch(() => ({}));
+    const error = new Error(err.error?.message || "Proje yüklenemedi.") as Error & { status?: number };
+    error.status = response.status;
+    throw error;
   }
   const result = await response.json();
   return result.data.project;

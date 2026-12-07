@@ -360,7 +360,7 @@ usersRouter.get("/:username", optionalAuth, async (req, res) => {
     })
     .from(users)
     .leftJoin(profiles, eq(users.id, profiles.userId))
-    .where(eq(users.username, username as string))
+    .where(and(sql`lower(${users.username}) = lower(${String(username || "")})`, eq(users.isActive, true)))
     .limit(1);
 
     if (userRecords.length === 0) {
@@ -454,8 +454,15 @@ usersRouter.get("/:username", optionalAuth, async (req, res) => {
     const isSelf = currentUserId === targetUser.id;
     const isRestrictedPrivate = Boolean(targetUser.isPrivate && !isSelf && !isFollowing);
 
+    const allowIndexing =
+      targetUser.allowSearchEngineIndexing !== false && !Boolean(targetUser.isMinor);
+
     const responseData: any = {
       ...targetUser,
+      isPrivate: Boolean(targetUser.isPrivate),
+      allowSearchEngineIndexing: allowIndexing,
+      allowSearchIndexing: allowIndexing,
+      hideFromSearch: !allowIndexing,
       interests: isRestrictedPrivate
         ? []
         : Array.isArray(targetUser.interests)

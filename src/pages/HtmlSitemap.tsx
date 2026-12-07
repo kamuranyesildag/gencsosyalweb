@@ -10,6 +10,7 @@ export function HtmlSitemap() {
     title: "Site Haritası — Tüm Sayfalar ve Dizin | Genç Sosyal",
     description: "Genç Sosyal platformundaki tüm açık projelere, topluluklara, quiz odalarına ve bilgi sayfalarına hızlı ve kolay erişim dizini.",
     canonicalPath: "/sitemap",
+    allowIndexing: true,
   });
 
   const [communities, setCommunities] = useState<any[]>([]);

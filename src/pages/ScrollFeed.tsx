@@ -188,6 +188,23 @@ function ScrollSlide({
 
   const mediaList = useMemo(() => post.media || [], [post.media]);
   const videoItem = useMemo(() => mediaList.find(isVideoMedia) || null, [mediaList]);
+  const initialVideoRatio = useMemo(() => {
+    if (videoItem?.width && videoItem?.height && videoItem.width > 0 && videoItem.height > 0) {
+      return videoItem.width / videoItem.height;
+    }
+    return null;
+  }, [videoItem?.width, videoItem?.height]);
+  const [videoRatio, setVideoRatio] = useState<number | null>(initialVideoRatio);
+
+  useEffect(() => {
+    setVideoRatio(initialVideoRatio);
+  }, [initialVideoRatio, post.id]);
+
+  // Only fill edge-to-edge with object-cover for true vertical videos (e.g. 9:16, 3:4).
+  // Landscape (16:9, 4:3) and square (1:1) videos use object-contain so they never look overly zoomed-in or cropped.
+  const isPortraitVideo = videoRatio !== null && videoRatio <= 0.8;
+  const isLandscapeVideo = videoRatio !== null && videoRatio >= 1.15;
+
   const imageItems = useMemo(
     () => mediaList.filter((m) => !isVideoMedia(m) && !!resolveMediaUrl(m)),
     [mediaList]
@@ -527,15 +544,44 @@ function ScrollSlide({
           className="absolute inset-0 cursor-pointer flex items-center justify-center bg-slate-950"
         >
           {videoItem && !videoError ? (
-            <video
-              ref={videoRef}
-              src={resolveMediaUrl(videoItem)}
-              playsInline
-              loop
-              preload={isNearActive ? "auto" : "metadata"}
-              onError={() => setVideoError(true)}
-              className="w-full h-full object-cover"
-            />
+            <div
+              className={cn(
+                "relative w-full h-full flex items-center justify-center bg-black",
+                isLandscapeVideo && "pb-16 md:pb-10"
+              )}
+            >
+              {!isPortraitVideo && (
+                <div
+                  aria-hidden="true"
+                  className="pointer-events-none absolute inset-0"
+                  style={{
+                    background:
+                      "radial-gradient(ellipse at center, rgba(30,41,59,0.55) 0%, rgba(2,6,23,0.92) 70%, rgba(0,0,0,1) 100%)",
+                  }}
+                />
+              )}
+              <video
+                ref={videoRef}
+                src={resolveMediaUrl(videoItem)}
+                playsInline
+                loop
+                preload={isNearActive ? "auto" : "metadata"}
+                onLoadedMetadata={(e) => {
+                  const vw = e.currentTarget.videoWidth;
+                  const vh = e.currentTarget.videoHeight;
+                  if (vw > 0 && vh > 0) {
+                    setVideoRatio(vw / vh);
+                  }
+                }}
+                onError={() => setVideoError(true)}
+                className={cn(
+                  "relative z-[1] transition-[object-fit] duration-150",
+                  isPortraitVideo
+                    ? "w-full h-full object-cover"
+                    : "w-full h-full max-w-full max-h-full object-contain"
+                )}
+              />
+            </div>
           ) : activeImage ? (
             <>
               {/* Ambient blurred backdrop for non-9:16 photos */}
@@ -632,15 +678,17 @@ function ScrollSlide({
           {/* Center Paused Indicator */}
           <AnimatePresence>
             {effectivePaused && (
-              <motion.div
-                initial={{ opacity: 0, scale: 0.8 }}
-                animate={{ opacity: 1, scale: 1 }}
-                exit={{ opacity: 0, scale: 0.85 }}
-                transition={{ duration: 0.16 }}
-                className="pointer-events-none relative z-[5] w-16 h-16 rounded-full bg-black/55 backdrop-blur-md text-white flex items-center justify-center ring-1 ring-white/25"
-              >
-                <Play className="w-7 h-7 fill-white translate-x-0.5" />
-              </motion.div>
+              <div className="pointer-events-none absolute inset-0 z-[5] flex items-center justify-center">
+                <motion.div
+                  initial={{ opacity: 0, scale: 0.8 }}
+                  animate={{ opacity: 1, scale: 1 }}
+                  exit={{ opacity: 0, scale: 0.85 }}
+                  transition={{ duration: 0.16 }}
+                  className="w-16 h-16 rounded-full bg-black/55 backdrop-blur-md text-white flex items-center justify-center ring-1 ring-white/25"
+                >
+                  <Play className="w-7 h-7 fill-white translate-x-0.5" />
+                </motion.div>
+              </div>
             )}
           </AnimatePresence>
 
@@ -960,6 +1008,7 @@ export function ScrollFeed() {
     description:
       "Genç Sosyal'de kısa videoları, müzikli anları ve topluluk paylaşımlarını dikey Scroll akışında keşfedin.",
     canonicalPath: "/scroll",
+    allowIndexing: true,
   });
 
   const [filter, setFilter] = useState<ScrollFilter>("all");

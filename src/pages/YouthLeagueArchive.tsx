@@ -36,7 +36,8 @@ export default function YouthLeagueArchive() {
   useSEO({
     title: "Geçmiş Sezonlar ve Şampiyonlar — 19 Mayıs Ligi | Genç Sosyal",
     description: "19 Mayıs Gençlik Ligi geçmiş sezon şampiyonları, final maçları istatistikleri ve turnuva arşivini detaylı olarak inceleyin.",
-    canonicalPath: "/youth-league/archive"
+    canonicalPath: "/youth-league/archive",
+    allowIndexing: true,
   });
 
   const [loading, setLoading] = useState(true);

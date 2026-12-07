@@ -36,7 +36,8 @@ export default function YouthLeagueLeaderboard() {
   useSEO({
     title: "Liderlik Tablosu ve Sıralama — 19 Mayıs Ligi | Genç Sosyal",
     description: "19 Mayıs Gençlik Ligi resmi canlı liderlik tablosu. Yaş gruplarına göre en yüksek puanı toplayan şampiyonları ve sıralamaları keşfedin.",
-    canonicalPath: "/youth-league/leaderboard"
+    canonicalPath: "/youth-league/leaderboard",
+    allowIndexing: true,
   });
 
   const { user } = useAuthStore();
