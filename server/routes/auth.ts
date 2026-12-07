@@ -675,8 +675,7 @@ async function handleVerifyOtpAndCreateUser(req: Request, res: Response, parsedD
       });
 
       // Child Safety & Age Audit Log: Record declaration without marking account verified
-      const clientIp = (req.headers["cf-connecting-ip"] || req.headers["x-forwarded-for"] || req.socket.remoteAddress || "").toString().split(",")[0].trim().slice(0, 64);
-      const clientUa = (typeof req.headers["user-agent"] === "string" ? req.headers["user-agent"] : "").slice(0, 255) || null;
+      const clientIp = (req.headers["x-forwarded-for"] || req.socket.remoteAddress || "").toString().split(",")[0].trim();
       await tx.insert(ageVerificationLogs).values({
         userId: createdUser.id,
         action: 'REGISTERED_UNVERIFIED',
@@ -686,19 +685,6 @@ async function handleVerifyOtpAndCreateUser(req: Request, res: Response, parsedD
         ipHash: hashIpForAudit(clientIp),
         notes: `Kayıt aşamasında yaş beyanı alındı (${ageClassification.age} yaş). Resmî yaş doğrulaması henüz yapılmadı (UNVERIFIED).`,
       });
-
-      // Record accepted legal policy versions (6698 KVKK, Privacy, Terms)
-      try {
-        const { userConsents } = await import("../../src/db/schema.js");
-        const policyVersion = "2026.4";
-        await tx.insert(userConsents).values([
-          { userId: createdUser.id, policyType: "terms", policyVersion, ipAddress: clientIp || null, userAgent: clientUa },
-          { userId: createdUser.id, policyType: "privacy", policyVersion, ipAddress: clientIp || null, userAgent: clientUa },
-          { userId: createdUser.id, policyType: "kvkk", policyVersion, ipAddress: clientIp || null, userAgent: clientUa },
-        ]);
-      } catch (consentErr) {
-        console.warn("[Auth] Non-blocking user_consents insert warning:", consentErr);
-      }
 
       // Remove OTP record or mark verified
       await tx.delete(otpVerifications).where(eq(otpVerifications.id, otpRecord.id));
@@ -844,19 +830,6 @@ authRouter.post("/verify-register-otp", otpVerifyRateLimiter, async (req, res) =
 // 4. Main /register endpoint — seamlessly handles both flows
 authRouter.post("/register", registerRateLimiter, verifyTurnstile("register"), async (req, res) => {
   try {
-    const { getPlatformSettings } = await import("../services/platformSettingsService.js");
-    const platformConfig = await getPlatformSettings();
-    if (!platformConfig.registrationEnabled) {
-      res.status(403).json({
-        success: false,
-        error: {
-          code: "REGISTRATION_DISABLED",
-          message: "Yeni üye kayıtları geçici olarak durdurulmuştur. Lütfen daha sonra tekrar deneyin.",
-        },
-      });
-      return;
-    }
-
     if (req.body.otp) {
       // Direct registration with OTP verification
       const parsed = verifyRegisterOtpSchema.safeParse(req.body);

@@ -79,20 +79,16 @@ const AtHandleOrNotFound = () => {
   return <NotFound />;
 };
 
-const ALLOWED_ADMIN_ROLES = new Set([
-  "ADMIN",
-  "SUPERADMIN",
-  "SUPER_ADMIN",
-  "MODERATOR",
-  "COMPLIANCE_OFFICER",
-]);
-
 const AdminRoute = ({ children }: { children: React.ReactNode }) => {
   const { user, isLoading } = useAuthStore();
   if (isLoading) return null;
   if (!user) return <Navigate to="/login" replace />;
-  const normalizedRole = (user.role || "").trim().toUpperCase();
-  if (!ALLOWED_ADMIN_ROLES.has(normalizedRole)) {
+  if (
+    user.role !== "admin" &&
+    user.role !== "superadmin" &&
+    user.role !== "ADMIN" &&
+    user.role !== "SUPERADMIN"
+  ) {
     return (
       <ServerErrorPage
         code={403}

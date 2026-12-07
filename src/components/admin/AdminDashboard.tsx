@@ -1,38 +1,28 @@
-import React, { useState, useEffect } from 'react';
-import { motion } from 'motion/react';
+import React, { useState, useEffect, useCallback } from "react";
 import {
   Users,
   FileCheck2,
   AlertTriangle,
-  Megaphone,
   ArrowUpRight,
   ShieldCheck,
   ShieldAlert,
-  Mail,
   History,
   UserCheck,
-  Activity,
   RefreshCw,
   Lock,
   Monitor,
   Scale,
   Siren,
-  Sparkles,
   FileText,
   FolderGit2,
   Layers,
-  ShieldBan,
-  CheckCircle2,
   LifeBuoy,
-} from 'lucide-react';
-import { Card } from '../ui/Card';
-import { Button } from '../ui/Button';
-import { Badge } from '../ui/Badge';
-import { Skeleton, SkeletonText } from '../ui/Skeleton';
-import { ErrorState } from '../ui/ErrorState';
-import { fetchApi } from '../../lib/api';
-import { fadeInVariants, pageInVariants } from '../../lib/motion';
-import type { AdminTab } from '../../pages/Admin';
+  Gavel,
+  CheckCircle2,
+} from "lucide-react";
+import { ErrorState } from "../ui/ErrorState";
+import { fetchApi } from "../../lib/api";
+import type { AdminTab } from "../../pages/Admin";
 
 interface AdminDashboardProps {
   onNavigateTab: (tab: AdminTab) => void;
@@ -78,527 +68,466 @@ interface StatsData {
 export function AdminDashboard({ onNavigateTab }: AdminDashboardProps) {
   const [stats, setStats] = useState<StatsData | null>(null);
   const [loading, setLoading] = useState(true);
+  const [refreshing, setRefreshing] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [recentVerifications, setRecentVerifications] = useState<any[]>([]);
 
-  const loadDashboardData = async () => {
-    setLoading(true);
-    setError(null);
+  const fetchStats = useCallback(async (isRefresh = false) => {
     try {
-      const [statsRes, verRes] = await Promise.all([
-        fetchApi('/admin/stats'),
-        fetchApi('/admin/verifications?limit=4&status=pending'),
-      ]);
-
-      const statsJson = await statsRes.json();
-      const verJson = await verRes.json();
-
-      if (statsJson.success && statsJson.data) {
-        setStats(statsJson.data);
+      if (isRefresh) setRefreshing(true);
+      else setLoading(true);
+      setError(null);
+      const res = await fetchApi("/admin/stats");
+      const json = await res.json();
+      if (json.success && json.data) {
+        setStats(json.data);
       } else {
-        throw new Error(statsJson.error?.message || 'İstatistikler alınamadı.');
+        setError(json.error?.message || "İstatistikler yüklenemedi.");
       }
-
-      if (verJson.success && Array.isArray(verJson.data)) {
-        setRecentVerifications(verJson.data.slice(0, 3));
-      }
-    } catch (err: any) {
-      console.error('Failed to load admin stats:', err);
-      setError(err.message || 'İstatistikler yüklenirken bir hata oluştu.');
+    } catch {
+      setError("Sunucuya bağlanılamadı.");
     } finally {
       setLoading(false);
+      setRefreshing(false);
     }
-  };
-
-  useEffect(() => {
-    loadDashboardData();
   }, []);
 
-  if (error) {
+  useEffect(() => {
+    fetchStats(false);
+  }, [fetchStats]);
+
+  if (loading) {
+    return (
+      <div className="space-y-6">
+        <div className="h-10 w-64 rounded-2xl bg-[var(--md-sys-color-surface-container-low)] animate-pulse" />
+        <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
+          {[1, 2, 3, 4].map((i) => (
+            <div
+              key={i}
+              className="h-36 rounded-[24px] bg-[var(--md-sys-color-surface-container-low)] animate-pulse"
+            />
+          ))}
+        </div>
+        <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+          <div className="h-72 rounded-[24px] bg-[var(--md-sys-color-surface-container-low)] animate-pulse" />
+          <div className="h-72 rounded-[24px] bg-[var(--md-sys-color-surface-container-low)] animate-pulse" />
+        </div>
+      </div>
+    );
+  }
+
+  if (error || !stats) {
     return (
       <ErrorState
-        title="Genel Bakış Yüklenemedi"
-        message={error}
-        onRetry={loadDashboardData}
+        message={error || "İstatistik verisi bulunamadı."}
+        onRetry={() => fetchStats(false)}
       />
     );
   }
 
-  const totalPendingQueue =
-    (stats?.pendingVerifications || 0) +
-    (stats?.openReports || 0) +
-    (stats?.pendingAppeals || 0) +
-    (stats?.pendingModeration || 0) +
-    (stats?.openSupportTickets || 0);
+  const openSupport = stats.openSupportTickets ?? 0;
+  const minorCount = stats.minorUsersCount ?? 0;
+  const totalPending =
+    stats.pendingVerifications +
+    stats.openReports +
+    stats.pendingModeration +
+    stats.pendingAppeals +
+    openSupport;
 
-  const score = stats?.securityScore ?? 0;
-  const scoreBadgeVariant = score >= 80 ? 'success' : score >= 60 ? 'warning' : 'danger';
-
-  const statCards = [
+  const actionQueue: Array<{
+    label: string;
+    detail: string;
+    count: number;
+    tab: AdminTab;
+    icon: React.ComponentType<{ className?: string }>;
+    urgent?: boolean;
+  }> = [
     {
-      title: 'Toplam Kullanıcı',
-      value: stats?.totalUsers ?? 0,
-      icon: <Users className="w-5 h-5" />,
-      color: 'text-[var(--md-sys-color-primary)]',
-      bg: 'bg-[var(--md-sys-color-primary-container)]/70',
-      badge: stats?.minorUsersCount ? `${stats.minorUsersCount} Yaş Kısıtlı` : stats?.newUsers7d ? `+${stats.newUsers7d} (7 gün)` : 'Platform Geneli',
-      badgeVariant: 'primary' as const,
-      tab: 'users' as AdminTab,
+      label: "Açık Raporlar",
+      detail: "Kullanıcıların bildirdiği gönderi, yorum ve profiller",
+      count: stats.openReports,
+      tab: "reports",
+      icon: AlertTriangle,
+      urgent: stats.openReports > 0,
     },
     {
-      title: 'Açık Destek Talepleri',
-      value: stats?.openSupportTickets ?? 0,
-      icon: <LifeBuoy className="w-5 h-5" />,
-      color: 'text-sky-600 dark:text-sky-400',
-      bg: 'bg-sky-500/15',
-      badge: stats?.openSupportTickets ? 'Yanıt Bekliyor' : 'Tümü Yanıtlandı',
-      badgeVariant: stats?.openSupportTickets ? ('warning' as const) : ('success' as const),
-      tab: 'support' as AdminTab,
+      label: "Moderasyon Kuyruğu",
+      detail: "İnceleme bekleyen içerik kayıtları",
+      count: stats.pendingModeration,
+      tab: "moderation",
+      icon: Gavel,
+      urgent: stats.pendingModeration > 0,
     },
     {
-      title: 'Hesap & Yaş İtirazları',
-      value: stats?.pendingAppeals ?? 0,
-      icon: <Scale className="w-5 h-5" />,
-      color: 'text-indigo-600 dark:text-indigo-400',
-      bg: 'bg-indigo-500/15',
-      badge: stats?.pendingAppeals ? `${stats.pendingAppeals} İncelemede` : 'İtiraz Yok',
-      badgeVariant: stats?.pendingAppeals ? ('warning' as const) : ('success' as const),
-      tab: 'appeals' as AdminTab,
+      label: "Doğrulama Başvuruları",
+      detail: "Onay bekleyen bireysel ve kurumsal başvurular",
+      count: stats.pendingVerifications,
+      tab: "verifications",
+      icon: FileCheck2,
     },
     {
-      title: 'Açık Şikayetler',
-      value: stats?.openReports ?? 0,
-      icon: <AlertTriangle className="w-5 h-5" />,
-      color: 'text-rose-600 dark:text-rose-400',
-      bg: 'bg-rose-500/15',
-      badge: stats?.openReports ? `${stats.openReports} Bekleyen` : 'Temiz',
-      badgeVariant: stats?.openReports ? ('danger' as const) : ('success' as const),
-      tab: 'reports' as AdminTab,
+      label: "Hesap İtirazları",
+      detail: "Askıya alınan hesapların değerlendirme talepleri",
+      count: stats.pendingAppeals,
+      tab: "appeals",
+      icon: Scale,
     },
     {
-      title: 'Mavi Tik Kuyruğu',
-      value: stats?.pendingVerifications ?? 0,
-      icon: <FileCheck2 className="w-5 h-5" />,
-      color: 'text-amber-600 dark:text-amber-400',
-      bg: 'bg-amber-500/15',
-      badge: stats?.pendingVerifications ? 'İnceleme Bekliyor' : 'Temiz',
-      badgeVariant: stats?.pendingVerifications ? ('warning' as const) : ('success' as const),
-      tab: 'verifications' as AdminTab,
-    },
-    {
-      title: 'Güvenlik Skoru',
-      value: `${score}/100`,
-      icon: <ShieldCheck className="w-5 h-5" />,
-      color: score >= 80 ? 'text-emerald-600 dark:text-emerald-400' : 'text-amber-600 dark:text-amber-400',
-      bg: score >= 80 ? 'bg-emerald-500/15' : 'bg-amber-500/15',
-      badge: `${stats?.activeSessionsCount ?? 0} Aktif Oturum`,
-      badgeVariant: scoreBadgeVariant as 'success' | 'warning' | 'danger',
-      tab: 'security' as AdminTab,
+      label: "Destek Talepleri",
+      detail: "Yanıt bekleyen açık destek biletleri",
+      count: openSupport,
+      tab: "support",
+      icon: LifeBuoy,
     },
   ];
 
-  const hasActiveSecurityAlert =
-    stats && (stats.lockdownReadOnlyMode || !stats.registrationsEnabled || stats.strictRateLimitMode);
-
   return (
-    <motion.div
-      variants={fadeInVariants}
-      initial="hidden"
-      animate="visible"
-      className="space-y-5"
-    >
-      {/* Liquid Glass Hero Command Banner */}
-      <Card variant="elevated" padding="lg" className="relative overflow-hidden">
-        <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-5">
-          <div className="space-y-2">
-            <div className="flex flex-wrap items-center gap-2">
-              <span className="liquid-glass-pill inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold text-[var(--md-sys-color-primary)]">
-                <ShieldCheck className="w-3.5 h-3.5" />
-                <span>Komuta & Güvenlik Merkezi</span>
-              </span>
-              {totalPendingQueue > 0 ? (
-                <Badge variant="warning" dot isPill>
-                  {totalPendingQueue} Bekleyen İşlem
-                </Badge>
-              ) : (
-                <Badge variant="success" dot isPill>
-                  Tüm Kuyruklar Temiz
-                </Badge>
-              )}
-            </div>
-            <h2 className="text-2xl sm:text-3xl font-black text-[var(--md-sys-color-on-surface)] tracking-tight">
-              Genç Sosyal Yönetim Paneli
+    <div className="space-y-6">
+      {/* Executive Header Row */}
+      <div className="flex flex-wrap items-end justify-between gap-4">
+        <div>
+          <h1 className="font-display text-2xl sm:text-[28px] font-bold tracking-tight text-[var(--md-sys-color-on-surface)]">
+            Platform Genel Bakış
+          </h1>
+          <p className="mt-1 text-sm text-[var(--md-sys-color-on-surface-variant)]">
+            Genç Sosyal topluluk, güvenlik ve operasyon özetiniz
+          </p>
+        </div>
+
+        <div className="flex flex-wrap items-center gap-2">
+          <button
+            type="button"
+            onClick={() => onNavigateTab("security")}
+            className="inline-flex items-center gap-1.5 px-4 py-2 rounded-full bg-[var(--md-sys-color-surface-container-high)] hover:bg-[var(--md-sys-color-secondary-container)] text-xs font-semibold text-[var(--md-sys-color-on-surface)] transition-colors"
+          >
+            <ShieldAlert className="w-3.5 h-3.5 text-[var(--md-sys-color-primary)]" />
+            Güvenlik
+          </button>
+          <button
+            type="button"
+            onClick={() => onNavigateTab("emergency")}
+            className="inline-flex items-center gap-1.5 px-4 py-2 rounded-full bg-[var(--md-sys-color-surface-container-high)] hover:bg-[var(--md-sys-color-secondary-container)] text-xs font-semibold text-[var(--md-sys-color-on-surface)] transition-colors"
+          >
+            <Siren className="w-3.5 h-3.5 text-[var(--md-sys-color-error)]" />
+            Acil Uyarı
+          </button>
+          <button
+            type="button"
+            onClick={() => onNavigateTab("users")}
+            className="inline-flex items-center gap-1.5 px-4 py-2 rounded-full bg-[var(--md-sys-color-primary)] text-[var(--md-sys-color-on-primary)] text-xs font-semibold hover:opacity-95 transition-opacity"
+          >
+            <Users className="w-3.5 h-3.5" />
+            Kullanıcılar
+          </button>
+          <button
+            type="button"
+            onClick={() => fetchStats(true)}
+            disabled={refreshing}
+            className="p-2 rounded-full bg-[var(--md-sys-color-surface-container-high)] hover:bg-[var(--md-sys-color-secondary-container)] text-[var(--md-sys-color-on-surface)] transition-colors"
+            aria-label="Yenile"
+          >
+            <RefreshCw className={`w-4 h-4 ${refreshing ? "animate-spin" : ""}`} />
+          </button>
+        </div>
+      </div>
+
+      {/* Lockdown Warning Strip (only if enabled) */}
+      {stats.lockdownReadOnlyMode && (
+        <div className="rounded-[24px] bg-[var(--md-sys-color-error-container)] text-[var(--md-sys-color-on-error-container)] px-5 py-4 flex flex-wrap items-center justify-between gap-3">
+          <div className="flex items-center gap-3 text-sm">
+            <Lock className="w-5 h-5 shrink-0" />
+            <span>
+              <strong>Salt Okunur Kilit Modu Aktif:</strong> Yeni gönderi ve kullanıcı etkileşimleri geçici olarak duraklatıldı.
+            </span>
+          </div>
+          <button
+            type="button"
+            onClick={() => onNavigateTab("security")}
+            className="px-4 py-1.5 rounded-full bg-[var(--md-sys-color-error)] text-[var(--md-sys-color-on-error)] text-xs font-semibold"
+          >
+            Güvenlik Merkezine Git
+          </button>
+        </div>
+      )}
+
+      {/* 4 Primary KPI Tiles */}
+      <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
+        <button
+          type="button"
+          onClick={() => onNavigateTab("users")}
+          className="text-left rounded-[24px] bg-[var(--md-sys-color-surface-container-low)] hover:bg-[var(--md-sys-color-surface-container)] p-5 border border-[var(--md-sys-color-outline-variant)]/50 transition-colors"
+        >
+          <div className="flex items-center justify-between">
+            <span className="text-xs font-semibold uppercase tracking-wider text-[var(--md-sys-color-on-surface-variant)]">
+              Toplam Kullanıcı
+            </span>
+            <Users className="w-5 h-5 text-[var(--md-sys-color-primary)]" />
+          </div>
+          <div className="mt-4 font-display text-3xl font-bold tabular-nums text-[var(--md-sys-color-on-surface)]">
+            {stats.totalUsers.toLocaleString("tr-TR")}
+          </div>
+          <div className="mt-2 text-xs text-[var(--md-sys-color-on-surface-variant)] tabular-nums">
+            +{stats.newUsers7d} son 7 gün · {stats.verifiedUsers} doğrulanmış · {stats.bannedUsers} askıda
+          </div>
+        </button>
+
+        <button
+          type="button"
+          onClick={() => onNavigateTab(stats.openReports > 0 ? "reports" : "verifications")}
+          className="text-left rounded-[24px] bg-[var(--md-sys-color-surface-container-low)] hover:bg-[var(--md-sys-color-surface-container)] p-5 border border-[var(--md-sys-color-outline-variant)]/50 transition-colors"
+        >
+          <div className="flex items-center justify-between">
+            <span className="text-xs font-semibold uppercase tracking-wider text-[var(--md-sys-color-on-surface-variant)]">
+              Bekleyen İşlemler
+            </span>
+            <AlertTriangle
+              className={`w-5 h-5 ${
+                totalPending > 0
+                  ? "text-[var(--md-sys-color-error)]"
+                  : "text-emerald-600 dark:text-emerald-400"
+              }`}
+            />
+          </div>
+          <div className="mt-4 font-display text-3xl font-bold tabular-nums text-[var(--md-sys-color-on-surface)]">
+            {totalPending.toLocaleString("tr-TR")}
+          </div>
+          <div className="mt-2 text-xs text-[var(--md-sys-color-on-surface-variant)] tabular-nums">
+            {stats.openReports} rapor · {stats.pendingVerifications} doğrulama · {openSupport} destek
+          </div>
+        </button>
+
+        <button
+          type="button"
+          onClick={() => onNavigateTab("security")}
+          className="text-left rounded-[24px] bg-[var(--md-sys-color-surface-container-low)] hover:bg-[var(--md-sys-color-surface-container)] p-5 border border-[var(--md-sys-color-outline-variant)]/50 transition-colors"
+        >
+          <div className="flex items-center justify-between">
+            <span className="text-xs font-semibold uppercase tracking-wider text-[var(--md-sys-color-on-surface-variant)]">
+              Güvenlik Skoru
+            </span>
+            <ShieldCheck className="w-5 h-5 text-emerald-600 dark:text-emerald-400" />
+          </div>
+          <div className="mt-4 font-display text-3xl font-bold tabular-nums text-[var(--md-sys-color-on-surface)]">
+            {stats.securityScore}
+            <span className="text-base font-medium text-[var(--md-sys-color-on-surface-variant)]">
+              /100
+            </span>
+          </div>
+          <div className="mt-2 text-xs text-[var(--md-sys-color-on-surface-variant)] tabular-nums">
+            {stats.twoFactorEnabledUsers} 2FA aktif · {stats.blockedIpCount} engelli IP
+          </div>
+        </button>
+
+        <button
+          type="button"
+          onClick={() => onNavigateTab("security")}
+          className="text-left rounded-[24px] bg-[var(--md-sys-color-surface-container-low)] hover:bg-[var(--md-sys-color-surface-container)] p-5 border border-[var(--md-sys-color-outline-variant)]/50 transition-colors"
+        >
+          <div className="flex items-center justify-between">
+            <span className="text-xs font-semibold uppercase tracking-wider text-[var(--md-sys-color-on-surface-variant)]">
+              Aktif Oturumlar
+            </span>
+            <Monitor className="w-5 h-5 text-[var(--md-sys-color-primary)]" />
+          </div>
+          <div className="mt-4 font-display text-3xl font-bold tabular-nums text-[var(--md-sys-color-on-surface)]">
+            {stats.activeSessionsCount.toLocaleString("tr-TR")}
+          </div>
+          <div className="mt-2 text-xs text-[var(--md-sys-color-on-surface-variant)] tabular-nums">
+            {stats.adminsCount} yönetici · {minorCount} çocuk hesabı
+          </div>
+        </button>
+      </div>
+
+      {/* 2-Column Operational Workspace */}
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
+        {/* Action Queue */}
+        <div className="rounded-[24px] bg-[var(--md-sys-color-surface-container-low)] border border-[var(--md-sys-color-outline-variant)]/50 overflow-hidden">
+          <div className="px-6 py-4 border-b border-[var(--md-sys-color-outline-variant)]/50 flex items-center justify-between">
+            <h2 className="font-display text-base font-bold text-[var(--md-sys-color-on-surface)]">
+              Bekleyen İşlem Kuyruğu
             </h2>
-            <p className="text-[var(--md-sys-color-on-surface-variant)] text-xs sm:text-sm max-w-2xl leading-relaxed">
-              Güvenlik politikaları, kullanıcı hesapları, şikayetler, doğrulama kuyruğu ve sistem denetimlerini tek merkezden yönetin.
-            </p>
+            <span className="text-xs text-[var(--md-sys-color-on-surface-variant)] tabular-nums">
+              {totalPending === 0 ? "Tümü güncel" : `${totalPending} bekleyen`}
+            </span>
           </div>
 
-          <div className="flex flex-wrap items-center gap-2 shrink-0">
-            <Button
-              variant="outline"
-              size="sm"
-              className="rounded-full"
-              leftIcon={<RefreshCw className={`w-3.5 h-3.5 ${loading ? 'animate-spin' : ''}`} />}
-              onClick={loadDashboardData}
-            >
-              Yenile
-            </Button>
-            <Button
-              variant="secondary"
-              size="sm"
-              className="rounded-full"
-              leftIcon={<ShieldBan className="w-3.5 h-3.5" />}
-              onClick={() => onNavigateTab('security')}
-            >
-              Güvenlik Merkezi
-            </Button>
-            <Button
-              variant="danger"
-              size="sm"
-              className="rounded-full"
-              leftIcon={<Siren className="w-3.5 h-3.5" />}
-              onClick={() => onNavigateTab('emergency')}
-            >
-              Acil Uyarı
-            </Button>
-            <Button
-              variant="primary"
-              size="sm"
-              className="rounded-full"
-              leftIcon={<Users className="w-3.5 h-3.5" />}
-              onClick={() => onNavigateTab('users')}
-            >
-              Kullanıcılar
-            </Button>
+          <div className="divide-y divide-[var(--md-sys-color-outline-variant)]/40">
+            {actionQueue.map((item) => {
+              const Icon = item.icon;
+              return (
+                <button
+                  key={item.tab}
+                  type="button"
+                  onClick={() => onNavigateTab(item.tab)}
+                  className="w-full px-6 py-3.5 flex items-center justify-between gap-4 text-left hover:bg-[var(--md-sys-color-surface-container)] transition-colors group"
+                >
+                  <div className="flex items-center gap-3 min-w-0">
+                    <Icon
+                      className={`w-4 h-4 shrink-0 ${
+                        item.urgent
+                          ? "text-[var(--md-sys-color-error)]"
+                          : "text-[var(--md-sys-color-primary)]"
+                      }`}
+                    />
+                    <div className="min-w-0">
+                      <div className="text-sm font-semibold text-[var(--md-sys-color-on-surface)]">
+                        {item.label}
+                      </div>
+                      <div className="text-xs text-[var(--md-sys-color-on-surface-variant)] truncate">
+                        {item.detail}
+                      </div>
+                    </div>
+                  </div>
+
+                  <div className="flex items-center gap-2 shrink-0">
+                    {item.count > 0 ? (
+                      <span
+                        className={`font-mono text-sm font-bold tabular-nums ${
+                          item.urgent
+                            ? "text-[var(--md-sys-color-error)]"
+                            : "text-[var(--md-sys-color-primary)]"
+                        }`}
+                      >
+                        {item.count}
+                      </span>
+                    ) : (
+                      <CheckCircle2 className="w-4 h-4 text-emerald-600 dark:text-emerald-400" />
+                    )}
+                    <ArrowUpRight className="w-4 h-4 text-[var(--md-sys-color-on-surface-variant)] opacity-50 group-hover:opacity-100 transition-opacity" />
+                  </div>
+                </button>
+              );
+            })}
           </div>
         </div>
 
-        {/* Active Security Mode Alert Strip */}
-        {hasActiveSecurityAlert && (
-          <div className="mt-4 pt-4 border-t border-[var(--lg-border)] flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-            <div className="flex flex-wrap items-center gap-2 text-xs font-semibold">
-              {stats.lockdownReadOnlyMode && (
-                <Badge variant="danger" icon={<Lock className="w-3 h-3" />} isPill>
-                  Salt-Okunur Kilit Modu Aktif
-                </Badge>
-              )}
-              {!stats.registrationsEnabled && (
-                <Badge variant="warning" isPill>
-                  Yeni Üye Kayıtları Duraklatıldı
-                </Badge>
-              )}
-              {stats.strictRateLimitMode && (
-                <Badge variant="warning" isPill>
-                  Sıkı Hız Sınırı (Anti-Spam) Aktif
-                </Badge>
-              )}
+        {/* Platform Content & Security Posture */}
+        <div className="rounded-[24px] bg-[var(--md-sys-color-surface-container-low)] border border-[var(--md-sys-color-outline-variant)]/50 p-6 flex flex-col justify-between gap-6">
+          <div>
+            <div className="flex items-center justify-between">
+              <h2 className="font-display text-base font-bold text-[var(--md-sys-color-on-surface)]">
+                İçerik & Topluluk Özeti
+              </h2>
+              <button
+                type="button"
+                onClick={() => onNavigateTab("official-accounts")}
+                className="text-xs font-medium text-[var(--md-sys-color-primary)] hover:underline"
+              >
+                Resmî Hesaplar
+              </button>
             </div>
-            <Button
-              variant="ghost"
-              size="sm"
-              className="rounded-full self-start sm:self-auto"
-              rightIcon={<ArrowUpRight className="w-3.5 h-3.5" />}
-              onClick={() => onNavigateTab('security')}
-            >
-              Politikaları Yönet
-            </Button>
+
+            <dl className="mt-5 grid grid-cols-2 gap-4">
+              <div className="rounded-2xl bg-[var(--md-sys-color-surface)] px-4 py-3.5 border border-[var(--md-sys-color-outline-variant)]/40">
+                <dt className="flex items-center gap-1.5 text-xs text-[var(--md-sys-color-on-surface-variant)]">
+                  <FileText className="w-3.5 h-3.5" />
+                  Gönderiler
+                </dt>
+                <dd className="mt-1.5 font-display text-2xl font-bold tabular-nums text-[var(--md-sys-color-on-surface)]">
+                  {stats.totalPosts.toLocaleString("tr-TR")}
+                </dd>
+              </div>
+
+              <div className="rounded-2xl bg-[var(--md-sys-color-surface)] px-4 py-3.5 border border-[var(--md-sys-color-outline-variant)]/40">
+                <dt className="flex items-center gap-1.5 text-xs text-[var(--md-sys-color-on-surface-variant)]">
+                  <FolderGit2 className="w-3.5 h-3.5" />
+                  Projeler
+                </dt>
+                <dd className="mt-1.5 font-display text-2xl font-bold tabular-nums text-[var(--md-sys-color-on-surface)]">
+                  {stats.totalProjects.toLocaleString("tr-TR")}
+                </dd>
+              </div>
+
+              <div className="rounded-2xl bg-[var(--md-sys-color-surface)] px-4 py-3.5 border border-[var(--md-sys-color-outline-variant)]/40">
+                <dt className="flex items-center gap-1.5 text-xs text-[var(--md-sys-color-on-surface-variant)]">
+                  <Layers className="w-3.5 h-3.5" />
+                  Topluluklar
+                </dt>
+                <dd className="mt-1.5 font-display text-2xl font-bold tabular-nums text-[var(--md-sys-color-on-surface)]">
+                  {stats.totalCommunities.toLocaleString("tr-TR")}
+                </dd>
+              </div>
+
+              <div className="rounded-2xl bg-[var(--md-sys-color-surface)] px-4 py-3.5 border border-[var(--md-sys-color-outline-variant)]/40">
+                <dt className="flex items-center gap-1.5 text-xs text-[var(--md-sys-color-on-surface-variant)]">
+                  <UserCheck className="w-3.5 h-3.5" />
+                  Resmî Hesaplar
+                </dt>
+                <dd className="mt-1.5 font-display text-2xl font-bold tabular-nums text-[var(--md-sys-color-on-surface)]">
+                  {stats.officialAccounts.toLocaleString("tr-TR")}
+                </dd>
+              </div>
+            </dl>
+          </div>
+
+          <div className="pt-4 border-t border-[var(--md-sys-color-outline-variant)]/50 flex flex-wrap items-center justify-between gap-2 text-xs text-[var(--md-sys-color-on-surface-variant)] tabular-nums">
+            <span>
+              Kayıtlar:{" "}
+              <strong className="text-[var(--md-sys-color-on-surface)]">
+                {stats.registrationsEnabled ? "Açık" : "Kapalı"}
+              </strong>
+              {" · "}
+              Sıkı Hız Sınırı:{" "}
+              <strong className="text-[var(--md-sys-color-on-surface)]">
+                {stats.strictRateLimitMode ? "Aktif" : "Normal"}
+              </strong>
+            </span>
+            <span>{stats.blockedRequestsCount} engellenen istek</span>
+          </div>
+        </div>
+      </div>
+
+      {/* Recent Admin Audit Log Activity */}
+      <div className="rounded-[24px] bg-[var(--md-sys-color-surface-container-low)] border border-[var(--md-sys-color-outline-variant)]/50 overflow-hidden">
+        <div className="px-6 py-4 border-b border-[var(--md-sys-color-outline-variant)]/50 flex items-center justify-between">
+          <div className="flex items-center gap-2">
+            <History className="w-4 h-4 text-[var(--md-sys-color-primary)]" />
+            <h2 className="font-display text-base font-bold text-[var(--md-sys-color-on-surface)]">
+              Son Yönetici İşlemleri
+            </h2>
+          </div>
+          <button
+            type="button"
+            onClick={() => onNavigateTab("audit")}
+            className="text-xs font-medium text-[var(--md-sys-color-primary)] hover:underline"
+          >
+            Tüm Kayıtları Gör
+          </button>
+        </div>
+
+        {!stats.recentAuditLogs || stats.recentAuditLogs.length === 0 ? (
+          <div className="px-6 py-8 text-center text-sm text-[var(--md-sys-color-on-surface-variant)]">
+            Henüz kayıtlı yönetici işlemi bulunmuyor.
+          </div>
+        ) : (
+          <div className="divide-y divide-[var(--md-sys-color-outline-variant)]/40">
+            {stats.recentAuditLogs.map((log) => (
+              <div
+                key={log.id}
+                className="px-6 py-3.5 flex flex-wrap items-center justify-between gap-2 text-sm"
+              >
+                <div className="min-w-0">
+                  <span className="font-mono text-xs font-semibold text-[var(--md-sys-color-primary)]">
+                    {log.action}
+                  </span>
+                  <span className="mx-1.5 text-[var(--md-sys-color-on-surface-variant)]">·</span>
+                  <span className="text-[var(--md-sys-color-on-surface)]">
+                    {log.targetType}:{log.targetId}
+                  </span>
+                </div>
+                <div className="text-xs font-mono tabular-nums text-[var(--md-sys-color-on-surface-variant)] shrink-0">
+                  @{log.adminUsername || "admin"} ·{" "}
+                  {new Date(log.createdAt).toLocaleString("tr-TR", {
+                    day: "2-digit",
+                    month: "2-digit",
+                    hour: "2-digit",
+                    minute: "2-digit",
+                  })}
+                </div>
+              </div>
+            ))}
           </div>
         )}
-      </Card>
-
-      {/* Primary KPI Grid */}
-      <div className="grid grid-cols-2 lg:grid-cols-3 gap-3.5 sm:gap-4">
-        {loading
-          ? Array.from({ length: 6 }).map((_, i) => (
-              <Card key={i} variant="default" padding="md" className="space-y-3">
-                <div className="flex items-center justify-between">
-                  <Skeleton className="w-10 h-10 rounded-xl" />
-                  <Skeleton className="w-16 h-5 rounded-full" />
-                </div>
-                <SkeletonText lines={2} />
-              </Card>
-            ))
-          : statCards.map((stat, i) => (
-              <motion.div
-                key={stat.title}
-                variants={pageInVariants}
-                initial="hidden"
-                animate="visible"
-                transition={{ delay: i * 0.03 }}
-              >
-                <Card
-                  variant="interactive"
-                  padding="md"
-                  onClick={() => onNavigateTab(stat.tab)}
-                  className="flex flex-col justify-between h-full group"
-                >
-                  <div className="space-y-3">
-                    <div className="flex items-center justify-between gap-2">
-                      <div className={`w-10 h-10 rounded-2xl ${stat.bg} ${stat.color} flex items-center justify-center shrink-0`}>
-                        {stat.icon}
-                      </div>
-                      <Badge variant={stat.badgeVariant} size="sm" isPill>
-                        {stat.badge}
-                      </Badge>
-                    </div>
-                    <div>
-                      <p className="text-[11px] font-bold uppercase tracking-wider text-[var(--md-sys-color-on-surface-variant)]">
-                        {stat.title}
-                      </p>
-                      <p className="text-2xl sm:text-3xl font-black text-[var(--md-sys-color-on-surface)] tracking-tight mt-0.5">
-                        {typeof stat.value === 'number' ? stat.value.toLocaleString('tr-TR') : stat.value}
-                      </p>
-                    </div>
-                  </div>
-                  <div className="mt-3.5 pt-2.5 border-t border-[var(--lg-border)] flex items-center justify-between text-xs font-bold text-[var(--md-sys-color-primary)]">
-                    <span>Detaya Git</span>
-                    <ArrowUpRight className="w-4 h-4 transition-transform group-hover:translate-x-0.5 group-hover:-translate-y-0.5" />
-                  </div>
-                </Card>
-              </motion.div>
-            ))}
       </div>
-
-      {/* Platform Ecosystem Summary Strip */}
-      {!loading && stats && (
-        <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
-          {[
-            { label: 'Toplam Gönderi', value: stats.totalPosts, icon: <FileText className="w-4 h-4 text-sky-500" /> },
-            { label: 'Projeler', value: stats.totalProjects, icon: <FolderGit2 className="w-4 h-4 text-indigo-500" /> },
-            { label: 'Aktif Topluluklar', value: stats.totalCommunities, icon: <Layers className="w-4 h-4 text-emerald-500" /> },
-            { label: 'Resmi & Doğrulanmış', value: `${stats.officialAccounts} / ${stats.verifiedUsers}`, icon: <CheckCircle2 className="w-4 h-4 text-amber-500" /> },
-          ].map((item) => (
-            <Card key={item.label} variant="default" padding="sm" className="flex items-center gap-3">
-              <div className="w-9 h-9 rounded-xl bg-[var(--md-sys-color-surface-container-high)]/70 flex items-center justify-center shrink-0">
-                {item.icon}
-              </div>
-              <div className="min-w-0">
-                <div className="text-[11px] font-semibold text-[var(--md-sys-color-on-surface-variant)] truncate">
-                  {item.label}
-                </div>
-                <div className="text-base font-black text-[var(--md-sys-color-on-surface)]">
-                  {typeof item.value === 'number' ? item.value.toLocaleString('tr-TR') : item.value}
-                </div>
-              </div>
-            </Card>
-          ))}
-        </div>
-      )}
-
-      {/* Quick Actions & Recent Audit Stream */}
-      <div className="grid grid-cols-1 lg:grid-cols-3 gap-5">
-        {/* Quick Actions Card */}
-        <Card variant="default" padding="lg" className="lg:col-span-2 space-y-4">
-          <div className="flex items-center justify-between border-b border-[var(--lg-border)] pb-3">
-            <div>
-              <h3 className="text-base font-bold text-[var(--md-sys-color-on-surface)]">
-                Hızlı Yönetim Kısayolları
-              </h3>
-              <p className="text-xs text-[var(--md-sys-color-on-surface-variant)]">
-                Sık kullanılan yönetim ve güvenlik modüllerine doğrudan erişim
-              </p>
-            </div>
-            <Activity className="w-4 h-4 text-[var(--md-sys-color-primary)]" />
-          </div>
-
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-            {[
-              {
-                tab: 'support' as AdminTab,
-                title: 'Destek Talepleri & Çözüm Merkezi',
-                desc: `${stats?.openSupportTickets ?? 0} açık destek talebi ve tek tıkla yaş kısıtı kaldırma`,
-                icon: <LifeBuoy className="w-4 h-4" />,
-                iconBg: 'bg-sky-500/15 text-sky-600 dark:text-sky-400',
-              },
-              {
-                tab: 'appeals' as AdminTab,
-                title: 'Hesap & Yaş Kısıtlaması İtirazları',
-                desc: `${stats?.pendingAppeals ?? 0} yaş ve hesap itirazını değerlendir`,
-                icon: <Scale className="w-4 h-4" />,
-                iconBg: 'bg-indigo-500/15 text-indigo-600 dark:text-indigo-400',
-              },
-              {
-                tab: 'users' as AdminTab,
-                title: 'Kullanıcılar & Yaş Kısıtlaması Yetkisi',
-                desc: `${stats?.minorUsersCount ?? 0} yaş kısıtlamalı hesabı yönet veya 18+ yap`,
-                icon: <Users className="w-4 h-4" />,
-                iconBg: 'bg-emerald-500/15 text-emerald-600 dark:text-emerald-400',
-              },
-              {
-                tab: 'security' as AdminTab,
-                title: 'Güvenlik & Erişim Merkezi',
-                desc: 'Kilit modu, IP güvenlik duvarı ve aktif oturum kontrolü',
-                icon: <ShieldCheck className="w-4 h-4" />,
-                iconBg: 'bg-emerald-500/15 text-emerald-600 dark:text-emerald-400',
-              },
-              {
-                tab: 'reports' as AdminTab,
-                title: 'Şikayet & Moderasyon',
-                desc: `${stats?.openReports ?? 0} açık şikayet, ${stats?.pendingModeration ?? 0} oto-mod kuyruğu`,
-                icon: <AlertTriangle className="w-4 h-4" />,
-                iconBg: 'bg-rose-500/15 text-rose-600 dark:text-rose-400',
-              },
-              {
-                tab: 'verifications' as AdminTab,
-                title: 'Mavi Tik Başvuruları',
-                desc: `${stats?.pendingVerifications ?? 0} doğrulama talebini incele`,
-                icon: <FileCheck2 className="w-4 h-4" />,
-                iconBg: 'bg-amber-500/15 text-amber-600 dark:text-amber-400',
-              },
-              {
-                tab: 'announcements' as AdminTab,
-                title: 'Duyurular & Popup',
-                desc: 'Platform geneli duyuru ve bilgilendirme yayınla',
-                icon: <Megaphone className="w-4 h-4" />,
-                iconBg: 'bg-sky-500/15 text-sky-600 dark:text-sky-400',
-              },
-              {
-                tab: 'smtp' as AdminTab,
-                title: 'SMTP & E-posta',
-                desc: 'E-posta sunucusu, şablon önizleme ve test gönderimi',
-                icon: <Mail className="w-4 h-4" />,
-                iconBg: 'bg-[var(--md-sys-color-primary-container)] text-[var(--md-sys-color-on-primary-container)]',
-              },
-            ].map((action) => (
-              <button
-                key={action.tab}
-                onClick={() => onNavigateTab(action.tab)}
-                className="flex items-start gap-3 p-3.5 rounded-2xl bg-[var(--md-sys-color-surface-container)]/55 hover:bg-[var(--md-sys-color-surface-container-high)]/75 border border-[var(--lg-border)] text-left transition-all group"
-              >
-                <div className={`w-9 h-9 rounded-xl ${action.iconBg} flex items-center justify-center shrink-0`}>
-                  {action.icon}
-                </div>
-                <div className="min-w-0 flex-1">
-                  <div className="text-sm font-bold text-[var(--md-sys-color-on-surface)] flex items-center justify-between gap-2">
-                    <span className="truncate">{action.title}</span>
-                    <ArrowUpRight className="w-3.5 h-3.5 shrink-0 opacity-0 group-hover:opacity-100 transition-opacity text-[var(--md-sys-color-primary)]" />
-                  </div>
-                  <p className="text-xs text-[var(--md-sys-color-on-surface-variant)] mt-0.5 line-clamp-1">
-                    {action.desc}
-                  </p>
-                </div>
-              </button>
-            ))}
-          </div>
-        </Card>
-
-        {/* Recent Admin Audit Feed */}
-        <Card variant="default" padding="lg" className="flex flex-col justify-between space-y-4">
-          <div className="space-y-3">
-            <div className="flex items-center justify-between border-b border-[var(--lg-border)] pb-3">
-              <div>
-                <h3 className="text-base font-bold text-[var(--md-sys-color-on-surface)]">
-                  Son Denetim Kayıtları
-                </h3>
-                <p className="text-xs text-[var(--md-sys-color-on-surface-variant)]">
-                  En son yönetici işlemleri
-                </p>
-              </div>
-              <History className="w-4 h-4 text-[var(--md-sys-color-primary)]" />
-            </div>
-
-            {stats?.recentAuditLogs && stats.recentAuditLogs.length > 0 ? (
-              <div className="space-y-2">
-                {stats.recentAuditLogs.map((log) => (
-                  <div
-                    key={log.id}
-                    className="p-2.5 rounded-xl bg-[var(--md-sys-color-surface-container)]/50 border border-[var(--lg-border)] space-y-0.5"
-                  >
-                    <div className="flex items-center justify-between gap-2">
-                      <span className="text-xs font-bold text-[var(--md-sys-color-on-surface)] truncate">
-                        {log.action}
-                      </span>
-                      <span className="text-[10px] text-[var(--md-sys-color-on-surface-variant)] shrink-0">
-                        {new Date(log.createdAt).toLocaleTimeString('tr-TR', {
-                          hour: '2-digit',
-                          minute: '2-digit',
-                        })}
-                      </span>
-                    </div>
-                    <div className="text-[11px] text-[var(--md-sys-color-on-surface-variant)] truncate">
-                      @{log.adminUsername || 'admin'} • {log.targetType} #{log.targetId}
-                    </div>
-                  </div>
-                ))}
-              </div>
-            ) : (
-              <p className="text-xs text-[var(--md-sys-color-on-surface-variant)] py-4 text-center">
-                Henüz kayıtlı yönetici işlemi bulunmuyor.
-              </p>
-            )}
-          </div>
-
-          <div className="pt-3 border-t border-[var(--lg-border)]">
-            <Button
-              variant="outline"
-              size="sm"
-              fullWidth
-              className="rounded-full"
-              leftIcon={<History className="w-3.5 h-3.5" />}
-              onClick={() => onNavigateTab('audit')}
-            >
-              Tüm Denetim Kayıtları & Dışa Aktar
-            </Button>
-          </div>
-        </Card>
-      </div>
-
-      {/* Recent Pending Verifications Preview */}
-      {recentVerifications.length > 0 && (
-        <Card variant="default" padding="lg" className="space-y-4">
-          <div className="flex items-center justify-between">
-            <div>
-              <h3 className="text-base font-bold text-[var(--md-sys-color-on-surface)]">
-                İnceleme Bekleyen Mavi Tik Başvuruları
-              </h3>
-              <p className="text-xs text-[var(--md-sys-color-on-surface-variant)]">
-                Kullanıcılardan gelen son doğrulama talepleri
-              </p>
-            </div>
-            <Button
-              variant="ghost"
-              size="sm"
-              className="rounded-full"
-              rightIcon={<ArrowUpRight className="w-4 h-4" />}
-              onClick={() => onNavigateTab('verifications')}
-            >
-              Tümünü Gör ({stats?.pendingVerifications || recentVerifications.length})
-            </Button>
-          </div>
-
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
-            {recentVerifications.map((v) => (
-              <div
-                key={v.id}
-                className="p-4 rounded-2xl bg-[var(--md-sys-color-surface-container)]/55 border border-[var(--lg-border)] space-y-2.5 flex flex-col justify-between"
-              >
-                <div>
-                  <div className="flex items-center justify-between gap-2">
-                    <span className="font-bold text-[var(--md-sys-color-on-surface)] text-sm truncate">
-                      @{v.username}
-                    </span>
-                    <Badge variant="warning" size="sm" isPill>Bekliyor</Badge>
-                  </div>
-                  <p className="text-xs text-[var(--md-sys-color-on-surface-variant)] line-clamp-2 mt-1.5 italic">
-                    "{v.reason}"
-                  </p>
-                </div>
-                <div className="pt-1 flex justify-end">
-                  <Button
-                    variant="primary"
-                    size="sm"
-                    className="rounded-full"
-                    onClick={() => onNavigateTab('verifications')}
-                  >
-                    İncele
-                  </Button>
-                </div>
-              </div>
-            ))}
-          </div>
-        </Card>
-      )}
-    </motion.div>
+    </div>
   );
 }

@@ -197,49 +197,6 @@ export const getUserId = (req: Request): number => {
 };
 
 
-export type AdminRole = "super_admin" | "moderator" | "compliance_officer";
-
-export function normalizeAdminRole(role?: string | null): AdminRole | null {
-  if (!role) return null;
-  const normalized = role.trim().toUpperCase();
-  if (normalized === "ADMIN" || normalized === "SUPERADMIN" || normalized === "SUPER_ADMIN") {
-    return "super_admin";
-  }
-  if (normalized === "MODERATOR") {
-    return "moderator";
-  }
-  if (normalized === "COMPLIANCE_OFFICER") {
-    return "compliance_officer";
-  }
-  return null;
-}
-
-export const requireAdminRoles = (allowedRoles: AdminRole[]) => {
-  return (req: Request, res: Response, next: NextFunction) => {
-    if (!req.user) {
-      res.status(401).json({
-        success: false,
-        error: { code: "UNAUTHORIZED", message: "Lütfen giriş yapın." }
-      });
-      return;
-    }
-
-    const adminRole = normalizeAdminRole(req.user.role);
-    if (!adminRole || !allowedRoles.includes(adminRole)) {
-      res.status(403).json({
-        success: false,
-        error: {
-          code: "FORBIDDEN",
-          message: "Bu yönetim modülü için yetkiniz bulunmuyor.",
-        },
-      });
-      return;
-    }
-
-    next();
-  };
-};
-
 export const requireRole = (role: string) => {
   return (req: Request, res: Response, next: NextFunction) => {
     if (!req.user) {
@@ -250,11 +207,7 @@ export const requireRole = (role: string) => {
       return;
     }
 
-    const userRoleUpper = req.user.role.toUpperCase();
-    const targetUpper = role.toUpperCase();
-    const isSuperAdmin = userRoleUpper === "ADMIN" || userRoleUpper === "SUPERADMIN" || userRoleUpper === "SUPER_ADMIN";
-
-    if (userRoleUpper !== targetUpper && !isSuperAdmin) {
+    if (req.user.role.toUpperCase() !== role.toUpperCase() && req.user.role.toUpperCase() !== "ADMIN") {
       res.status(403).json({
         success: false,
         error: { code: "FORBIDDEN", message: "Bu işlem için yetkiniz yok." }

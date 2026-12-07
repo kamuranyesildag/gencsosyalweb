@@ -207,40 +207,6 @@ async function startServer() {
   app.use("/api/v1/health", healthRouter);
   app.use("/api/health", healthRouter);
 
-  // Public Platform Status & Maintenance Mode Guard (before domain API routes)
-  const { getPlatformSettings, maintenanceGuardMiddleware, registerWsServer } = await import("./server/services/platformSettingsService.js");
-  app.get("/api/v1/platform/status", async (_req, res) => {
-    try {
-      const s = await getPlatformSettings();
-      res.json({
-        success: true,
-        data: {
-          maintenanceMode: s.maintenanceMode,
-          maintenanceMessage: s.maintenanceMessage,
-          bannerEnabled: s.bannerEnabled,
-          bannerText: s.bannerText,
-          bannerSeverity: s.bannerSeverity,
-          bannerLink: s.bannerLink,
-          registrationEnabled: s.registrationEnabled,
-        },
-      });
-    } catch {
-      res.json({
-        success: true,
-        data: {
-          maintenanceMode: false,
-          maintenanceMessage: "",
-          bannerEnabled: false,
-          bannerText: "",
-          bannerSeverity: "info",
-          bannerLink: null,
-          registrationEnabled: true,
-        },
-      });
-    }
-  });
-  app.use(maintenanceGuardMiddleware);
-
   
     const { robotsRouter } = await import("./server/routes/robots.js");
     app.use("/", robotsRouter);
@@ -434,16 +400,14 @@ async function startServer() {
 
   try {
     const { setupQuizWebSocketServer } = await import("./server/services/quizWebSocket.js");
-    const quizWss = setupQuizWebSocketServer(httpServer);
-    if (quizWss) registerWsServer("quiz", quizWss);
+    setupQuizWebSocketServer(httpServer);
   } catch (wsErr) {
     console.error("Failed to initialize Quiz WebSocket Server:", wsErr);
   }
 
   try {
     const { setupMessagesWebSocketServer } = await import("./server/services/messagesWebSocket.js");
-    const msgWss = setupMessagesWebSocketServer(httpServer);
-    if (msgWss) registerWsServer("messages", msgWss);
+    setupMessagesWebSocketServer(httpServer);
   } catch (wsErr) {
     console.error("Failed to initialize Messages WebSocket Server:", wsErr);
   }
