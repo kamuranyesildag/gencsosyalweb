@@ -224,6 +224,16 @@ export const saveProfileStudioSchema = z.object({
   website: safeOptionalHttpUrlSchema.optional(),
 });
 
+export const ACCOUNT_TYPES = [
+  "PERSONAL",
+  "CREATOR",
+  "DEVELOPER",
+  "COMMUNITY_CLUB",
+  "TEAM_ORG",
+] as const;
+
+export type AccountTypeValue = (typeof ACCOUNT_TYPES)[number];
+
 export const updateProfileSchema = z.object({
   username: z
     .string()
@@ -246,6 +256,19 @@ export const updateProfileSchema = z.object({
   defaultPostVisibility: z.enum(["PUBLIC", "FOLLOWERS", "PRIVATE"]).optional(),
   interests: z.array(z.string()).optional(),
   profileCustomization: profileCustomizationSchema.optional(),
+  accountType: z.enum(ACCOUNT_TYPES).optional(),
+  accountCategory: z.string().trim().max(60, "Uzmanlık/kategori etiketi en fazla 60 karakter olabilir.").nullable().optional(),
+  publicAnalyticsEnabled: z.boolean().optional(),
+});
+
+export const updateAccountTypeSchema = z.object({
+  accountType: z.enum(ACCOUNT_TYPES),
+  accountCategory: z.string().trim().max(60, "Uzmanlık/kategori etiketi en fazla 60 karakter olabilir.").nullable().optional(),
+  publicAnalyticsEnabled: z.boolean().optional(),
+});
+
+export const analyticsQuerySchema = z.object({
+  range: z.enum(["7d", "30d", "90d"]).default("30d"),
 });
 
 export const musicTrackInputSchema = z.object({

@@ -4,7 +4,7 @@ import argon2 from "argon2";
 import crypto from "crypto";
 import { db } from "../../src/db/index.js";
 import type { DbTransaction } from "../../src/db/index.js";
-import { users, profiles, refreshTokens, otpVerifications, systemSettings, follows, appeals, ageVerificationLogs } from "../../src/db/schema.js";
+import { users, profiles, refreshTokens, mobilePushTokens, otpVerifications, systemSettings, follows, appeals, ageVerificationLogs } from "../../src/db/schema.js";
 import { eq, or, and, sql, desc, isNull, inArray } from "drizzle-orm";
 import { classifyAge, generateAgeVerificationToken, hashIpForAudit } from "../utils/childSafety.js";
 import { 
@@ -253,6 +253,9 @@ async function fetchHydratedAuthUser(userId: number) {
       birthDate: profiles.birthDate,
       isScreenshotProtected: profiles.isScreenshotProtected,
       dailyScreenTimeLimitMinutes: profiles.dailyScreenTimeLimitMinutes,
+      accountType: profiles.accountType,
+      accountCategory: profiles.accountCategory,
+      publicAnalyticsEnabled: profiles.publicAnalyticsEnabled,
     })
     .from(users)
     .leftJoin(profiles, eq(users.id, profiles.userId))
@@ -1795,9 +1798,11 @@ authRouter.post("/refresh", async (req, res) => {
 authRouter.post("/logout", async (req, res) => {
   try {
     const refreshToken = req.body?.refreshToken || (req.headers["x-refresh-token"] as string) || req.cookies?.refreshToken;
+    let loggedOutUserId: number | null = optionalAuthContext(req) || null;
     if (refreshToken) {
       try {
         const decoded = verifyRefreshToken(refreshToken);
+        loggedOutUserId = decoded.userId;
         const tokenSha = hashRefreshToken(refreshToken);
         await db.update(refreshTokens)
           .set({ revokedAt: new Date() })
@@ -1805,6 +1810,32 @@ authRouter.post("/logout", async (req, res) => {
         removeLinkedAccountFromCookie(req, res, decoded.userId);
       } catch (e) {
         // Ignore verify error on logout
+      }
+    }
+
+    // If a mobile app passes its push token on logout, remove it so the device stops receiving push notifications for this account
+    const mobileTokenCandidate =
+      req.body?.deviceToken ||
+      req.body?.fcmToken ||
+      req.body?.pushToken ||
+      req.body?.expoPushToken ||
+      req.body?.token;
+    if (
+      loggedOutUserId &&
+      typeof mobileTokenCandidate === "string" &&
+      mobileTokenCandidate.trim().length >= 16
+    ) {
+      try {
+        await db
+          .delete(mobilePushTokens)
+          .where(
+            and(
+              eq(mobilePushTokens.userId, loggedOutUserId),
+              eq(mobilePushTokens.token, mobileTokenCandidate.trim())
+            )
+          );
+      } catch {
+        // Non-blocking on logout
       }
     }
 
@@ -1854,6 +1885,9 @@ authRouter.get("/me", requireAuth, async (req, res) => {
       birthDate: profiles.birthDate,
       isScreenshotProtected: profiles.isScreenshotProtected,
       dailyScreenTimeLimitMinutes: profiles.dailyScreenTimeLimitMinutes,
+      accountType: profiles.accountType,
+      accountCategory: profiles.accountCategory,
+      publicAnalyticsEnabled: profiles.publicAnalyticsEnabled,
     })
     .from(users)
     .leftJoin(profiles, eq(users.id, profiles.userId))

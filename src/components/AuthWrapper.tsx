@@ -3,7 +3,10 @@ import React, { useEffect } from "react";
 import { useAuthInit } from "../hooks/useAuthInit";
 import { useAuthStore } from "../context/useAuth";
 import { AgeGatekeeperModal } from "./safety/AgeGatekeeperModal";
-import { syncWebPushSubscriptionIfGranted } from "../lib/webPush";
+import {
+  syncWebPushSubscriptionIfGranted,
+  initMobileWebViewPushBridge,
+} from "../lib/webPush";
 
 export function AuthWrapper({ children }: { children: React.ReactNode }) {
   useAuthInit();
@@ -31,11 +34,17 @@ export function AuthWrapper({ children }: { children: React.ReactNode }) {
     return () => window.removeEventListener("session_expired", handleSessionExpired);
   }, [navigate]);
 
-  // Silently sync existing granted browser push subscription for authenticated user
+  // Silently sync existing granted browser push subscription & initialize mobile WebView push bridge for authenticated user
   useEffect(() => {
     if (!isAuthenticated || !user?.id) return;
     syncWebPushSubscriptionIfGranted();
-  }, [isAuthenticated, user?.id]);
+    const cleanupBridge = initMobileWebViewPushBridge((targetPath) => {
+      navigate(targetPath);
+    });
+    return () => {
+      cleanupBridge();
+    };
+  }, [isAuthenticated, user?.id, navigate]);
 
   // Navigate smoothly when user taps a Web Push notification while app is open
   useEffect(() => {

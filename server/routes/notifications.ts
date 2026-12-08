@@ -14,7 +14,12 @@ import {
 import { eq, desc, and, lt, or } from "drizzle-orm";
 import { decodeCursor, encodeCursor } from "../utils/cursor.js";
 import { requireAuth, requireAuthContext } from "../middleware/auth.js";
+import { standardLimiter } from "../middleware/rateLimiter.js";
 import { paginationSchema } from "../validators/api.js";
+import {
+  handleRegisterMobilePushToken,
+  handleUnregisterMobilePushToken,
+} from "./push.js";
 
 export const notificationsRouter = Router();
 
@@ -180,3 +185,29 @@ notificationsRouter.post("/:id/read", requireAuth, async (req, res) => {
     });
   }
 });
+
+// Mobile App Device Push Token Aliases (/api/v1/notifications/device-token & /register-device)
+notificationsRouter.post(
+  "/device-token",
+  requireAuth,
+  standardLimiter,
+  handleRegisterMobilePushToken
+);
+notificationsRouter.post(
+  "/register-device",
+  requireAuth,
+  standardLimiter,
+  handleRegisterMobilePushToken
+);
+notificationsRouter.delete(
+  "/device-token",
+  requireAuth,
+  standardLimiter,
+  handleUnregisterMobilePushToken
+);
+notificationsRouter.post(
+  "/unregister-device",
+  requireAuth,
+  standardLimiter,
+  handleUnregisterMobilePushToken
+);

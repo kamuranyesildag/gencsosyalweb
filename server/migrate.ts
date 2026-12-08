@@ -108,6 +108,20 @@ export async function runMigration(isStandalone = false) {
       ALTER TABLE "profiles" ADD COLUMN IF NOT EXISTS "is_screenshot_protected" boolean DEFAULT false NOT NULL;
       ALTER TABLE "profiles" ADD COLUMN IF NOT EXISTS "daily_screen_time_limit_minutes" integer DEFAULT 120;
       ALTER TABLE "profiles" ADD COLUMN IF NOT EXISTS "profile_customization" jsonb DEFAULT '{}'::jsonb;
+      ALTER TABLE "profiles" ADD COLUMN IF NOT EXISTS "account_type" varchar(30) DEFAULT 'PERSONAL' NOT NULL;
+      ALTER TABLE "profiles" ADD COLUMN IF NOT EXISTS "account_category" varchar(60);
+      ALTER TABLE "profiles" ADD COLUMN IF NOT EXISTS "public_analytics_enabled" boolean DEFAULT false NOT NULL;
+
+      CREATE TABLE IF NOT EXISTS "profile_views" (
+        "id" serial PRIMARY KEY NOT NULL,
+        "profile_user_id" integer NOT NULL REFERENCES "users"("id") ON DELETE CASCADE,
+        "viewer_user_id" integer REFERENCES "users"("id") ON DELETE SET NULL,
+        "viewer_hash" varchar(64) NOT NULL,
+        "day_key" varchar(16) NOT NULL,
+        "created_at" timestamp DEFAULT now() NOT NULL,
+        CONSTRAINT "profile_views_daily_viewer_unq" UNIQUE("profile_user_id", "viewer_hash", "day_key")
+      );
+      CREATE INDEX IF NOT EXISTS "profile_views_profile_date_idx" ON "profile_views" ("profile_user_id", "created_at");
 
       ALTER TABLE "follows" ADD COLUMN IF NOT EXISTS "notification_preference" varchar(20) DEFAULT 'standard' NOT NULL;
 
@@ -1020,6 +1034,25 @@ export async function runMigration(isStandalone = false) {
     `);
     await execSafe(`CREATE UNIQUE INDEX IF NOT EXISTS "push_subscriptions_endpoint_uidx" ON "push_subscriptions" ("endpoint");`);
     await execSafe(`CREATE INDEX IF NOT EXISTS "push_subscriptions_user_id_idx" ON "push_subscriptions" ("user_id");`);
+
+    await execSafe(`
+      CREATE TABLE IF NOT EXISTS "mobile_push_tokens" (
+        "id" serial PRIMARY KEY NOT NULL,
+        "user_id" integer NOT NULL REFERENCES "users"("id") ON DELETE CASCADE,
+        "token" varchar(512) NOT NULL,
+        "provider" varchar(20) DEFAULT 'fcm' NOT NULL,
+        "platform" varchar(20) DEFAULT 'android' NOT NULL,
+        "device_id" varchar(128),
+        "device_label" varchar(120),
+        "app_version" varchar(40),
+        "is_active" boolean DEFAULT true NOT NULL,
+        "last_used_at" timestamp DEFAULT now() NOT NULL,
+        "created_at" timestamp DEFAULT now() NOT NULL,
+        "updated_at" timestamp DEFAULT now() NOT NULL
+      );
+    `);
+    await execSafe(`CREATE UNIQUE INDEX IF NOT EXISTS "mobile_push_tokens_token_uidx" ON "mobile_push_tokens" ("token");`);
+    await execSafe(`CREATE INDEX IF NOT EXISTS "mobile_push_tokens_user_id_idx" ON "mobile_push_tokens" ("user_id");`);
 
     console.log("✅ Database migrations completed successfully.");
   } catch (error: any) {

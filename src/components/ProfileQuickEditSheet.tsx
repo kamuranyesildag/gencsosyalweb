@@ -20,6 +20,12 @@ import {
   GencAiInlineAssistant,
   GencAiTriggerButton,
 } from "./genai/GencAiInlineAssistant";
+import {
+  ACCOUNT_TYPE_OPTIONS,
+  AccountTypeKey,
+  getAccountTypeMeta,
+} from "../constants/accountTypes";
+import { AccountTypeIcon } from "./ProfileAnalyticsTab";
 
 const INTEREST_OPTIONS = [
   "Yazılım",
@@ -96,6 +102,9 @@ export function ProfileQuickEditSheet({
   const [highlightSubtitle, setHighlightSubtitle] = useState("");
   const [highlightUrl, setHighlightUrl] = useState("");
   const [socialLinks, setSocialLinks] = useState<SocialLinkItem[]>([]);
+  const [accountType, setAccountType] = useState<AccountTypeKey>("PERSONAL");
+  const [accountCategory, setAccountCategory] = useState("");
+  const [publicAnalyticsEnabled, setPublicAnalyticsEnabled] = useState(false);
   const [saving, setSaving] = useState(false);
   const [showAiBio, setShowAiBio] = useState(false);
 
@@ -111,6 +120,11 @@ export function ProfileQuickEditSheet({
     setHighlightTitle(custom.featuredHighlight?.title || "");
     setHighlightSubtitle(custom.featuredHighlight?.subtitle || "");
     setHighlightUrl(custom.featuredHighlight?.url || "");
+    setAccountType(
+      (String(profile.accountType || "PERSONAL").toUpperCase() as AccountTypeKey) || "PERSONAL"
+    );
+    setAccountCategory(profile.accountCategory || "");
+    setPublicAnalyticsEnabled(Boolean(profile.publicAnalyticsEnabled && !profile.isMinor));
     setSocialLinks(
       Array.isArray(custom.socialLinks)
         ? custom.socialLinks.slice(0, 4).map((l: any) => ({
@@ -202,6 +216,9 @@ export function ProfileQuickEditSheet({
         socialLinks: cleanedSocialLinks,
       };
 
+      const cleanAccountCategory = accountCategory.trim().slice(0, 60) || null;
+      const isMinorUser = Boolean(profile?.isMinor || user?.isMinor);
+
       const [profileRes, customRes] = await Promise.all([
         fetchApi("/users/me", {
           method: "PATCH",
@@ -211,6 +228,9 @@ export function ProfileQuickEditSheet({
             location: location.trim(),
             website: normalizedWebsite,
             interests,
+            accountType,
+            accountCategory: cleanAccountCategory,
+            publicAnalyticsEnabled: isMinorUser ? false : Boolean(publicAnalyticsEnabled),
           },
         }),
         fetchApi("/users/me/customization", {
@@ -237,6 +257,9 @@ export function ProfileQuickEditSheet({
         location: location.trim(),
         website: normalizedWebsite,
         interests,
+        accountType,
+        accountCategory: cleanAccountCategory,
+        publicAnalyticsEnabled: isMinorUser ? false : Boolean(publicAnalyticsEnabled),
         profileCustomization: savedCustom,
       });
 
@@ -247,7 +270,10 @@ export function ProfileQuickEditSheet({
           bio: bio.trim(),
           location: location.trim(),
           website: normalizedWebsite,
-        });
+          accountType,
+          accountCategory: cleanAccountCategory,
+          publicAnalyticsEnabled: isMinorUser ? false : Boolean(publicAnalyticsEnabled),
+        } as any);
       }
 
       toast.success("Profilin güncellendi.");
@@ -476,6 +502,109 @@ export function ProfileQuickEditSheet({
                   placeholder="Kısa açıklama (Örn. Takım başvuruları veya son projem)"
                   className="w-full h-10 px-3 rounded-xl bg-[var(--md-sys-color-surface-container)] border border-[var(--lg-border)] text-xs focus:outline-none focus:ring-2 focus:ring-[var(--md-sys-color-primary)]"
                 />
+              </div>
+
+              {/* Account Type & Analytics Visibility */}
+              <div className="space-y-3 pt-2 border-t border-[var(--lg-border)]">
+                <div className="flex items-center justify-between">
+                  <span className="text-xs font-semibold text-[var(--md-sys-color-on-surface-variant)]">
+                    Hesap Türü & Uzmanlık Kimliği
+                  </span>
+                  {Boolean(profile?.isMinor || user?.isMinor) && (
+                    <span className="text-[11px] font-semibold text-amber-600 dark:text-amber-400">
+                      15–18 Genç Koruması Aktif
+                    </span>
+                  )}
+                </div>
+
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                  {ACCOUNT_TYPE_OPTIONS.map((opt) => {
+                    const isMinorUser = Boolean(profile?.isMinor || user?.isMinor);
+                    const disabled = isMinorUser && !opt.allowMinor;
+                    const active = accountType === opt.id;
+                    return (
+                      <button
+                        key={opt.id}
+                        type="button"
+                        disabled={disabled}
+                        onClick={() => {
+                          setAccountType(opt.id);
+                          if (!accountCategory) {
+                            setAccountCategory(opt.defaultCategories[0] || "");
+                          }
+                        }}
+                        className={cn(
+                          "text-left p-2.5 rounded-xl border transition-all flex items-start gap-2.5",
+                          active
+                            ? "border-[var(--md-sys-color-primary)] bg-[var(--md-sys-color-primary)]/10"
+                            : disabled
+                              ? "border-[var(--lg-border)] opacity-50 cursor-not-allowed"
+                              : "border-[var(--lg-border)] bg-[var(--md-sys-color-surface-container)] hover:border-[var(--md-sys-color-primary)]/50 cursor-pointer"
+                        )}
+                      >
+                        <AccountTypeIcon
+                          type={opt.id}
+                          className="w-4 h-4 text-[var(--md-sys-color-primary)] mt-0.5 shrink-0"
+                        />
+                        <div className="min-w-0 flex-1">
+                          <div className="text-xs font-bold text-[var(--md-sys-color-on-surface)]">
+                            {opt.label}
+                          </div>
+                          <div className="text-[11px] text-[var(--md-sys-color-on-surface-variant)] truncate">
+                            {opt.tagline}
+                          </div>
+                        </div>
+                      </button>
+                    );
+                  })}
+                </div>
+
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                  <div>
+                    <input
+                      type="text"
+                      value={accountCategory}
+                      onChange={(e) => setAccountCategory(e.target.value)}
+                      maxLength={60}
+                      placeholder="Uzmanlık etiketi (Örn. Full-Stack Geliştirici)"
+                      className="w-full h-10 px-3 rounded-xl bg-[var(--md-sys-color-surface-container)] border border-[var(--lg-border)] text-xs focus:outline-none focus:ring-2 focus:ring-[var(--md-sys-color-primary)]"
+                    />
+                    <div className="flex flex-wrap gap-1 mt-1.5">
+                      {getAccountTypeMeta(accountType)
+                        .defaultCategories.slice(0, 3)
+                        .map((cat) => (
+                          <button
+                            key={cat}
+                            type="button"
+                            onClick={() => setAccountCategory(cat)}
+                            className="text-[10px] px-2 py-0.5 rounded-md bg-[var(--md-sys-color-surface-container-high)] text-[var(--md-sys-color-on-surface-variant)] hover:text-[var(--md-sys-color-on-surface)] cursor-pointer"
+                          >
+                            {cat}
+                          </button>
+                        ))}
+                    </div>
+                  </div>
+
+                  <label className="flex items-start justify-between gap-2.5 p-2.5 rounded-xl bg-[var(--md-sys-color-surface-container)] border border-[var(--lg-border)]">
+                    <div className="text-[11px]">
+                      <div className="font-semibold text-[var(--md-sys-color-on-surface)]">
+                        Üretici Etki Özeti Göster
+                      </div>
+                      <div className="text-[var(--md-sys-color-on-surface-variant)] mt-0.5">
+                        {Boolean(profile?.isMinor || user?.isMinor)
+                          ? "Genç hesaplarında analizler yalnızca size özeldir."
+                          : "Profil ziyaretçilerine toplam görüntülenme ve beğeni özetini göster."}
+                      </div>
+                    </div>
+                    <input
+                      type="checkbox"
+                      disabled={Boolean(profile?.isMinor || user?.isMinor)}
+                      checked={!Boolean(profile?.isMinor || user?.isMinor) && publicAnalyticsEnabled}
+                      onChange={(e) => setPublicAnalyticsEnabled(e.target.checked)}
+                      className="w-4 h-4 accent-[var(--md-sys-color-primary)] mt-0.5 shrink-0"
+                    />
+                  </label>
+                </div>
               </div>
 
               {/* Social Links */}

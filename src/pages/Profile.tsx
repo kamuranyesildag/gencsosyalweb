@@ -92,6 +92,11 @@ import {
 } from "lucide-react";
 import { motion } from "motion/react";
 import { cn } from "../lib/utils";
+import {
+  ProfileAnalyticsTab,
+  AccountTypeIcon,
+} from "../components/ProfileAnalyticsTab";
+import { getAccountTypeMeta } from "../constants/accountTypes";
 
 export type ProfileTab =
   | "posts"
@@ -100,7 +105,8 @@ export type ProfileTab =
   | "followers"
   | "following"
   | "quiz"
-  | "likes";
+  | "likes"
+  | "analytics";
 export type PostsViewMode = "grid" | "feed";
 export type MediaSubFilter = "media" | "videos" | "photos";
 
@@ -736,7 +742,12 @@ export function Profile() {
     { id: "followers", label: "Takipçiler", count: profile.followersCount },
     { id: "following", label: "Takip Edilenler", count: profile.followingCount },
     { id: "quiz", label: "Başarılar & Quiz" },
-    ...(isMe ? [{ id: "likes" as ProfileTab, label: "Beğenilenler" }] : []),
+    ...(isMe
+      ? [
+          { id: "analytics" as ProfileTab, label: "Analizler" },
+          { id: "likes" as ProfileTab, label: "Beğenilenler" },
+        ]
+      : []),
   ];
 
   const renderPostGrid = (items: any[]) => (
@@ -1184,6 +1195,21 @@ export function Profile() {
 
                     <button
                       type="button"
+                      onClick={() => setActiveTab("analytics")}
+                      title="Profil Analizleri ve Hesap Türü"
+                      className={cn(
+                        "inline-flex items-center gap-1.5 h-10 px-3.5 rounded-full border text-xs font-semibold transition-colors active:scale-95 cursor-pointer whitespace-nowrap",
+                        activeTab === "analytics"
+                          ? "border-[var(--md-sys-color-primary)] bg-[var(--md-sys-color-primary-container)] text-[var(--md-sys-color-on-primary-container)]"
+                          : "border-[var(--lg-border)] bg-[var(--md-sys-color-surface-container-low)] hover:bg-[var(--md-sys-color-surface-container-high)] text-[var(--md-sys-color-on-surface)]"
+                      )}
+                    >
+                      <BarChart2 className="w-3.5 h-3.5 text-[var(--md-sys-color-primary)]" />
+                      <span>Analizler</span>
+                    </button>
+
+                    <button
+                      type="button"
                       onClick={() => navigate("/bookmarks")}
                       aria-label="Kaydedilenler"
                       title="Kaydedilenler"
@@ -1269,6 +1295,34 @@ export function Profile() {
                         {statusText}
                       </span>
                     </>
+                  )}
+                </div>
+
+                {/* Account Type & Specialization Identity Row */}
+                <div className="flex flex-wrap items-center gap-2 mt-1.5">
+                  <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-[var(--md-sys-color-primary)]">
+                    <AccountTypeIcon
+                      type={profile.accountType}
+                      className="w-3.5 h-3.5 shrink-0"
+                    />
+                    <span>{getAccountTypeMeta(profile.accountType).label}</span>
+                  </span>
+                  {profile.accountCategory && (
+                    <>
+                      <span className="text-xs text-[var(--md-sys-color-outline)]">·</span>
+                      <span className="text-xs font-medium text-[var(--md-sys-color-on-surface-variant)]">
+                        {profile.accountCategory}
+                      </span>
+                    </>
+                  )}
+                  {isMe && (
+                    <button
+                      type="button"
+                      onClick={() => setActiveTab("analytics")}
+                      className="text-[11px] font-semibold text-[var(--md-sys-color-primary)] hover:underline ml-1 cursor-pointer"
+                    >
+                      Hesap Türü & Analizler →
+                    </button>
                   )}
                 </div>
               </div>
@@ -1483,6 +1537,44 @@ export function Profile() {
                   </div>
                 </button>
               </div>
+
+              {/* Public Creator / Developer Impact Summary (when publicAnalyticsEnabled is true) */}
+              {profile.publicAnalyticsSummary && !profile.isMinor && (
+                <div className="rounded-2xl border border-[var(--lg-border)] bg-[var(--md-sys-color-surface-container-low)] px-4 py-2.5 flex flex-wrap items-center justify-between gap-3">
+                  <div className="flex items-center gap-2 text-xs font-semibold text-[var(--md-sys-color-on-surface)]">
+                    <BarChart2 className="w-4 h-4 text-[var(--md-sys-color-primary)] shrink-0" />
+                    <span>Üretici Etki Özeti</span>
+                  </div>
+                  <div className="flex flex-wrap items-center gap-4 text-xs text-[var(--md-sys-color-on-surface-variant)] tabular-nums">
+                    <span>
+                      <strong className="text-[var(--md-sys-color-on-surface)]">
+                        {Number(profile.publicAnalyticsSummary.profileViews30d || 0).toLocaleString("tr-TR")}
+                      </strong>{" "}
+                      aylık ziyaret
+                    </span>
+                    <span>
+                      <strong className="text-[var(--md-sys-color-on-surface)]">
+                        {Number(profile.publicAnalyticsSummary.totalPostViews || 0).toLocaleString("tr-TR")}
+                      </strong>{" "}
+                      gönderi okuma
+                    </span>
+                    <span>
+                      <strong className="text-[var(--md-sys-color-on-surface)]">
+                        {Number(profile.publicAnalyticsSummary.totalLikesReceived || 0).toLocaleString("tr-TR")}
+                      </strong>{" "}
+                      beğeni
+                    </span>
+                    {Number(profile.publicAnalyticsSummary.totalProjectLikes || 0) > 0 && (
+                      <span>
+                        <strong className="text-[var(--md-sys-color-on-surface)]">
+                          {Number(profile.publicAnalyticsSummary.totalProjectLikes || 0).toLocaleString("tr-TR")}
+                        </strong>{" "}
+                        proje beğenisi
+                      </span>
+                    )}
+                  </div>
+                </div>
+              )}
 
               {/* Communities Strip */}
               {communitiesList.length > 0 && (
@@ -2367,6 +2459,20 @@ export function Profile() {
                     </div>
                   )}
                 </div>
+              )}
+
+              {/* 7. Profile Analytics & Account Type Hub Tab (Owner Only) */}
+              {activeTab === "analytics" && isMe && (
+                <ProfileAnalyticsTab
+                  currentAccountType={profile.accountType}
+                  currentAccountCategory={profile.accountCategory}
+                  currentPublicAnalyticsEnabled={Boolean(profile.publicAnalyticsEnabled)}
+                  isMinor={Boolean(profile.isMinor)}
+                  onAccountTypeUpdated={(patch) =>
+                    setProfile((prev: any) => (prev ? { ...prev, ...patch } : prev))
+                  }
+                  onOpenEditProfile={() => setShowQuickEdit(true)}
+                />
               )}
             </div>
           </>

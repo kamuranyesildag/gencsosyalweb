@@ -3,16 +3,46 @@ import { refreshTokens, recoveryCodes } from "../../src/db/schema.js";
 import { changePasswordSchema, changeEmailSchema, deleteAccountSchema } from "../validators/api.js";
 import { sendSecurityAlertEmail, sendVerificationEmail } from "../utils/mailer.js";
 import { generateEmailToken, hashRefreshToken } from "../utils/jwt.js";
+import crypto from "crypto";
 import fs from "fs";
 import path from "path";
 import { Router } from "express";
 import { db } from "../../src/db/index.js";
-import { users, profiles, follows, blocks, postMedia, posts, projects, notificationPreferences, reactions, communities, communityMembers, weeklyLeaderboards, userBadges } from "../../src/db/schema.js";
-import { eq, and, or, sql, inArray, ne, desc, isNull } from "drizzle-orm";
+import {
+  users,
+  profiles,
+  profileViews,
+  follows,
+  blocks,
+  postMedia,
+  posts,
+  postViews,
+  comments,
+  bookmarks,
+  projects,
+  projectLikes,
+  projectComments,
+  stories,
+  storyHighlights,
+  notificationPreferences,
+  reactions,
+  communities,
+  communityMembers,
+  weeklyLeaderboards,
+  userBadges
+} from "../../src/db/schema.js";
+import { eq, and, or, sql, inArray, ne, desc, isNull, gte } from "drizzle-orm";
 import { requireAuth, requireAuthContext, optionalAuthContext, optionalAuth } from "../middleware/auth.js";
 import { getBlockedIds } from "../utils/blocks.js";
 import { authRateLimiter, standardLimiter } from "../middleware/rateLimiter.js";
-import { updateProfileSchema, suggestionQuerySchema, profileCustomizationSchema, saveProfileStudioSchema } from "../validators/api.js";
+import {
+  updateProfileSchema,
+  updateAccountTypeSchema,
+  analyticsQuerySchema,
+  suggestionQuerySchema,
+  profileCustomizationSchema,
+  saveProfileStudioSchema
+} from "../validators/api.js";
 import { moderateContent } from "../services/moderation/index.js";
 import { moderationLogs } from "../../src/db/schema.js";
 import { authenticator } from "otplib";
@@ -229,6 +259,567 @@ usersRouter.put("/me/customization", requireAuth, standardLimiter, async (req, r
   }
 });
 
+// PUT /api/v1/users/me/account-type
+usersRouter.put("/me/account-type", requireAuth, standardLimiter, async (req, res) => {
+  try {
+    const currentUserId = requireAuthContext(req);
+    const parsed = updateAccountTypeSchema.safeParse(req.body);
+    if (!parsed.success) {
+      return res.status(400).json({
+        success: false,
+        error: {
+          code: "VALIDATION_ERROR",
+          message: parsed.error.issues[0]?.message || "Geçersiz hesap türü verisi.",
+        },
+      });
+    }
+
+    const { accountType, accountCategory, publicAnalyticsEnabled } = parsed.data;
+
+    const [currentUserRec] = await db
+      .select({ isMinor: users.isMinor, username: users.username })
+      .from(users)
+      .where(eq(users.id, currentUserId))
+      .limit(1);
+
+    if (!currentUserRec) {
+      return res.status(404).json({
+        success: false,
+        error: { code: "NOT_FOUND", message: "Kullanıcı bulunamadı." },
+      });
+    }
+
+    // 10 Ekim 2026 Çocuk Güvenliği Yönetmeliği Koruması
+    if (currentUserRec.isMinor) {
+      if (accountType === "COMMUNITY_CLUB" || accountType === "TEAM_ORG") {
+        return res.status(403).json({
+          success: false,
+          error: {
+            code: "CHILD_PROTECTION_RESTRICTION",
+            message:
+              "10 Ekim 2026 Yönetmeliği gereğince 15–18 yaş genç hesapları kurumsal/kulüp hesap türüne geçirilemez. Kişisel, Geliştirici veya İçerik Üreticisi hesap türlerini güvenli modda kullanabilirsiniz.",
+          },
+        });
+      }
+      if (publicAnalyticsEnabled === true) {
+        return res.status(403).json({
+          success: false,
+          error: {
+            code: "CHILD_PROTECTION_RESTRICTION",
+            message:
+              "10 Ekim 2026 Yönetmeliği gereğince genç hesaplarında analiz özeti herkese açık paylaşılamaz; analizler yalnızca sizin tarafınızdan görüntülenebilir.",
+          },
+        });
+      }
+    }
+
+    const cleanCategory =
+      typeof accountCategory === "string" ? accountCategory.trim().slice(0, 60) : null;
+
+    if (cleanCategory) {
+      const modResult = await moderateContent(cleanCategory);
+      if (modResult.riskLevel === "HIGH_RISK" || modResult.riskLevel === "MEDIUM_RISK") {
+        return res.status(403).json({
+          success: false,
+          error: {
+            code: "POLICY_VIOLATION",
+            message: "Uzmanlık/kategori etiketi topluluk kurallarına aykırı ifadeler içeremez.",
+          },
+        });
+      }
+    }
+
+    const updatePayload: Record<string, any> = {
+      accountType,
+      updatedAt: new Date(),
+    };
+    if (accountCategory !== undefined) {
+      updatePayload.accountCategory = cleanCategory || null;
+    }
+    if (publicAnalyticsEnabled !== undefined) {
+      updatePayload.publicAnalyticsEnabled = currentUserRec.isMinor
+        ? false
+        : Boolean(publicAnalyticsEnabled);
+    }
+
+    await db
+      .update(profiles)
+      .set(updatePayload)
+      .where(eq(profiles.userId, currentUserId));
+
+    return res.json({
+      success: true,
+      data: {
+        message: "Hesap türü ve analiz tercihleri güncellendi.",
+        accountType,
+        accountCategory: accountCategory !== undefined ? cleanCategory || null : undefined,
+        publicAnalyticsEnabled: updatePayload.publicAnalyticsEnabled,
+      },
+    });
+  } catch (error) {
+    console.error("PUT /me/account-type error:", error);
+    return res.status(500).json({
+      success: false,
+      error: { code: "INTERNAL_SERVER_ERROR", message: "Hesap türü güncellenirken bir hata oluştu." },
+    });
+  }
+});
+
+// GET /api/v1/users/me/analytics
+usersRouter.get("/me/analytics", requireAuth, standardLimiter, async (req, res) => {
+  try {
+    // Strict IDOR protection: always use authenticated context user ID
+    const currentUserId = requireAuthContext(req);
+    const parsedQuery = analyticsQuerySchema.safeParse({
+      range: typeof req.query.range === "string" ? req.query.range : "30d",
+    });
+    const range = parsedQuery.success ? parsedQuery.data.range : "30d";
+    const periodDays = range === "7d" ? 7 : range === "90d" ? 90 : 30;
+
+    const now = new Date();
+    const periodStart = new Date(now.getTime() - periodDays * 24 * 60 * 60 * 1000);
+    const prevPeriodStart = new Date(periodStart.getTime() - periodDays * 24 * 60 * 60 * 1000);
+
+    const [userRec] = await db
+      .select({
+        id: users.id,
+        username: users.username,
+        isVerified: users.isVerified,
+        verificationCategory: users.verificationCategory,
+        twoFactorEnabled: users.twoFactorEnabled,
+        isMinor: users.isMinor,
+        createdAt: users.createdAt,
+        displayName: profiles.displayName,
+        bio: profiles.bio,
+        avatarUrl: profiles.avatarUrl,
+        coverUrl: profiles.coverUrl,
+        isPrivate: profiles.isPrivate,
+        allowSearchEngineIndexing: profiles.allowSearchEngineIndexing,
+        isScreenshotProtected: profiles.isScreenshotProtected,
+        accountType: profiles.accountType,
+        accountCategory: profiles.accountCategory,
+        publicAnalyticsEnabled: profiles.publicAnalyticsEnabled,
+      })
+      .from(users)
+      .leftJoin(profiles, eq(users.id, profiles.userId))
+      .where(eq(users.id, currentUserId))
+      .limit(1);
+
+    if (!userRec) {
+      return res.status(404).json({
+        success: false,
+        error: { code: "NOT_FOUND", message: "Kullanıcı bulunamadı." },
+      });
+    }
+
+    // Parallel aggregated queries strictly scoped to currentUserId
+    const [
+      profileViewsAllRes,
+      profileViewsCurrRes,
+      profileViewsPrevRes,
+      postsAggregateRes,
+      postViewsCurrRes,
+      postViewsPrevRes,
+      likesAllRes,
+      likesCurrRes,
+      likesPrevRes,
+      commentsAllRes,
+      commentsCurrRes,
+      commentsPrevRes,
+      bookmarksAllRes,
+      bookmarksCurrRes,
+      projectLikesAllRes,
+      projectLikesCurrRes,
+      projectCommentsAllRes,
+      followersAllRes,
+      followersCurrRes,
+      followersPrevRes,
+      userPostsRows,
+      userProjectsRows,
+      storiesCountRes,
+      highlightsCountRes,
+      dailyProfileViewRows,
+      dailyPostViewRows,
+      dailyReactionRows,
+      dailyCommentRows,
+      dailyFollowRows,
+    ] = await Promise.all([
+      db.select({ count: sql<number>`count(*)` }).from(profileViews).where(eq(profileViews.profileUserId, currentUserId)),
+      db.select({ count: sql<number>`count(*)` }).from(profileViews).where(and(eq(profileViews.profileUserId, currentUserId), gte(profileViews.createdAt, periodStart))),
+      db.select({ count: sql<number>`count(*)` }).from(profileViews).where(and(eq(profileViews.profileUserId, currentUserId), gte(profileViews.createdAt, prevPeriodStart), sql`${profileViews.createdAt} < ${periodStart}`)),
+      db.select({
+        totalPosts: sql<number>`count(*)`,
+        totalPostViews: sql<number>`coalesce(sum(${posts.viewCount}), 0)`,
+      }).from(posts).where(and(eq(posts.userId, currentUserId), eq(posts.moderationStatus, "APPROVED"))),
+      db.select({ count: sql<number>`count(*)` }).from(postViews).innerJoin(posts, eq(postViews.postId, posts.id)).where(and(eq(posts.userId, currentUserId), eq(posts.moderationStatus, "APPROVED"), gte(postViews.viewedAt, periodStart))),
+      db.select({ count: sql<number>`count(*)` }).from(postViews).innerJoin(posts, eq(postViews.postId, posts.id)).where(and(eq(posts.userId, currentUserId), eq(posts.moderationStatus, "APPROVED"), gte(postViews.viewedAt, prevPeriodStart), sql`${postViews.viewedAt} < ${periodStart}`)),
+      db.select({ count: sql<number>`count(*)` }).from(reactions).innerJoin(posts, eq(reactions.postId, posts.id)).where(and(eq(posts.userId, currentUserId), eq(posts.moderationStatus, "APPROVED"))),
+      db.select({ count: sql<number>`count(*)` }).from(reactions).innerJoin(posts, eq(reactions.postId, posts.id)).where(and(eq(posts.userId, currentUserId), eq(posts.moderationStatus, "APPROVED"), gte(reactions.createdAt, periodStart))),
+      db.select({ count: sql<number>`count(*)` }).from(reactions).innerJoin(posts, eq(reactions.postId, posts.id)).where(and(eq(posts.userId, currentUserId), eq(posts.moderationStatus, "APPROVED"), gte(reactions.createdAt, prevPeriodStart), sql`${reactions.createdAt} < ${periodStart}`)),
+      db.select({ count: sql<number>`count(*)` }).from(comments).innerJoin(posts, eq(comments.postId, posts.id)).where(and(eq(posts.userId, currentUserId), eq(posts.moderationStatus, "APPROVED"), eq(comments.moderationStatus, "APPROVED"))),
+      db.select({ count: sql<number>`count(*)` }).from(comments).innerJoin(posts, eq(comments.postId, posts.id)).where(and(eq(posts.userId, currentUserId), eq(posts.moderationStatus, "APPROVED"), eq(comments.moderationStatus, "APPROVED"), gte(comments.createdAt, periodStart))),
+      db.select({ count: sql<number>`count(*)` }).from(comments).innerJoin(posts, eq(comments.postId, posts.id)).where(and(eq(posts.userId, currentUserId), eq(posts.moderationStatus, "APPROVED"), eq(comments.moderationStatus, "APPROVED"), gte(comments.createdAt, prevPeriodStart), sql`${comments.createdAt} < ${periodStart}`)),
+      db.select({ count: sql<number>`count(*)` }).from(bookmarks).innerJoin(posts, eq(bookmarks.postId, posts.id)).where(and(eq(posts.userId, currentUserId), eq(posts.moderationStatus, "APPROVED"))),
+      db.select({ count: sql<number>`count(*)` }).from(bookmarks).innerJoin(posts, eq(bookmarks.postId, posts.id)).where(and(eq(posts.userId, currentUserId), eq(posts.moderationStatus, "APPROVED"), gte(bookmarks.createdAt, periodStart))),
+      db.select({ count: sql<number>`count(*)` }).from(projectLikes).innerJoin(projects, eq(projectLikes.projectId, projects.id)).where(eq(projects.userId, currentUserId)),
+      db.select({ count: sql<number>`count(*)` }).from(projectLikes).innerJoin(projects, eq(projectLikes.projectId, projects.id)).where(and(eq(projects.userId, currentUserId), gte(projectLikes.createdAt, periodStart))),
+      db.select({ count: sql<number>`count(*)` }).from(projectComments).innerJoin(projects, eq(projectComments.projectId, projects.id)).where(and(eq(projects.userId, currentUserId), eq(projectComments.moderationStatus, "APPROVED"))),
+      db.select({ count: sql<number>`count(*)` }).from(follows).where(and(eq(follows.followingId, currentUserId), eq(follows.status, "accepted"))),
+      db.select({ count: sql<number>`count(*)` }).from(follows).where(and(eq(follows.followingId, currentUserId), eq(follows.status, "accepted"), gte(follows.createdAt, periodStart))),
+      db.select({ count: sql<number>`count(*)` }).from(follows).where(and(eq(follows.followingId, currentUserId), eq(follows.status, "accepted"), gte(follows.createdAt, prevPeriodStart), sql`${follows.createdAt} < ${periodStart}`)),
+      db.select({
+        id: posts.id,
+        content: posts.content,
+        postType: posts.postType,
+        viewCount: posts.viewCount,
+        createdAt: posts.createdAt,
+        likeCount: sql<number>`(SELECT count(*) FROM "reactions" WHERE "reactions"."post_id" = "posts"."id")`,
+        commentCount: sql<number>`(SELECT count(*) FROM "comments" WHERE "comments"."post_id" = "posts"."id" AND "comments"."moderation_status" = 'APPROVED')`,
+        bookmarkCount: sql<number>`(SELECT count(*) FROM "bookmarks" WHERE "bookmarks"."post_id" = "posts"."id")`,
+        hasMedia: sql<boolean>`EXISTS(SELECT 1 FROM "post_media" WHERE "post_media"."post_id" = "posts"."id")`,
+      })
+        .from(posts)
+        .where(and(eq(posts.userId, currentUserId), eq(posts.moderationStatus, "APPROVED")))
+        .orderBy(desc(posts.createdAt))
+        .limit(100),
+      db.select({
+        id: projects.id,
+        title: projects.title,
+        category: projects.category,
+        status: projects.status,
+        createdAt: projects.createdAt,
+        likeCount: sql<number>`(SELECT count(*) FROM "project_likes" WHERE "project_likes"."project_id" = "projects"."id")`,
+        commentCount: sql<number>`(SELECT count(*) FROM "project_comments" WHERE "project_comments"."project_id" = "projects"."id" AND "project_comments"."moderation_status" = 'APPROVED')`,
+      })
+        .from(projects)
+        .where(eq(projects.userId, currentUserId))
+        .orderBy(desc(projects.createdAt))
+        .limit(30),
+      db.select({ count: sql<number>`count(*)` }).from(stories).where(eq(stories.userId, currentUserId)),
+      db.select({ count: sql<number>`count(*)` }).from(storyHighlights).where(eq(storyHighlights.userId, currentUserId)),
+      db.select({ createdAt: profileViews.createdAt }).from(profileViews).where(and(eq(profileViews.profileUserId, currentUserId), gte(profileViews.createdAt, periodStart))),
+      db.select({ viewedAt: postViews.viewedAt }).from(postViews).innerJoin(posts, eq(postViews.postId, posts.id)).where(and(eq(posts.userId, currentUserId), eq(posts.moderationStatus, "APPROVED"), gte(postViews.viewedAt, periodStart))),
+      db.select({ createdAt: reactions.createdAt }).from(reactions).innerJoin(posts, eq(reactions.postId, posts.id)).where(and(eq(posts.userId, currentUserId), eq(posts.moderationStatus, "APPROVED"), gte(reactions.createdAt, periodStart))),
+      db.select({ createdAt: comments.createdAt }).from(comments).innerJoin(posts, eq(comments.postId, posts.id)).where(and(eq(posts.userId, currentUserId), eq(posts.moderationStatus, "APPROVED"), eq(comments.moderationStatus, "APPROVED"), gte(comments.createdAt, periodStart))),
+      db.select({ createdAt: follows.createdAt }).from(follows).where(and(eq(follows.followingId, currentUserId), eq(follows.status, "accepted"), gte(follows.createdAt, periodStart))),
+    ]);
+
+    const calcDeltaPct = (curr: number, prev: number): number => {
+      if (prev <= 0) return curr > 0 ? 100 : 0;
+      return Math.round(((curr - prev) / prev) * 100);
+    };
+
+    const profileViewsAll = Number(profileViewsAllRes[0]?.count || 0);
+    const profileViewsCurr = Number(profileViewsCurrRes[0]?.count || 0);
+    const profileViewsPrev = Number(profileViewsPrevRes[0]?.count || 0);
+
+    const totalPosts = Number(postsAggregateRes[0]?.totalPosts || 0);
+    const totalPostViewsAll = Number(postsAggregateRes[0]?.totalPostViews || 0);
+    const postViewsCurr = Number(postViewsCurrRes[0]?.count || 0) || totalPostViewsAll;
+    const postViewsPrev = Number(postViewsPrevRes[0]?.count || 0);
+
+    const likesAll = Number(likesAllRes[0]?.count || 0);
+    const likesCurr = Number(likesCurrRes[0]?.count || 0);
+    const likesPrev = Number(likesPrevRes[0]?.count || 0);
+
+    const commentsAll = Number(commentsAllRes[0]?.count || 0);
+    const commentsCurr = Number(commentsCurrRes[0]?.count || 0);
+    const commentsPrev = Number(commentsPrevRes[0]?.count || 0);
+
+    const bookmarksAll = Number(bookmarksAllRes[0]?.count || 0);
+    const bookmarksCurr = Number(bookmarksCurrRes[0]?.count || 0);
+
+    const projectLikesAll = Number(projectLikesAllRes[0]?.count || 0);
+    const projectLikesCurr = Number(projectLikesCurrRes[0]?.count || 0);
+    const projectCommentsAll = Number(projectCommentsAllRes[0]?.count || 0);
+
+    const followersAll = Number(followersAllRes[0]?.count || 0);
+    const followersCurr = Number(followersCurrRes[0]?.count || 0);
+    const followersPrev = Number(followersPrevRes[0]?.count || 0);
+
+    const totalInteractionsAll =
+      likesAll + commentsAll + bookmarksAll + projectLikesAll + projectCommentsAll;
+    const totalInteractionsCurr =
+      likesCurr + commentsCurr + bookmarksCurr + projectLikesCurr;
+    const totalInteractionsPrev = likesPrev + commentsPrev;
+
+    const reachDenominator = Math.max(totalPostViewsAll + profileViewsAll, followersAll * Math.max(totalPosts, 1), 1);
+    const rawEngagementRate = (totalInteractionsAll / reachDenominator) * 100;
+    const engagementRate = Number(Math.min(100, Math.max(0, rawEngagementRate)).toFixed(1));
+
+    // Build daily time series across periodDays
+    const trMonths = ["Oca", "Şub", "Mar", "Nis", "May", "Haz", "Tem", "Ağu", "Eyl", "Eki", "Kas", "Ara"];
+    const dailyMap = new Map<
+      string,
+      { date: string; label: string; profileViews: number; postViews: number; interactions: number; newFollowers: number }
+    >();
+
+    for (let i = periodDays - 1; i >= 0; i--) {
+      const d = new Date(now.getTime() - i * 24 * 60 * 60 * 1000);
+      const key = d.toISOString().slice(0, 10);
+      const label = `${d.getUTCDate()} ${trMonths[d.getUTCMonth()]}`;
+      dailyMap.set(key, {
+        date: key,
+        label,
+        profileViews: 0,
+        postViews: 0,
+        interactions: 0,
+        newFollowers: 0,
+      });
+    }
+
+    const toDateKey = (val: Date | string | null | undefined): string => {
+      if (!val) return "";
+      const d = val instanceof Date ? val : new Date(val);
+      return Number.isNaN(d.getTime()) ? "" : d.toISOString().slice(0, 10);
+    };
+
+    for (const r of dailyProfileViewRows) {
+      const k = toDateKey(r.createdAt);
+      const bucket = dailyMap.get(k);
+      if (bucket) bucket.profileViews += 1;
+    }
+    for (const r of dailyPostViewRows) {
+      const k = toDateKey(r.viewedAt);
+      const bucket = dailyMap.get(k);
+      if (bucket) bucket.postViews += 1;
+    }
+    for (const r of dailyReactionRows) {
+      const k = toDateKey(r.createdAt);
+      const bucket = dailyMap.get(k);
+      if (bucket) bucket.interactions += 1;
+    }
+    for (const r of dailyCommentRows) {
+      const k = toDateKey(r.createdAt);
+      const bucket = dailyMap.get(k);
+      if (bucket) bucket.interactions += 1;
+    }
+    for (const r of dailyFollowRows) {
+      const k = toDateKey(r.createdAt);
+      const bucket = dailyMap.get(k);
+      if (bucket) bucket.newFollowers += 1;
+    }
+
+    const dailySeries = Array.from(dailyMap.values());
+
+    // Content breakdown by format
+    let normalPostsCount = 0;
+    let mediaPostsCount = 0;
+    let pollPostsCount = 0;
+
+    for (const p of userPostsRows) {
+      if (p.postType === "POLL") {
+        pollPostsCount += 1;
+      } else if (Boolean(p.hasMedia)) {
+        mediaPostsCount += 1;
+      } else {
+        normalPostsCount += 1;
+      }
+    }
+
+    const topPosts = [...userPostsRows]
+      .map((p) => {
+        const viewCount = Number(p.viewCount || 0);
+        const likeCount = Number(p.likeCount || 0);
+        const commentCount = Number(p.commentCount || 0);
+        const bookmarkCount = Number(p.bookmarkCount || 0);
+        const score = viewCount + likeCount * 3 + commentCount * 4 + bookmarkCount * 3;
+        return {
+          id: p.id,
+          content: String(p.content || "").slice(0, 160),
+          postType: p.postType || "NORMAL",
+          hasMedia: Boolean(p.hasMedia),
+          viewCount,
+          likeCount,
+          commentCount,
+          bookmarkCount,
+          score,
+          createdAt: p.createdAt,
+        };
+      })
+      .sort((a, b) => b.score - a.score)
+      .slice(0, 5);
+
+    const topProjects = [...userProjectsRows]
+      .map((proj) => {
+        const likeCount = Number(proj.likeCount || 0);
+        const commentCount = Number(proj.commentCount || 0);
+        return {
+          id: proj.id,
+          title: proj.title,
+          category: proj.category,
+          status: proj.status,
+          likeCount,
+          commentCount,
+          score: likeCount * 3 + commentCount * 4,
+          createdAt: proj.createdAt,
+        };
+      })
+      .sort((a, b) => b.score - a.score)
+      .slice(0, 3);
+
+    // Security & Account Health evaluation
+    const has2FA = Boolean(userRec.twoFactorEnabled);
+    const hasProfileIdentity = Boolean(
+      userRec.displayName &&
+      userRec.bio &&
+      userRec.bio.trim().length >= 10 &&
+      userRec.avatarUrl
+    );
+    const hasVerifiedBadge = Boolean(userRec.isVerified);
+    const isMinorProtected = Boolean(userRec.isMinor);
+
+    let securityScore = 25; // Base active verified account
+    if (has2FA) securityScore += 35;
+    if (hasProfileIdentity) securityScore += 20;
+    if (hasVerifiedBadge) securityScore += 10;
+    if (userRec.isPrivate || userRec.isScreenshotProtected || has2FA) securityScore += 10;
+    securityScore = Math.min(100, securityScore);
+
+    const securityChecklist = [
+      {
+        id: "two_factor",
+        title: "İki Aşamalı Doğrulama (2FA)",
+        description: has2FA
+          ? "Hesabınız TOTP 2FA ve kurtarma kodları ile korunuyor."
+          : "Yetkisiz girişleri önlemek için 2FA korumasını etkinleştirin.",
+        completed: has2FA,
+        actionLabel: has2FA ? "Aktif" : "Etkinleştir",
+        actionPath: "/settings",
+      },
+      {
+        id: "profile_completeness",
+        title: "Profil Kimlik Bütünlüğü",
+        description: hasProfileIdentity
+          ? "Görünen ad, biyografi, profil fotoğrafı ve hesap türü eksiksiz."
+          : "Güven puanınızı artırmak için profil fotoğrafı ve en az 10 karakterlik biyografi ekleyin.",
+        completed: hasProfileIdentity,
+        actionLabel: hasProfileIdentity ? "Tamamlandı" : "Profili Düzenle",
+        actionPath: "edit_profile",
+      },
+      {
+        id: "child_or_privacy_shield",
+        title: isMinorProtected
+          ? "10 Ekim 2026 Genç Hesap Koruması"
+          : "Gizlilik & Ekran Görüntüsü Kalkanı",
+        description: isMinorProtected
+          ? "15–18 yaş genç hesap koruma kuralları (gizli profil, arama motoru kapatma, DM filtresi) otomatik devrede."
+          : userRec.isPrivate || userRec.isScreenshotProtected
+            ? "Özel gizlilik veya ekran görüntüsü koruması etkin."
+            : "İsteğe bağlı gizli hesap veya ekran görüntüsü korumasını Ayarlar'dan yönetebilirsiniz.",
+        completed: Boolean(isMinorProtected || userRec.isPrivate || userRec.isScreenshotProtected || has2FA),
+        actionLabel: "Ayarlar",
+        actionPath: "/settings",
+      },
+      {
+        id: "verified_status",
+        title: "Mavi Tik (Doğrulanmış Hesap)",
+        description: hasVerifiedBadge
+          ? "Kimliğiniz veya topluluk/proje statünüz Genç Sosyal tarafından doğrulandı."
+          : "Üretici, geliştirici veya topluluk doğrulaması için Mavi Tik kriterlerini inceleyin.",
+        completed: hasVerifiedBadge,
+        actionLabel: hasVerifiedBadge ? "Doğrulandı" : "Başvuru",
+        actionPath: "/settings",
+      },
+    ];
+
+    return res.json({
+      success: true,
+      data: {
+        range,
+        periodDays,
+        account: {
+          accountType: userRec.accountType || "PERSONAL",
+          accountCategory: userRec.accountCategory || null,
+          publicAnalyticsEnabled: Boolean(userRec.publicAnalyticsEnabled && !userRec.isMinor),
+          isMinor: Boolean(userRec.isMinor),
+          isPrivate: Boolean(userRec.isPrivate),
+          isVerified: Boolean(userRec.isVerified),
+        },
+        overview: {
+          profileViews: {
+            current: profileViewsCurr,
+            previous: profileViewsPrev,
+            allTime: profileViewsAll,
+            changePct: calcDeltaPct(profileViewsCurr, profileViewsPrev),
+          },
+          postViews: {
+            current: postViewsCurr,
+            previous: postViewsPrev,
+            allTime: totalPostViewsAll,
+            changePct: calcDeltaPct(postViewsCurr, postViewsPrev),
+          },
+          interactions: {
+            current: totalInteractionsCurr,
+            previous: totalInteractionsPrev,
+            allTime: totalInteractionsAll,
+            changePct: calcDeltaPct(totalInteractionsCurr, totalInteractionsPrev),
+          },
+          likesReceived: {
+            current: likesCurr,
+            previous: likesPrev,
+            allTime: likesAll,
+            changePct: calcDeltaPct(likesCurr, likesPrev),
+          },
+          commentsReceived: {
+            current: commentsCurr,
+            previous: commentsPrev,
+            allTime: commentsAll,
+            changePct: calcDeltaPct(commentsCurr, commentsPrev),
+          },
+          bookmarksReceived: {
+            current: bookmarksCurr,
+            allTime: bookmarksAll,
+          },
+          projectInteractions: {
+            current: projectLikesCurr,
+            allTime: projectLikesAll + projectCommentsAll,
+            likesAllTime: projectLikesAll,
+            commentsAllTime: projectCommentsAll,
+          },
+          followers: {
+            currentNew: followersCurr,
+            previousNew: followersPrev,
+            allTime: followersAll,
+            changePct: calcDeltaPct(followersCurr, followersPrev),
+          },
+          engagementRate,
+        },
+        dailySeries,
+        contentBreakdown: {
+          totalPosts,
+          normalPosts: normalPostsCount,
+          mediaPosts: mediaPostsCount,
+          pollPosts: pollPostsCount,
+          projects: userProjectsRows.length,
+          storiesAndHighlights:
+            Number(storiesCountRes[0]?.count || 0) + Number(highlightsCountRes[0]?.count || 0),
+        },
+        topPosts,
+        topProjects,
+        securityHealth: {
+          score: securityScore,
+          level:
+            securityScore >= 80
+              ? "Yüksek Koruma"
+              : securityScore >= 55
+                ? "Standart Koruma"
+                : "Geliştirilmeli",
+          twoFactorEnabled: has2FA,
+          isMinor: isMinorProtected,
+          checklist: securityChecklist,
+        },
+      },
+    });
+  } catch (error) {
+    console.error("GET /me/analytics error:", error);
+    return res.status(500).json({
+      success: false,
+      error: { code: "INTERNAL_SERVER_ERROR", message: "Analiz verileri alınırken hata oluştu." },
+    });
+  }
+});
+
 // DELETE /api/v1/users/me/customization (Reset to default)
 usersRouter.delete("/me/customization", requireAuth, standardLimiter, async (req, res) => {
   try {
@@ -356,7 +947,10 @@ usersRouter.get("/:username", optionalAuth, async (req, res) => {
       messagePreference: profiles.messagePreference,
       mentionPreference: profiles.mentionPreference,
       defaultPostVisibility: profiles.defaultPostVisibility,
-      profileCustomization: profiles.profileCustomization
+      profileCustomization: profiles.profileCustomization,
+      accountType: profiles.accountType,
+      accountCategory: profiles.accountCategory,
+      publicAnalyticsEnabled: profiles.publicAnalyticsEnabled,
     })
     .from(users)
     .leftJoin(profiles, eq(users.id, profiles.userId))
@@ -454,11 +1048,71 @@ usersRouter.get("/:username", optionalAuth, async (req, res) => {
     const isSelf = currentUserId === targetUser.id;
     const isRestrictedPrivate = Boolean(targetUser.isPrivate && !isSelf && !isFollowing);
 
+    // Privacy-safe deduplicated daily profile view tracking (never stores raw IP)
+    if (!isSelf) {
+      try {
+        const dayKey = new Date().toISOString().slice(0, 10);
+        const rawIp = String(req.headers["cf-connecting-ip"] || req.ip || "anon");
+        const rawUa = String(req.headers["user-agent"] || "").slice(0, 120);
+        const viewerSeed = currentUserId ? `u:${currentUserId}` : `anon:${rawIp}|${rawUa}`;
+        const viewerHash = crypto
+          .createHash("sha256")
+          .update(`gs-pv-v1|${targetUser.id}|${dayKey}|${viewerSeed}`)
+          .digest("hex");
+
+        await db
+          .insert(profileViews)
+          .values({
+            profileUserId: targetUser.id,
+            viewerUserId: currentUserId || null,
+            viewerHash,
+            dayKey,
+          })
+          .onConflictDoNothing();
+      } catch {
+        // Non-blocking: view tracking should never fail profile load
+      }
+    }
+
     const allowIndexing =
       targetUser.allowSearchEngineIndexing !== false && !Boolean(targetUser.isMinor);
 
+    let publicAnalyticsSummary: any = null;
+    if (
+      Boolean(targetUser.publicAnalyticsEnabled) &&
+      !Boolean(targetUser.isMinor) &&
+      !isRestrictedPrivate
+    ) {
+      const thirtyDaysAgo = new Date(Date.now() - 30 * 24 * 60 * 60 * 1000);
+      const [pv30Res, postViewsSumRes, projLikesRes] = await Promise.all([
+        db
+          .select({ count: sql<number>`count(*)` })
+          .from(profileViews)
+          .where(and(eq(profileViews.profileUserId, targetUser.id), gte(profileViews.createdAt, thirtyDaysAgo))),
+        db
+          .select({ totalViews: sql<number>`coalesce(sum(${posts.viewCount}), 0)` })
+          .from(posts)
+          .where(and(eq(posts.userId, targetUser.id), eq(posts.moderationStatus, "APPROVED"))),
+        db
+          .select({ count: sql<number>`count(*)` })
+          .from(projectLikes)
+          .innerJoin(projects, eq(projectLikes.projectId, projects.id))
+          .where(eq(projects.userId, targetUser.id)),
+      ]);
+      publicAnalyticsSummary = {
+        profileViews30d: Number(pv30Res[0]?.count || 0),
+        totalPostViews: Number(postViewsSumRes[0]?.totalViews || 0),
+        totalLikesReceived: Number(totalLikesRes[0]?.count || 0),
+        totalProjectLikes: Number(projLikesRes[0]?.count || 0),
+      };
+    }
+
     const responseData: any = {
       ...targetUser,
+      accountType: targetUser.accountType || "PERSONAL",
+      accountCategory: targetUser.accountCategory || null,
+      publicAnalyticsEnabled: Boolean(targetUser.publicAnalyticsEnabled && !targetUser.isMinor),
+      publicAnalyticsSummary,
       isPrivate: Boolean(targetUser.isPrivate),
       allowSearchEngineIndexing: allowIndexing,
       allowSearchIndexing: allowIndexing,
@@ -488,6 +1142,7 @@ usersRouter.get("/:username", optionalAuth, async (req, res) => {
       responseData.website = null;
       responseData.communities = [];
       responseData.isScreenshotProtected = true;
+      responseData.publicAnalyticsSummary = null;
     }
 
     // Mutual Followers
@@ -616,6 +1271,18 @@ usersRouter.patch("/me", requireAuth, async (req, res) => {
           error: { code: "CHILD_PROTECTION_RESTRICTION", message: "Çocuk hesaplarının gönderi görünürlüğü herkese açık yapılamaz." }
         });
       }
+      if (profileUpdates.accountType === 'COMMUNITY_CLUB' || profileUpdates.accountType === 'TEAM_ORG') {
+        return res.status(403).json({
+          success: false,
+          error: { code: "CHILD_PROTECTION_RESTRICTION", message: "10 Ekim 2026 Yönetmeliği gereğince 15–18 yaş genç hesapları kurumsal/kulüp hesap türüne geçirilemez." }
+        });
+      }
+      if (profileUpdates.publicAnalyticsEnabled === true) {
+        return res.status(403).json({
+          success: false,
+          error: { code: "CHILD_PROTECTION_RESTRICTION", message: "10 Ekim 2026 Yönetmeliği gereğince genç hesaplarında analiz özeti herkese açık paylaşılamaz." }
+        });
+      }
     }
 
     if (nextUsername && nextUsername !== currentUserRec.username.toLowerCase()) {
@@ -652,6 +1319,14 @@ usersRouter.patch("/me", requireAuth, async (req, res) => {
            reason: modResult.reason || null
         });
         res.status(403).json({ success: false, error: { code: "POLICY_VIOLATION", message: "Biyografiniz topluluk kurallarına aykırı olduğu için güncellenemedi." }});
+        return;
+      }
+    }
+
+    if (profileUpdates.accountCategory) {
+      const modResult = await moderateContent(profileUpdates.accountCategory);
+      if (modResult.riskLevel === 'HIGH_RISK' || modResult.riskLevel === 'MEDIUM_RISK') {
+        res.status(403).json({ success: false, error: { code: "POLICY_VIOLATION", message: "Uzmanlık/kategori etiketi topluluk kurallarına aykırı olduğu için güncellenemedi." }});
         return;
       }
     }
