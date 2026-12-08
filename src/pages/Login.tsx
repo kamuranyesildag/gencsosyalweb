@@ -21,10 +21,10 @@ import { TurnstileWidget, type TurnstileWidgetHandle } from '../components/auth/
 
 export function Login() {
   useSEO({
-    allowIndexing: false,
-    title: 'Giriş Yap | Genç Sosyal',
+    allowIndexing: true,
+    title: 'Genç Sosyal Giriş — Hesabına Bağlan',
     description:
-      'Genç Sosyal hesabınıza güvenle giriş yapın ve üretimlerinize kaldığınız yerden devam edin.',
+      'Genç Sosyal hesabına Genç One tek oturum, Argon2id parola koruması, TOTP 2FA ve Cloudflare Turnstile güvenliğiyle giriş yap.',
     canonicalPath: '/login',
   });
 

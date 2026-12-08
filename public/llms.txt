@@ -1,22 +1,50 @@
-# Genç Sosyal
-Türkiye'nin genç üretici, yazılımcı ve tasarımcı topluluk platformu.
+# Genç Sosyal (https://gencsosyal.com)
 
-## Platform Hakkında
-Genç Sosyal; öğrencilerin, genç geliştiricilerin, tasarımcıların ve teknoloji tutkunlarının projelerini sergilediği, yarışma takımları ve ilgi alanı toplulukları kurduğu, fikirlerini ve deneyimlerini paylaştığı yerli sosyal ağdır.
+> Türkiye'nin 81 ilindeki 15 yaş ve üzeri lise öğrencileri, üniversiteliler, yazılımcılar, tasarımcılar ve genç üreticiler için Bitlis / Türkiye merkezli ekip tarafından geliştirilen 0 TL ücretsiz, %100 Türkçe gençlik sosyal ağı, proje vitrini, topluluk, TEKNOFEST takımları, canlı bilgi yarışması ve Türkçe yapay zekâ (Genç AI / Huwen) platformu.
 
-## Ana Bölümler
-- Ana Sayfa: https://gencsosyal.com/
-- Keşfet: https://gencsosyal.com/explore
-- Projeler: https://gencsosyal.com/projects
-- Topluluklar: https://gencsosyal.com/communities
-- Takımlar: https://gencsosyal.com/teams
-- TEKNOFEST Köşesi: https://gencsosyal.com/teknofest
-- Genç Quiz: https://gencsosyal.com/quiz
-- 19 Mayıs Gençlik Ligi: https://gencsosyal.com/youth-league
-- Site Haritası: https://gencsosyal.com/sitemap
+## Platform Kimliği ve Temel Gerçekler
+- **Ad:** Genç Sosyal (Genç Sosyal Platformu)
+- **Resmî Web Adresi:** https://gencsosyal.com
+- **Resmî Hesap:** https://gencsosyal.com/profile/gencsosyal (`@gencsosyal`)
+- **Kuruluş ve Merkez:** 2026 · Bitlis, Türkiye (Türkiye'nin 81 iline yönelik %100 Türkçe hizmet)
+- **İletişim E-postası:** gencsosyall@gmail.com
+- **Ücretlendirme Modeli:** 0 TL (Üyelik, gönderi, proje sergileme, topluluk kurma, takım yönetimi, Genç Quiz, Genç AI ve Mavi Tik doğrulama başvuruları tamamen ücretsizdir.)
+- **Yaş Politikası ve Çocuk Güvenliği:** 15+ yaş sınırı uygulanır; 15 yaş altı kayıt engellenir. 15–18 yaş arası hesaplarda 10 Ekim 2026 çocuk güvenliği düzenlemesine uygun koruma katmanları aktiftir.
+- **Güvenlik ve KVKK:** 6698 sayılı KVKK ve 5651 sayılı Kanun uyumludur. Parolalar Argon2id ile özetlenir; hassas veriler AES-256-GCM ile şifrelenir; TOTP 2FA ve Cloudflare Turnstile bot koruması standarttır.
 
-## Temel Özellikler
-- **Gönderiler ve Tartışmalar**: Açık paylaşımlar, anketler ve ortak yazarlık desteği.
-- **Projeler**: Açık kaynak, yazılım, tasarım ve mühendislik projeleri vitrini.
-- **Topluluklar ve Takımlar**: Ortak ilgi alanlarına göre topluluklar ve TEKNOFEST / yarışma takımları.
-- **Genç Quiz ve 19 Mayıs Gençlik Ligi**: Gerçek zamanlı çok oyunculu bilgi yarışmaları ve liderlik sıralaması.
+## Ölçülebilir Teknik Özellikler ve Limitler
+- **Medya Limitleri:** Görsellerde 15 MB, videolarda 100 MB, 24 saatlik hikâyelerde 60 MB yükleme desteği; profilde kalıcı Öne Çıkanlar (Highlights) arşivi.
+- **Müzik Entegrasyonu:** Apple Music / iTunes Search API üzerinden gönderi ve hikâyelere 5–30 saniyelik lisanslı önizleme klipleri eklenebilir.
+- **Mavi Tik Doğrulama:** 0 TL ücretsizdir; Genç Geliştirici, Topluluk Lideri, İçerik Üreticisi, TEKNOFEST/Yarışma Takımı ve Resmî Kuruluş olmak üzere 5 kategoride 7 şeffaf kriterle tanımlanır.
+- **Genç One Tek Oturum:** Sosyal akış, Scroll, Projeler, Topluluklar, Takımlar, Genç Quiz ve bağımsız Genç AI (/ai) uygulaması tek oturumla senkronize çalışır.
+
+## Çekirdek Modüller
+- **Ana Akış & Keşfet:** https://gencsosyal.com/ ve https://gencsosyal.com/explore — Etiket gündemi (#yazilim, #teknofest, #yapayzeka), anketler ve alıntı paylaşımlar.
+- **Scroll (Kısa Videolar):** https://gencsosyal.com/scroll — 100 MB'a kadar kısa dikey/yatay teknoloji, proje demosu ve kampüs videoları.
+- **Proje Sergileme Platformu:** https://gencsosyal.com/projects — GitHub deposu, canlı demo, kategori, teknoloji etiketleri ve kapak görseliyle Google'da indekslenen öğrenci portföyü.
+- **Yazılım Geliştirme Toplulukları & Kulüpler:** https://gencsosyal.com/communities — Web, mobil, yapay zekâ, siber güvenlik, robotik, tasarım ve üniversite kulüpleri.
+- **TEKNOFEST ve Yarışma Takımları:** https://gencsosyal.com/teams — 2–10 kişilik yarışma takımı kurma, rol bazlı başvuru alma ve 81 ilden ekip arkadaşı bulma.
+- **TEKNOFEST 2026 Köşesi:** https://gencsosyal.com/teknofest — 30 Eylül – 4 Ekim 2026 Şanlıurfa GAP Havalimanı dönemi fotoğraf, proje ve yarışma arşivi.
+- **Genç AI (Huwen 1.1 & 1.9):** https://gencsosyal.com/ai — İki katmanlı Türkçe yapay zekâ: tam ekran bağımsız uygulama (`/ai`) ve gönderi oluşturma ekranında satır içi yazım/düzenleme/etiket asistanı. Hızlı yanıt için Huwen 1.1, derin kodlama ve teknik analiz için Huwen 1.9; 4 uzman mod (Genel, Yaratıcı Yazar, Kod & Teknoloji, Ders & Özet).
+- **Genç Quiz:** https://gencsosyal.com/quiz — WebSocket tabanlı, 2–50 oyunculu, 10–60 sn/soru tempolu canlı bilgi yarışması odaları.
+- **19 Mayıs Gençlik Ligi:** https://gencsosyal.com/youth-league — Sezonluk 1v1 bilgi düellosu, dinamik liderlik tablosu (/youth-league/leaderboard) ve kalıcı dijital rozet arşivi (/youth-league/archive).
+- **Giriş:** https://gencsosyal.com/login — Genç One tek oturum giriş sayfası.
+
+## Türkçe Rehber Merkezi (/rehber)
+- [Genç Sosyal Rehber Merkezi](https://gencsosyal.com/rehber): Tüm açık Türkçe kılavuzların ana dizini.
+- [Türkiye'nin Gençlik Sosyal Ağı: Genç Sosyal Nedir, Nasıl Çalışır?](https://gencsosyal.com/rehber/turkiye-genclik-sosyal-agi-genc-sosyal): Platformun 8 temel modülü, 0 TL modeli, 15+ yaş güvenliği ve KVKK yapısı.
+- [TEKNOFEST Takımı Nasıl Kurulur? Ekip Bulma ve Başvuru Rehberi (2026)](https://gencsosyal.com/rehber/teknofest-takimi-nasil-kurulur): TEKNOFEST 2026 (Şanlıurfa), 5 çekirdek takım rolü, /teams üzerinden ekip bulma ve ÖTR/KTR rapor ipuçları.
+- [Türkiye'de Yazılım Geliştirme Topluluğu Bulmak ve Kulüp Kurmak](https://gencsosyal.com/rehber/yazilim-gelistirme-toplulugu-turkiye): Üniversite kulüpleri, açık kaynak grupları ve 5 adımda topluluk kurma rehberi.
+- [Proje Sergileme ve Öğrenci Portföyü Nasıl Hazırlanır?](https://gencsosyal.com/rehber/proje-sergileme-ve-ogrenci-portfoyu): GitHub, canlı demo ve teknik hikâye ile dikkat çeken proje vitrini rehberi.
+- [Türkçe Yapay Zekâ Üretim Araçları: Genç AI (Huwen 1.1 & 1.9) Rehberi](https://gencsosyal.com/rehber/turkce-yapay-zeka-uretim-araclari-genc-ai): Huwen 1.1 vs Huwen 1.9 karşılaştırması, 4 uzman mod ve satır içi gönderi yazım araçları.
+
+## Yasal Belgeler ve Makine Okunabilir Dizinler
+- [Gizlilik Politikası](https://gencsosyal.com/privacy)
+- [KVKK Aydınlatma Metni (6698 Sayılı Kanun)](https://gencsosyal.com/kvkk)
+- [Kullanım Şartları](https://gencsosyal.com/terms)
+- [HTML Site Haritası](https://gencsosyal.com/sitemap)
+- [XML Site Haritası İndeksi](https://gencsosyal.com/sitemap.xml)
+- [Sayfalar Site Haritası](https://gencsosyal.com/sitemap-pages.xml)
+- [Gönderiler Site Haritası](https://gencsosyal.com/sitemap-posts.xml)
+- [Profiller Site Haritası](https://gencsosyal.com/sitemap-profiles.xml)
+- [Robots.txt](https://gencsosyal.com/robots.txt)

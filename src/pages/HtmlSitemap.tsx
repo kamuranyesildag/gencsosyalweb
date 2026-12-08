@@ -64,8 +64,11 @@ export function HtmlSitemap() {
                 { to: "/communities", label: "Topluluklar" },
                 { to: "/teams", label: "Takımlar" },
                 { to: "/teknofest", label: "TEKNOFEST Köşesi" },
+                { to: "/ai", label: "Genç AI (Huwen)" },
                 { to: "/quiz", label: "Genç Quiz" },
                 { to: "/youth-league", label: "19 Mayıs Gençlik Ligi" },
+                { to: "/rehber", label: "Rehber Merkezi" },
+                { to: "/login", label: "Giriş Yap" },
               ].map((item) => (
                 <li key={item.to}>
                   <Link
