@@ -10,6 +10,10 @@ import {
   type PushSubscriptionRow,
 } from "../../src/db/schema.js";
 import { eq, inArray } from "drizzle-orm";
+import {
+  deliverMobileTokensForUser,
+  deliverMobileTokensForUsers,
+} from "./mobilePush.js";
 
 const VAPID_SETTINGS_KEY = "web_push_vapid_keys_v1";
 const DEFAULT_VAPID_SUBJECT = "mailto:destek@gencsosyal.com";
@@ -459,7 +463,16 @@ export async function sendWebPushToUser(
       .from(pushSubscriptions)
       .where(eq(pushSubscriptions.userId, userId));
 
-    return await deliverToSubscriptions(subs, payload);
+    const [webRes, mobileRes] = await Promise.all([
+      deliverToSubscriptions(subs, payload),
+      deliverMobileTokensForUser(userId, payload),
+    ]);
+
+    return {
+      sent: webRes.sent + mobileRes.sent,
+      failed: webRes.failed + mobileRes.failed,
+      pruned: webRes.pruned + mobileRes.pruned,
+    };
   } catch (err) {
     console.warn("[WebPush] sendWebPushToUser hatası:", err);
     return { sent: 0, failed: 0, pruned: 0 };
@@ -496,14 +509,12 @@ export async function sendWebPushToUsers(
           .where(inArray(pushSubscriptions.userId, slice)),
       ]);
 
-      if (subRows.length === 0) continue;
-
       const prefMap = new Map<number, typeof notificationPreferences.$inferSelect>(
         prefRows.map((p) => [p.userId, p])
       );
 
-      const allowedSubs = subRows.filter((sub) => {
-        const pref = prefMap.get(sub.userId) || {
+      const allowedUserIds = slice.filter((uid) => {
+        const pref = prefMap.get(uid) || {
           pushEnabled: true,
           likes: true,
           comments: true,
@@ -515,12 +526,21 @@ export async function sendWebPushToUsers(
         return isCategoryAllowed(pref, category);
       });
 
-      if (allowedSubs.length === 0) continue;
+      const allowedUserSet = new Set<number>(allowedUserIds);
+      const allowedSubs = subRows.filter((sub) => allowedUserSet.has(sub.userId));
 
-      const res = await deliverToSubscriptions(allowedSubs, payload);
-      totalSent += res.sent;
-      totalFailed += res.failed;
-      totalPruned += res.pruned;
+      const [webRes, mobileRes] = await Promise.all([
+        allowedSubs.length > 0
+          ? deliverToSubscriptions(allowedSubs, payload)
+          : Promise.resolve({ sent: 0, failed: 0, pruned: 0 }),
+        allowedUserIds.length > 0
+          ? deliverMobileTokensForUsers(allowedUserIds, payload)
+          : Promise.resolve({ sent: 0, failed: 0, pruned: 0 }),
+      ]);
+
+      totalSent += webRes.sent + mobileRes.sent;
+      totalFailed += webRes.failed + mobileRes.failed;
+      totalPruned += webRes.pruned + mobileRes.pruned;
     }
   } catch (err) {
     console.warn("[WebPush] sendWebPushToUsers hatası:", err);

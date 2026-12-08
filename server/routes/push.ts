@@ -1,10 +1,12 @@
-import { Router } from "express";
+import { Router, Request, Response } from "express";
 import { z } from "zod";
 import { db } from "../../src/db/index.js";
 import {
   pushSubscriptions,
+  mobilePushTokens,
   notificationPreferences,
   type PushSubscriptionRow,
+  type MobilePushTokenRow,
 } from "../../src/db/schema.js";
 import { and, desc, eq, inArray } from "drizzle-orm";
 import { requireAuth, requireAuthContext } from "../middleware/auth.js";
@@ -14,6 +16,11 @@ import {
   sendWebPushToUser,
   validatePushEndpoint,
 } from "../services/webPush.js";
+import {
+  detectMobilePushProvider,
+  resolveFcmConfiguration,
+  validateMobilePushToken,
+} from "../services/mobilePush.js";
 
 export const pushRouter = Router();
 
@@ -32,19 +39,57 @@ const unsubscribeSchema = z.object({
   endpoint: z.string().trim().min(10).max(2048),
 });
 
+const mobileRegisterSchema = z
+  .object({
+    token: z.string().trim().min(16).max(512).optional(),
+    fcmToken: z.string().trim().min(16).max(512).optional(),
+    expoPushToken: z.string().trim().min(16).max(512).optional(),
+    pushToken: z.string().trim().min(16).max(512).optional(),
+    deviceToken: z.string().trim().min(16).max(512).optional(),
+    provider: z.enum(["fcm", "expo", "apns"]).optional(),
+    platform: z.enum(["android", "ios", "harmony", "mobile"]).optional(),
+    deviceId: z.string().trim().max(128).optional(),
+    deviceLabel: z.string().trim().max(120).optional(),
+    appVersion: z.string().trim().max(40).optional(),
+  })
+  .refine(
+    (d) =>
+      Boolean(
+        d.token || d.fcmToken || d.expoPushToken || d.pushToken || d.deviceToken
+      ),
+    { message: "Mobil bildirim anahtarı (token) zorunludur." }
+  );
+
+const mobileUnregisterSchema = z
+  .object({
+    token: z.string().trim().min(16).max(512).optional(),
+    fcmToken: z.string().trim().min(16).max(512).optional(),
+    expoPushToken: z.string().trim().min(16).max(512).optional(),
+    pushToken: z.string().trim().min(16).max(512).optional(),
+    deviceToken: z.string().trim().min(16).max(512).optional(),
+  })
+  .refine(
+    (d) =>
+      Boolean(
+        d.token || d.fcmToken || d.expoPushToken || d.pushToken || d.deviceToken
+      ),
+    { message: "Kaldırılacak mobil bildirim anahtarı (token) zorunludur." }
+  );
+
 function inferDeviceLabel(userAgent: string): string {
   const ua = userAgent.toLowerCase();
-  const os = ua.includes("iphone") || ua.includes("ipad")
-    ? "iOS"
-    : ua.includes("android")
-    ? "Android"
-    : ua.includes("mac os") || ua.includes("macintosh")
-    ? "macOS"
-    : ua.includes("windows")
-    ? "Windows"
-    : ua.includes("linux")
-    ? "Linux"
-    : "Cihaz";
+  const os =
+    ua.includes("iphone") || ua.includes("ipad")
+      ? "iOS"
+      : ua.includes("android")
+      ? "Android"
+      : ua.includes("mac os") || ua.includes("macintosh")
+      ? "macOS"
+      : ua.includes("windows")
+      ? "Windows"
+      : ua.includes("linux")
+      ? "Linux"
+      : "Cihaz";
 
   const browser = ua.includes("edg/")
     ? "Edge"
@@ -61,11 +106,214 @@ function inferDeviceLabel(userAgent: string): string {
   return `${os} · ${browser}`;
 }
 
+function inferMobilePlatform(
+  userAgent: string,
+  explicit?: "android" | "ios" | "harmony" | "mobile"
+): "android" | "ios" | "harmony" | "mobile" {
+  if (explicit) return explicit;
+  const ua = userAgent.toLowerCase();
+  if (ua.includes("iphone") || ua.includes("ipad") || ua.includes("ios") || ua.includes("darwin")) {
+    return "ios";
+  }
+  if (ua.includes("harmony")) {
+    return "harmony";
+  }
+  return "android";
+}
+
+function buildMobileDeviceLabel(
+  platform: string,
+  provider: string,
+  explicitLabel?: string
+): string {
+  if (explicitLabel && explicitLabel.trim()) {
+    return explicitLabel.trim().slice(0, 120);
+  }
+  const platName =
+    platform === "ios"
+      ? "iOS Mobil Uygulama"
+      : platform === "harmony"
+      ? "HarmonyOS Mobil Uygulama"
+      : "Android Mobil Uygulama";
+  const provName = provider === "expo" ? "Expo Push" : provider === "apns" ? "APNs" : "FCM";
+  return `${platName} (${provName})`;
+}
+
 function getEndpointHost(endpoint: string): string {
   try {
     return new URL(endpoint).hostname;
   } catch {
     return "push";
+  }
+}
+
+// Shared handler for registering a mobile push token (FCM / Expo / APNs)
+export async function handleRegisterMobilePushToken(req: Request, res: Response) {
+  try {
+    const currentUserId = requireAuthContext(req);
+    const parsed = mobileRegisterSchema.safeParse(req.body);
+    if (!parsed.success) {
+      return res.status(400).json({
+        success: false,
+        error: {
+          code: "VALIDATION_ERROR",
+          message: parsed.error.issues[0]?.message || "Geçersiz mobil bildirim token verisi.",
+        },
+      });
+    }
+
+    const rawToken =
+      parsed.data.token ||
+      parsed.data.fcmToken ||
+      parsed.data.expoPushToken ||
+      parsed.data.pushToken ||
+      parsed.data.deviceToken ||
+      "";
+
+    const check = validateMobilePushToken(rawToken);
+    if (!check.valid) {
+      return res.status(400).json({
+        success: false,
+        error: {
+          code: "INVALID_MOBILE_TOKEN",
+          message: check.error || "Geçersiz mobil bildirim anahtarı.",
+        },
+      });
+    }
+
+    const rawUa = String(req.headers["user-agent"] || "").slice(0, 255);
+    const provider = detectMobilePushProvider(rawToken, parsed.data.provider);
+    const platform = inferMobilePlatform(rawUa, parsed.data.platform);
+    const label = buildMobileDeviceLabel(platform, provider, parsed.data.deviceLabel);
+    const now = new Date();
+
+    const [saved] = await db
+      .insert(mobilePushTokens)
+      .values({
+        userId: currentUserId,
+        token: rawToken.trim(),
+        provider,
+        platform,
+        deviceId: parsed.data.deviceId?.trim() || null,
+        deviceLabel: label,
+        appVersion: parsed.data.appVersion?.trim() || null,
+        isActive: true,
+        lastUsedAt: now,
+        updatedAt: now,
+      })
+      .onConflictDoUpdate({
+        target: mobilePushTokens.token,
+        set: {
+          userId: currentUserId,
+          provider,
+          platform,
+          deviceId: parsed.data.deviceId?.trim() || null,
+          deviceLabel: label,
+          appVersion: parsed.data.appVersion?.trim() || null,
+          isActive: true,
+          lastUsedAt: now,
+          updatedAt: now,
+        },
+      })
+      .returning();
+
+    // Ensure pushEnabled is true in notification_preferences
+    await db
+      .insert(notificationPreferences)
+      .values({
+        userId: currentUserId,
+        pushEnabled: true,
+      })
+      .onConflictDoUpdate({
+        target: notificationPreferences.userId,
+        set: { pushEnabled: true },
+      });
+
+    // Cap per-user mobile tokens to prevent unbounded table growth
+    const userTokens: Array<{ id: number }> = await db
+      .select({ id: mobilePushTokens.id })
+      .from(mobilePushTokens)
+      .where(eq(mobilePushTokens.userId, currentUserId))
+      .orderBy(desc(mobilePushTokens.lastUsedAt), desc(mobilePushTokens.id));
+
+    if (userTokens.length > MAX_SUBSCRIPTIONS_PER_USER) {
+      const overflowIds = userTokens.slice(MAX_SUBSCRIPTIONS_PER_USER).map((t: { id: number }) => t.id);
+      if (overflowIds.length > 0) {
+        await db
+          .delete(mobilePushTokens)
+          .where(inArray(mobilePushTokens.id, overflowIds));
+      }
+    }
+
+    return res.status(201).json({
+      success: true,
+      data: {
+        id: saved.id,
+        kind: "mobile",
+        provider: saved.provider,
+        platform: saved.platform,
+        deviceLabel: saved.deviceLabel || label,
+        appVersion: saved.appVersion,
+        createdAt: saved.createdAt,
+        lastUsedAt: saved.lastUsedAt,
+      },
+    });
+  } catch (error) {
+    console.error("[MobilePush] Register token error:", error);
+    return res.status(500).json({
+      success: false,
+      error: {
+        code: "INTERNAL_SERVER_ERROR",
+        message: "Mobil bildirim anahtarı kaydedilemedi.",
+      },
+    });
+  }
+}
+
+export async function handleUnregisterMobilePushToken(req: Request, res: Response) {
+  try {
+    const currentUserId = requireAuthContext(req);
+    const parsed = mobileUnregisterSchema.safeParse(req.body);
+    if (!parsed.success) {
+      return res.status(400).json({
+        success: false,
+        error: {
+          code: "VALIDATION_ERROR",
+          message: parsed.error.issues[0]?.message || "Geçersiz mobil bildirim anahtarı.",
+        },
+      });
+    }
+
+    const rawToken =
+      parsed.data.token ||
+      parsed.data.fcmToken ||
+      parsed.data.expoPushToken ||
+      parsed.data.pushToken ||
+      parsed.data.deviceToken ||
+      "";
+
+    await db
+      .delete(mobilePushTokens)
+      .where(
+        and(
+          eq(mobilePushTokens.userId, currentUserId),
+          eq(mobilePushTokens.token, rawToken.trim())
+        )
+      );
+
+    return res.json({
+      success: true,
+      data: { message: "Mobil cihaz bildirim kaydı kaldırıldı." },
+    });
+  } catch (error) {
+    console.error("[MobilePush] Unregister token error:", error);
+    return res.status(500).json({
+      success: false,
+      error: {
+        code: "INTERNAL_SERVER_ERROR",
+        message: "Mobil cihaz aboneliği kaldırılamadı.",
+      },
+    });
   }
 }
 
@@ -92,25 +340,148 @@ pushRouter.get("/vapid-public-key", async (_req, res) => {
   }
 });
 
-// GET /api/v1/push/subscriptions — List current user's subscribed devices (no raw secret keys)
-pushRouter.get("/subscriptions", requireAuth, async (req, res) => {
+// GET /api/v1/push/mobile/status — Returns mobile push configuration status & user's registered mobile devices
+pushRouter.get("/mobile/status", requireAuth, async (req, res) => {
   try {
     const currentUserId = requireAuthContext(req);
-    const rows: PushSubscriptionRow[] = await db
-      .select()
-      .from(pushSubscriptions)
-      .where(eq(pushSubscriptions.userId, currentUserId))
-      .orderBy(desc(pushSubscriptions.lastUsedAt), desc(pushSubscriptions.createdAt));
+    const [fcmConfig, mobileRows] = await Promise.all([
+      resolveFcmConfiguration(),
+      db
+        .select()
+        .from(mobilePushTokens)
+        .where(eq(mobilePushTokens.userId, currentUserId))
+        .orderBy(desc(mobilePushTokens.lastUsedAt), desc(mobilePushTokens.createdAt)),
+    ]);
 
     res.json({
       success: true,
-      data: rows.map((row) => ({
-        id: row.id,
-        deviceLabel: row.deviceLabel || inferDeviceLabel(row.userAgent || ""),
-        endpointHost: getEndpointHost(row.endpoint),
-        createdAt: row.createdAt,
-        lastUsedAt: row.lastUsedAt,
-      })),
+      data: {
+        fcmMode: fcmConfig.mode,
+        fcmConfigured: fcmConfig.mode !== "unconfigured",
+        expoConfigured: fcmConfig.expoConfigured,
+        androidChannelId: "gencsosyal_default",
+        deepLinkScheme: "gencsosyal://",
+        endpoints: {
+          register: "/api/v1/push/mobile/register",
+          unregister: "/api/v1/push/mobile/unregister",
+          test: "/api/v1/push/test",
+        },
+        devices: (mobileRows as MobilePushTokenRow[]).map((row: MobilePushTokenRow) => ({
+          id: row.id,
+          kind: "mobile",
+          provider: row.provider,
+          platform: row.platform,
+          deviceLabel:
+            row.deviceLabel || buildMobileDeviceLabel(row.platform, row.provider),
+          appVersion: row.appVersion,
+          tokenPreview: `${row.token.slice(0, 12)}...${row.token.slice(-6)}`,
+          createdAt: row.createdAt,
+          lastUsedAt: row.lastUsedAt,
+        })),
+      },
+    });
+  } catch (error) {
+    console.error("[MobilePush] Status error:", error);
+    res.status(500).json({
+      success: false,
+      error: {
+        code: "INTERNAL_SERVER_ERROR",
+        message: "Mobil bildirim durumu alınamadı.",
+      },
+    });
+  }
+});
+
+// POST /api/v1/push/mobile/register & POST /api/v1/push/device-token
+pushRouter.post("/mobile/register", requireAuth, standardLimiter, handleRegisterMobilePushToken);
+pushRouter.post("/device-token", requireAuth, standardLimiter, handleRegisterMobilePushToken);
+
+// POST /api/v1/push/mobile/unregister & DELETE /api/v1/push/device-token
+pushRouter.post("/mobile/unregister", requireAuth, standardLimiter, handleUnregisterMobilePushToken);
+pushRouter.delete("/device-token", requireAuth, standardLimiter, handleUnregisterMobilePushToken);
+
+// DELETE /api/v1/push/mobile/devices/:id
+pushRouter.delete("/mobile/devices/:id", requireAuth, async (req, res) => {
+  try {
+    const currentUserId = requireAuthContext(req);
+    const deviceId = parseInt(req.params.id as string, 10);
+    if (!Number.isInteger(deviceId) || deviceId <= 0) {
+      return res.status(400).json({
+        success: false,
+        error: { code: "INVALID_ID", message: "Geçersiz mobil cihaz kimliği." },
+      });
+    }
+
+    const deleted = await db
+      .delete(mobilePushTokens)
+      .where(
+        and(
+          eq(mobilePushTokens.id, deviceId),
+          eq(mobilePushTokens.userId, currentUserId)
+        )
+      )
+      .returning({ id: mobilePushTokens.id });
+
+    if (deleted.length === 0) {
+      return res.status(404).json({
+        success: false,
+        error: { code: "NOT_FOUND", message: "Mobil cihaz kaydı bulunamadı." },
+      });
+    }
+
+    res.json({ success: true, data: { message: "Mobil cihaz kaldırıldı." } });
+  } catch (error) {
+    console.error("[MobilePush] Delete device error:", error);
+    res.status(500).json({
+      success: false,
+      error: { code: "INTERNAL_SERVER_ERROR", message: "Mobil cihaz kaldırılamadı." },
+    });
+  }
+});
+
+// GET /api/v1/push/subscriptions — List current user's subscribed web & mobile devices (no raw secret keys)
+pushRouter.get("/subscriptions", requireAuth, async (req, res) => {
+  try {
+    const currentUserId = requireAuthContext(req);
+    const [webRows, mobileRows]: [PushSubscriptionRow[], MobilePushTokenRow[]] =
+      await Promise.all([
+        db
+          .select()
+          .from(pushSubscriptions)
+          .where(eq(pushSubscriptions.userId, currentUserId))
+          .orderBy(desc(pushSubscriptions.lastUsedAt), desc(pushSubscriptions.createdAt)),
+        db
+          .select()
+          .from(mobilePushTokens)
+          .where(eq(mobilePushTokens.userId, currentUserId))
+          .orderBy(desc(mobilePushTokens.lastUsedAt), desc(mobilePushTokens.createdAt)),
+      ]);
+
+    const webDevices = webRows.map((row) => ({
+      id: row.id,
+      kind: "web" as const,
+      deviceLabel: row.deviceLabel || inferDeviceLabel(row.userAgent || ""),
+      endpointHost: getEndpointHost(row.endpoint),
+      createdAt: row.createdAt,
+      lastUsedAt: row.lastUsedAt,
+    }));
+
+    const mobileDevices = mobileRows.map((row) => ({
+      id: row.id,
+      kind: "mobile" as const,
+      provider: row.provider,
+      platform: row.platform,
+      deviceLabel:
+        row.deviceLabel || buildMobileDeviceLabel(row.platform, row.provider),
+      endpointHost: row.provider === "expo" ? "exp.host" : "fcm.googleapis.com",
+      appVersion: row.appVersion,
+      createdAt: row.createdAt,
+      lastUsedAt: row.lastUsedAt,
+    }));
+
+    res.json({
+      success: true,
+      data: [...mobileDevices, ...webDevices],
     });
   } catch (error) {
     console.error("[Push] List subscriptions error:", error);
@@ -209,6 +580,7 @@ pushRouter.post("/subscribe", requireAuth, standardLimiter, async (req, res) => 
       success: true,
       data: {
         id: saved.id,
+        kind: "web",
         deviceLabel: saved.deviceLabel || label,
         endpointHost: check.host || getEndpointHost(endpoint),
         createdAt: saved.createdAt,
@@ -255,11 +627,12 @@ pushRouter.post("/unsubscribe", requireAuth, standardLimiter, async (req, res) =
   }
 });
 
-// DELETE /api/v1/push/subscriptions/:id — Remove a specific subscribed device owned by caller
+// DELETE /api/v1/push/subscriptions/:id — Remove a specific subscribed web or mobile device owned by caller
 pushRouter.delete("/subscriptions/:id", requireAuth, async (req, res) => {
   try {
     const currentUserId = requireAuthContext(req);
     const subId = parseInt(req.params.id as string, 10);
+    const kind = typeof req.query.kind === "string" ? req.query.kind : undefined;
     if (!Number.isInteger(subId) || subId <= 0) {
       return res.status(400).json({
         success: false,
@@ -267,21 +640,56 @@ pushRouter.delete("/subscriptions/:id", requireAuth, async (req, res) => {
       });
     }
 
-    const deleted = await db
+    if (kind === "mobile") {
+      const deletedMobile = await db
+        .delete(mobilePushTokens)
+        .where(
+          and(
+            eq(mobilePushTokens.id, subId),
+            eq(mobilePushTokens.userId, currentUserId)
+          )
+        )
+        .returning({ id: mobilePushTokens.id });
+
+      if (deletedMobile.length === 0) {
+        return res.status(404).json({
+          success: false,
+          error: { code: "NOT_FOUND", message: "Mobil cihaz kaydı bulunamadı." },
+        });
+      }
+      return res.json({ success: true, data: { message: "Mobil cihaz kaldırıldı." } });
+    }
+
+    const deletedWeb = await db
       .delete(pushSubscriptions)
       .where(
         and(eq(pushSubscriptions.id, subId), eq(pushSubscriptions.userId, currentUserId))
       )
       .returning({ id: pushSubscriptions.id });
 
-    if (deleted.length === 0) {
+    if (deletedWeb.length > 0) {
+      return res.json({ success: true, data: { message: "Cihaz kaldırıldı." } });
+    }
+
+    // Fallback: if no kind was specified, also check mobilePushTokens for this user
+    const deletedMobileFallback = await db
+      .delete(mobilePushTokens)
+      .where(
+        and(
+          eq(mobilePushTokens.id, subId),
+          eq(mobilePushTokens.userId, currentUserId)
+        )
+      )
+      .returning({ id: mobilePushTokens.id });
+
+    if (deletedMobileFallback.length === 0) {
       return res.status(404).json({
         success: false,
         error: { code: "NOT_FOUND", message: "Cihaz aboneliği bulunamadı." },
       });
     }
 
-    res.json({ success: true, data: { message: "Cihaz kaldırıldı." } });
+    res.json({ success: true, data: { message: "Mobil cihaz kaldırıldı." } });
   } catch (error) {
     console.error("[Push] Delete subscription error:", error);
     res.status(500).json({
@@ -291,21 +699,28 @@ pushRouter.delete("/subscriptions/:id", requireAuth, async (req, res) => {
   }
 });
 
-// POST /api/v1/push/test — Send a test Web Push notification to caller's active devices
+// POST /api/v1/push/test — Send a test Push notification to caller's active web & mobile devices
 pushRouter.post("/test", requireAuth, strictLimiter, async (req, res) => {
   try {
     const currentUserId = requireAuthContext(req);
-    const subs: Array<{ id: number }> = await db
-      .select({ id: pushSubscriptions.id })
-      .from(pushSubscriptions)
-      .where(eq(pushSubscriptions.userId, currentUserId));
+    const [webSubs, mobileSubs] = await Promise.all([
+      db
+        .select({ id: pushSubscriptions.id })
+        .from(pushSubscriptions)
+        .where(eq(pushSubscriptions.userId, currentUserId)),
+      db
+        .select({ id: mobilePushTokens.id })
+        .from(mobilePushTokens)
+        .where(and(eq(mobilePushTokens.userId, currentUserId), eq(mobilePushTokens.isActive, true))),
+    ]);
 
-    if (subs.length === 0) {
+    if (webSubs.length === 0 && mobileSubs.length === 0) {
       return res.status(400).json({
         success: false,
         error: {
           code: "NO_SUBSCRIPTIONS",
-          message: "Önce bu tarayıcıda Web Push bildirimlerini etkinleştirin.",
+          message:
+            "Kayıtlı bir tarayıcı veya mobil uygulama cihazı bulunamadı. Önce bildirim izni verin veya mobil uygulamadan giriş yapın.",
         },
       });
     }
@@ -314,7 +729,7 @@ pushRouter.post("/test", requireAuth, strictLimiter, async (req, res) => {
       currentUserId,
       {
         title: "Genç Sosyal Bildirimleri Hazır!",
-        body: "Anlık web push bildirimlerin aktif. Beğeni, yorum, takip ve mesajlar anında burada görünecek.",
+        body: "Anlık mobil ve web push bildirimlerin aktif. Beğeni, yorum, takip ve mesajlar anında cihazına gelecek.",
         url: "/notifications",
         tag: "gencsosyal-test-push",
         renotify: true,
@@ -330,8 +745,8 @@ pushRouter.post("/test", requireAuth, strictLimiter, async (req, res) => {
           code: "PUSH_DELIVERY_FAILED",
           message:
             result.pruned > 0
-              ? "Tarayıcı aboneliği süresi dolduğu için temizlendi. Lütfen bildirimleri yeniden etkinleştirin."
-              : "Test bildirimi tarayıcı servisine iletilemedi.",
+              ? "Cihaz aboneliği süresi dolduğu için temizlendi. Lütfen bildirimleri yeniden etkinleştirin."
+              : "Test bildirimi iletilemedi. FCM aboneliklerinde sunucu ortam değişkenlerinin (FIREBASE_SERVICE_ACCOUNT_JSON / FCM_SERVER_KEY) tanımlı olduğundan emin olun.",
         },
       });
     }

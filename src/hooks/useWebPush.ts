@@ -82,10 +82,10 @@ export function useWebPush(options?: { loadDevices?: boolean }) {
   }, [refresh]);
 
   const removeDevice = useCallback(
-    async (id: number) => {
+    async (id: number, kind?: "web" | "mobile") => {
       setIsMutating(true);
       try {
-        await deletePushDevice(id);
+        await deletePushDevice(id, kind);
         await refresh();
       } finally {
         setIsMutating(false);

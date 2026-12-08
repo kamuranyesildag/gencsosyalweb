@@ -56,9 +56,24 @@ export const profiles = pgTable('profiles', {
   isScreenshotProtected: boolean('is_screenshot_protected').default(false).notNull(),
   dailyScreenTimeLimitMinutes: integer('daily_screen_time_limit_minutes').default(120),
   profileCustomization: jsonb('profile_customization').default({}),
+  accountType: varchar('account_type', { length: 30 }).default('PERSONAL').notNull(), // PERSONAL, CREATOR, DEVELOPER, COMMUNITY_CLUB, TEAM_ORG
+  accountCategory: varchar('account_category', { length: 60 }),
+  publicAnalyticsEnabled: boolean('public_analytics_enabled').default(false).notNull(),
   createdAt: timestamp('created_at').defaultNow().notNull(),
   updatedAt: timestamp('updated_at').defaultNow().notNull(),
 });
+
+export const profileViews = pgTable('profile_views', {
+  id: serial('id').primaryKey(),
+  profileUserId: integer('profile_user_id').notNull().references(() => users.id, { onDelete: 'cascade' }),
+  viewerUserId: integer('viewer_user_id').references(() => users.id, { onDelete: 'set null' }),
+  viewerHash: varchar('viewer_hash', { length: 64 }).notNull(),
+  dayKey: varchar('day_key', { length: 16 }).notNull(),
+  createdAt: timestamp('created_at').defaultNow().notNull(),
+}, (t) => ({
+  unqDailyViewer: unique('profile_views_daily_viewer_unq').on(t.profileUserId, t.viewerHash, t.dayKey),
+  profileDateIdx: index('profile_views_profile_date_idx').on(t.profileUserId, t.createdAt),
+}));
 
 export const recoveryCodes = pgTable('recovery_codes', {
   id: serial('id').primaryKey(),
@@ -2123,6 +2138,34 @@ export const pushSubscriptionsRelations = relations(pushSubscriptions, ({ one })
 }));
 
 export type PushSubscriptionRow = typeof pushSubscriptions.$inferSelect;
+
+export const mobilePushTokens = pgTable('mobile_push_tokens', {
+  id: serial('id').primaryKey(),
+  userId: integer('user_id').notNull().references(() => users.id, { onDelete: 'cascade' }),
+  token: varchar('token', { length: 512 }).notNull(),
+  provider: varchar('provider', { length: 20 }).default('fcm').notNull(), // fcm, expo, apns
+  platform: varchar('platform', { length: 20 }).default('android').notNull(), // android, ios, harmony, mobile
+  deviceId: varchar('device_id', { length: 128 }),
+  deviceLabel: varchar('device_label', { length: 120 }),
+  appVersion: varchar('app_version', { length: 40 }),
+  isActive: boolean('is_active').default(true).notNull(),
+  lastUsedAt: timestamp('last_used_at').defaultNow().notNull(),
+  createdAt: timestamp('created_at').defaultNow().notNull(),
+  updatedAt: timestamp('updated_at').defaultNow().notNull(),
+}, (t) => ({
+  tokenUnique: uniqueIndex('mobile_push_tokens_token_uidx').on(t.token),
+  userIdIdx: index('mobile_push_tokens_user_id_idx').on(t.userId),
+}));
+
+export const mobilePushTokensRelations = relations(mobilePushTokens, ({ one }) => ({
+  user: one(users, {
+    fields: [mobilePushTokens.userId],
+    references: [users.id],
+  }),
+}));
+
+export type MobilePushTokenRow = typeof mobilePushTokens.$inferSelect;
+
 
 
 

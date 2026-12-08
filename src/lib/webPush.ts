@@ -2,10 +2,38 @@ import { fetchApi } from "./api";
 
 export interface PushDeviceItem {
   id: number;
+  kind?: "web" | "mobile";
+  provider?: "fcm" | "expo" | "apns" | string;
+  platform?: "android" | "ios" | "harmony" | "mobile" | string;
+  appVersion?: string | null;
   deviceLabel: string;
   endpointHost: string;
   createdAt: string;
   lastUsedAt: string;
+}
+
+export interface MobilePushStatusInfo {
+  fcmMode: "fcm_v1" | "fcm_legacy" | "unconfigured";
+  fcmConfigured: boolean;
+  expoConfigured: boolean;
+  androidChannelId: string;
+  deepLinkScheme: string;
+  endpoints: {
+    register: string;
+    unregister: string;
+    test: string;
+  };
+  devices: Array<{
+    id: number;
+    kind: "mobile";
+    provider: string;
+    platform: string;
+    deviceLabel: string;
+    appVersion?: string | null;
+    tokenPreview: string;
+    createdAt: string;
+    lastUsedAt: string;
+  }>;
 }
 
 export type WebPushPermission = "default" | "granted" | "denied" | "unsupported";
@@ -50,17 +78,18 @@ function urlBase64ToUint8Array(base64String: string): Uint8Array<ArrayBuffer> {
 function buildClientDeviceLabel(): string {
   if (typeof navigator === "undefined") return "Web Tarayıcı";
   const ua = navigator.userAgent.toLowerCase();
-  const os = ua.includes("iphone") || ua.includes("ipad")
-    ? "iOS"
-    : ua.includes("android")
-    ? "Android"
-    : ua.includes("mac os") || ua.includes("macintosh")
-    ? "macOS"
-    : ua.includes("windows")
-    ? "Windows"
-    : ua.includes("linux")
-    ? "Linux"
-    : "Cihaz";
+  const os =
+    ua.includes("iphone") || ua.includes("ipad")
+      ? "iOS"
+      : ua.includes("android")
+      ? "Android"
+      : ua.includes("mac os") || ua.includes("macintosh")
+      ? "macOS"
+      : ua.includes("windows")
+      ? "Windows"
+      : ua.includes("linux")
+      ? "Linux"
+      : "Cihaz";
 
   const browser = ua.includes("edg/")
     ? "Edge"
@@ -174,7 +203,6 @@ export async function subscribeToWebPush(): Promise<PushDeviceItem> {
     window.dispatchEvent(new CustomEvent("web_push_status_changed"));
     return saved;
   } catch (err) {
-    // Retry once with fresh subscription in case browser held an outdated VAPID key subscription
     try {
       await subscription.unsubscribe();
       const fresh = await registration.pushManager.subscribe({
@@ -217,6 +245,57 @@ export async function syncWebPushSubscriptionIfGranted(): Promise<void> {
   } catch {}
 }
 
+export async function registerMobilePushToken(input: {
+  token: string;
+  provider?: "fcm" | "expo" | "apns";
+  platform?: "android" | "ios" | "harmony" | "mobile";
+  deviceLabel?: string;
+  deviceId?: string;
+  appVersion?: string;
+}): Promise<PushDeviceItem> {
+  const res = await fetchApi("/push/mobile/register", {
+    method: "POST",
+    data: input,
+  });
+  const json = await res.json();
+  if (!res.ok || !json?.success) {
+    throw new Error(json?.error?.message || "Mobil uygulama bildirim anahtarı kaydedilemedi.");
+  }
+  try {
+    localStorage.setItem("gencsosyal_mobile_push_token", input.token.trim());
+  } catch {}
+  window.dispatchEvent(new CustomEvent("web_push_status_changed"));
+  return json.data as PushDeviceItem;
+}
+
+export async function unregisterMobilePushToken(token?: string): Promise<void> {
+  const targetToken =
+    token?.trim() ||
+    (typeof localStorage !== "undefined"
+      ? localStorage.getItem("gencsosyal_mobile_push_token") || ""
+      : "");
+  if (!targetToken) return;
+  await fetchApi("/push/mobile/unregister", {
+    method: "POST",
+    data: { token: targetToken },
+  });
+  try {
+    localStorage.removeItem("gencsosyal_mobile_push_token");
+  } catch {}
+  window.dispatchEvent(new CustomEvent("web_push_status_changed"));
+}
+
+export async function fetchMobilePushStatus(): Promise<MobilePushStatusInfo | null> {
+  try {
+    const res = await fetchApi("/push/mobile/status");
+    const json = await res.json();
+    if (!res.ok || !json?.success) return null;
+    return json.data as MobilePushStatusInfo;
+  } catch {
+    return null;
+  }
+}
+
 export async function fetchPushDevices(): Promise<PushDeviceItem[]> {
   const res = await fetchApi("/push/subscriptions");
   const json = await res.json();
@@ -226,8 +305,14 @@ export async function fetchPushDevices(): Promise<PushDeviceItem[]> {
   return json.data as PushDeviceItem[];
 }
 
-export async function deletePushDevice(id: number): Promise<void> {
-  const res = await fetchApi(`/push/subscriptions/${id}`, { method: "DELETE" });
+export async function deletePushDevice(
+  id: number,
+  kind?: "web" | "mobile"
+): Promise<void> {
+  const query = kind ? `?kind=${encodeURIComponent(kind)}` : "";
+  const res = await fetchApi(`/push/subscriptions/${id}${query}`, {
+    method: "DELETE",
+  });
   const json = await res.json();
   if (!res.ok || !json?.success) {
     throw new Error(json?.error?.message || "Cihaz kaldırılamadı.");
@@ -244,5 +329,143 @@ export async function sendTestWebPush(): Promise<{ sent: number; message: string
   return {
     sent: Number(json.data?.sent || 1),
     message: json.data?.message || "Test bildirimi gönderildi.",
+  };
+}
+
+/**
+ * Initializes the Native / WebView Mobile Push Bridge (Android WebView, iOS WKWebView,
+ * React Native WebView, Flutter InAppWebView, Capacitor) so mobile apps can automatically
+ * register their FCM / Expo token as soon as the user is authenticated.
+ */
+export function initMobileWebViewPushBridge(
+  onNavigate?: (path: string) => void
+): () => void {
+  if (typeof window === "undefined") return () => {};
+
+  const w = window as any;
+
+  // 1. Expose global function for native evaluateJavascript calls
+  w.gencSosyalRegisterMobilePushToken = async (
+    tokenOrPayload:
+      | string
+      | {
+          token?: string;
+          fcmToken?: string;
+          expoPushToken?: string;
+          provider?: "fcm" | "expo" | "apns";
+          platform?: "android" | "ios" | "harmony" | "mobile";
+          deviceLabel?: string;
+          deviceId?: string;
+          appVersion?: string;
+        },
+    platform?: "android" | "ios" | "harmony" | "mobile",
+    deviceLabel?: string
+  ) => {
+    try {
+      if (typeof tokenOrPayload === "string") {
+        return await registerMobilePushToken({
+          token: tokenOrPayload,
+          platform,
+          deviceLabel,
+        });
+      }
+      const token =
+        tokenOrPayload?.token ||
+        tokenOrPayload?.fcmToken ||
+        tokenOrPayload?.expoPushToken ||
+        "";
+      if (!token) return null;
+      return await registerMobilePushToken({
+        token,
+        provider: tokenOrPayload.provider,
+        platform: tokenOrPayload.platform || platform,
+        deviceLabel: tokenOrPayload.deviceLabel || deviceLabel,
+        deviceId: tokenOrPayload.deviceId,
+        appVersion: tokenOrPayload.appVersion,
+      });
+    } catch (err) {
+      console.warn("[MobilePushBridge] Token kaydedilemedi:", err);
+      return null;
+    }
+  };
+
+  // 2. If native app pre-injected window.__GENCSOSYAL_NATIVE_PUSH_TOKEN__ before auth loaded, sync it now
+  if (w.__GENCSOSYAL_NATIVE_PUSH_TOKEN__) {
+    const pre = w.__GENCSOSYAL_NATIVE_PUSH_TOKEN__;
+    w.gencSosyalRegisterMobilePushToken(
+      pre,
+      w.__GENCSOSYAL_NATIVE_PLATFORM__,
+      w.__GENCSOSYAL_NATIVE_DEVICE_LABEL__
+    );
+  }
+
+  // 3. Listen for postMessage events from React Native WebView / Flutter / iOS / Android bridges
+  const handleBridgeMessage = (event: Event) => {
+    try {
+      const rawData = (event as MessageEvent).data;
+      if (!rawData) return;
+      const parsed =
+        typeof rawData === "string" && rawData.trim().startsWith("{")
+          ? JSON.parse(rawData)
+          : rawData;
+
+      if (!parsed || typeof parsed !== "object") return;
+
+      if (
+        parsed.type === "GENCSOSYAL_MOBILE_PUSH_TOKEN" ||
+        parsed.type === "REGISTER_PUSH_TOKEN" ||
+        parsed.type === "FCM_TOKEN" ||
+        parsed.type === "EXPO_PUSH_TOKEN"
+      ) {
+        w.gencSosyalRegisterMobilePushToken(parsed);
+      } else if (
+        (parsed.type === "GENCSOSYAL_PUSH_NAVIGATE" ||
+          parsed.type === "PUSH_NAVIGATE") &&
+        typeof parsed.url === "string" &&
+        onNavigate
+      ) {
+        const target = parsed.url.trim();
+        if (target.startsWith("/") && !target.startsWith("//")) {
+          onNavigate(target);
+        }
+      }
+    } catch {
+      // Ignore unrelated postMessage payloads
+    }
+  };
+
+  window.addEventListener("message", handleBridgeMessage);
+  document.addEventListener("message", handleBridgeMessage as EventListener);
+
+  // 4. Proactively ask any attached native shell for its push token
+  try {
+    const reqMsg = JSON.stringify({
+      type: "GENCSOSYAL_AUTH_READY_REQUEST_PUSH_TOKEN",
+    });
+    if (w.ReactNativeWebView && typeof w.ReactNativeWebView.postMessage === "function") {
+      w.ReactNativeWebView.postMessage(reqMsg);
+    }
+    if (w.FlutterChannel && typeof w.FlutterChannel.postMessage === "function") {
+      w.FlutterChannel.postMessage(reqMsg);
+    }
+    if (w.AndroidBridge && typeof w.AndroidBridge.requestPushToken === "function") {
+      const tokenFromAndroid = w.AndroidBridge.requestPushToken();
+      if (typeof tokenFromAndroid === "string" && tokenFromAndroid.length >= 16) {
+        w.gencSosyalRegisterMobilePushToken(tokenFromAndroid, "android");
+      }
+    }
+    if (
+      w.webkit?.messageHandlers?.gencSosyalPush &&
+      typeof w.webkit.messageHandlers.gencSosyalPush.postMessage === "function"
+    ) {
+      w.webkit.messageHandlers.gencSosyalPush.postMessage({
+        type: "GENCSOSYAL_AUTH_READY_REQUEST_PUSH_TOKEN",
+      });
+    }
+  } catch {}
+
+  return () => {
+    window.removeEventListener("message", handleBridgeMessage);
+    document.removeEventListener("message", handleBridgeMessage as EventListener);
   };
 }

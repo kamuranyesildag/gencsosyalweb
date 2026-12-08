@@ -19,6 +19,11 @@ import {
 } from "lucide-react";
 import { fetchApi } from "../../lib/api";
 import { useWebPush } from "../../hooks/useWebPush";
+import {
+  fetchMobilePushStatus,
+  registerMobilePushToken,
+  type MobilePushStatusInfo,
+} from "../../lib/webPush";
 import { formatTimeAgo } from "../../lib/utils";
 
 interface SettingsNotificationsProps {
@@ -28,6 +33,12 @@ interface SettingsNotificationsProps {
 export function SettingsNotifications({ showMsg }: SettingsNotificationsProps) {
   const [loading, setLoading] = useState(false);
   const [isInitializing, setIsInitializing] = useState(true);
+  const [mobileStatus, setMobileStatus] = useState<MobilePushStatusInfo | null>(null);
+  const [showMobileTokenForm, setShowMobileTokenForm] = useState(false);
+  const [mobileTokenInput, setMobileTokenInput] = useState("");
+  const [mobilePlatformInput, setMobilePlatformInput] = useState<"android" | "ios">("android");
+  const [mobileLabelInput, setMobileLabelInput] = useState("");
+  const [isSavingMobileToken, setIsSavingMobileToken] = useState(false);
   const [settings, setSettings] = useState({
     pushEnabled: true,
     emailEnabled: true,
@@ -48,6 +59,7 @@ export function SettingsNotifications({ showMsg }: SettingsNotificationsProps) {
     isChecking,
     isMutating,
     isTesting,
+    refresh,
     enablePush,
     disablePush,
     removeDevice,
@@ -55,15 +67,17 @@ export function SettingsNotifications({ showMsg }: SettingsNotificationsProps) {
   } = useWebPush({ loadDevices: true });
 
   useEffect(() => {
-    fetchApi("/users/me/notification-preferences")
-      .then((res) => res.json())
-      .then((json) => {
-        if (json.success && json.data) {
-          setSettings(json.data);
-        }
-      })
-      .catch((err) => console.error(err))
-      .finally(() => setIsInitializing(false));
+    Promise.all([
+      fetchApi("/users/me/notification-preferences")
+        .then((res) => res.json())
+        .then((json) => {
+          if (json.success && json.data) {
+            setSettings(json.data);
+          }
+        })
+        .catch((err) => console.error(err)),
+      fetchMobilePushStatus().then((st) => setMobileStatus(st)),
+    ]).finally(() => setIsInitializing(false));
   }, []);
 
   const handleEnableWebPush = async () => {
@@ -94,12 +108,43 @@ export function SettingsNotifications({ showMsg }: SettingsNotificationsProps) {
     }
   };
 
-  const handleRemoveDevice = async (id: number) => {
+  const handleRemoveDevice = async (id: number, kind?: "web" | "mobile") => {
     try {
-      await removeDevice(id);
+      await removeDevice(id, kind);
+      const st = await fetchMobilePushStatus();
+      setMobileStatus(st);
       showMsg("Cihaz bildirim listesinden kaldırıldı.", "success");
     } catch (err: any) {
       showMsg(err?.message || "Cihaz kaldırılamadı.", "error");
+    }
+  };
+
+  const handleRegisterMobileToken = async (e: React.FormEvent) => {
+    e.preventDefault();
+    const cleanToken = mobileTokenInput.trim();
+    if (cleanToken.length < 16) {
+      showMsg("Lütfen geçerli bir FCM veya Expo Push token girin.", "error");
+      return;
+    }
+    setIsSavingMobileToken(true);
+    try {
+      await registerMobilePushToken({
+        token: cleanToken,
+        platform: mobilePlatformInput,
+        deviceLabel: mobileLabelInput.trim() || undefined,
+      });
+      setMobileTokenInput("");
+      setMobileLabelInput("");
+      setShowMobileTokenForm(false);
+      setSettings((prev) => ({ ...prev, pushEnabled: true }));
+      await refresh();
+      const st = await fetchMobilePushStatus();
+      setMobileStatus(st);
+      showMsg("Mobil uygulama bildirim cihazı başarıyla kaydedildi.", "success");
+    } catch (err: any) {
+      showMsg(err?.message || "Mobil bildirim anahtarı kaydedilemedi.", "error");
+    } finally {
+      setIsSavingMobileToken(false);
     }
   };
 
@@ -124,6 +169,8 @@ export function SettingsNotifications({ showMsg }: SettingsNotificationsProps) {
       setLoading(false);
     }
   };
+
+  const mobileDeviceCount = devices.filter((d) => d.kind === "mobile").length;
 
   const ToggleItem = ({
     icon: Icon,
@@ -181,32 +228,34 @@ export function SettingsNotifications({ showMsg }: SettingsNotificationsProps) {
 
   return (
     <div className="space-y-5">
-      {/* 0. WEB PUSH BROWSER & DEVICE REGISTRATION */}
+      {/* 0. MOBILE APP & WEB PUSH DEVICE REGISTRATION */}
       <section className="m3-card rounded-[24px] p-5 sm:p-6 space-y-4">
         <div className="flex flex-wrap items-start justify-between gap-3 pb-3 border-b border-[var(--lg-border)]">
           <div className="min-w-0 flex-1">
             <h3 className="text-base font-bold text-[var(--md-sys-color-on-surface)] flex items-center gap-2">
               <BellRing className="w-4 h-4 text-[var(--md-sys-color-primary)] shrink-0" />
-              <span>Tarayıcı Web Push Bildirimleri</span>
+              <span>Mobil Uygulama ve Web Push Bildirimleri</span>
             </h3>
             <p className="text-xs text-[var(--md-sys-color-on-surface-variant)] mt-0.5 leading-relaxed">
-              Sekme kapalıyken bile beğeni, yorum, takip, mesaj ve acil duyuruları cihazına anında al.
+              Uygulama veya sekme kapalıyken bile beğeni, yorum, takip, mesaj ve acil duyuruları mobil cihazına (FCM / Expo) ve tarayıcına anında al.
             </p>
           </div>
           {!isChecking && (
             <span
               className={
-                isSubscribed
+                isSubscribed || mobileDeviceCount > 0
                   ? "text-xs font-semibold text-emerald-600 dark:text-emerald-400 inline-flex items-center gap-1 shrink-0"
                   : permission === "denied"
                   ? "text-xs font-semibold text-rose-600 dark:text-rose-400 inline-flex items-center gap-1 shrink-0"
                   : "text-xs font-semibold text-[var(--md-sys-color-on-surface-variant)] shrink-0"
               }
             >
-              {isSubscribed ? (
+              {isSubscribed || mobileDeviceCount > 0 ? (
                 <>
                   <CheckCircle2 className="w-3.5 h-3.5" />
-                  Bu Cihazda Aktif
+                  {mobileDeviceCount > 0
+                    ? `${mobileDeviceCount} Mobil Cihaz Aktif`
+                    : "Bu Cihazda Aktif"}
                 </>
               ) : permission === "denied" ? (
                 <>
@@ -217,6 +266,108 @@ export function SettingsNotifications({ showMsg }: SettingsNotificationsProps) {
                 "Kapalı"
               )}
             </span>
+          )}
+        </div>
+
+        {/* Mobile App (FCM / Expo / WebView Bridge) Status Banner */}
+        <div className="rounded-2xl bg-[var(--md-sys-color-surface-container)] border border-[var(--lg-border)] p-4 space-y-3">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="flex items-center gap-2.5">
+              <div className="w-8 h-8 rounded-xl bg-[var(--md-sys-color-primary-container)] text-[var(--md-sys-color-on-primary-container)] flex items-center justify-center shrink-0">
+                <Smartphone className="w-4 h-4" />
+              </div>
+              <div>
+                <div className="text-xs sm:text-sm font-bold text-[var(--md-sys-color-on-surface)]">
+                  Mobil Uygulama Bildirim Köprüsü (Android & iOS)
+                </div>
+                <div className="text-[11px] text-[var(--md-sys-color-on-surface-variant)]">
+                  FCM HTTP v1 / Expo Push • Kanal:{" "}
+                  <code className="font-mono text-[10px]">
+                    {mobileStatus?.androidChannelId || "gencsosyal_default"}
+                  </code>{" "}
+                  • Deep Link:{" "}
+                  <code className="font-mono text-[10px]">
+                    {mobileStatus?.deepLinkScheme || "gencsosyal://"}
+                  </code>
+                </div>
+              </div>
+            </div>
+
+            <div className="flex items-center gap-2">
+              {devices.length > 0 && (
+                <button
+                  type="button"
+                  onClick={handleTestWebPush}
+                  disabled={isTesting || isMutating}
+                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-[var(--md-sys-color-primary)] text-[var(--md-sys-color-on-primary)] text-xs font-semibold disabled:opacity-50 cursor-pointer"
+                >
+                  {isTesting ? (
+                    <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                  ) : (
+                    <BellRing className="w-3.5 h-3.5" />
+                  )}
+                  <span>Cihazlara Test Gönder</span>
+                </button>
+              )}
+              <button
+                type="button"
+                onClick={() => setShowMobileTokenForm((prev) => !prev)}
+                className="px-3 py-1.5 rounded-xl border border-[var(--lg-border)] bg-[var(--md-sys-color-surface-container-low)] hover:bg-[var(--md-sys-color-surface-container-high)] text-xs font-semibold text-[var(--md-sys-color-on-surface)] cursor-pointer"
+              >
+                {showMobileTokenForm ? "Kapat" : "Mobil Cihaz Token Ekle"}
+              </button>
+            </div>
+          </div>
+
+          {showMobileTokenForm && (
+            <form
+              onSubmit={handleRegisterMobileToken}
+              className="pt-3 border-t border-[var(--lg-border)] space-y-2.5"
+            >
+              <p className="text-[11px] text-[var(--md-sys-color-on-surface-variant)] leading-relaxed">
+                Mobil uygulamanız giriş yapıldığında{" "}
+                <code className="font-mono">POST /api/v1/push/mobile/register</code> uç noktası veya{" "}
+                <code className="font-mono">window.gencSosyalRegisterMobilePushToken(token)</code> WebView köprüsüyle token&apos;ı otomatik kaydeder. Manuel test için FCM veya{" "}
+                <code className="font-mono">ExponentPushToken[...]</code> anahtarınızı aşağıdan da ekleyebilirsiniz:
+              </p>
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
+                <input
+                  type="text"
+                  value={mobileTokenInput}
+                  onChange={(e) => setMobileTokenInput(e.target.value)}
+                  placeholder="FCM Token veya ExponentPushToken[...]"
+                  className="sm:col-span-2 h-10 px-3 rounded-xl bg-[var(--md-sys-color-surface)] border border-[var(--lg-border)] text-xs text-[var(--md-sys-color-on-surface)] focus:outline-none focus:border-[var(--md-sys-color-primary)]"
+                />
+                <div className="flex gap-2">
+                  <select
+                    value={mobilePlatformInput}
+                    onChange={(e) =>
+                      setMobilePlatformInput(e.target.value as "android" | "ios")
+                    }
+                    className="h-10 px-2.5 rounded-xl bg-[var(--md-sys-color-surface)] border border-[var(--lg-border)] text-xs text-[var(--md-sys-color-on-surface)]"
+                  >
+                    <option value="android">Android</option>
+                    <option value="ios">iOS</option>
+                  </select>
+                  <input
+                    type="text"
+                    value={mobileLabelInput}
+                    onChange={(e) => setMobileLabelInput(e.target.value)}
+                    placeholder="Cihaz adı (opsiyonel)"
+                    className="flex-1 min-w-0 h-10 px-3 rounded-xl bg-[var(--md-sys-color-surface)] border border-[var(--lg-border)] text-xs text-[var(--md-sys-color-on-surface)]"
+                  />
+                </div>
+              </div>
+              <div className="flex justify-end">
+                <button
+                  type="submit"
+                  disabled={isSavingMobileToken}
+                  className="px-4 py-2 rounded-xl bg-[var(--md-sys-color-primary)] text-[var(--md-sys-color-on-primary)] text-xs font-semibold disabled:opacity-50 cursor-pointer"
+                >
+                  {isSavingMobileToken ? "Kaydediliyor..." : "Mobil Cihazı Kaydet"}
+                </button>
+              </div>
+            </form>
           )}
         </div>
 
@@ -232,8 +383,7 @@ export function SettingsNotifications({ showMsg }: SettingsNotificationsProps) {
           </div>
         ) : !supported ? (
           <div className="rounded-2xl bg-[var(--md-sys-color-surface-container)] border border-[var(--lg-border)] p-4 text-xs text-[var(--md-sys-color-on-surface-variant)] leading-relaxed">
-            Bu tarayıcı veya güvensiz bağlantı (HTTP) ortamı Web Push bildirimlerini desteklemiyor.
-            Güncel bir tarayıcıda HTTPS üzerinden açarak anlık bildirimleri etkinleştirebilirsin.
+            Bu tarayıcı ortamı Web Push desteklemiyor; ancak kayıtlı mobil uygulama cihazlarınıza (FCM / Expo) bildirimler kesintisiz iletilir.
           </div>
         ) : permission === "denied" ? (
           <div className="rounded-2xl bg-rose-500/8 border border-rose-500/25 p-4 text-xs text-[var(--md-sys-color-on-surface)] leading-relaxed space-y-1">
@@ -273,7 +423,7 @@ export function SettingsNotifications({ showMsg }: SettingsNotificationsProps) {
                   ) : (
                     <BellOff className="w-4 h-4" />
                   )}
-                  <span>Bu Cihazda Kapat</span>
+                  <span>Bu Tarayıcıda Kapat</span>
                 </button>
               </>
             ) : (
@@ -288,13 +438,13 @@ export function SettingsNotifications({ showMsg }: SettingsNotificationsProps) {
                 ) : (
                   <BellRing className="w-4 h-4" />
                 )}
-                <span>Web Push Bildirimlerini Aç</span>
+                <span>Tarayıcı Web Push Bildirimlerini Aç</span>
               </button>
             )}
           </div>
         )}
 
-        {/* Registered Devices List */}
+        {/* Registered Devices List (Both Mobile App & Web Push) */}
         {devices.length > 0 && (
           <div className="pt-2 space-y-2">
             <div className="text-xs font-bold text-[var(--md-sys-color-on-surface-variant)]">
@@ -303,7 +453,7 @@ export function SettingsNotifications({ showMsg }: SettingsNotificationsProps) {
             <div className="divide-y divide-[var(--lg-border)] rounded-2xl border border-[var(--lg-border)] bg-[var(--md-sys-color-surface-container)] overflow-hidden">
               {devices.map((dev) => (
                 <div
-                  key={dev.id}
+                  key={`${dev.kind || "web"}-${dev.id}`}
                   className="flex items-center justify-between gap-3 px-3.5 py-2.5"
                 >
                   <div className="flex items-center gap-3 min-w-0">
@@ -311,8 +461,21 @@ export function SettingsNotifications({ showMsg }: SettingsNotificationsProps) {
                       <Smartphone className="w-4 h-4 text-[var(--md-sys-color-primary)]" />
                     </div>
                     <div className="min-w-0">
-                      <div className="text-xs sm:text-sm font-semibold text-[var(--md-sys-color-on-surface)] truncate">
-                        {dev.deviceLabel}
+                      <div className="flex items-center gap-2">
+                        <span className="text-xs sm:text-sm font-semibold text-[var(--md-sys-color-on-surface)] truncate">
+                          {dev.deviceLabel}
+                        </span>
+                        <span
+                          className={`text-[10px] font-bold px-2 py-0.5 rounded-md ${
+                            dev.kind === "mobile"
+                              ? "bg-emerald-500/15 text-emerald-700 dark:text-emerald-300"
+                              : "bg-[var(--md-sys-color-surface-container-high)] text-[var(--md-sys-color-on-surface-variant)]"
+                          }`}
+                        >
+                          {dev.kind === "mobile"
+                            ? `Mobil Uygulama (${String(dev.provider || "FCM").toUpperCase()})`
+                            : "Web Push"}
+                        </span>
                       </div>
                       <div className="text-[11px] text-[var(--md-sys-color-on-surface-variant)] truncate">
                         Son kullanım: {formatTimeAgo(dev.lastUsedAt || dev.createdAt)}
@@ -322,7 +485,7 @@ export function SettingsNotifications({ showMsg }: SettingsNotificationsProps) {
                   <button
                     type="button"
                     disabled={isMutating}
-                    onClick={() => handleRemoveDevice(dev.id)}
+                    onClick={() => handleRemoveDevice(dev.id, dev.kind)}
                     aria-label={`${dev.deviceLabel} cihazını kaldır`}
                     title="Cihazı Kaldır"
                     className="w-9 h-9 rounded-xl hover:bg-rose-500/12 text-[var(--md-sys-color-on-surface-variant)] hover:text-rose-500 flex items-center justify-center transition-colors shrink-0 cursor-pointer disabled:opacity-40"
