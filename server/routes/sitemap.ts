@@ -10,6 +10,7 @@ import {
   teams,
 } from "../../src/db/schema.js";
 import { eq, and, isNull, desc, gt, sql } from "drizzle-orm";
+import { GUIDES, PLATFORM_MODIFIED_DATE } from "../../src/data/guides.js";
 
 export const sitemapRouter = Router();
 
@@ -228,10 +229,12 @@ sitemapRouter.get("/sitemap-pages.xml", async (_req: Request, res: Response) => 
     { path: "/quiz", priority: "0.9", changefreq: "daily" },
     { path: "/teams", priority: "0.9", changefreq: "daily" },
     { path: "/teknofest", priority: "0.9", changefreq: "daily" },
+    { path: "/rehber", priority: "0.85", changefreq: "weekly", lastmod: PLATFORM_MODIFIED_DATE },
     { path: "/scroll", priority: "0.7", changefreq: "daily" },
     { path: "/youth-league", priority: "0.7", changefreq: "daily" },
     { path: "/youth-league/leaderboard", priority: "0.7", changefreq: "daily" },
     { path: "/youth-league/archive", priority: "0.5", changefreq: "weekly" },
+    { path: "/login", priority: "0.6", changefreq: "monthly" },
     { path: "/welcome", priority: "0.5", changefreq: "weekly" },
     { path: "/privacy", priority: "0.5", changefreq: "monthly" },
     { path: "/kvkk", priority: "0.5", changefreq: "monthly" },
@@ -241,7 +244,14 @@ sitemapRouter.get("/sitemap-pages.xml", async (_req: Request, res: Response) => 
 
   statics.forEach((s) => {
     const loc = s.path === "/" ? `${domain}/` : `${domain}${s.path}`;
-    xml += `  <url>\n    <loc>${escapeXml(loc)}</loc>\n    <lastmod>${today}</lastmod>\n    <changefreq>${s.changefreq}</changefreq>\n    <priority>${s.priority}</priority>\n  </url>\n`;
+    const lm = s.lastmod || today;
+    xml += `  <url>\n    <loc>${escapeXml(loc)}</loc>\n    <lastmod>${lm}</lastmod>\n    <changefreq>${s.changefreq}</changefreq>\n    <priority>${s.priority}</priority>\n  </url>\n`;
+  });
+
+  GUIDES.forEach((guide) => {
+    const url = `${domain}/rehber/${encodeURIComponent(guide.slug)}`;
+    const lastmod = formatDate(guide.dateModified, PLATFORM_MODIFIED_DATE);
+    xml += `  <url>\n    <loc>${escapeXml(url)}</loc>\n    <lastmod>${lastmod}</lastmod>\n    <changefreq>monthly</changefreq>\n    <priority>0.85</priority>\n  </url>\n`;
   });
 
   publicCommunities.forEach((c) => {

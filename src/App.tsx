@@ -44,6 +44,8 @@ import { QuizRoom } from "./pages/QuizRoom";
 import Teknofest from "./pages/Teknofest";
 import { Teams } from "./pages/Teams";
 import { TeamDetail } from "./pages/TeamDetail";
+import { Guides } from "./pages/Guides";
+import { GuideDetail } from "./pages/GuideDetail";
 import { AuthWrapper } from "./components/AuthWrapper";
 import { useAuthStore } from "./context/useAuth";
 import { BaseLayout } from "./layouts/BaseLayout";
@@ -189,6 +191,8 @@ export default function App() {
                 <Route path="/projects/:id" element={<ProjectDetail />} />
                 <Route path="/hashtags/:name" element={<HashtagDetail />} />
                 <Route path="/hashtag/:name" element={<HashtagLegacyRedirect />} />
+                <Route path="/rehber" element={<Guides />} />
+                <Route path="/rehber/:slug" element={<GuideDetail />} />
                 <Route path="/sitemap" element={<HtmlSitemap />} />
                 <Route path="/settings" element={<ProtectedRoute><Settings /></ProtectedRoute>} />
                 <Route path="/support/:id" element={<ProtectedRoute><SupportDetail /></ProtectedRoute>} />

@@ -212,6 +212,31 @@ async function startServer() {
     app.use("/", robotsRouter);
     const { sitemapRouter } = await import("./server/routes/sitemap.js");
     app.use("/", sitemapRouter);
+
+    // Android Digital Asset Links (registered before Vite & express.static dotfiles:'deny')
+    app.get("/.well-known/assetlinks.json", (_req, res) => {
+      const packageName = (process.env.ANDROID_APP_PACKAGE_NAME || "com.gencsosyal.app").trim();
+      const fingerprints = (process.env.ANDROID_APP_SHA256_FINGERPRINTS || "")
+        .split(",")
+        .map((fp) => fp.trim())
+        .filter(Boolean);
+
+      const statements = [
+        {
+          relation: ["delegate_permission/common.handle_all_urls"],
+          target: {
+            namespace: "android_app",
+            package_name: packageName,
+            sha256_cert_fingerprints: fingerprints,
+          },
+        },
+      ];
+
+      res.setHeader("Content-Type", "application/json; charset=utf-8");
+      res.setHeader("Cache-Control", "public, max-age=3600");
+      return res.status(200).json(statements);
+    });
+
     const { projectsRouter } = await import("./server/routes/projects.js");
     app.use("/api/v1/projects", projectsRouter);
     
