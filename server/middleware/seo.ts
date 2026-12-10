@@ -29,6 +29,7 @@ import {
   getGuideBySlug,
   type GuideFaqItem,
 } from "../../src/data/guides.js";
+import { resolvePostInternalId } from "../utils/publicId.js";
 
 const MAX_PG_INT = 2147483647;
 let indexHtmlCache = "";
@@ -501,7 +502,7 @@ export function createSeoMiddleware(vite?: ViteDevServer) {
     const extraJsonLd: Record<string, unknown>[] = [];
 
     try {
-      const postMatch = cleanPath.match(/^\/post\/(\d+)$/);
+      const postMatch = cleanPath.match(/^\/post\/([a-zA-Z0-9_-]{1,64})$/);
       const profileMatch = cleanPath.match(/^\/(?:profile\/|@)([a-zA-Z0-9_]{2,40})$/);
       const communityMatch = cleanPath.match(/^\/communities\/([a-zA-Z0-9_-]+)$/);
       const teamMatch = cleanPath.match(/^\/teams\/([a-zA-Z0-9_-]+)$/);
@@ -752,11 +753,12 @@ export function createSeoMiddleware(vite?: ViteDevServer) {
         }
       } else if (postMatch) {
         routeMatched = true;
-        const postId = parseSafePgInt(postMatch[1]);
+        const postId = await resolvePostInternalId(postMatch[1]);
         const postRecord = postId
           ? await db
               .select({
                 id: posts.id,
+                publicId: posts.publicId,
                 content: posts.content,
                 postType: posts.postType,
                 visibility: posts.visibility,
@@ -798,7 +800,7 @@ export function createSeoMiddleware(vite?: ViteDevServer) {
           const p = postRecord[0];
           const authorName = p.displayName || p.username;
           const cleanContent = (p.content || "").replace(/\s+/g, " ").trim();
-          canonicalUrl = `${domain}/post/${p.id}`;
+          canonicalUrl = `${domain}/post/${p.publicId || p.id}`;
           datePublishedIso = p.createdAt?.toISOString() || PLATFORM_PUBLISHED_ISO;
           dateModifiedIso =
             p.updatedAt?.toISOString() || p.createdAt?.toISOString() || PLATFORM_MODIFIED_ISO;
@@ -874,7 +876,7 @@ export function createSeoMiddleware(vite?: ViteDevServer) {
             makeBreadcrumb(domain, [
               { name: "Ana Sayfa", url: "/" },
               { name: authorName, url: `/profile/${encodeURIComponent(p.username)}` },
-              { name: "Gönderi", url: `/post/${p.id}` },
+              { name: "Gönderi", url: `/post/${p.publicId || p.id}` },
             ]),
             makeWebPageJsonLd(
               domain,
@@ -1023,7 +1025,7 @@ export function createSeoMiddleware(vite?: ViteDevServer) {
 
           const [userPosts, userProjects] = await Promise.all([
             db
-              .select({ id: posts.id, content: posts.content, createdAt: posts.createdAt })
+              .select({ id: posts.id, publicId: posts.publicId, content: posts.content, createdAt: posts.createdAt })
               .from(posts)
               .where(
                 and(
@@ -1060,8 +1062,8 @@ export function createSeoMiddleware(vite?: ViteDevServer) {
             sections.push(
               `<section><h2>Son Gönderiler</h2><ul>${userPosts
                 .map(
-                  (post: { id: number; content: string | null }) =>
-                    `<li><a href="/post/${post.id}">${escapeHtml((post.content || "Gönderi").slice(0, 140))}</a></li>`
+                  (post: { id: number; publicId?: string; content: string | null }) =>
+                    `<li><a href="/post/${post.publicId || post.id}">${escapeHtml((post.content || "Gönderi").slice(0, 140))}</a></li>`
                 )
                 .join("")}</ul></section>`
             );
@@ -1383,6 +1385,7 @@ export function createSeoMiddleware(vite?: ViteDevServer) {
 
         let tagPosts: Array<{
           id: number;
+          publicId: string;
           content: string | null;
           username: string;
           createdAt: Date;
@@ -1415,6 +1418,7 @@ export function createSeoMiddleware(vite?: ViteDevServer) {
             tagPosts = await db
               .select({
                 id: posts.id,
+                publicId: posts.publicId,
                 content: posts.content,
                 username: users.username,
                 createdAt: posts.createdAt,
@@ -1502,7 +1506,7 @@ export function createSeoMiddleware(vite?: ViteDevServer) {
             ? `<section><h2>#${escapeHtml(tagName)} Etiketli Son Gönderiler (${tagPosts.length})</h2><ul>${tagPosts
                 .map(
                   (p) =>
-                    `<li><a href="/post/${p.id}">${escapeHtml((p.content || "Gönderi").slice(0, 180))}</a> — <a href="/profile/${encodeURIComponent(p.username)}">@${escapeHtml(p.username)}</a> (${formatDateTr(p.createdAt)})</li>`
+                    `<li><a href="/post/${p.publicId || p.id}">${escapeHtml((p.content || "Gönderi").slice(0, 180))}</a> — <a href="/profile/${encodeURIComponent(p.username)}">@${escapeHtml(p.username)}</a> (${formatDateTr(p.createdAt)})</li>`
                 )
                 .join("")}</ul></section>`
             : `<section><h2>#${escapeHtml(tagName)} Etiketindeki İlk Paylaşımı Sen Yap</h2><p>Bu etiket altında henüz herkese açık bir gönderi listelenmiyor. <a href="/register">Ücretsiz Genç Sosyal hesabını açarak</a> veya <a href="/login">giriş yaparak</a> #${escapeHtml(tagName)} konusundaki ilk tartışmayı, projeyi ya da kaynağı toplulukla paylaşabilirsin.</p></section>`;
@@ -1564,7 +1568,7 @@ export function createSeoMiddleware(vite?: ViteDevServer) {
             .limit(6)
             .catch(() => []),
           db
-            .select({ id: posts.id, content: posts.content, username: users.username })
+            .select({ id: posts.id, publicId: posts.publicId, content: posts.content, username: users.username })
             .from(posts)
             .innerJoin(users, eq(posts.userId, users.id))
             .where(
@@ -1650,8 +1654,8 @@ export function createSeoMiddleware(vite?: ViteDevServer) {
           liveSections.push(
             `<section><h2>Güncel Paylaşımlar</h2><ul>${homePosts
               .map(
-                (p: { id: number; content: string | null; username: string }) =>
-                  `<li><a href="/post/${p.id}">${escapeHtml((p.content || "Gönderi").slice(0, 140))}</a> — <a href="/profile/${encodeURIComponent(p.username)}">@${escapeHtml(p.username)}</a></li>`
+                (p: { id: number; publicId?: string; content: string | null; username: string }) =>
+                  `<li><a href="/post/${p.publicId || p.id}">${escapeHtml((p.content || "Gönderi").slice(0, 140))}</a> — <a href="/profile/${encodeURIComponent(p.username)}">@${escapeHtml(p.username)}</a></li>`
               )
               .join("")}</ul></section>`
           );
@@ -1734,7 +1738,7 @@ export function createSeoMiddleware(vite?: ViteDevServer) {
             .limit(12)
             .catch(() => []),
           db
-            .select({ id: posts.id, content: posts.content, username: users.username })
+            .select({ id: posts.id, publicId: posts.publicId, content: posts.content, username: users.username })
             .from(posts)
             .innerJoin(users, eq(posts.userId, users.id))
             .where(
@@ -1782,8 +1786,8 @@ export function createSeoMiddleware(vite?: ViteDevServer) {
           sections.push(
             `<section><h2>Öne Çıkan Gönderiler</h2><ul>${recentPosts
               .map(
-                (p: { id: number; content: string | null; username: string }) =>
-                  `<li><a href="/post/${p.id}">${escapeHtml((p.content || "Gönderi").slice(0, 150))}</a> — @${escapeHtml(p.username)}</li>`
+                (p: { id: number; publicId?: string; content: string | null; username: string }) =>
+                  `<li><a href="/post/${p.publicId || p.id}">${escapeHtml((p.content || "Gönderi").slice(0, 150))}</a> — @${escapeHtml(p.username)}</li>`
               )
               .join("")}</ul></section>`
           );

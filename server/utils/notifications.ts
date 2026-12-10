@@ -91,19 +91,25 @@ const dispatchSocialNotificationEmail = async (
       if (commentRow?.content) {
         snippet = commentRow.content;
       }
-      if (commentRow?.postId || postId) {
-        ctaPath = `/post/${commentRow?.postId || postId}`;
+      const targetPostId = commentRow?.postId || postId;
+      if (targetPostId) {
+        const [pRow] = await db
+          .select({ publicId: posts.publicId })
+          .from(posts)
+          .where(eq(posts.id, targetPostId))
+          .limit(1);
+        ctaPath = `/post/${pRow?.publicId || targetPostId}`;
       }
     } else if (postId) {
       const [postRow] = await db
-        .select({ content: posts.content })
+        .select({ content: posts.content, publicId: posts.publicId })
         .from(posts)
         .where(eq(posts.id, postId))
         .limit(1);
       if (postRow?.content) {
         snippet = postRow.content;
       }
-      ctaPath = `/post/${postId}`;
+      ctaPath = `/post/${postRow?.publicId || postId}`;
     } else if (projectId) {
       const [projectRow] = await db
         .select({ title: projects.title, description: projects.description })
@@ -172,19 +178,25 @@ const dispatchSocialWebPush = async (
       if (commentRows[0]?.content) {
         snippet = commentRows[0].content;
       }
-      if (commentRows[0]?.postId || postId) {
-        targetUrl = `/post/${commentRows[0]?.postId || postId}`;
+      const targetPostId = commentRows[0]?.postId || postId;
+      if (targetPostId) {
+        const [pRow] = await db
+          .select({ publicId: posts.publicId })
+          .from(posts)
+          .where(eq(posts.id, targetPostId))
+          .limit(1);
+        targetUrl = `/post/${pRow?.publicId || targetPostId}`;
       }
     } else if (postId) {
-      const postRows: Array<{ content: string | null }> = await db
-        .select({ content: posts.content })
+      const postRows: Array<{ content: string | null; publicId: string }> = await db
+        .select({ content: posts.content, publicId: posts.publicId })
         .from(posts)
         .where(eq(posts.id, postId))
         .limit(1);
       if (postRows[0]?.content && !snippet) {
         snippet = postRows[0].content;
       }
-      targetUrl = `/post/${postId}`;
+      targetUrl = `/post/${postRows[0]?.publicId || postId}`;
     } else if (projectId) {
       const projectRows: Array<{ title: string }> = await db
         .select({ title: projects.title })

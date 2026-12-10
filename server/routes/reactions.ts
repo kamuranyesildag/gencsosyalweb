@@ -3,10 +3,11 @@ import { db } from "../../src/db/index.js";
 import type { DbTransaction } from "../../src/db/index.js";
 import { reactions, posts } from "../../src/db/schema.js";
 import { eq, and, sql } from "drizzle-orm";
-import { requireAuth, requireAuthContext, optionalAuthContext } from "../middleware/auth.js";
+import { requireAuth, requireAuthContext } from "../middleware/auth.js";
 import { notify } from "../utils/notifications.js";
 import { standardLimiter } from "../middleware/rateLimiter.js";
 import { verifyPostAccess } from "../utils/visibility.js";
+import { resolvePostInternalId } from "../utils/publicId.js";
 import { z } from "zod";
 
 export const reactionsRouter = Router();
@@ -18,7 +19,8 @@ const reactionSchema = z.object({
 // POST /posts/:id/reaction
 reactionsRouter.post("/:id/reaction", requireAuth, standardLimiter, async (req, res) => {
   try {
-    const postId = parseInt(req.params.id as string);
+    const postId = await resolvePostInternalId(req.params.id as string);
+    if (!postId) return res.status(404).json({ success: false, error: { code: "NOT_FOUND", message: "Gönderi bulunamadı." }});
     const currentUserId = requireAuthContext(req);
     if (!(await verifyPostAccess(postId, currentUserId))) return res.status(403).json({ success: false, error: { code: "FORBIDDEN", message: "Bu gönderiye erişiminiz yok." }});
     const parsed = reactionSchema.safeParse(req.body);
@@ -67,7 +69,8 @@ reactionsRouter.post("/:id/reaction", requireAuth, standardLimiter, async (req, 
 // DELETE /posts/:id/reaction
 reactionsRouter.delete("/:id/reaction", requireAuth, async (req, res) => {
   try {
-    const postId = parseInt(req.params.id as string);
+    const postId = await resolvePostInternalId(req.params.id as string);
+    if (!postId) return res.status(404).json({ success: false, error: { code: "NOT_FOUND", message: "Gönderi bulunamadı." }});
     const currentUserId = requireAuthContext(req);
     if (!(await verifyPostAccess(postId, currentUserId))) return res.status(403).json({ success: false, error: { code: "FORBIDDEN", message: "Bu gönderiye erişiminiz yok." }});
     

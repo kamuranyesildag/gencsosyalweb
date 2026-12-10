@@ -30,8 +30,10 @@ export function ProfileProjects({ userId }: ProfileProjectsProps) {
   const [projects, setProjects] = useState<Project[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
-  const { user } = useAuthStore();
-  const isOwner = user?.id === userId;
+  const { user, isAuthenticated } = useAuthStore();
+  const isOwner = Boolean(
+    isAuthenticated && user && user.id != null && userId != null && Number(user.id) === Number(userId)
+  );
   const navigate = useNavigate();
 
   useEffect(() => {

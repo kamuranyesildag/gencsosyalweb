@@ -611,8 +611,8 @@ export function Notifications() {
       return;
     }
 
-    if (notif.postId) {
-      navigate(`/post/${notif.postId}`);
+    if ((notif as any).post?.publicId || notif.postId) {
+      navigate(`/post/${(notif as any).post?.publicId || notif.postId}`);
       return;
     }
 

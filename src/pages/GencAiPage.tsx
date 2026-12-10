@@ -13,6 +13,8 @@ import {
   Code2,
   Compass,
   Copy,
+  ExternalLink,
+  Globe,
   Layers,
   Loader2,
   Menu,
@@ -79,8 +81,15 @@ const CHAT_MODE_OPTIONS: Array<{
     id: "general",
     label: "Genel",
     shortLabel: "Genel",
-    placeholder: "Genç AI'a bir soru sor, fikir geliştir veya plan yap...",
+    placeholder: "Genç AI'a bir soru sor, güncel bilgi ara veya fikir geliştir...",
     icon: Sparkles,
+  },
+  {
+    id: "web",
+    label: "Web Araştırma",
+    shortLabel: "Web",
+    placeholder: "Güncel haber, etkinlik, teknoloji veya web bağlantısı sor...",
+    icon: Globe,
   },
   {
     id: "creative",
@@ -189,6 +198,7 @@ export function GencAiPage() {
   const [chatLoading, setChatLoading] = useState(false);
   const [selectedProfile, setSelectedProfile] = useState<GenAiProfile>("fast");
   const [selectedMode, setSelectedMode] = useState<GenAiChatMode>("general");
+  const [webSearchEnabled, setWebSearchEnabled] = useState<boolean>(true);
   const [profileMenuOpen, setProfileMenuOpen] = useState(false);
   const [attachmentsInfoOpen, setAttachmentsInfoOpen] = useState(false);
 
@@ -564,12 +574,15 @@ export function GencAiPage() {
       let resolvedAssistantId = tempAssistantId;
       let streamSucceeded = false;
 
+      const effectiveWebSearch = selectedMode === "web" ? true : webSearchEnabled;
+
       await streamGenAiMessage(
         targetChat.id,
         {
           content: trimmed,
           profile: selectedProfile,
           mode: selectedMode,
+          webSearch: effectiveWebSearch,
           editMessageId: editId,
         },
         {
@@ -595,6 +608,7 @@ export function GencAiPage() {
                     parentMessageId: meta.userMessage?.id ?? m.parentMessageId,
                     versionGroupId: meta.versionGroupId,
                     versionIndex: meta.versionIndex,
+                    sources: meta.sources || m.sources,
                   };
                 }
                 return m;
@@ -737,10 +751,11 @@ export function GencAiPage() {
     let resolvedId = tempNewId;
 
     try {
+      const effectiveWebSearch = selectedMode === "web" ? true : webSearchEnabled;
       await streamGenAiRegenerate(
         activeChat.id,
         assistantMessage.id,
-        { profile: selectedProfile },
+        { profile: selectedProfile, webSearch: effectiveWebSearch },
         {
           onMeta: (meta) => {
             resolvedId = meta.assistantMessageId;
@@ -754,6 +769,7 @@ export function GencAiPage() {
                       versionGroupId: meta.versionGroupId,
                       versionIndex: meta.versionIndex,
                       totalVersions: meta.totalVersions || m.totalVersions,
+                      sources: meta.sources || m.sources,
                     }
                   : m
               )
@@ -1638,12 +1654,16 @@ export function GencAiPage() {
                       </div>
 
                       <div className="text-[14.5px] text-[var(--md-sys-color-on-surface)] break-words">
-                        {message.content ? (
+                        { message.content ? (
                           <SafeMarkdown content={message.content} />
                         ) : isThisStreaming ? (
                           <div className="flex items-center gap-2 py-2 text-xs text-[var(--md-sys-color-on-surface-variant)]">
                             <Loader2 className="w-3.5 h-3.5 animate-spin text-[var(--md-sys-color-primary)]" />
-                            <span>Bağlantı kuruldu, yanıt bekleniyor...</span>
+                            <span>
+                              {(selectedMode === "web" || webSearchEnabled)
+                                ? "Canlı web kaynakları taranıyor ve yanıt hazırlanıyor..."
+                                : "Bağlantı kuruldu, yanıt bekleniyor..."}
+                            </span>
                           </div>
                         ) : message.status === "failed" ? (
                           <div className="p-3 rounded-xl bg-rose-500/10 border border-rose-500/25 text-rose-700 dark:text-rose-300 text-xs">
@@ -1655,6 +1675,39 @@ export function GencAiPage() {
                           </div>
                         ) : null}
                       </div>
+
+                      {/* Verified Web Search Sources */}
+                      {message.sources && message.sources.length > 0 && (
+                        <div className="pt-1.5 space-y-1.5">
+                          <div className="inline-flex items-center gap-1.5 text-[11px] font-semibold text-[var(--md-sys-color-on-surface-variant)]">
+                            <Globe className="w-3 h-3 text-[var(--md-sys-color-primary)]" />
+                            <span>Canlı Web Kaynakları ({message.sources.length})</span>
+                          </div>
+                          <div className="flex flex-wrap gap-1.5">
+                            {message.sources.map((src, idx) => (
+                              <a
+                                key={`${src.url}-${idx}`}
+                                href={src.url}
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                title={src.snippet || src.title}
+                                className="inline-flex items-center gap-1.5 max-w-[260px] sm:max-w-[300px] px-2.5 py-1.5 rounded-xl bg-[var(--md-sys-color-surface-container-low)] hover:bg-[var(--md-sys-color-surface-container)] border border-[var(--lg-border)] hover:border-[var(--md-sys-color-primary)]/45 text-xs transition-all group"
+                              >
+                                <span className="w-4 h-4 rounded-md bg-[var(--md-sys-color-primary)]/12 text-[var(--md-sys-color-primary)] text-[10px] font-bold inline-flex items-center justify-center shrink-0">
+                                  {idx + 1}
+                                </span>
+                                <span className="truncate font-medium text-[var(--md-sys-color-on-surface)] group-hover:text-[var(--md-sys-color-primary)]">
+                                  {src.title || src.domain}
+                                </span>
+                                <span className="text-[10px] text-[var(--md-sys-color-on-surface-variant)] shrink-0 hidden sm:inline">
+                                  · {src.domain}
+                                </span>
+                                <ExternalLink className="w-3 h-3 text-[var(--md-sys-color-on-surface-variant)] group-hover:text-[var(--md-sys-color-primary)] shrink-0" />
+                              </a>
+                            ))}
+                          </div>
+                        </div>
+                      )}
 
                       {/* Assistant Action Row */}
                       {!isThisStreaming && message.id > 0 && (
@@ -1855,6 +1908,28 @@ export function GencAiPage() {
 
               <div className="flex items-center justify-between gap-2 pt-1.5 px-1">
                 <div className="flex items-center gap-1.5 relative">
+                  {/* Live Web Search Toggle */}
+                  <button
+                    type="button"
+                    onClick={() => setWebSearchEnabled((v) => !v)}
+                    aria-pressed={selectedMode === "web" || webSearchEnabled}
+                    aria-label="Canlı web araması"
+                    title={
+                      selectedMode === "web" || webSearchEnabled
+                        ? "Canlı Web Araması Açık — Güncel haber, etkinlik ve web kaynakları taranır"
+                        : "Canlı Web Aramasını Aç"
+                    }
+                    className={cn(
+                      "inline-flex items-center gap-1.5 px-2.5 h-8 rounded-xl text-xs font-semibold border transition-colors cursor-pointer",
+                      selectedMode === "web" || webSearchEnabled
+                        ? "bg-[var(--md-sys-color-primary)]/12 text-[var(--md-sys-color-primary)] border-[var(--md-sys-color-primary)]/35"
+                        : "bg-transparent text-[var(--md-sys-color-on-surface-variant)] border-transparent hover:text-[var(--md-sys-color-on-surface)] hover:bg-[var(--md-sys-color-surface-container)]"
+                    )}
+                  >
+                    <Globe className="w-3.5 h-3.5" />
+                    <span>Web&apos;de Ara</span>
+                  </button>
+
                   {/* Honest Attachment Capability Button (never fakes unsupported upload) */}
                   <button
                     type="button"

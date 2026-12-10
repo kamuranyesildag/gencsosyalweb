@@ -3,23 +3,24 @@ import { db } from "../../src/db/index.js";
 import { comments, users, profiles } from "../../src/db/schema.js";
 import { eq, desc, lt, or, and } from "drizzle-orm";
 import { decodeCursor, encodeCursor } from "../utils/cursor.js";
-import { requireAuth, requireAuthContext, optionalAuthContext, optionalAuth } from "../middleware/auth.js";
+import { optionalAuthContext, optionalAuth } from "../middleware/auth.js";
 import { paginationSchema } from "../validators/api.js";
 import { verifyPostAccess } from "../utils/visibility.js";
+import { resolvePostInternalId } from "../utils/publicId.js";
 
 export const commentsRouter = Router();
 
 // GET /posts/:id/comments
 commentsRouter.get("/:id/comments", optionalAuth, async (req, res) => {
   try {
-    const postId = parseInt(req.params.id as string, 10);
-    if (Number.isNaN(postId) || postId <= 0) {
-      return res.status(400).json({ success: false, error: { code: "BAD_REQUEST", message: "Geçersiz gönderi kimliği." } });
+    const postId = await resolvePostInternalId(req.params.id as string);
+    if (!postId || postId <= 0) {
+      return res.status(404).json({ success: false, error: { code: "NOT_FOUND", message: "Gönderi bulunamadı." } });
     }
     const currentUserId = optionalAuthContext(req);
     if (!(await verifyPostAccess(postId, currentUserId))) return res.status(403).json({ success: false, error: { code: "FORBIDDEN", message: "Bu gönderiye erişiminiz yok." }});
     const parsed = paginationSchema.safeParse(req.query);
-    const { page, limit, cursor } = parsed.success ? parsed.data : { page: 1, limit: 20, cursor: undefined };
+    const { limit, cursor } = parsed.success ? parsed.data : { limit: 20, cursor: undefined };
 
     let cursorCondition: any = undefined;
     if (cursor) {
@@ -31,11 +32,16 @@ commentsRouter.get("/:id/comments", optionalAuth, async (req, res) => {
 
     const list = await db.select({
       id: comments.id,
+      publicId: comments.publicId,
+      postId: comments.postId,
+      userId: comments.userId,
       content: comments.content,
       parentId: comments.parentId,
       createdAt: comments.createdAt,
+      updatedAt: comments.updatedAt,
       user: {
         id: users.id,
+        publicId: users.publicId,
         username: users.username,
         displayName: profiles.displayName,
         avatarUrl: profiles.avatarUrl,
@@ -48,8 +54,7 @@ commentsRouter.get("/:id/comments", optionalAuth, async (req, res) => {
     .leftJoin(profiles, eq(users.id, profiles.userId))
     .where(and(eq(comments.postId, postId), eq(comments.moderationStatus, 'APPROVED'), cursorCondition ? cursorCondition : undefined))
     .orderBy(desc(comments.createdAt), desc(comments.id))
-    .limit(limit)
-;
+    .limit(limit);
 
     let nextCursor: string | undefined = undefined;
     if (list.length === limit) {

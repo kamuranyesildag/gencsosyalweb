@@ -125,6 +125,28 @@ export async function runMigration(isStandalone = false) {
 
       ALTER TABLE "follows" ADD COLUMN IF NOT EXISTS "notification_preference" varchar(20) DEFAULT 'standard' NOT NULL;
 
+      ALTER TABLE "users" ADD COLUMN IF NOT EXISTS "public_id" varchar(36);
+      UPDATE "users" SET "public_id" = lower(
+        substr(md5(random()::text || clock_timestamp()::text || "id"::text || 'u1'), 1, 8) || '-' ||
+        substr(md5(random()::text || "id"::text || 'u2'), 1, 4) || '-4' ||
+        substr(md5(random()::text || "id"::text || 'u3'), 1, 3) || '-a' ||
+        substr(md5(clock_timestamp()::text || "id"::text || 'u4'), 1, 3) || '-' ||
+        substr(md5(random()::text || clock_timestamp()::text || "id"::text || 'u5'), 1, 12)
+      ) WHERE "public_id" IS NULL OR "public_id" = '';
+      ALTER TABLE "users" ALTER COLUMN "public_id" SET NOT NULL;
+      CREATE UNIQUE INDEX IF NOT EXISTS "users_public_id_uidx" ON "users" ("public_id");
+
+      ALTER TABLE "posts" ADD COLUMN IF NOT EXISTS "public_id" varchar(36);
+      UPDATE "posts" SET "public_id" = lower(
+        substr(md5(random()::text || clock_timestamp()::text || "id"::text || 'p1'), 1, 8) || '-' ||
+        substr(md5(random()::text || "id"::text || 'p2'), 1, 4) || '-4' ||
+        substr(md5(random()::text || "id"::text || 'p3'), 1, 3) || '-a' ||
+        substr(md5(clock_timestamp()::text || "id"::text || 'p4'), 1, 3) || '-' ||
+        substr(md5(random()::text || clock_timestamp()::text || "id"::text || 'p5'), 1, 12)
+      ) WHERE "public_id" IS NULL OR "public_id" = '';
+      ALTER TABLE "posts" ALTER COLUMN "public_id" SET NOT NULL;
+      CREATE UNIQUE INDEX IF NOT EXISTS "posts_public_id_uidx" ON "posts" ("public_id");
+
       ALTER TABLE "posts" ADD COLUMN IF NOT EXISTS "community_id" integer;
       ALTER TABLE "posts" ADD COLUMN IF NOT EXISTS "post_type" varchar(20) DEFAULT 'NORMAL' NOT NULL;
       ALTER TABLE "posts" ADD COLUMN IF NOT EXISTS "quoted_post_id" integer;
@@ -132,6 +154,17 @@ export async function runMigration(isStandalone = false) {
       ALTER TABLE "posts" ADD COLUMN IF NOT EXISTS "content_warning" text;
       ALTER TABLE "posts" ADD COLUMN IF NOT EXISTS "base_score" real DEFAULT 0 NOT NULL;
       ALTER TABLE "posts" ADD COLUMN IF NOT EXISTS "view_count" integer DEFAULT 0 NOT NULL;
+
+      ALTER TABLE "comments" ADD COLUMN IF NOT EXISTS "public_id" varchar(36);
+      UPDATE "comments" SET "public_id" = lower(
+        substr(md5(random()::text || clock_timestamp()::text || "id"::text || 'c1'), 1, 8) || '-' ||
+        substr(md5(random()::text || "id"::text || 'c2'), 1, 4) || '-4' ||
+        substr(md5(random()::text || "id"::text || 'c3'), 1, 3) || '-a' ||
+        substr(md5(clock_timestamp()::text || "id"::text || 'c4'), 1, 3) || '-' ||
+        substr(md5(random()::text || clock_timestamp()::text || "id"::text || 'c5'), 1, 12)
+      ) WHERE "public_id" IS NULL OR "public_id" = '';
+      ALTER TABLE "comments" ALTER COLUMN "public_id" SET NOT NULL;
+      CREATE UNIQUE INDEX IF NOT EXISTS "comments_public_id_uidx" ON "comments" ("public_id");
 
       ALTER TABLE "comments" ADD COLUMN IF NOT EXISTS "moderation_status" varchar(20) DEFAULT 'APPROVED' NOT NULL;
       ALTER TABLE "project_comments" ADD COLUMN IF NOT EXISTS "moderation_status" varchar(20) DEFAULT 'APPROVED' NOT NULL;
@@ -865,6 +898,7 @@ export async function runMigration(isStandalone = false) {
         "is_active_version" boolean DEFAULT true NOT NULL,
         "provider_request_id" varchar(128),
         "error_code" varchar(64),
+        "sources_json" text,
         "created_at" timestamp DEFAULT now() NOT NULL,
         "updated_at" timestamp DEFAULT now() NOT NULL
       );
@@ -875,6 +909,7 @@ export async function runMigration(isStandalone = false) {
     await execSafe(`ALTER TABLE "genai_messages" ADD COLUMN IF NOT EXISTS "is_active_version" boolean DEFAULT true NOT NULL;`);
     await execSafe(`ALTER TABLE "genai_messages" ADD COLUMN IF NOT EXISTS "provider_request_id" varchar(128);`);
     await execSafe(`ALTER TABLE "genai_messages" ADD COLUMN IF NOT EXISTS "error_code" varchar(64);`);
+    await execSafe(`ALTER TABLE "genai_messages" ADD COLUMN IF NOT EXISTS "sources_json" text;`);
     await execSafe(`CREATE INDEX IF NOT EXISTS "genai_messages_chat_id_idx" ON "genai_messages" ("chat_id", "created_at");`);
     await execSafe(`CREATE INDEX IF NOT EXISTS "genai_messages_user_id_idx" ON "genai_messages" ("user_id");`);
     await execSafe(`CREATE INDEX IF NOT EXISTS "genai_messages_version_group_idx" ON "genai_messages" ("version_group_id");`);

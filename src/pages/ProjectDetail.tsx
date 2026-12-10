@@ -272,7 +272,13 @@ export function ProjectDetail() {
     );
   }
 
-  const isOwner = user?.id === project.userId;
+  const isOwner = Boolean(
+    isAuthenticated &&
+      user &&
+      user.id != null &&
+      project.userId != null &&
+      Number(user.id) === Number(project.userId)
+  );
 
   return (
     <div className="max-w-4xl mx-auto py-6 sm:py-8 px-4 sm:px-6 space-y-6 pb-24">
@@ -519,7 +525,13 @@ export function ProjectDetail() {
                   </p>
                 </div>
 
-                {user && user.id === c.userId && (
+                {Boolean(
+                  isAuthenticated &&
+                    user &&
+                    user.id != null &&
+                    c.userId != null &&
+                    (Number(user.id) === Number(c.userId) || user.role?.toLowerCase() === "admin")
+                ) && (
                   <button
                     type="button"
                     onClick={() => handleDeleteComment(c.id)}

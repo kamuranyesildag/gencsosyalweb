@@ -19,10 +19,11 @@ export async function populatePostStats(postsList: any[], currentUserId?: number
   let allPollOptions: any[] = [];
   let allPollVotes: any[] = [];
   let allMusicRows: any[] = [];
+  let postIdentityRows: any[] = [];
   let followStats: any[] = [];
 
   if (postIds.length > 0) {
-    [allMedia, repostStats, likeStats, bookmarkStats, commentStats, allCollabs, allPollOptions, allPollVotes, allMusicRows] = await Promise.all([
+    [allMedia, repostStats, likeStats, bookmarkStats, commentStats, allCollabs, allPollOptions, allPollVotes, allMusicRows, postIdentityRows] = await Promise.all([
       db.select().from(postMedia).where(inArray(postMedia.postId, postIds)),
       
       db.select({
@@ -49,7 +50,8 @@ export async function populatePostStats(postsList: any[], currentUserId?: number
       
       db.select({ 
         postId: postCollaborators.postId, 
-        userId: users.id, 
+        userId: users.id,
+        userPublicId: users.publicId,
         username: users.username, 
         displayName: profiles.displayName, 
         avatarUrl: profiles.avatarUrl,
@@ -78,6 +80,16 @@ export async function populatePostStats(postsList: any[], currentUserId?: number
       })
         .from(posts)
         .innerJoin(musicTracks, eq(posts.musicTrackId, musicTracks.id))
+        .where(inArray(posts.id, postIds)),
+
+      db.select({
+        id: posts.id,
+        publicId: posts.publicId,
+        userId: posts.userId,
+        userPublicId: users.publicId,
+      })
+        .from(posts)
+        .innerJoin(users, eq(posts.userId, users.id))
         .where(inArray(posts.id, postIds))
     ]);
   }
@@ -103,10 +115,13 @@ export async function populatePostStats(postsList: any[], currentUserId?: number
   if (quotedPostIds.length > 0) {
     const quotedPostsData = await db.select({
       id: posts.id,
+      publicId: posts.publicId,
+      userId: posts.userId,
       content: posts.content,
       createdAt: posts.createdAt,
       user: {
         id: users.id,
+        publicId: users.publicId,
         username: users.username,
         displayName: profiles.displayName,
         avatarUrl: profiles.avatarUrl,
@@ -135,6 +150,15 @@ export async function populatePostStats(postsList: any[], currentUserId?: number
   }
 
   // Create maps for O(1) lookup
+  const identityMap = new Map<number, { publicId: string; userId: number; userPublicId: string }>();
+  postIdentityRows.forEach((row: any) => {
+    identityMap.set(Number(row.id), {
+      publicId: row.publicId,
+      userId: Number(row.userId),
+      userPublicId: row.userPublicId,
+    });
+  });
+
   const isFollowingMap = new Map<number, boolean>();
   const followStatusMap = new Map<number, string>();
   const followsMeMap = new Map<number, boolean>();
@@ -191,8 +215,11 @@ export async function populatePostStats(postsList: any[], currentUserId?: number
   });
 
   return postsList.map(p => {
+    const identity = identityMap.get(Number(p.id));
+    const canonicalUserId = Number(p.userId ?? identity?.userId ?? p.user?.id);
+    const canonicalPublicId = p.publicId || identity?.publicId || String(p.id);
     const pMedia = (mediaMap.get(p.id) || []).sort((a: any, b: any) => a.sortOrder - b.sortOrder);
-    const pCollabs = (collabsMap.get(p.id) || []).filter((c: any) => c.userId !== p.userId && c.userId !== p.user?.id);
+    const pCollabs = (collabsMap.get(p.id) || []).filter((c: any) => c.userId !== canonicalUserId && c.userId !== p.user?.id);
     
     const rStat = repostsMap.get(p.id) || { count: 0, isReposted: false };
     const rStat2 = reactionsMap.get(p.id) || { count: 0, myReaction: null };
@@ -219,9 +246,10 @@ export async function populatePostStats(postsList: any[], currentUserId?: number
       };
     }
 
-    const authorId = Number(p.user?.id || p.userId);
+    const authorId = canonicalUserId;
     const postUser = p.user ? {
       ...p.user,
+      publicId: p.user.publicId || identity?.userPublicId,
       isFollowing: viewerId === -1 || authorId === viewerId ? false : !!isFollowingMap.get(authorId),
       followStatus: viewerId === -1 || authorId === viewerId ? 'none' : (followStatusMap.get(authorId) || 'none'),
       followsMe: viewerId === -1 || authorId === viewerId ? false : !!followsMeMap.get(authorId)
@@ -229,6 +257,8 @@ export async function populatePostStats(postsList: any[], currentUserId?: number
 
     return {
       ...p,
+      publicId: canonicalPublicId,
+      userId: canonicalUserId,
       user: postUser,
       quotedPost: p.quotedPostId ? quotedPostsMap.get(p.quotedPostId) : undefined,
       pollData: pPollOptions,
@@ -244,7 +274,7 @@ export async function populatePostStats(postsList: any[], currentUserId?: number
       myReaction: rStat2.myReaction,
       commentCount: cStat.count,
       isSaved: bStat.isSaved,
-      collaborators: pCollabs.map((c: any) => ({ userId: c.userId, username: c.username, displayName: c.displayName, avatarUrl: c.avatarUrl }))
+      collaborators: pCollabs.map((c: any) => ({ userId: c.userId, publicId: c.userPublicId, username: c.username, displayName: c.displayName, avatarUrl: c.avatarUrl }))
     };
   });
 }

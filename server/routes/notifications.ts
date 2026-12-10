@@ -57,6 +57,7 @@ notificationsRouter.get("/", requireAuth, async (req, res) => {
         createdAt: notifications.createdAt,
         actor: {
           id: users.id,
+          publicId: users.publicId,
           username: users.username,
           displayName: profiles.displayName,
           avatarUrl: profiles.avatarUrl,
@@ -64,10 +65,12 @@ notificationsRouter.get("/", requireAuth, async (req, res) => {
         },
         post: {
           id: posts.id,
+          publicId: posts.publicId,
           content: posts.content,
         },
         comment: {
           id: comments.id,
+          publicId: comments.publicId,
           content: comments.content,
         },
         project: {

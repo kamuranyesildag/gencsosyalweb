@@ -875,8 +875,8 @@ export const ProfileAnalyticsTab: React.FC<ProfileAnalyticsTabProps> = ({
             <div className="space-y-2.5">
               {data.topPosts.slice(0, 4).map((post, idx) => (
                 <Link
-                  key={post.id}
-                  to={`/post/${post.id}`}
+                  key={(post as any).publicId || post.id}
+                  to={`/post/${(post as any).publicId || post.id}`}
                   className="flex items-center justify-between gap-3 p-3 rounded-xl border border-[var(--md-sys-color-outline-variant)]/40 bg-[var(--md-sys-color-surface-container-low)]/60 hover:bg-[var(--md-sys-color-surface-container)] transition-colors"
                 >
                   <div className="min-w-0 flex-1">

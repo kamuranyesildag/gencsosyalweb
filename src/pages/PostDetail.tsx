@@ -43,13 +43,30 @@ const CommentItem = ({ comment, postId, onDeleted, depth = 0, childrenMap = {}, 
   const [showReportDialog, setShowReportDialog] = useState(false);
 
   const currentUser = useAuthStore((state) => state.user);
-  const isOwner = currentUser?.id === comment.userId;
+  const isAuthenticated = useAuthStore((state) => state.isAuthenticated);
+  const commentPublicId = comment?.publicId || comment?.id;
+  const commentAuthorId = comment?.userId ?? comment?.user?.id;
+  const isCurrentUserAdmin = Boolean(
+    isAuthenticated &&
+      currentUser &&
+      currentUser.id != null &&
+      (String(currentUser.role || "").toLowerCase() === "admin" ||
+        String(currentUser.role || "").toLowerCase() === "super_admin")
+  );
+  const isOwner = Boolean(
+    isAuthenticated &&
+      currentUser &&
+      currentUser.id != null &&
+      commentAuthorId != null &&
+      Number(currentUser.id) === Number(commentAuthorId)
+  );
+  const canManageComment = Boolean(isOwner || isCurrentUserAdmin);
 
   const handleEdit = async () => {
-    if (!editContent.trim() || editContent === currentContent) return;
+    if (!canManageComment || !editContent.trim() || editContent === currentContent) return;
     setIsSubmittingEdit(true);
     try {
-      const res = await fetchApi(`/posts/comments/${comment.id}`, {
+      const res = await fetchApi(`/posts/comments/${commentPublicId}`, {
         method: "PATCH",
         data: { content: editContent.trim() },
       });
@@ -70,10 +87,11 @@ const CommentItem = ({ comment, postId, onDeleted, depth = 0, childrenMap = {}, 
   };
 
   const handleDelete = async () => {
+    if (!canManageComment) return;
     if (!(await confirmDialog("Onay", "Yorumu silmek istediğinize emin misiniz?"))) return;
     setIsDeleting(true);
     try {
-      const res = await fetchApi(`/posts/comments/${comment.id}`, { method: "DELETE" });
+      const res = await fetchApi(`/posts/comments/${commentPublicId}`, { method: "DELETE" });
       if (res.ok) {
         onDeleted(comment.id);
         toast.success("Yorum silindi.");
@@ -143,7 +161,7 @@ const CommentItem = ({ comment, postId, onDeleted, depth = 0, childrenMap = {}, 
                   </button>
                 </DropdownTrigger>
                 <DropdownContent align="right" width="w-40">
-                  {isOwner ? (
+                  {canManageComment ? (
                     <>
                       <DropdownItem icon={<Edit2 className="w-4 h-4" />} onClick={() => setIsEditing(true)}>
                         Düzenle
@@ -171,7 +189,7 @@ const CommentItem = ({ comment, postId, onDeleted, depth = 0, childrenMap = {}, 
             </div>
           </div>
 
-          {isEditing ? (
+          {isEditing && canManageComment ? (
             <div className="mt-2 space-y-2">
               <textarea
                 className="w-full bg-[var(--md-sys-color-surface-container-low)] border border-[var(--lg-border)] focus:border-[var(--md-sys-color-primary)] rounded-lg px-3 py-2 text-[14px] text-[var(--md-sys-color-on-surface)] outline-none min-h-[72px] resize-none"
@@ -290,6 +308,16 @@ export function PostDetail() {
         post.user?.isMinor === true)
   );
 
+  const canonicalPostIdentifier = post?.publicId || id;
+  const postAuthorId = post?.userId ?? post?.user?.id;
+  const isPostOwner = Boolean(
+    isAuthenticated &&
+      user &&
+      user.id != null &&
+      postAuthorId != null &&
+      Number(user.id) === Number(postAuthorId)
+  );
+
   useSEO({
     title: post
       ? `${post.user?.displayName || post.user?.username} (@${post.user?.username}) Gönderisi | Genç Sosyal`
@@ -305,7 +333,7 @@ export function PostDetail() {
       : post
       ? `${post.user?.displayName || post.user?.username} tarafından paylaşılan gönderiyi ve yorumları Genç Sosyal'de inceleyin.`
       : undefined,
-    canonicalPath: id ? `/post/${id}` : undefined,
+    canonicalPath: canonicalPostIdentifier ? `/post/${canonicalPostIdentifier}` : undefined,
     allowIndexing: loadingPost
       ? undefined
       : post
@@ -330,8 +358,9 @@ export function PostDetail() {
         if (res.ok && json.success && json.data) {
           setPostNotFound(false);
           setPost(json.data);
+          const resolvedId = json.data.publicId || json.data.id;
           api
-            .get(`/api/v1/posts/${json.data.id}/collaborators`)
+            .get(`/api/v1/posts/${resolvedId}/collaborators`)
             .then((c) => {
               if (c.data?.success) {
                 setCollaborators(c.data.data);
@@ -359,13 +388,13 @@ export function PostDetail() {
 
   const handleAddCollaborator = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!collabUserId.trim()) return;
+    if (!isPostOwner || !collabUserId.trim()) return;
     setAddingCollab(true);
     try {
       const res = await api.get(`/api/v1/search?q=${collabUserId.trim()}&limit=1`);
       if (res.data?.success && res.data.data.length > 0) {
         const targetUser = res.data.data[0];
-        await api.post(`/api/v1/posts/${post?.id}/collaborators`, { targetUserId: targetUser.id });
+        await api.post(`/api/v1/posts/${post?.publicId || post?.id}/collaborators`, { targetUserId: targetUser.id });
         toast.success("Davet gönderildi.");
         setCollabUserId("");
       } else {
@@ -381,7 +410,7 @@ export function PostDetail() {
   const handleRemoveCollaborator = async (userId: number) => {
     if (!(await confirmDialog("Onay", "Ortak üreticiyi kaldırmak istediğinize emin misiniz?"))) return;
     try {
-      await api.delete(`/api/v1/posts/${post?.id}/collaborators/${userId}`);
+      await api.delete(`/api/v1/posts/${post?.publicId || post?.id}/collaborators/${userId}`);
       setCollaborators((prev) => prev.filter((c) => c.userId !== userId));
       toast.success("Ortak üretici kaldırıldı.");
     } catch (err: any) {
@@ -394,7 +423,7 @@ export function PostDetail() {
     if (!commentText.trim() || isSubmitting) return;
     setIsSubmitting(true);
     try {
-      const res = await fetchApi(`/posts/${id}/comments`, {
+      const res = await fetchApi(`/posts/${post?.publicId || id}/comments`, {
         method: "POST",
         data: {
           content: commentText.trim(),
@@ -464,7 +493,7 @@ export function PostDetail() {
       <PostCard post={post} onPostDeleted={() => navigate("/")} />
 
       {/* Collaborators Management */}
-      {(collaborators.length > 0 || user?.id === post.userId) && (
+      {(collaborators.length > 0 || isPostOwner) && (
         <div className="m3-card rounded-[24px] px-4 sm:px-5 py-4">
           <h3 className="text-[13px] font-semibold text-[var(--md-sys-color-on-surface)] flex items-center gap-2 mb-2.5">
             <Users className="w-4 h-4 text-[var(--md-sys-color-primary)]" />
@@ -472,37 +501,46 @@ export function PostDetail() {
           </h3>
 
           <div className="space-y-2">
-            {collaborators.map((collab) => (
-              <div
-                key={collab.userId}
-                className="flex items-center justify-between py-1.5"
-              >
-                <div className="flex items-center gap-2.5">
-                  <Avatar url={collab.avatarUrl} name={collab.displayName || collab.username} size="sm" />
-                  <div>
-                    <p className="font-semibold text-[var(--md-sys-color-on-surface)] text-[13.5px]">
-                      {collab.displayName || collab.username}
-                    </p>
-                    <p className="text-[11.5px] text-[var(--md-sys-color-on-surface-variant)]">
-                      {collab.status === "accepted" ? "Ortak Üretici" : "Davet Bekleniyor"}
-                    </p>
+            {collaborators.map((collab) => {
+              const isCollabSelf = Boolean(
+                isAuthenticated &&
+                  user &&
+                  user.id != null &&
+                  collab.userId != null &&
+                  Number(user.id) === Number(collab.userId)
+              );
+              return (
+                <div
+                  key={collab.userId}
+                  className="flex items-center justify-between py-1.5"
+                >
+                  <div className="flex items-center gap-2.5">
+                    <Avatar url={collab.avatarUrl} name={collab.displayName || collab.username} size="sm" />
+                    <div>
+                      <p className="font-semibold text-[var(--md-sys-color-on-surface)] text-[13.5px]">
+                        {collab.displayName || collab.username}
+                      </p>
+                      <p className="text-[11.5px] text-[var(--md-sys-color-on-surface-variant)]">
+                        {collab.status === "accepted" ? "Ortak Üretici" : "Davet Bekleniyor"}
+                      </p>
+                    </div>
                   </div>
+                  {(isPostOwner || isCollabSelf) && (
+                    <button
+                      type="button"
+                      onClick={() => handleRemoveCollaborator(collab.userId)}
+                      className="p-1.5 text-[var(--md-sys-color-on-surface-variant)] hover:text-rose-500 rounded-full transition-colors cursor-pointer"
+                      title="Kaldır"
+                    >
+                      <X className="w-4 h-4" />
+                    </button>
+                  )}
                 </div>
-                {(user?.id === post.userId || user?.id === collab.userId) && (
-                  <button
-                    type="button"
-                    onClick={() => handleRemoveCollaborator(collab.userId)}
-                    className="p-1.5 text-[var(--md-sys-color-on-surface-variant)] hover:text-rose-500 rounded-full transition-colors cursor-pointer"
-                    title="Kaldır"
-                  >
-                    <X className="w-4 h-4" />
-                  </button>
-                )}
-              </div>
-            ))}
+              );
+            })}
           </div>
 
-          {user?.id === post.userId && (
+          {isPostOwner && (
             <form onSubmit={handleAddCollaborator} className="mt-2.5 flex gap-2">
               <input
                 type="text"

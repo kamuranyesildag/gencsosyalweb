@@ -16,10 +16,20 @@ import { getBlockedIds } from "../utils/blocks.js";
 import { verifyPostAccess } from "../utils/visibility.js";
 import { standardLimiter, strictLimiter } from "../middleware/rateLimiter.js";
 import { resolveOrUpsertMusicTrack, serializeMusicTrack, MusicTrackError } from "../utils/musicTracks.js";
+import {
+  resolvePostInternalId,
+  resolveCommentByIdentifier,
+  resolveUserInternalId,
+} from "../utils/publicId.js";
 import fs from "fs";
 import path from "path";
 
 export const postsRouter = Router();
+
+const isAdminRole = (role?: string): boolean => {
+  const normalized = String(role || "").toLowerCase();
+  return normalized === "admin" || normalized === "super_admin";
+};
 
 // GET /posts (recent visible posts, e.g. for story post-picker)
 postsRouter.get("/", optionalAuth, async (req, res) => {
@@ -39,6 +49,7 @@ postsRouter.get("/", optionalAuth, async (req, res) => {
     const rows = await db
       .select({
         id: posts.id,
+        publicId: posts.publicId,
         content: posts.content,
         postType: posts.postType,
         contentWarning: posts.contentWarning,
@@ -52,6 +63,7 @@ postsRouter.get("/", optionalAuth, async (req, res) => {
         userId: posts.userId,
         user: {
           id: users.id,
+          publicId: users.publicId,
           username: users.username,
           displayName: profiles.displayName,
           avatarUrl: profiles.avatarUrl,
@@ -87,7 +99,10 @@ postsRouter.get("/", optionalAuth, async (req, res) => {
 
 postsRouter.post("/:id/poll/vote", requireAuth, strictLimiter, async (req, res) => {
   try {
-    const postId = parseInt(req.params.id as string);
+    const postId = await resolvePostInternalId(req.params.id as string);
+    if (!postId) {
+      return res.status(404).json({ success: false, error: { code: "NOT_FOUND", message: "Anket bulunamadı." } });
+    }
     const currentUserId = requireAuthContext(req);
     const { optionId } = req.body;
     
@@ -129,15 +144,15 @@ postsRouter.post("/:id/poll/vote", requireAuth, strictLimiter, async (req, res) 
 // GET /posts/:id
 postsRouter.get("/:id", optionalAuth, async (req, res) => {
   try {
-    const postId = parseInt(req.params.id as string, 10);
-    if (isNaN(postId)) {
+    const postId = await resolvePostInternalId(req.params.id as string);
+    if (!postId) {
       return res.status(404).json({ success: false, error: { code: "NOT_FOUND", message: "Gönderi bulunamadı." }});
     }
     const currentUserId = optionalAuthContext(req);
-    const blockedIds = await getBlockedIds(currentUserId);
     
     const postRecord = await db.select({
       id: posts.id,
+      publicId: posts.publicId,
       content: posts.content,
       postType: posts.postType,
       contentWarning: posts.contentWarning,
@@ -149,9 +164,10 @@ postsRouter.get("/:id", optionalAuth, async (req, res) => {
       musicTrackId: posts.musicTrackId,
       musicStartSec: posts.musicStartSec,
       musicSnippetSec: posts.musicSnippetSec,
-      userId: posts.userId, // We need this to check owner
+      userId: posts.userId,
       user: {
         id: users.id,
+        publicId: users.publicId,
         username: users.username,
         displayName: profiles.displayName,
         avatarUrl: profiles.avatarUrl,
@@ -183,45 +199,7 @@ postsRouter.get("/:id", optionalAuth, async (req, res) => {
       return res.status(403).json({ success: false, error: { code: "FORBIDDEN", message: "Bu gönderiye erişiminiz yok." }});
     }
 
-    let pollData = undefined;
-    if (post.postType === 'POLL') {
-      const options = await db.select().from(pollOptions).where(eq(pollOptions.postId, postId)).orderBy(pollOptions.order);
-      const votes = await db.select().from(pollVotes).where(eq(pollVotes.postId, postId));
-      const totalVotes = votes.length;
-      
-      const enrichedOptions = options.map((opt: any) => {
-        const optionVotes = votes.filter((v: any) => v.optionId === opt.id).length;
-        const percentage = totalVotes > 0 ? (optionVotes / totalVotes) * 100 : 0;
-        return {
-          ...opt,
-          voteCount: optionVotes,
-          percentage: Math.round(percentage)
-        };
-      });
-
-      const userVote = currentUserId && currentUserId > 0 ? votes.find((v: any) => v.userId === currentUserId)?.optionId : null;
-
-      pollData = {
-        options: enrichedOptions,
-        totalVotes,
-        userVotedOptionId: userVote
-      };
-    }
-    
-    const media = await db.select().from(postMedia).where(eq(postMedia.postId, postId));
-    const repostRecords = await db.select().from(reposts).where(eq(reposts.postId, postId));
-    const repostCount = repostRecords.length;
-    const isReposted = repostRecords.some((r: any) => r.userId === currentUserId);
-
-    let musicTrack = null;
-    if (post.musicTrackId) {
-      const [trackRow] = await db
-        .select()
-        .from(musicTracks)
-        .where(eq(musicTracks.id, post.musicTrackId))
-        .limit(1);
-      musicTrack = serializeMusicTrack(trackRow);
-    }
+    const [populatedPost] = await populatePostStats([post], currentUserId ?? -1);
 
     // Increment view count and record view
     (async () => {
@@ -241,7 +219,13 @@ postsRouter.get("/:id", optionalAuth, async (req, res) => {
       }
     })();
 
-    res.json({ success: true, data: { ...post, musicTrack, viewCount: (post.viewCount || 0) + 1, media, repostCount, isReposted, pollData }});
+    res.json({
+      success: true,
+      data: {
+        ...populatedPost,
+        viewCount: (post.viewCount || 0) + 1,
+      },
+    });
   } catch (error) {
     res.status(500).json({ success: false, error: { code: "INTERNAL_SERVER_ERROR", message: "Sunucu hatası." }});
   }
@@ -304,8 +288,13 @@ postsRouter.post("/", requireAuth, strictLimiter, async (req, res) => {
 
     let returnedError: any = null;
 
+    let resolvedQuotedPostId: number | null = null;
     if (parsed.data.quotedPostId) {
-      if (!(await verifyPostAccess(parsed.data.quotedPostId, currentUserId))) {
+      resolvedQuotedPostId = await resolvePostInternalId(parsed.data.quotedPostId);
+      if (!resolvedQuotedPostId) {
+        return res.status(404).json({ success: false, error: { code: "NOT_FOUND", message: "Alıntılanan gönderi bulunamadı." } });
+      }
+      if (!(await verifyPostAccess(resolvedQuotedPostId, currentUserId))) {
         return res.status(403).json({ success: false, error: { code: "FORBIDDEN", message: "Bu içeriği alıntılamaya yetkiniz yok." } });
       }
     }
@@ -332,7 +321,7 @@ postsRouter.post("/", requireAuth, strictLimiter, async (req, res) => {
         visibility: finalVisibility as any,
         postType: parsed.data.postType,
         contentWarning: parsed.data.contentWarning || null,
-        quotedPostId: parsed.data.quotedPostId || null,
+        quotedPostId: resolvedQuotedPostId,
         musicTrackId: resolvedMusicTrack ? resolvedMusicTrack.id : null,
         musicStartSec: resolvedMusicTrack ? clampedStartSec : 0,
         musicSnippetSec: resolvedMusicTrack ? clampedSnippetSec : 15,
@@ -552,16 +541,22 @@ postsRouter.post("/", requireAuth, strictLimiter, async (req, res) => {
   }
 });
 
-// DELETE /posts/:id
-
-// Edit Post
-postsRouter.patch("/:id", requireAuth, strictLimiter, async (req, res) => {
+// Edit Post (PATCH & PUT /posts/:id)
+const handleUpdatePost = async (req: any, res: any) => {
   try {
-    const postId = parseInt(req.params.id as string, 10);
-    if (isNaN(postId)) {
-      return res.status(400).json({ success: false, error: { code: "BAD_REQUEST", message: "Geçersiz gönderi kimliği." }});
+    const currentUserId = req.user?.userId;
+    if (!currentUserId || typeof currentUserId !== "number" || currentUserId <= 0) {
+      return res.status(401).json({
+        success: false,
+        error: { code: "UNAUTHORIZED", message: "Yetkilendirme token'ı geçersiz veya eksik." },
+      });
     }
-    const currentUserId = requireAuthContext(req);
+
+    const postId = await resolvePostInternalId(req.params.id as string);
+    if (!postId) {
+      return res.status(404).json({ success: false, error: { code: "NOT_FOUND", message: "Gönderi bulunamadı." }});
+    }
+
     const parsed = updatePostSchema.safeParse(req.body);
     if (!parsed.success) {
       return res.status(400).json({
@@ -584,10 +579,19 @@ postsRouter.patch("/:id", requireAuth, strictLimiter, async (req, res) => {
       return res.status(400).json({ success: false, error: { code: "VALIDATION_ERROR", message: "Güncellenecek alan bulunamadı." }});
     }
     
-    const postRecord = await db.select().from(posts).where(and(eq(posts.id, postId), or(eq(posts.moderationStatus, 'APPROVED'), eq(posts.userId, currentUserId)))).limit(1);
-    if (postRecord.length === 0) return res.status(404).json({ success: false, error: { code: "NOT_FOUND", message: "Gönderi bulunamadı." }});
+    const postRecord = await db.select().from(posts).where(eq(posts.id, postId)).limit(1);
+    if (postRecord.length === 0) {
+      return res.status(404).json({ success: false, error: { code: "NOT_FOUND", message: "Gönderi bulunamadı." }});
+    }
     
-    if (postRecord[0].userId !== currentUserId) return res.status(403).json({ success: false, error: { code: "FORBIDDEN", message: "Yetkisiz işlem." }});
+    const isOwner = Number(postRecord[0].userId) === Number(currentUserId);
+    const isAdmin = isAdminRole(req.user?.role);
+    if (!isOwner && !isAdmin) {
+      return res.status(403).json({
+        success: false,
+        error: { code: "FORBIDDEN", message: "Bu gönderiyi düzenleme yetkiniz bulunmuyor." },
+      });
+    }
 
     let modStatus = postRecord[0].moderationStatus;
     if (typeof postContent === "string") {
@@ -648,7 +652,7 @@ postsRouter.patch("/:id", requireAuth, strictLimiter, async (req, res) => {
 
     const [updatedPost] = await db.update(posts)
       .set(updateSet)
-      .where(and(eq(posts.id, postId), or(eq(posts.moderationStatus, 'APPROVED'), eq(posts.userId, currentUserId))))
+      .where(eq(posts.id, postId))
       .returning();
 
     if (resolvedMusicTrack === undefined && updatedPost?.musicTrackId) {
@@ -660,6 +664,8 @@ postsRouter.patch("/:id", requireAuth, strictLimiter, async (req, res) => {
       success: true,
       data: {
         message: "Gönderi güncellendi.",
+        id: updatedPost?.id,
+        publicId: updatedPost?.publicId,
         content: updatedPost?.content,
         musicTrackId: updatedPost?.musicTrackId ?? null,
         musicStartSec: updatedPost?.musicStartSec ?? 0,
@@ -676,17 +682,40 @@ postsRouter.patch("/:id", requireAuth, strictLimiter, async (req, res) => {
     }
     res.status(500).json({ success: false, error: { code: "INTERNAL_SERVER_ERROR", message: "Sunucu hatası." }});
   }
-});
+};
 
+postsRouter.patch("/:id", requireAuth, strictLimiter, handleUpdatePost);
+postsRouter.put("/:id", requireAuth, strictLimiter, handleUpdatePost);
+
+// DELETE /posts/:id
 postsRouter.delete("/:id", requireAuth, async (req, res) => {
   try {
-    const postId = parseInt(req.params.id as string);
-    const currentUserId = requireAuthContext(req);
+    const currentUserId = req.user?.userId;
+    if (!currentUserId || typeof currentUserId !== "number" || currentUserId <= 0) {
+      return res.status(401).json({
+        success: false,
+        error: { code: "UNAUTHORIZED", message: "Yetkilendirme token'ı geçersiz veya eksik." },
+      });
+    }
+
+    const postId = await resolvePostInternalId(req.params.id as string);
+    if (!postId) {
+      return res.status(404).json({ success: false, error: { code: "NOT_FOUND", message: "Gönderi bulunamadı." }});
+    }
     
-    const postRecord = await db.select().from(posts).where(and(eq(posts.id, postId), or(eq(posts.moderationStatus, 'APPROVED'), eq(posts.userId, currentUserId)))).limit(1);
-    if (postRecord.length === 0) return res.status(404).json({ success: false, error: { code: "NOT_FOUND", message: "Gönderi bulunamadı." }});
-    if (postRecord[0].userId !== currentUserId) return res.status(403).json({ success: false, error: { code: "FORBIDDEN", message: "Yetkisiz işlem." }});
-    
+    const postRecord = await db.select().from(posts).where(eq(posts.id, postId)).limit(1);
+    if (postRecord.length === 0) {
+      return res.status(404).json({ success: false, error: { code: "NOT_FOUND", message: "Gönderi bulunamadı." }});
+    }
+
+    const isOwner = Number(postRecord[0].userId) === Number(currentUserId);
+    const isAdmin = isAdminRole(req.user?.role);
+    if (!isOwner && !isAdmin) {
+      return res.status(403).json({
+        success: false,
+        error: { code: "FORBIDDEN", message: "Bu gönderiyi silme yetkiniz bulunmuyor." },
+      });
+    }
     
     const postTags = await db.select().from(postHashtags).where(eq(postHashtags.postId, postId));
     if (postTags.length > 0) {
@@ -710,7 +739,7 @@ postsRouter.delete("/:id", requireAuth, async (req, res) => {
       }
     });
 
-    await db.delete(posts).where(and(eq(posts.id, postId), or(eq(posts.moderationStatus, 'APPROVED'), eq(posts.userId, currentUserId))));
+    await db.delete(posts).where(eq(posts.id, postId));
     res.json({ success: true, data: { message: "Gönderi silindi." }});
   } catch (error) {
     res.status(500).json({ success: false, error: { code: "INTERNAL_SERVER_ERROR", message: "Sunucu hatası." }});
@@ -720,14 +749,13 @@ postsRouter.delete("/:id", requireAuth, async (req, res) => {
 // POST /posts/:id/like
 postsRouter.post("/:id/like", requireAuth, standardLimiter, async (req, res) => {
   try {
-    const postId = parseInt(req.params.id as string);
+    const postId = await resolvePostInternalId(req.params.id as string);
+    if (!postId) return res.status(404).json({ success: false, error: { code: "NOT_FOUND", message: "Gönderi bulunamadı." }});
     const currentUserId = requireAuthContext(req);
     if (!(await verifyPostAccess(postId, currentUserId))) return res.status(403).json({ success: false, error: { code: "FORBIDDEN", message: "Bu gönderiye erişiminiz yok." }});
     
     const postRecord = await db.select().from(posts).where(and(eq(posts.id, postId), or(eq(posts.moderationStatus, 'APPROVED'), eq(posts.userId, currentUserId)))).limit(1);
     if (postRecord.length === 0) return res.status(404).json({ success: false, error: { code: "NOT_FOUND", message: "Gönderi bulunamadı." }});
-    
-    
     
     let wasLiked = false;
     try {
@@ -758,7 +786,8 @@ postsRouter.post("/:id/like", requireAuth, standardLimiter, async (req, res) => 
 // DELETE /posts/:id/like
 postsRouter.delete("/:id/like", requireAuth, async (req, res) => {
   try {
-    const postId = parseInt(req.params.id as string);
+    const postId = await resolvePostInternalId(req.params.id as string);
+    if (!postId) return res.status(404).json({ success: false, error: { code: "NOT_FOUND", message: "Gönderi bulunamadı." }});
     const currentUserId = requireAuthContext(req);
     if (!(await verifyPostAccess(postId, currentUserId))) return res.status(403).json({ success: false, error: { code: "FORBIDDEN", message: "Bu gönderiye erişiminiz yok." }});
     const postRecord = await db.select().from(posts).where(eq(posts.id, postId)).limit(1);
@@ -782,7 +811,8 @@ postsRouter.delete("/:id/like", requireAuth, async (req, res) => {
 // POST /posts/:id/comments
 postsRouter.post("/:id/comments", requireAuth, strictLimiter, async (req, res) => {
   try {
-    const postId = parseInt(req.params.id as string);
+    const postId = await resolvePostInternalId(req.params.id as string);
+    if (!postId) return res.status(404).json({ success: false, error: { code: "NOT_FOUND", message: "Gönderi bulunamadı." }});
     const currentUserId = requireAuthContext(req);
     if (!(await verifyPostAccess(postId, currentUserId))) return res.status(403).json({ success: false, error: { code: "FORBIDDEN", message: "Bu gönderiye erişiminiz yok." }});
     const parsed = createCommentSchema.safeParse(req.body);
@@ -791,6 +821,14 @@ postsRouter.post("/:id/comments", requireAuth, strictLimiter, async (req, res) =
     
     const postRecord = await db.select().from(posts).where(and(eq(posts.id, postId), or(eq(posts.moderationStatus, 'APPROVED'), eq(posts.userId, currentUserId)))).limit(1);
     if (postRecord.length === 0) return res.status(404).json({ success: false, error: { code: "NOT_FOUND", message: "Gönderi bulunamadı." }});
+
+    let resolvedParentId: number | undefined = undefined;
+    if (parsed.data.parentId !== undefined && parsed.data.parentId !== null) {
+      const parentComment = await resolveCommentByIdentifier(parsed.data.parentId);
+      if (parentComment && parentComment.postId === postId) {
+        resolvedParentId = parentComment.id;
+      }
+    }
     
     const modResult = await moderateContent(parsed.data.content);
     const modStatus = modResult.riskLevel === 'HIGH_RISK' ? 'REJECTED' : (modResult.riskLevel === 'MEDIUM_RISK' ? 'PENDING' : 'APPROVED');
@@ -802,7 +840,7 @@ postsRouter.post("/:id/comments", requireAuth, strictLimiter, async (req, res) =
         postId,
         userId: currentUserId,
         content: parsed.data.content,
-        parentId: parsed.data.parentId,
+        parentId: resolvedParentId,
         moderationStatus: modStatus
       }).returning();
       
@@ -823,7 +861,6 @@ postsRouter.post("/:id/comments", requireAuth, strictLimiter, async (req, res) =
          returnedError = { code: "POLICY_VIOLATION", message: "Bu içerik topluluk kurallarımızla uyumlu olmadığı için yayınlanamadı." };
          return null;
       }
-      
       
       const extractedMentions = extractMentions(parsed.data.content);
       if (extractedMentions.length > 0) {
@@ -862,13 +899,21 @@ postsRouter.post("/:id/comments", requireAuth, strictLimiter, async (req, res) =
           }
         }
       }
-if (postRecord[0].userId !== currentUserId) {
+      if (postRecord[0].userId !== currentUserId) {
         await tx.update(posts)
           .set({ baseScore: sql`GREATEST(${posts.baseScore} + 3, 0)` })
           .where(and(eq(posts.id, postId), or(eq(posts.moderationStatus, 'APPROVED'), eq(posts.userId, currentUserId))));
       }
         
-      const userProfile = await tx.select({ username: users.username, displayName: profiles.displayName, avatarUrl: profiles.avatarUrl }).from(users).leftJoin(profiles, eq(users.id, profiles.userId)).where(eq(users.id, currentUserId)).limit(1);
+      const userProfile = await tx.select({
+        id: users.id,
+        publicId: users.publicId,
+        username: users.username,
+        displayName: profiles.displayName,
+        avatarUrl: profiles.avatarUrl,
+        isVerified: users.isVerified,
+        verificationCategory: users.verificationCategory,
+      }).from(users).leftJoin(profiles, eq(users.id, profiles.userId)).where(eq(users.id, currentUserId)).limit(1);
       return { ...newComment, user: userProfile[0] };
     });
 
@@ -876,10 +921,10 @@ if (postRecord[0].userId !== currentUserId) {
        return res.status(403).json({ success: false, error: returnedError });
     }
     
-    if (modStatus === 'APPROVED') {
+    if (modStatus === 'APPROVED' && comment) {
       await notify(currentUserId, postRecord[0].userId, 'comment', postId, comment.id);
-      if (parsed.data.parentId) {
-        const parentRecord = await db.select().from(comments).where(eq(comments.id, parsed.data.parentId)).limit(1);
+      if (resolvedParentId) {
+        const parentRecord = await db.select().from(comments).where(eq(comments.id, resolvedParentId)).limit(1);
         if (parentRecord.length > 0) {
           await notify(currentUserId, parentRecord[0].userId, 'comment_reply', postId, comment.id);
         }
@@ -892,34 +937,47 @@ if (postRecord[0].userId !== currentUserId) {
   }
 });
 
-// DELETE /comments/:id
-
-// Edit Comment
-postsRouter.patch("/comments/:id", requireAuth, strictLimiter, async (req, res) => {
+// Edit Comment (PATCH & PUT /posts/comments/:id)
+const handleUpdateComment = async (req: any, res: any) => {
   try {
-    const commentId = parseInt(req.params.id as string);
-    const currentUserId = requireAuthContext(req);
-    const { content: commentContent } = req.body;
-    
-    if (typeof commentContent !== 'string' || commentContent.trim().length === 0) {
-        return res.status(400).json({ success: false, error: { code: "VALIDATION_ERROR", message: "Geçersiz yorum içeriği." }});
+    const currentUserId = req.user?.userId;
+    if (!currentUserId || typeof currentUserId !== "number" || currentUserId <= 0) {
+      return res.status(401).json({
+        success: false,
+        error: { code: "UNAUTHORIZED", message: "Yetkilendirme token'ı geçersiz veya eksik." },
+      });
     }
-    
-    const c = await db.select().from(comments).where(eq(comments.id, commentId)).limit(1);
-    if (c.length === 0) return res.status(404).json({ success: false, error: { code: "NOT_FOUND", message: "Yorum bulunamadı." }});
-    if (c[0].userId !== currentUserId) return res.status(403).json({ success: false, error: { code: "FORBIDDEN", message: "Yetkisiz." }});
+
+    const commentRecord = await resolveCommentByIdentifier(req.params.id as string);
+    if (!commentRecord) {
+      return res.status(404).json({ success: false, error: { code: "NOT_FOUND", message: "Yorum bulunamadı." }});
+    }
+
+    const isOwner = Number(commentRecord.userId) === Number(currentUserId);
+    const isAdmin = isAdminRole(req.user?.role);
+    if (!isOwner && !isAdmin) {
+      return res.status(403).json({
+        success: false,
+        error: { code: "FORBIDDEN", message: "Bu yorumu düzenleme yetkiniz bulunmuyor." },
+      });
+    }
+
+    const { content: commentContent } = req.body;
+    if (typeof commentContent !== 'string' || commentContent.trim().length === 0) {
+      return res.status(400).json({ success: false, error: { code: "VALIDATION_ERROR", message: "Geçersiz yorum içeriği." }});
+    }
     
     const modResult = await moderateContent(commentContent);
     const modStatus = modResult.riskLevel === 'HIGH_RISK' ? 'REJECTED' : (modResult.riskLevel === 'MEDIUM_RISK' ? 'PENDING' : 'APPROVED');
 
     await db.update(comments)
       .set({ content: commentContent, moderationStatus: modStatus, updatedAt: new Date() })
-      .where(eq(comments.id, commentId));
+      .where(eq(comments.id, commentRecord.id));
       
     if (modStatus !== 'APPROVED') {
       await db.insert(moderationLogs).values({
          entityType: 'COMMENT',
-         entityId: commentId,
+         entityId: commentRecord.id,
          userId: currentUserId,
          status: modStatus === 'PENDING' ? 'PENDING' : 'RESOLVED',
          actionTaken: modStatus === 'REJECTED' ? 'REJECTED' : null,
@@ -933,28 +991,47 @@ postsRouter.patch("/comments/:id", requireAuth, strictLimiter, async (req, res) 
       return res.status(403).json({ success: false, error: { code: "POLICY_VIOLATION", message: "İçeriğiniz topluluk kurallarına uygun olmadığı için güncellenemedi." }});
     }
       
-    res.json({ success: true, data: { message: "Yorum güncellendi." }});
+    res.json({ success: true, data: { message: "Yorum güncellendi.", id: commentRecord.id, publicId: commentRecord.publicId }});
   } catch (error) {
     res.status(500).json({ success: false, error: { code: "INTERNAL_SERVER_ERROR", message: "Sunucu hatası." }});
   }
-});
+};
 
+postsRouter.patch("/comments/:id", requireAuth, strictLimiter, handleUpdateComment);
+postsRouter.put("/comments/:id", requireAuth, strictLimiter, handleUpdateComment);
+
+// DELETE /posts/comments/:id
 postsRouter.delete("/comments/:id", requireAuth, async (req, res) => {
   try {
-    const commentId = parseInt(req.params.id as string);
-    const currentUserId = requireAuthContext(req);
+    const currentUserId = req.user?.userId;
+    if (!currentUserId || typeof currentUserId !== "number" || currentUserId <= 0) {
+      return res.status(401).json({
+        success: false,
+        error: { code: "UNAUTHORIZED", message: "Yetkilendirme token'ı geçersiz veya eksik." },
+      });
+    }
+
+    const commentRecord = await resolveCommentByIdentifier(req.params.id as string);
+    if (!commentRecord) {
+      return res.status(404).json({ success: false, error: { code: "NOT_FOUND", message: "Yorum bulunamadı." }});
+    }
+
+    const isOwner = Number(commentRecord.userId) === Number(currentUserId);
+    const isAdmin = isAdminRole(req.user?.role);
+    if (!isOwner && !isAdmin) {
+      return res.status(403).json({
+        success: false,
+        error: { code: "FORBIDDEN", message: "Bu yorumu silme yetkiniz bulunmuyor." },
+      });
+    }
     
-    const c = await db.select().from(comments).where(eq(comments.id, commentId)).limit(1);
-    if (c.length === 0) return res.status(404).json({ success: false, error: { code: "NOT_FOUND", message: "Yorum bulunamadı." }});
-    if (c[0].userId !== currentUserId) return res.status(403).json({ success: false, error: { code: "FORBIDDEN", message: "Yetkisiz." }});
-    
-    const postRecord = await db.select().from(posts).where(eq(posts.id, c[0].postId)).limit(1);
+    const postRecord = await db.select().from(posts).where(eq(posts.id, commentRecord.postId)).limit(1);
     await db.transaction(async (tx: DbTransaction) => {
-      await tx.delete(comments).where(eq(comments.id, commentId));
-      if (postRecord.length > 0 && postRecord[0].userId !== currentUserId) {
+      await tx.delete(comments).where(eq(comments.id, commentRecord.id));
+      if (postRecord.length > 0 && postRecord[0].userId !== commentRecord.userId) {
         await tx.update(posts)
           .set({ baseScore: sql`GREATEST(${posts.baseScore} - 3, 0)` })
-          .where(eq(posts.id, c[0].postId));
+          .where(eq(posts.id, commentRecord.postId));
       }
     });
     
@@ -967,7 +1044,8 @@ postsRouter.delete("/comments/:id", requireAuth, async (req, res) => {
 // POST /posts/:id/bookmark
 postsRouter.post("/:id/bookmark", requireAuth, standardLimiter, async (req, res) => {
   try {
-    const postId = parseInt(req.params.id as string);
+    const postId = await resolvePostInternalId(req.params.id as string);
+    if (!postId) return res.status(404).json({ success: false, error: { code: "NOT_FOUND", message: "Gönderi bulunamadı." }});
     const currentUserId = requireAuthContext(req);
     if (!(await verifyPostAccess(postId, currentUserId))) return res.status(403).json({ success: false, error: { code: "FORBIDDEN", message: "Bu gönderiye erişiminiz yok." }});
     const postRecord = await db.select().from(posts).where(and(eq(posts.id, postId), or(eq(posts.moderationStatus, 'APPROVED'), eq(posts.userId, currentUserId)))).limit(1);
@@ -999,7 +1077,8 @@ postsRouter.post("/:id/bookmark", requireAuth, standardLimiter, async (req, res)
 // DELETE /posts/:id/bookmark
 postsRouter.delete("/:id/bookmark", requireAuth, async (req, res) => {
   try {
-    const postId = parseInt(req.params.id as string);
+    const postId = await resolvePostInternalId(req.params.id as string);
+    if (!postId) return res.status(404).json({ success: false, error: { code: "NOT_FOUND", message: "Gönderi bulunamadı." }});
     const currentUserId = requireAuthContext(req);
     if (!(await verifyPostAccess(postId, currentUserId))) return res.status(403).json({ success: false, error: { code: "FORBIDDEN", message: "Bu gönderiye erişiminiz yok." }});
     
@@ -1025,14 +1104,13 @@ postsRouter.delete("/:id/bookmark", requireAuth, async (req, res) => {
 // POST /posts/:id/repost
 postsRouter.post("/:id/repost", requireAuth, standardLimiter, async (req, res) => {
   try {
-    const postId = parseInt(req.params.id as string);
+    const postId = await resolvePostInternalId(req.params.id as string);
+    if (!postId) return res.status(404).json({ success: false, error: { code: "NOT_FOUND", message: "Gönderi bulunamadı." }});
     const currentUserId = requireAuthContext(req);
     if (!(await verifyPostAccess(postId, currentUserId))) return res.status(403).json({ success: false, error: { code: "FORBIDDEN", message: "Bu gönderiye erişiminiz yok." }});
     
     const postRecord = await db.select().from(posts).where(and(eq(posts.id, postId), or(eq(posts.moderationStatus, 'APPROVED'), eq(posts.userId, currentUserId)))).limit(1);
     if (postRecord.length === 0) return res.status(404).json({ success: false, error: { code: "NOT_FOUND", message: "Gönderi bulunamadı." }});
-    
-    
     
     let wasReposted = false;
     try {
@@ -1063,7 +1141,8 @@ postsRouter.post("/:id/repost", requireAuth, standardLimiter, async (req, res) =
 // DELETE /posts/:id/repost
 postsRouter.delete("/:id/repost", requireAuth, async (req, res) => {
   try {
-    const postId = parseInt(req.params.id as string);
+    const postId = await resolvePostInternalId(req.params.id as string);
+    if (!postId) return res.status(404).json({ success: false, error: { code: "NOT_FOUND", message: "Gönderi bulunamadı." }});
     const currentUserId = requireAuthContext(req);
     if (!(await verifyPostAccess(postId, currentUserId))) return res.status(403).json({ success: false, error: { code: "FORBIDDEN", message: "Bu gönderiye erişiminiz yok." }});
     
@@ -1090,10 +1169,10 @@ postsRouter.delete("/:id/repost", requireAuth, async (req, res) => {
 // POST /api/v1/posts/:id/collaborators
 postsRouter.post("/:id/collaborators", requireAuth, async (req, res) => {
   try {
-    const postId = parseInt(req.params.id as string, 10);
-    const { targetUserId } = req.body;
+    const postId = await resolvePostInternalId(req.params.id as string);
+    const targetUserId = await resolveUserInternalId(req.body?.targetUserId);
     
-    if (isNaN(postId) || typeof targetUserId !== 'number') {
+    if (!postId || !targetUserId) {
       res.status(400).json({ success: false, error: { code: "BAD_REQUEST", message: "Geçersiz veriler." } });
       return;
     }
@@ -1116,7 +1195,7 @@ postsRouter.post("/:id/collaborators", requireAuth, async (req, res) => {
       res.status(404).json({ success: false, error: { code: "NOT_FOUND", message: "Gönderi bulunamadı." } });
       return;
     }
-    if (post[0].userId !== currentUserId) {
+    if (post[0].userId !== currentUserId && !isAdminRole(req.user?.role)) {
       res.status(403).json({ success: false, error: { code: "FORBIDDEN", message: "Bu işlem için yetkiniz yok." } });
       return;
     }
@@ -1163,10 +1242,10 @@ postsRouter.post("/:id/collaborators", requireAuth, async (req, res) => {
 // DELETE /api/v1/posts/:id/collaborators/:userId
 postsRouter.delete("/:id/collaborators/:userId", requireAuth, async (req, res) => {
   try {
-    const postId = parseInt(req.params.id as string, 10);
-    const targetUserId = parseInt(req.params.userId as string, 10);
+    const postId = await resolvePostInternalId(req.params.id as string);
+    const targetUserId = await resolveUserInternalId(req.params.userId as string);
     
-    if (isNaN(postId) || isNaN(targetUserId)) {
+    if (!postId || !targetUserId) {
       res.status(400).json({ success: false, error: { code: "BAD_REQUEST", message: "Geçersiz ID." } });
       return;
     }
@@ -1179,7 +1258,7 @@ postsRouter.delete("/:id/collaborators/:userId", requireAuth, async (req, res) =
       return;
     }
     
-    if (post[0].userId !== currentUserId && currentUserId !== targetUserId) {
+    if (post[0].userId !== currentUserId && currentUserId !== targetUserId && !isAdminRole(req.user?.role)) {
       res.status(403).json({ success: false, error: { code: "FORBIDDEN", message: "Bu işlem için yetkiniz yok." } });
       return;
     }
@@ -1197,18 +1276,19 @@ postsRouter.delete("/:id/collaborators/:userId", requireAuth, async (req, res) =
 // GET /api/v1/posts/:id/collaborators
 postsRouter.get("/:id/collaborators", optionalAuth, async (req, res) => {
   try {
-    const postId = parseInt(req.params.id as string, 10);
-    if (isNaN(postId)) {
-      res.status(400).json({ success: false, error: { code: "BAD_REQUEST", message: "Geçersiz ID." } });
+    const postId = await resolvePostInternalId(req.params.id as string);
+    if (!postId) {
+      res.status(404).json({ success: false, error: { code: "NOT_FOUND", message: "Gönderi bulunamadı." } });
       return;
     }
     
     const currentUserId = optionalAuthContext(req);
     const postRecord = await db.select({ userId: posts.userId }).from(posts).where(eq(posts.id, postId)).limit(1);
-    const isOwner = postRecord.length > 0 && postRecord[0].userId === currentUserId;
+    const isOwner = Boolean(currentUserId && postRecord.length > 0 && postRecord[0].userId === currentUserId);
 
     const list = await db.select({
       userId: users.id,
+      publicId: users.publicId,
       username: users.username,
       displayName: profiles.displayName,
       avatarUrl: profiles.avatarUrl,
