@@ -32,6 +32,10 @@ import {
   generateChatCompletion,
   runServerHealthCheck,
 } from "../services/genaiNvidiaService.js";
+import {
+  GenAiWebSource,
+  performGenAiWebSearch,
+} from "../services/genaiWebSearchService.js";
 
 export const genaiRouter = Router();
 
@@ -303,6 +307,24 @@ function serializeChat(chat: GenAiChatRow) {
   };
 }
 
+function parseSourcesJson(raw: string | null | undefined): GenAiWebSource[] {
+  if (!raw) return [];
+  try {
+    const parsed = JSON.parse(raw);
+    if (!Array.isArray(parsed)) return [];
+    return parsed
+      .filter(
+        (item): item is GenAiWebSource =>
+          Boolean(item) &&
+          typeof item.title === "string" &&
+          typeof item.url === "string"
+      )
+      .slice(0, 8);
+  } catch {
+    return [];
+  }
+}
+
 function serializeMessagesWithVersions(
   rows: GenAiMessageRow[],
   feedbackByMessageId: Map<number, "like" | "dislike">
@@ -333,6 +355,7 @@ function serializeMessagesWithVersions(
       isActiveVersion: row.isActiveVersion,
       errorCode: row.errorCode ?? null,
       feedback: feedbackByMessageId.get(row.id) ?? null,
+      sources: parseSourcesJson(row.sourcesJson),
       createdAt: row.createdAt.toISOString(),
       updatedAt: row.updatedAt.toISOString(),
     };
@@ -797,11 +820,13 @@ function initSseHeaders(res: Response): void {
   }
 }
 
-const ChatModeEnum = z.enum(["general", "creative", "code", "study"]);
+const ChatModeEnum = z.enum(["general", "web", "creative", "code", "study"]);
 type GenAiChatMode = z.infer<typeof ChatModeEnum>;
 
 const CHAT_MODE_INSTRUCTIONS: Record<GenAiChatMode, string> = {
   general: "",
+  web:
+    "Aktif Mod — Web Araştırma: Sağlanan canlı web arama sonuçlarını ve güncel kaynakları kullanarak doğrulanmış, tarihli ve kaynak odaklı Türkçe yanıtlar üret. Önemli bilgileri kaynak adıyla destekle.",
   creative:
     "Aktif Mod — Yaratıcı Yazar: Akıcı, özgün, güçlü anlatımlı ve ilham verici Türkçe içerikler üret. Sosyal medya gönderileri, hikâye kurguları, sloganlar ve metin düzenlemelerinde doğal bir üslup kullan; klişe ve robotik ifadelerden kaçın.",
   code:
@@ -815,6 +840,7 @@ const SendMessageSchema = z
     content: z.string().trim().min(1, "Boş mesaj gönderilemez."),
     profile: ProfileEnum.optional(),
     mode: ChatModeEnum.optional().default("general"),
+    webSearch: z.boolean().optional(),
     stream: z.boolean().optional().default(true),
     editMessageId: z.number().int().positive().optional(),
   })
@@ -848,7 +874,7 @@ genaiRouter.post("/chats/:chatId/messages", async (req: Request, res: Response) 
 
   const userId = req.user!.userId;
   const adminConfig = await getGenAiAdminRuntimeConfig();
-  const { content, stream, editMessageId, mode } = parsed.data;
+  const { content, stream, editMessageId, mode, webSearch } = parsed.data;
 
   if (content.length > adminConfig.maxInputChars) {
     return sendError(
@@ -996,12 +1022,29 @@ genaiRouter.post("/chats/:chatId/messages", async (req: Request, res: Response) 
         content: m.content,
       }));
 
+    const webSearchResult = await performGenAiWebSearch({
+      userMessage: content,
+      history: historyTurns.slice(0, -1),
+      webSearch,
+      mode,
+      signal: abortController.signal,
+    });
+
+    const combinedExtraSystemInstruction = [
+      CHAT_MODE_INSTRUCTIONS[mode],
+      webSearchResult.contextPromptBlock,
+    ]
+      .filter(Boolean)
+      .join("\n\n");
+
     if (stream) {
       initSseHeaders(res);
       writeSseEvent(res, "meta", {
         chatId,
         title: nextTitle,
         profile,
+        webSearchUsed: webSearchResult.used,
+        sources: webSearchResult.sources,
         userMessage: {
           id: userMessageRow.id,
           chatId,
@@ -1013,6 +1056,7 @@ genaiRouter.post("/chats/:chatId/messages", async (req: Request, res: Response) 
           totalVersions: 1,
           isActiveVersion: true,
           feedback: null,
+          sources: [],
           createdAt: userMessageRow.createdAt.toISOString(),
           updatedAt: userMessageRow.updatedAt.toISOString(),
         },
@@ -1030,7 +1074,7 @@ genaiRouter.post("/chats/:chatId/messages", async (req: Request, res: Response) 
         history: historyTurns,
         stream,
         signal: abortController.signal,
-        extraSystemInstruction: CHAT_MODE_INSTRUCTIONS[mode] || undefined,
+        extraSystemInstruction: combinedExtraSystemInstruction || undefined,
         onDelta: (delta) => {
           accumulated += delta;
           if (stream && !res.writableEnded) {
@@ -1042,6 +1086,9 @@ genaiRouter.post("/chats/:chatId/messages", async (req: Request, res: Response) 
         },
       });
 
+      const sourcesJsonValue =
+        webSearchResult.sources.length > 0 ? JSON.stringify(webSearchResult.sources) : null;
+
       const [completedAssistant] = await db
         .update(genaiMessages)
         .set({
@@ -1049,6 +1096,7 @@ genaiRouter.post("/chats/:chatId/messages", async (req: Request, res: Response) 
           status: "completed",
           providerRequestId: result.providerRequestId,
           errorCode: null,
+          sourcesJson: sourcesJsonValue,
           updatedAt: new Date(),
         })
         .where(eq(genaiMessages.id, assistantRow.id))
@@ -1088,6 +1136,7 @@ genaiRouter.post("/chats/:chatId/messages", async (req: Request, res: Response) 
         isActiveVersion: true,
         errorCode: null,
         feedback: null,
+        sources: webSearchResult.sources,
         createdAt: completedAssistant.createdAt.toISOString(),
         updatedAt: completedAssistant.updatedAt.toISOString(),
       };
@@ -1096,6 +1145,8 @@ genaiRouter.post("/chats/:chatId/messages", async (req: Request, res: Response) 
         writeSseEvent(res, "done", {
           chatId,
           title: nextTitle,
+          webSearchUsed: webSearchResult.used,
+          sources: webSearchResult.sources,
           message: payloadMessage,
         });
         res.end();
@@ -1107,6 +1158,7 @@ genaiRouter.post("/chats/:chatId/messages", async (req: Request, res: Response) 
         data: {
           chatId,
           title: nextTitle,
+          webSearchUsed: webSearchResult.used,
           userMessage: {
             id: userMessageRow.id,
             chatId,
@@ -1114,6 +1166,7 @@ genaiRouter.post("/chats/:chatId/messages", async (req: Request, res: Response) 
             content: userMessageRow.content,
             status: "completed",
             profile,
+            sources: [],
             createdAt: userMessageRow.createdAt.toISOString(),
           },
           assistantMessage: payloadMessage,
@@ -1178,6 +1231,7 @@ genaiRouter.post("/chats/:chatId/messages", async (req: Request, res: Response) 
 const RegenerateSchema = z
   .object({
     profile: ProfileEnum.optional(),
+    webSearch: z.boolean().optional(),
     stream: z.boolean().optional().default(true),
   })
   .strict();
@@ -1309,11 +1363,29 @@ genaiRouter.post(
           content: m.content,
         }));
 
+      const lastUserTurn = [...historyTurns].reverse().find((t) => t.role === "user");
+      const webSearchResult = lastUserTurn
+        ? await performGenAiWebSearch({
+            userMessage: lastUserTurn.content,
+            history: historyTurns.slice(0, -1),
+            webSearch: parsed.data.webSearch,
+            signal: abortController.signal,
+          })
+        : {
+            triggered: false,
+            used: false,
+            query: "",
+            sources: [],
+            contextPromptBlock: "",
+          };
+
       if (stream) {
         initSseHeaders(res);
         writeSseEvent(res, "meta", {
           chatId,
           profile,
+          webSearchUsed: webSearchResult.used,
+          sources: webSearchResult.sources,
           assistantMessageId: newVersionRow.id,
           versionGroupId,
           versionIndex: nextVersionIndex,
@@ -1329,6 +1401,7 @@ genaiRouter.post(
           history: historyTurns,
           stream,
           signal: abortController.signal,
+          extraSystemInstruction: webSearchResult.contextPromptBlock || undefined,
           onDelta: (delta) => {
             accumulated += delta;
             if (stream && !res.writableEnded) {
@@ -1340,6 +1413,9 @@ genaiRouter.post(
           },
         });
 
+        const sourcesJsonValue =
+          webSearchResult.sources.length > 0 ? JSON.stringify(webSearchResult.sources) : null;
+
         const [completedRow] = await db
           .update(genaiMessages)
           .set({
@@ -1347,6 +1423,7 @@ genaiRouter.post(
             status: "completed",
             providerRequestId: result.providerRequestId,
             errorCode: null,
+            sourcesJson: sourcesJsonValue,
             updatedAt: new Date(),
           })
           .where(eq(genaiMessages.id, newVersionRow.id))
@@ -1387,12 +1464,18 @@ genaiRouter.post(
           isActiveVersion: true,
           errorCode: null,
           feedback: null,
+          sources: webSearchResult.sources,
           createdAt: completedRow.createdAt.toISOString(),
           updatedAt: completedRow.updatedAt.toISOString(),
         };
 
         if (stream) {
-          writeSseEvent(res, "done", { chatId, message: serialized });
+          writeSseEvent(res, "done", {
+            chatId,
+            webSearchUsed: webSearchResult.used,
+            sources: webSearchResult.sources,
+            message: serialized,
+          });
           res.end();
           return;
         }

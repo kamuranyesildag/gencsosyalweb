@@ -214,7 +214,15 @@ function ScrollSlide({
     post.musicTrack?.previewUrl && isSafeAppleMediaClientUrl(post.musicTrack.previewUrl)
   );
 
-  const isOwner = Number(currentUser?.id) === Number(post.user?.id || post.userId);
+  const postAuthorId = post.user?.id ?? post.userId ?? null;
+  const isOwner = Boolean(
+    isAuthenticated &&
+      currentUser &&
+      currentUser.id != null &&
+      postAuthorId != null &&
+      Number(currentUser.id) === Number(postAuthorId)
+  );
+  const postPublicId = String((post as any).publicId || post.id);
   const isFollowing =
     localFollowOverride !== null
       ? localFollowOverride
@@ -340,7 +348,7 @@ function ScrollSlide({
       }
 
       try {
-        const res = await fetchApi(`/posts/${post.id}/reaction`, {
+        const res = await fetchApi(`/posts/${postPublicId}/reaction`, {
           method: nextLiked ? "POST" : "DELETE",
           ...(nextLiked ? { data: { type: "like" } } : {}),
         });
@@ -355,7 +363,7 @@ function ScrollSlide({
         setIsLiking(false);
       }
     },
-    [isAuthenticated, isLiking, onUpdatePost, openModal, post.id, post.isLiked, post.likeCount, post.myReaction]
+    [isAuthenticated, isLiking, onUpdatePost, openModal, post.id, post.isLiked, post.likeCount, post.myReaction, postPublicId]
   );
 
   const handleBookmark = useCallback(async () => {
@@ -372,7 +380,7 @@ function ScrollSlide({
     onUpdatePost(post.id, { isSaved: nextSaved });
 
     try {
-      const res = await fetchApi(`/posts/${post.id}/bookmark`, {
+      const res = await fetchApi(`/posts/${postPublicId}/bookmark`, {
         method: nextSaved ? "POST" : "DELETE",
       });
       if (!res.ok) throw new Error("Bookmark failed");
@@ -383,7 +391,7 @@ function ScrollSlide({
     } finally {
       setIsSaving(false);
     }
-  }, [isAuthenticated, isSaving, onUpdatePost, openModal, post.id, post.isSaved]);
+  }, [isAuthenticated, isSaving, onUpdatePost, openModal, post.id, post.isSaved, postPublicId]);
 
   const handleFollow = useCallback(async () => {
     if (!isAuthenticated) {
@@ -423,7 +431,7 @@ function ScrollSlide({
   }, [isAuthenticated, isFollowLoading, isFollowing, isOwner, openModal, post.user]);
 
   const handleShare = useCallback(async () => {
-    const shareUrl = `${window.location.origin}/post/${post.id}`;
+    const shareUrl = `${window.location.origin}/post/${postPublicId}`;
     const shareTitle = `${post.user?.displayName || post.user?.username} · Genç Sosyal`;
     triggerHaptic("light");
 
@@ -446,7 +454,7 @@ function ScrollSlide({
     } catch {
       toast.error("Bağlantı kopyalanamadı.");
     }
-  }, [post.content, post.id, post.user]);
+  }, [post.content, post.user, postPublicId]);
 
   const handleShareToStory = useCallback(() => {
     if (!isAuthenticated) {
@@ -931,7 +939,7 @@ function ScrollSlide({
                 </DropdownItem>
                 <DropdownItem
                   onClick={() => {
-                    navigator.clipboard.writeText(`${window.location.origin}/post/${post.id}`);
+                    navigator.clipboard.writeText(`${window.location.origin}/post/${postPublicId}`);
                     toast.success("Gönderi bağlantısı kopyalandı.");
                   }}
                 >
@@ -970,7 +978,7 @@ function ScrollSlide({
             {/* Rotating Music Badge */}
             {post.musicTrack && (
               <Link
-                to={`/post/${post.id}`}
+                to={`/post/${postPublicId}`}
                 aria-label={`${post.musicTrack.title} - Gönderiye git`}
                 className="relative w-10 h-10 rounded-full p-1 bg-slate-900/90 ring-2 ring-white/30 flex items-center justify-center overflow-hidden shadow-lg"
                 style={{
@@ -1347,7 +1355,8 @@ export function ScrollFeed() {
     setComments([]);
     setLoadingComments(true);
     try {
-      const res = await fetchApi(`/posts/${post.id}/comments?limit=30`);
+      const targetId = (post as any).publicId || post.id;
+      const res = await fetchApi(`/posts/${targetId}/comments?limit=30`);
       const json = await res.json();
       if (res.ok && json.success) {
         setComments(Array.isArray(json.data) ? json.data : []);
@@ -1371,7 +1380,8 @@ export function ScrollFeed() {
 
     setSubmittingComment(true);
     try {
-      const res = await fetchApi(`/posts/${commentPost.id}/comments`, {
+      const targetId = (commentPost as any).publicId || commentPost.id;
+      const res = await fetchApi(`/posts/${targetId}/comments`, {
         method: "POST",
         data: { content: text },
       });

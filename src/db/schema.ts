@@ -1,3 +1,4 @@
+import crypto from 'crypto';
 import { relations } from 'drizzle-orm';
 import { 
   pgTable, serial, text, timestamp, varchar, boolean, jsonb, 
@@ -8,6 +9,7 @@ import {
 
 export const users = pgTable('users', {
   id: serial('id').primaryKey(),
+  publicId: varchar('public_id', { length: 36 }).$defaultFn(() => crypto.randomUUID()).notNull().unique(),
   username: varchar('username', { length: 50 }).notNull().unique(),
   email: varchar('email', { length: 255 }).notNull().unique(),
   passwordHash: text('password_hash').notNull(),
@@ -153,6 +155,7 @@ export const musicTracks = pgTable('music_tracks', {
 
 export const posts = pgTable('posts', {
   id: serial('id').primaryKey(),
+  publicId: varchar('public_id', { length: 36 }).$defaultFn(() => crypto.randomUUID()).notNull().unique(),
   userId: integer('user_id').notNull().references(() => users.id, { onDelete: 'cascade' }),
   communityId: integer('community_id').references(() => communities.id, { onDelete: 'cascade' }),
   content: text('content'),
@@ -169,6 +172,7 @@ export const posts = pgTable('posts', {
   createdAt: timestamp('created_at').defaultNow().notNull(),
   updatedAt: timestamp('updated_at').defaultNow().notNull(),
 }, (t) => ({
+  publicIdUidx: uniqueIndex('posts_public_id_uidx').on(t.publicId),
   userIdIdx: index('posts_user_id_idx').on(t.userId),
   createdAtIdx: index('posts_created_at_idx').on(t.createdAt),
   userCreatedAtIdx: index('posts_user_id_created_at_idx').on(t.userId, t.createdAt),
@@ -211,6 +215,7 @@ export const postMedia = pgTable('post_media', {
 
 export const comments = pgTable('comments', {
   id: serial('id').primaryKey(),
+  publicId: varchar('public_id', { length: 36 }).$defaultFn(() => crypto.randomUUID()).notNull().unique(),
   postId: integer('post_id').notNull().references(() => posts.id, { onDelete: 'cascade' }),
   userId: integer('user_id').notNull().references(() => users.id, { onDelete: 'cascade' }),
   parentId: integer('parent_id').references((): any => comments.id, { onDelete: 'cascade' }), // Self-reference for replies
@@ -219,6 +224,7 @@ export const comments = pgTable('comments', {
   createdAt: timestamp('created_at').defaultNow().notNull(),
   updatedAt: timestamp('updated_at').defaultNow().notNull(),
 }, (t) => ({
+  publicIdUidx: uniqueIndex('comments_public_id_uidx').on(t.publicId),
   postIdIdx: index('comments_post_id_idx').on(t.postId),
   userIdIdx: index('comments_user_id_idx').on(t.userId),
 }));
@@ -1947,6 +1953,7 @@ export const genaiMessages = pgTable('genai_messages', {
   isActiveVersion: boolean('is_active_version').default(true).notNull(),
   providerRequestId: varchar('provider_request_id', { length: 128 }),
   errorCode: varchar('error_code', { length: 64 }),
+  sourcesJson: text('sources_json'),
   createdAt: timestamp('created_at').defaultNow().notNull(),
   updatedAt: timestamp('updated_at').defaultNow().notNull(),
 }, (t) => ({

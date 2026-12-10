@@ -104,6 +104,7 @@ export interface PublicGenAiConfig {
   };
   capabilities: {
     streaming: boolean;
+    webSearch: boolean;
     attachments: boolean;
     imageAnalysis: boolean;
     documentParsing: boolean;
@@ -486,6 +487,7 @@ export async function getPublicGenAiConfig(): Promise<PublicGenAiConfig> {
     },
     capabilities: {
       streaming: true,
+      webSearch: true,
       attachments: false,
       imageAnalysis: false,
       documentParsing: false,

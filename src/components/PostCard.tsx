@@ -101,7 +101,24 @@ export function PostCard({
   const [isSubmittingEdit, setIsSubmittingEdit] = useState(false);
   const [showReportDialog, setShowReportDialog] = useState(false);
 
-  const isOwner = currentUser?.id === post.userId || currentUser?.id === post.user?.id;
+  const postPublicId = post?.publicId || post?.id;
+  const postAuthorId = post?.userId ?? post?.user?.id;
+  const currentUserId = currentUser?.id;
+  const isCurrentUserAdmin = Boolean(
+    isAuthenticated &&
+      currentUser &&
+      currentUserId != null &&
+      (String(currentUser.role || "").toLowerCase() === "admin" ||
+        String(currentUser.role || "").toLowerCase() === "super_admin")
+  );
+  const isOwner = Boolean(
+    isAuthenticated &&
+      currentUser &&
+      currentUserId != null &&
+      postAuthorId != null &&
+      Number(currentUserId) === Number(postAuthorId)
+  );
+  const canManagePost = Boolean(isOwner || isCurrentUserAdmin);
 
   const validCollaborators = (post.collaborators || []).filter((c: any) => {
     if (!c) return false;
@@ -127,7 +144,7 @@ export function PostCard({
           hasViewed.current = true;
           fetchApi("/feed/view", {
             method: "POST",
-            data: { postId: post.id },
+            data: { postId: postPublicId },
           }).catch((err) => {
             console.error("View tracking failed", err);
           });
@@ -139,7 +156,7 @@ export function PostCard({
 
     observer.observe(articleRef.current);
     return () => observer.disconnect();
-  }, [post.id]);
+  }, [postPublicId]);
 
   const handleVote = async (e: React.MouseEvent, optionId: number) => {
     e.stopPropagation();
@@ -148,7 +165,7 @@ export function PostCard({
 
     setIsVoting(true);
     try {
-      const res = await fetchApi(`/posts/${post.id}/poll/vote`, {
+      const res = await fetchApi(`/posts/${postPublicId}/poll/vote`, {
         method: "POST",
         data: { optionId },
       });
@@ -247,14 +264,14 @@ export function PostCard({
         setReactionType(null);
         setLiked(false);
         setLikeCount(Math.max(0, currentLikeCount - 1));
-        const res = await fetchApi(`/posts/${post.id}/reaction`, { method: "DELETE" });
+        const res = await fetchApi(`/posts/${postPublicId}/reaction`, { method: "DELETE" });
         if (!res.ok) throw new Error("Failed");
       } else {
         const wasEmpty = !reactionType;
         setReactionType(type);
         setLiked(true);
         if (wasEmpty) setLikeCount(currentLikeCount + 1);
-        const res = await fetchApi(`/posts/${post.id}/reaction`, {
+        const res = await fetchApi(`/posts/${postPublicId}/reaction`, {
           method: "POST",
           data: { type },
         });
@@ -295,12 +312,12 @@ export function PostCard({
       if (isCurrentlyReposted) {
         setReposted(false);
         setRepostCount(Math.max(0, currentRepostCount - 1));
-        const res = await fetchApi(`/posts/${post.id}/repost`, { method: "DELETE" });
+        const res = await fetchApi(`/posts/${postPublicId}/repost`, { method: "DELETE" });
         if (!res.ok) throw new Error("Failed");
       } else {
         setReposted(true);
         setRepostCount(currentRepostCount + 1);
-        const res = await fetchApi(`/posts/${post.id}/repost`, { method: "POST" });
+        const res = await fetchApi(`/posts/${postPublicId}/repost`, { method: "POST" });
         if (!res.ok) throw new Error("Failed");
       }
     } catch (err) {
@@ -325,13 +342,13 @@ export function PostCard({
       if (isCurrentlySaved) {
         setSaved(false);
         onBookmarkToggled?.(post.id, false);
-        const res = await fetchApi(`/posts/${post.id}/bookmark`, { method: "DELETE" });
+        const res = await fetchApi(`/posts/${postPublicId}/bookmark`, { method: "DELETE" });
         if (!res.ok) throw new Error("Failed");
         toast.info("Gönderi kaydedilenlerden çıkarıldı.");
       } else {
         setSaved(true);
         onBookmarkToggled?.(post.id, true);
-        const res = await fetchApi(`/posts/${post.id}/bookmark`, { method: "POST" });
+        const res = await fetchApi(`/posts/${postPublicId}/bookmark`, { method: "POST" });
         if (!res.ok) throw new Error("Failed");
         toast.success("Gönderi kaydedildi!");
       }
@@ -397,7 +414,7 @@ export function PostCard({
 
   const handleShare = async (e: React.MouseEvent) => {
     e.stopPropagation();
-    const url = `${window.location.origin}/post/${post.id}`;
+    const url = `${window.location.origin}/post/${postPublicId}`;
     const title = `${post.user?.displayName || post.user?.username} - Genç Sosyal`;
 
     if (navigator.share) {
@@ -423,6 +440,7 @@ export function PostCard({
 
   const handleDelete = async (e: React.MouseEvent) => {
     e.stopPropagation();
+    if (!canManagePost) return;
     const confirmed = await confirmDialog(
       "Gönderiyi Sil",
       "Bu gönderiyi silmek istediğinize emin misiniz? Bu işlem geri alınamaz."
@@ -431,7 +449,7 @@ export function PostCard({
 
     setIsDeleting(true);
     try {
-      const res = await fetchApi(`/posts/${post.id}`, { method: "DELETE" });
+      const res = await fetchApi(`/posts/${postPublicId}`, { method: "DELETE" });
       if (res.ok) {
         toast.success("Gönderi silindi.");
         if (onPostDeleted) onPostDeleted(post.id);
@@ -448,10 +466,10 @@ export function PostCard({
 
   const handleEditSubmit = async (e: React.MouseEvent) => {
     e.stopPropagation();
-    if (!editContent.trim()) return;
+    if (!canManagePost || !editContent.trim()) return;
     setIsSubmittingEdit(true);
     try {
-      const res = await fetchApi(`/posts/${post.id}`, {
+      const res = await fetchApi(`/posts/${postPublicId}`, {
         method: "PATCH",
         data: { content: editContent },
       });
@@ -536,11 +554,11 @@ export function PostCard({
 
       <article
         ref={articleRef}
-        id={index !== undefined ? `post-index-${index}` : `post-${post.id}`}
+        id={index !== undefined ? `post-index-${index}` : `post-${postPublicId}`}
         onClick={(e) => {
           const target = e.target as HTMLElement;
           if (!target.closest("button") && !target.closest("a") && !target.closest("textarea")) {
-            navigate(`/post/${post.id}`);
+            navigate(`/post/${postPublicId}`);
           }
         }}
         className={cn(
@@ -768,13 +786,13 @@ export function PostCard({
                   </DropdownItem>
                   <DropdownItem
                     onClick={() => {
-                      navigator.clipboard.writeText(`${window.location.origin}/post/${post.id}`);
+                      navigator.clipboard.writeText(`${window.location.origin}/post/${postPublicId}`);
                       toast.success("Bağlantı kopyalandı");
                     }}
                   >
                     <Link2 className="w-4 h-4 mr-2 text-slate-500" /> Bağlantıyı Kopyala
                   </DropdownItem>
-                  {isOwner ? (
+                  {canManagePost ? (
                     <>
                       <DropdownItem onClick={() => setIsEditing(true)}>
                         <Edit2 className="w-4 h-4 mr-2 text-slate-500" /> Düzenle
@@ -801,7 +819,7 @@ export function PostCard({
           </div>
 
           {/* Content Body */}
-          {isEditing ? (
+          {isEditing && canManagePost ? (
             <div className="mt-2 mb-3" onClick={(e) => e.stopPropagation()}>
               <textarea
                 autoFocus
@@ -949,7 +967,7 @@ export function PostCard({
                     <div
                       onClick={(e) => {
                         e.stopPropagation();
-                        navigate(`/post/${post.quotedPost.id}`);
+                        navigate(`/post/${post.quotedPost.publicId || post.quotedPost.id}`);
                       }}
                       className="mt-3 mb-1 border border-slate-200/80 dark:border-white/[0.08] rounded-xl p-3 sm:p-4 bg-slate-50/70 hover:bg-slate-100/70 dark:bg-white/[0.03] dark:hover:bg-white/[0.06] cursor-pointer transition-all active:scale-[0.99]"
                     >
@@ -1015,7 +1033,7 @@ export function PostCard({
                 type="button"
                 onClick={(e) => {
                   e.stopPropagation();
-                  navigate(`/post/${post.id}`);
+                  navigate(`/post/${postPublicId}`);
                 }}
                 aria-label={`${post.commentCount || 0} yorum. Yorum yap.`}
                 className="group/btn inline-flex items-center gap-1.5 py-1 px-2 rounded-lg text-slate-500 dark:text-slate-400 hover:text-blue-600 dark:hover:text-blue-400 hover:bg-blue-50/70 dark:hover:bg-blue-950/30 transition-colors active:scale-95 cursor-pointer"
@@ -1237,7 +1255,7 @@ export function PostCard({
                   <DropdownItem
                     onClick={(e) => {
                       e.stopPropagation();
-                      navigator.clipboard.writeText(`${window.location.origin}/post/${post.id}`);
+                      navigator.clipboard.writeText(`${window.location.origin}/post/${postPublicId}`);
                       toast.success("Gönderi bağlantısı panoya kopyalandı!");
                     }}
                   >

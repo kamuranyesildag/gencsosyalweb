@@ -301,7 +301,7 @@ export const createPostSchema = z.object({
   collaboratorId: z.number().int().positive().optional(),
   visibility: z.enum(["PUBLIC", "PRIVATE", "FOLLOWERS"]).default("PUBLIC"),
   postType: z.enum(["NORMAL", "POLL", "SENSITIVE"]).default("NORMAL"),
-  quotedPostId: z.number().int().positive().optional(),
+  quotedPostId: z.union([z.number().int().positive(), z.string().trim().min(1).max(64)]).optional(),
   contentWarning: z.string().max(100).optional(),
   pollOptions: z.array(z.string().min(1).max(100)).min(2).max(10).optional(),
   musicTrackId: z.union([z.number().int().positive(), z.string().trim().min(1).max(128)]).nullable().optional(),
@@ -351,7 +351,7 @@ export const updatePostSchema = z.object({
 
 export const createCommentSchema = z.object({
   content: z.string().min(1).max(1000),
-  parentId: z.number().optional()
+  parentId: z.union([z.number().int().positive(), z.string().trim().min(1).max(64)]).optional()
 });
 
 export const changePasswordSchema = z.object({

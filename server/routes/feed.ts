@@ -12,6 +12,7 @@ import { z } from "zod";
 import rateLimit from "express-rate-limit";
 
 import { isDigitalWellbeingNightHours } from "../utils/childSafety.js";
+import { resolvePostInternalId } from "../utils/publicId.js";
 
 export const feedRouter = Router();
 
@@ -24,7 +25,7 @@ const viewLimiter = rateLimit({
 });
 
 const viewSchema = z.object({
-  postId: z.number().int().positive()
+  postId: z.union([z.number().int().positive(), z.string().trim().min(1).max(64)])
 });
 
 feedRouter.post("/view", requireAuth, viewLimiter, async (req, res) => {
@@ -34,7 +35,10 @@ feedRouter.post("/view", requireAuth, viewLimiter, async (req, res) => {
     if (!parsed.success) {
       return res.status(400).json({ success: false, error: { code: "BAD_REQUEST", message: "Geçersiz postId." } });
     }
-    const { postId } = parsed.data;
+    const postId = await resolvePostInternalId(parsed.data.postId);
+    if (!postId) {
+      return res.status(404).json({ success: false, error: { code: "NOT_FOUND", message: "Gönderi bulunamadı." } });
+    }
 
     // 1. Check access
     if (!(await verifyPostAccess(postId, currentUserId))) {

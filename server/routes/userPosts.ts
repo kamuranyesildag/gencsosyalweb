@@ -7,13 +7,14 @@ import { requireAuth, requireAuthContext, optionalAuthContext, optionalAuth } fr
 import { populatePostStats } from "../utils/postStats.js";
 import { paginationSchema } from "../validators/api.js";
 import { getBlockedIds } from "../utils/blocks.js";
+import { resolveUserInternalId } from "../utils/publicId.js";
 
 export const userPostsRouter = Router();
 
 userPostsRouter.get("/:id/posts", optionalAuth, async (req, res) => {
   try {
-    const targetUserId = parseInt(req.params.id as string);
-    if (isNaN(targetUserId)) {
+    const targetUserId = await resolveUserInternalId(req.params.id as string);
+    if (!targetUserId) {
       return res.status(400).json({ success: false, error: { code: "BAD_REQUEST", message: "Geçersiz kullanıcı ID'si." } });
     }
     const currentUserId = optionalAuthContext(req);

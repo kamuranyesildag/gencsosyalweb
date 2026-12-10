@@ -469,6 +469,7 @@ usersRouter.get("/me/analytics", requireAuth, standardLimiter, async (req, res) 
       db.select({ count: sql<number>`count(*)` }).from(follows).where(and(eq(follows.followingId, currentUserId), eq(follows.status, "accepted"), gte(follows.createdAt, prevPeriodStart), sql`${follows.createdAt} < ${periodStart}`)),
       db.select({
         id: posts.id,
+        publicId: posts.publicId,
         content: posts.content,
         postType: posts.postType,
         viewCount: posts.viewCount,
@@ -626,6 +627,7 @@ usersRouter.get("/me/analytics", requireAuth, standardLimiter, async (req, res) 
         const score = viewCount + likeCount * 3 + commentCount * 4 + bookmarkCount * 3;
         return {
           id: p.id,
+          publicId: p.publicId || String(p.id),
           content: String(p.content || "").slice(0, 160),
           postType: p.postType || "NORMAL",
           hasMedia: Boolean(p.hasMedia),

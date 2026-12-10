@@ -37,7 +37,14 @@ export async function generateDraftQuestionsWithAI({
       };
     }
 
-    const ai = new GoogleGenAI();
+    const ai = new GoogleGenAI({
+      apiKey,
+      httpOptions: {
+        headers: {
+          "User-Agent": "aistudio-build",
+        },
+      },
+    });
     const prompt = `
 Sen 19 Mayıs Atatürk'ü Anma, Gençlik ve Spor Bayramı "Genç Sosyal Gençlik Ligi" için Türkçe bilgi yarışması soru hazırlayıcısısın.
 Lütfen aşağıdaki parametrelere göre tam ${count} adet çoktan seçmeli soru üret.
@@ -73,7 +80,7 @@ Lütfen çıktıyı sadece aşağıdaki JSON şemasına uygun dizi (array) forma
 `;
 
     const response = await ai.models.generateContent({
-      model: "gemini-3.8-flash",
+      model: "gemini-4-hydrogen",
       contents: prompt,
       config: {
         responseMimeType: "application/json",

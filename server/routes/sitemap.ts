@@ -293,12 +293,13 @@ sitemapRouter.get("/sitemap-posts.xml", async (_req: Request, res: Response) => 
   const domain = getDomain();
   const today = new Date().toISOString().split("T")[0];
 
-  let publicPosts: Array<{ id: number; updatedAt: Date | null }> = [];
+  let publicPosts: Array<{ id: number; publicId: string; updatedAt: Date | null }> = [];
 
   try {
     publicPosts = await db
       .select({
         id: posts.id,
+        publicId: posts.publicId,
         updatedAt: posts.updatedAt,
       })
       .from(posts)
@@ -325,7 +326,7 @@ sitemapRouter.get("/sitemap-posts.xml", async (_req: Request, res: Response) => 
 
   publicPosts.forEach((p) => {
     const lastmod = formatDate(p.updatedAt, today);
-    const url = `${domain}/post/${p.id}`;
+    const url = `${domain}/post/${p.publicId || p.id}`;
     xml += `  <url>\n    <loc>${escapeXml(url)}</loc>\n    <lastmod>${lastmod}</lastmod>\n    <changefreq>weekly</changefreq>\n    <priority>0.7</priority>\n  </url>\n`;
   });
 

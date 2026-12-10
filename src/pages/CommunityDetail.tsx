@@ -252,7 +252,10 @@ export function CommunityDetail() {
     );
   }
 
-  const isOwner = user?.id === community.ownerId || community.role === "OWNER";
+  const isOwner = Boolean(
+    (user && user.id != null && community.ownerId != null && Number(user.id) === Number(community.ownerId)) ||
+      community.role === "OWNER"
+  );
   const isModerator =
     isOwner || ["admin", "OWNER", "MODERATOR"].includes(community.role);
   const isMember = Boolean(community.isMember);
