@@ -141,9 +141,58 @@ export function isValidProviderModelId(value: string | undefined): boolean {
 
 export function isVisionCapableNvidiaModel(modelId: string): boolean {
   if (!modelId) return false;
-  return /(?:vision|-vl-|_vl_|multimodal|neva|paligemma|kosmos|phi-3\.5-vision|gemma-3|qwen2\.5-vl|llama-3\.2-(?:11b|90b)-vision)/i.test(
+  return /(?:vision|-vl-|_vl_|multimodal|neva|paligemma|kosmos|pixtral|phi-3\.5-vision|phi-4-multimodal|gemma-3|qwen2(?:\.5)?-vl|llama-3\.2-(?:11b|90b)-vision|llama-4-(?:scout|maverick))/i.test(
     modelId
   );
+}
+
+export function isLlama32VisionModel(modelId: string): boolean {
+  return /llama-3\.2-(?:11b|90b)-vision/i.test(modelId);
+}
+
+/**
+ * Returns the ordered list of NVIDIA NIM vision-capable model IDs to use when a
+ * user sends an image. If the active profile's configured model is already
+ * vision-capable, it is tried first; otherwise we automatically route image
+ * requests to NVIDIA NIM vision models so text-only .env overrides never
+ * silently drop screenshots.
+ */
+export function getVisionModelCandidates(
+  profile: GenAiProfile,
+  configuredModelId: string
+): string[] {
+  const envVisionOverride = (process.env.GENAI_VISION_MODEL_ID || "").trim();
+  const preferredDefault =
+    profile === "advanced"
+      ? DEFAULT_NVIDIA_ADVANCED_MODEL_ID
+      : DEFAULT_NVIDIA_FAST_MODEL_ID;
+  const secondaryDefault =
+    profile === "advanced"
+      ? DEFAULT_NVIDIA_FAST_MODEL_ID
+      : DEFAULT_NVIDIA_ADVANCED_MODEL_ID;
+
+  const candidates: string[] = [];
+  const pushUnique = (id: string) => {
+    const clean = id.trim();
+    if (clean && isValidProviderModelId(clean) && !candidates.includes(clean)) {
+      candidates.push(clean);
+    }
+  };
+
+  if (isVisionCapableNvidiaModel(configuredModelId)) {
+    pushUnique(configuredModelId);
+  }
+  if (envVisionOverride && isVisionCapableNvidiaModel(envVisionOverride)) {
+    pushUnique(envVisionOverride);
+  }
+  pushUnique(preferredDefault);
+  pushUnique(secondaryDefault);
+  pushUnique("meta/llama-4-scout-17b-16e-instruct");
+  pushUnique("nvidia/llama-3.1-nemotron-nano-vl-8b-v1");
+  pushUnique("google/gemma-3-27b-it");
+  pushUnique("microsoft/phi-3.5-vision-instruct");
+
+  return candidates;
 }
 
 export function getGenAiEnvSnapshot(): GenAiEnvSnapshot {
@@ -492,10 +541,7 @@ export async function getPublicGenAiConfig(): Promise<PublicGenAiConfig> {
     },
   ];
 
-  const visionSupported =
-    !env.apiKeyConfigured ||
-    isVisionCapableNvidiaModel(env.fastModelId) ||
-    isVisionCapableNvidiaModel(env.advancedModelId);
+  const visionSupported = true;
 
   return {
     productName: "Genç AI",

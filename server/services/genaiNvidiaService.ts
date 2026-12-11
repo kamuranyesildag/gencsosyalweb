@@ -1,6 +1,8 @@
 import {
   GenAiProfile,
   getGenAiEnvSnapshot,
+  getVisionModelCandidates,
+  isLlama32VisionModel,
   isVisionCapableNvidiaModel,
   resolveServerModelForProfile,
 } from "./genaiConfigService.js";
@@ -19,6 +21,11 @@ export type NvidiaChatMessageContentPart =
 export interface NvidiaChatMessage {
   role: "system" | "user" | "assistant";
   content: string | NvidiaChatMessageContentPart[];
+}
+
+export interface BuildContextOptions {
+  allowVision?: boolean;
+  foldSystemIntoUser?: boolean;
 }
 
 export interface GenAiUsageMetrics {
@@ -76,8 +83,13 @@ const MAX_CONTEXT_CHARS = 24000;
 export function buildTrimmedContextMessages(
   history: ConversationTurn[],
   extraSystemInstruction?: string,
-  allowVision = true
+  options: boolean | BuildContextOptions = true
 ): NvidiaChatMessage[] {
+  const allowVision =
+    typeof options === "boolean" ? options : (options.allowVision ?? true);
+  const foldSystemIntoUser =
+    typeof options === "boolean" ? false : Boolean(options.foldSystemIntoUser);
+
   const recent = history.slice(-MAX_CONTEXT_MESSAGES);
   const selected: ConversationTurn[] = [];
   let charBudget = MAX_CONTEXT_CHARS;
@@ -118,8 +130,29 @@ export function buildTrimmedContextMessages(
     }
   }
 
-  const formattedTurns: NvidiaChatMessage[] = selected.map((turn, idx) => {
-    if (idx === latestImageIdx && turn.role === "user" && turn.imageDataUrl) {
+  const shouldFoldSystem = latestImageIdx >= 0 && foldSystemIntoUser;
+
+  // Llama 3.2 Vision chat templates require user/assistant alternation starting with a user message
+  // and reject separate system messages when an image is included in the conversation.
+  const effectiveSelected = shouldFoldSystem
+    ? (() => {
+        const firstUser = selected.findIndex((t) => t.role === "user");
+        return firstUser > 0 ? selected.slice(firstUser) : selected;
+      })()
+    : selected;
+
+  let effectiveImageIdx = -1;
+  if (allowVision) {
+    for (let i = effectiveSelected.length - 1; i >= 0; i--) {
+      if (effectiveSelected[i].role === "user" && effectiveSelected[i].imageDataUrl) {
+        effectiveImageIdx = i;
+        break;
+      }
+    }
+  }
+
+  const formattedTurns: NvidiaChatMessage[] = effectiveSelected.map((turn, idx) => {
+    if (idx === effectiveImageIdx && turn.role === "user" && turn.imageDataUrl) {
       return {
         role: "user",
         content: [
@@ -133,6 +166,31 @@ export function buildTrimmedContextMessages(
       content: turn.content,
     };
   });
+
+  if (shouldFoldSystem) {
+    const firstUserIdx = formattedTurns.findIndex((m) => m.role === "user");
+    if (firstUserIdx >= 0) {
+      const target = formattedTurns[firstUserIdx];
+      const foldedPrefix = `[Sistem Yönergesi]\n${systemPrompt}\n\n[Kullanıcı Mesajı]\n`;
+      if (Array.isArray(target.content)) {
+        const textPartIdx = target.content.findIndex((p) => p.type === "text");
+        if (textPartIdx >= 0) {
+          const textPart = target.content[textPartIdx];
+          if (textPart.type === "text") {
+            target.content[textPartIdx] = {
+              type: "text",
+              text: `${foldedPrefix}${textPart.text}`,
+            };
+          }
+        } else {
+          target.content.unshift({ type: "text", text: foldedPrefix });
+        }
+      } else {
+        target.content = `${foldedPrefix}${target.content}`;
+      }
+      return formattedTurns;
+    }
+  }
 
   return [
     { role: "system", content: systemPrompt },
@@ -265,12 +323,18 @@ export async function generateChatCompletion(params: {
     }
   }
 
-  const allowVision = isVisionCapableNvidiaModel(modelId);
-  const messages = buildTrimmedContextMessages(
-    params.history,
-    params.extraSystemInstruction,
-    allowVision
+  const hasImageInHistory = params.history.some(
+    (t) => t.role === "user" && Boolean(t.imageDataUrl)
   );
+  const visionCandidates = hasImageInHistory
+    ? getVisionModelCandidates(params.profile, modelId)
+    : [];
+  const candidateModels = hasImageInHistory
+    ? baseUrl.toLowerCase().includes("api.nvidia.com")
+      ? visionCandidates
+      : [visionCandidates[0] || modelId]
+    : [modelId];
+
   const timeoutMs = adminConfig.requestTimeoutMs;
   const endpoint = `${baseUrl.replace(/\/+$/, "")}/chat/completions`;
 
@@ -284,14 +348,6 @@ export async function generateChatCompletion(params: {
       : params.profile === "fast"
       ? 0.6
       : 0.7;
-
-  const payload = {
-    model: modelId,
-    messages,
-    max_tokens: maxTokens,
-    temperature,
-    stream: params.stream,
-  };
 
   const maxAttempts = 3;
   let response: Response | null = null;
@@ -317,63 +373,104 @@ export async function generateChatCompletion(params: {
   }, timeoutMs);
 
   try {
-    for (let attempt = 1; attempt <= maxAttempts; attempt++) {
-      try {
-        response = await fetch(endpoint, {
-          method: "POST",
-          headers: {
-            "Content-Type": "application/json",
-            Authorization: `Bearer ${apiKey}`,
-            Accept: params.stream ? "text/event-stream, application/json" : "application/json",
-          },
-          body: JSON.stringify(payload),
-          signal: combinedController.signal,
-        });
+    for (let candidateIdx = 0; candidateIdx < candidateModels.length; candidateIdx++) {
+      const candidateModelId = candidateModels[candidateIdx];
+      const hasMoreCandidates = candidateIdx < candidateModels.length - 1;
+      const allowVision = hasImageInHistory || isVisionCapableNvidiaModel(candidateModelId);
+      const foldSystemIntoUser = hasImageInHistory && isLlama32VisionModel(candidateModelId);
+      const messages = buildTrimmedContextMessages(
+        params.history,
+        params.extraSystemInstruction,
+        { allowVision, foldSystemIntoUser }
+      );
 
-        if (response.ok) {
-          break;
-        }
+      const payload = {
+        model: candidateModelId,
+        messages,
+        max_tokens: maxTokens,
+        temperature,
+        stream: params.stream,
+      };
 
-        if (isRetryableStatus(response.status) && attempt < maxAttempts) {
+      let switchToNextCandidate = false;
+
+      for (let attempt = 1; attempt <= maxAttempts; attempt++) {
+        try {
+          response = await fetch(endpoint, {
+            method: "POST",
+            headers: {
+              "Content-Type": "application/json",
+              Authorization: `Bearer ${apiKey}`,
+              Accept: params.stream ? "text/event-stream, application/json" : "application/json",
+            },
+            body: JSON.stringify(payload),
+            signal: combinedController.signal,
+          });
+
+          if (response.ok) {
+            break;
+          }
+
+          if (
+            hasMoreCandidates &&
+            (response.status === 400 || response.status === 404 || response.status === 422)
+          ) {
+            await response.text().catch(() => "");
+            console.warn(
+              `[Genç AI] Vision model candidate returned HTTP ${response.status}; trying next vision model.`
+            );
+            switchToNextCandidate = true;
+            break;
+          }
+
+          if (isRetryableStatus(response.status) && attempt < maxAttempts) {
+            await response.text().catch(() => "");
+            await sleep(400 * attempt, combinedController.signal);
+            continue;
+          }
+
           await response.text().catch(() => "");
-          await sleep(400 * attempt, combinedController.signal);
-          continue;
-        }
-
-        await response.text().catch(() => "");
-        throw mapProviderHttpError(response.status, adminConfig.customErrorMessage);
-      } catch (err: unknown) {
-        if (err instanceof GenAiServiceError) {
-          throw err;
-        }
-        if (combinedController.signal.aborted) {
-          if (timedOut) {
+          throw mapProviderHttpError(response.status, adminConfig.customErrorMessage);
+        } catch (err: unknown) {
+          if (err instanceof GenAiServiceError) {
+            throw err;
+          }
+          if (combinedController.signal.aborted) {
+            if (timedOut) {
+              throw new GenAiServiceError(
+                "PROVIDER_TIMEOUT",
+                504,
+                "Yanıt beklenenden uzun sürdü. Mesajını kısaltıp veya Hızlı Yanıt modunu seçip tekrar deneyebilirsin.",
+                "timeout"
+              );
+            }
             throw new GenAiServiceError(
-              "PROVIDER_TIMEOUT",
-              504,
-              "Yanıt beklenenden uzun sürdü. Mesajını kısaltıp veya Hızlı Yanıt modunu seçip tekrar deneyebilirsin.",
-              "timeout"
+              "CLIENT_CANCELLED",
+              499,
+              "Yanıt üretimi durduruldu.",
+              "client_cancelled"
             );
           }
+
+          if (attempt < maxAttempts) {
+            await sleep(400 * attempt, combinedController.signal);
+            continue;
+          }
           throw new GenAiServiceError(
-            "CLIENT_CANCELLED",
-            499,
-            "Yanıt üretimi durduruldu.",
-            "client_cancelled"
+            "PROVIDER_NETWORK_ERROR",
+            502,
+            adminConfig.customErrorMessage ||
+              "Bağlantı kurulamadı. İnternet bağlantını kontrol edip tekrar dene.",
+            "network_error"
           );
         }
+      }
 
-        if (attempt < maxAttempts) {
-          await sleep(400 * attempt, combinedController.signal);
-          continue;
-        }
-        throw new GenAiServiceError(
-          "PROVIDER_NETWORK_ERROR",
-          502,
-          adminConfig.customErrorMessage ||
-            "Bağlantı kurulamadı. İnternet bağlantını kontrol edip tekrar dene.",
-          "network_error"
-        );
+      if (response && response.ok) {
+        break;
+      }
+      if (switchToNextCandidate) {
+        continue;
       }
     }
 
