@@ -142,16 +142,30 @@ function formatResetTime(iso: string): string {
   }
 }
 
+const MAX_VISION_DATA_URL_CHARS = 165_000;
+
 async function prepareImageDataUrl(file: File): Promise<{
   dataUrl: string;
   name: string;
 }> {
-  const allowedTypes = ["image/png", "image/jpeg", "image/jpg", "image/webp"];
-  if (!allowedTypes.includes(file.type.toLowerCase())) {
-    throw new Error("Yalnızca PNG, JPG ve WEBP formatındaki görseller desteklenir.");
+  const mime = (file.type || "").toLowerCase();
+  const allowedTypes = [
+    "image/png",
+    "image/jpeg",
+    "image/jpg",
+    "image/webp",
+    "image/gif",
+    "image/bmp",
+  ];
+  const looksLikeImageByName = /\.(png|jpe?g|webp|gif|bmp)$/i.test(file.name || "");
+  if (mime && !allowedTypes.includes(mime) && !mime.startsWith("image/")) {
+    throw new Error("Yalnızca PNG, JPG, WEBP ve ekran görüntüsü görselleri desteklenir.");
   }
-  if (file.size > 12 * 1024 * 1024) {
-    throw new Error("Görsel boyutu en fazla 12 MB olabilir.");
+  if (!mime && !looksLikeImageByName) {
+    throw new Error("Yalnızca PNG, JPG, WEBP ve ekran görüntüsü görselleri desteklenir.");
+  }
+  if (file.size > 15 * 1024 * 1024) {
+    throw new Error("Görsel boyutu en fazla 15 MB olabilir.");
   }
 
   return new Promise((resolve, reject) => {
@@ -167,34 +181,55 @@ async function prepareImageDataUrl(file: File): Promise<{
       const img = new Image();
       img.onerror = () => reject(new Error("Görsel yüklenemedi."));
       img.onload = () => {
-        const maxDim = 1280;
-        let width = img.width;
-        let height = img.height;
+        const dimensionSteps = [1120, 960, 800, 640, 512];
+        const qualitySteps = [0.84, 0.72, 0.6, 0.48, 0.36];
+        const canvas = document.createElement("canvas");
+        const ctx = canvas.getContext("2d");
 
-        if (width > maxDim || height > maxDim) {
-          if (width >= height) {
-            height = Math.round((height * maxDim) / width);
-            width = maxDim;
-          } else {
-            width = Math.round((width * maxDim) / height);
-            height = maxDim;
+        if (!ctx) {
+          resolve({ dataUrl: rawDataUrl, name: file.name || "ekran-goruntusu.jpg" });
+          return;
+        }
+
+        let bestDataUrl = "";
+
+        for (const maxDim of dimensionSteps) {
+          let width = img.naturalWidth || img.width;
+          let height = img.naturalHeight || img.height;
+
+          if (width > maxDim || height > maxDim) {
+            if (width >= height) {
+              height = Math.max(1, Math.round((height * maxDim) / width));
+              width = maxDim;
+            } else {
+              width = Math.max(1, Math.round((width * maxDim) / height));
+              height = maxDim;
+            }
+          }
+
+          canvas.width = width;
+          canvas.height = height;
+          // Fill white background so transparent PNG screenshots never turn black in JPEG
+          ctx.fillStyle = "#ffffff";
+          ctx.fillRect(0, 0, width, height);
+          ctx.drawImage(img, 0, 0, width, height);
+
+          for (const quality of qualitySteps) {
+            const candidate = canvas.toDataURL("image/jpeg", quality);
+            bestDataUrl = candidate;
+            if (candidate.length <= MAX_VISION_DATA_URL_CHARS) {
+              resolve({
+                dataUrl: candidate,
+                name: file.name || "ekran-goruntusu.jpg",
+              });
+              return;
+            }
           }
         }
 
-        const canvas = document.createElement("canvas");
-        canvas.width = width;
-        canvas.height = height;
-        const ctx = canvas.getContext("2d");
-        if (!ctx) {
-          resolve({ dataUrl: rawDataUrl, name: file.name || "gorsel.jpg" });
-          return;
-        }
-        ctx.drawImage(img, 0, 0, width, height);
-        const outputType = file.type === "image/png" ? "image/png" : "image/jpeg";
-        const compressed = canvas.toDataURL(outputType, 0.86);
         resolve({
-          dataUrl: compressed.length < rawDataUrl.length ? compressed : rawDataUrl,
-          name: file.name || "gorsel.jpg",
+          dataUrl: bestDataUrl || rawDataUrl,
+          name: file.name || "ekran-goruntusu.jpg",
         });
       };
       img.src = rawDataUrl;
@@ -260,6 +295,7 @@ export function GencAiPage() {
     name: string;
   } | null>(null);
   const [imageProcessing, setImageProcessing] = useState(false);
+  const [isDraggingImage, setIsDraggingImage] = useState(false);
   const [previewLightboxUrl, setPreviewLightboxUrl] = useState<string | null>(null);
   const [editingMessageId, setEditingMessageId] = useState<number | null>(null);
   const [isStreaming, setIsStreaming] = useState(false);
@@ -503,7 +539,7 @@ export function GencAiPage() {
     }
   };
 
-  const handleSelectImageFile = async (file: File | null | undefined) => {
+  const handleSelectImageFile = useCallback(async (file: File | null | undefined) => {
     if (!file) return;
     setImageProcessing(true);
     try {
@@ -519,7 +555,30 @@ export function GencAiPage() {
         fileInputRef.current.value = "";
       }
     }
-  };
+  }, []);
+
+  // Allow pasting screenshots with Ctrl+V / Cmd+V anywhere on the Genç AI workspace
+  useEffect(() => {
+    if (!isAuthenticated || showWelcome) return;
+    const onWindowPaste = (e: ClipboardEvent) => {
+      if (isStreaming) return;
+      const items = e.clipboardData?.items;
+      if (!items) return;
+      for (let i = 0; i < items.length; i++) {
+        const item = items[i];
+        if (item.type.startsWith("image/")) {
+          const file = item.getAsFile();
+          if (file) {
+            e.preventDefault();
+            void handleSelectImageFile(file);
+            break;
+          }
+        }
+      }
+    };
+    window.addEventListener("paste", onWindowPaste);
+    return () => window.removeEventListener("paste", onWindowPaste);
+  }, [isAuthenticated, showWelcome, isStreaming, handleSelectImageFile]);
 
   const executeSend = async (
     contentToSend: string,
@@ -1954,13 +2013,40 @@ export function GencAiPage() {
 
             <div
               data-tour="genai-composer"
-              className="relative rounded-2xl bg-[var(--md-sys-color-surface-container-low)] border border-[var(--lg-border)] focus-within:border-[var(--md-sys-color-primary)]/60 focus-within:ring-2 focus-within:ring-[var(--md-sys-color-primary)]/15 transition-all p-2 sm:p-2.5"
+              onDragOver={(e) => {
+                if (e.dataTransfer?.types?.includes("Files")) {
+                  e.preventDefault();
+                  if (!isDraggingImage) setIsDraggingImage(true);
+                }
+              }}
+              onDragLeave={(e) => {
+                if (!e.currentTarget.contains(e.relatedTarget as Node | null)) {
+                  setIsDraggingImage(false);
+                }
+              }}
+              onDrop={(e) => {
+                e.preventDefault();
+                setIsDraggingImage(false);
+                if (isStreaming) return;
+                const file = Array.from(e.dataTransfer?.files || []).find((f) =>
+                  f.type.startsWith("image/")
+                );
+                if (file) {
+                  void handleSelectImageFile(file);
+                }
+              }}
+              className={cn(
+                "relative rounded-2xl bg-[var(--md-sys-color-surface-container-low)] border focus-within:border-[var(--md-sys-color-primary)]/60 focus-within:ring-2 focus-within:ring-[var(--md-sys-color-primary)]/15 transition-all p-2 sm:p-2.5",
+                isDraggingImage
+                  ? "border-[var(--md-sys-color-primary)] ring-2 ring-[var(--md-sys-color-primary)]/25"
+                  : "border-[var(--lg-border)]"
+              )}
             >
               {/* Hidden Image Input */}
               <input
                 ref={fileInputRef}
                 type="file"
-                accept="image/png,image/jpeg,image/webp"
+                accept="image/png,image/jpeg,image/webp,image/gif"
                 className="hidden"
                 onChange={(e) => handleSelectImageFile(e.target.files?.[0])}
               />
@@ -2000,21 +2086,6 @@ export function GencAiPage() {
                 rows={1}
                 value={draft}
                 onChange={(e) => setDraft(e.target.value)}
-                onPaste={(e) => {
-                  const items = e.clipboardData?.items;
-                  if (!items) return;
-                  for (let i = 0; i < items.length; i++) {
-                    const item = items[i];
-                    if (item.type.startsWith("image/")) {
-                      const file = item.getAsFile();
-                      if (file) {
-                        e.preventDefault();
-                        handleSelectImageFile(file);
-                        break;
-                      }
-                    }
-                  }
-                }}
                 onKeyDown={(e) => {
                   const isTouchDevice = window.matchMedia("(pointer: coarse)").matches;
                   if (e.key === "Enter" && !e.shiftKey && !isTouchDevice) {

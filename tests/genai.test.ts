@@ -656,7 +656,7 @@ async function runTests() {
       assert.equal(mockControl.requestCount, prevCount);
     });
 
-    await test("17. Multimodal image attachment (imageDataUrl) is validated, persisted, and sent as image_url to NVIDIA Vision model", async () => {
+    await test("17. Multimodal image attachment (imageDataUrl) is validated, persisted, folds system prompt for Llama 3.2 Vision, and sends image_url", async () => {
       resetGenAiRateLimitersForTests();
       mockControl.mode = "ok_json";
       const chatRes = await fetch(`${apiBase}/chats`, {
@@ -685,14 +685,61 @@ async function runTests() {
       assert.equal(visionJson.data.userMessage.imageDataUrl, samplePngDataUrl);
 
       // Verify upstream NVIDIA NIM received OpenAI-compatible multimodal content array
+      // and omitted separate system message for Llama 3.2 Vision compatibility
       const sentMessages = mockControl.lastBody.messages;
+      assert.equal(
+        sentMessages.some((m: any) => m.role === "system"),
+        false
+      );
       const lastSentUserMsg = sentMessages[sentMessages.length - 1];
       assert.equal(lastSentUserMsg.role, "user");
       assert.equal(Array.isArray(lastSentUserMsg.content), true);
       assert.equal(lastSentUserMsg.content[0].type, "text");
-      assert.equal(lastSentUserMsg.content[0].text, "Bu diyagramı açıkla");
+      assert.ok(lastSentUserMsg.content[0].text.includes("Genç AI"));
+      assert.ok(lastSentUserMsg.content[0].text.includes("Bu diyagramı açıkla"));
       assert.equal(lastSentUserMsg.content[1].type, "image_url");
       assert.equal(lastSentUserMsg.content[1].image_url.url, samplePngDataUrl);
+    });
+
+    await test("18. Image requests automatically route to a NVIDIA Vision model even if env configures a text-only model", async () => {
+      resetGenAiRateLimitersForTests();
+      mockControl.mode = "ok_json";
+      const prevFastModel = process.env.GENAI_HUWEN_11_MODEL_ID;
+      process.env.GENAI_HUWEN_11_MODEL_ID = "meta/llama-3.1-8b-instruct";
+      invalidateGenAiAdminConfigCache();
+
+      try {
+        const chatRes = await fetch(`${apiBase}/chats`, {
+          method: "POST",
+          headers: { Authorization: `Bearer ${tokenA}`, "Content-Type": "application/json" },
+          body: JSON.stringify({ profile: "fast" }),
+        });
+        const chatId = (await chatRes.json()).data.id;
+
+        const sampleJpegDataUrl =
+          "data:image/jpeg;base64,/9j/4AAQSkZJRgABAQEASABIAAD/2wBDAP//////////////////////////////////////////////////////////////////////////////////////wgALCAABAAEBAREA/8QAFBABAAAAAAAAAAAAAAAAAAAAAP/aAAgBAQABPxA=";
+
+        const res = await fetch(`${apiBase}/chats/${chatId}/messages`, {
+          method: "POST",
+          headers: { Authorization: `Bearer ${tokenA}`, "Content-Type": "application/json" },
+          body: JSON.stringify({
+            content: "Bu ekran görüntüsündeki hatayı bul",
+            imageDataUrl: sampleJpegDataUrl,
+            profile: "fast",
+            stream: false,
+          }),
+        });
+        assert.equal(res.status, 200);
+        assert.equal(mockControl.lastBody.model, FAST_MODEL);
+        const sentMessages = mockControl.lastBody.messages;
+        const lastUserMsg = sentMessages[sentMessages.length - 1];
+        assert.equal(Array.isArray(lastUserMsg.content), true);
+        assert.equal(lastUserMsg.content[1].type, "image_url");
+        assert.equal(lastUserMsg.content[1].image_url.url, sampleJpegDataUrl);
+      } finally {
+        process.env.GENAI_HUWEN_11_MODEL_ID = prevFastModel;
+        invalidateGenAiAdminConfigCache();
+      }
     });
   } finally {
     // Cleanup test users (cascade cleans chats/messages/events) and restore env
