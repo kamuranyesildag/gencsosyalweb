@@ -1954,6 +1954,7 @@ export const genaiMessages = pgTable('genai_messages', {
   providerRequestId: varchar('provider_request_id', { length: 128 }),
   errorCode: varchar('error_code', { length: 64 }),
   sourcesJson: text('sources_json'),
+  imageDataUrl: text('image_data_url'),
   createdAt: timestamp('created_at').defaultNow().notNull(),
   updatedAt: timestamp('updated_at').defaultNow().notNull(),
 }, (t) => ({

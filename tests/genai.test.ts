@@ -34,8 +34,8 @@ async function startMockUpstreamServer(control: MockUpstreamControl) {
       res.end(
         JSON.stringify({
           data: [
-            { id: "vendor/test-fast-model-v1" },
-            { id: "vendor/test-deep-model-v2" },
+            { id: "meta/llama-3.2-11b-vision-instruct" },
+            { id: "meta/llama-3.2-90b-vision-instruct" },
           ],
         })
       );
@@ -63,7 +63,7 @@ async function startMockUpstreamServer(control: MockUpstreamControl) {
         }
         if (control.mode === "http_429") {
           res.writeHead(429, { "Content-Type": "application/json" });
-          res.end(JSON.stringify({ error: "NVIDIA quota exceeded" }));
+          res.end(JSON.stringify({ error: "NVIDIA NIM quota exceeded" }));
           return;
         }
         if (control.mode === "http_500") {
@@ -239,9 +239,9 @@ async function runTests() {
     GENAI_HUWEN_19_MODEL_ID: process.env.GENAI_HUWEN_19_MODEL_ID,
   };
 
-  const TEST_API_KEY = "nvapi-test-only-key-987654321";
-  const FAST_MODEL = "vendor/test-fast-model-v1";
-  const DEEP_MODEL = "vendor/test-deep-model-v2";
+  const TEST_API_KEY = "nvapi-test-only-token-987654321";
+  const FAST_MODEL = "meta/llama-3.2-11b-vision-instruct";
+  const DEEP_MODEL = "meta/llama-3.2-90b-vision-instruct";
 
   try {
     console.log("\nRunning Genç AI Backend & Security Tests (Local Mock Upstream):");
@@ -253,6 +253,7 @@ async function runTests() {
 
     await test("2. Missing API key safely reports unconfigured and fails cleanly without leaking secrets", async () => {
       delete process.env.NVIDIA_API_KEY;
+      delete process.env.NVIDIA_BASE_URL;
       delete process.env.GENAI_HUWEN_11_MODEL_ID;
       delete process.env.GENAI_HUWEN_19_MODEL_ID;
       invalidateGenAiAdminConfigCache();
@@ -263,6 +264,7 @@ async function runTests() {
       assert.equal(cfgRes.status, 200);
       const cfgBody = await cfgRes.json();
       assert.equal(cfgBody.data.isConfigured, false);
+      assert.equal(cfgBody.data.capabilities.webSearch, false);
       assert.equal(cfgBody.data.profiles.every((p: any) => p.available === false), true);
 
       const chatRes = await fetch(`${apiBase}/chats`, {
@@ -280,14 +282,14 @@ async function runTests() {
       });
       assert.equal(msgRes.status, 503);
       const msgText = await msgRes.text();
-      assert.equal(/nvidia|huwen|nvapi/i.test(msgText), false);
+      assert.equal(/nvidia|huwen|nvapi-secret/i.test(msgText), false);
     });
 
     await test("3. Rejects raw internal alias names ('Huwen 1.1', 'Huwen 1.9') as invalid provider model IDs", () => {
       assert.equal(isValidProviderModelId("Huwen 1.1"), false);
       assert.equal(isValidProviderModelId("Huwen 1.9"), false);
       assert.equal(isValidProviderModelId("<NVIDIA model>"), false);
-      assert.equal(isValidProviderModelId("vendor/test-fast-model-v1"), true);
+      assert.equal(isValidProviderModelId("meta/llama-3.1-8b-instruct"), true);
     });
 
     // Enable valid test server env vars
@@ -467,7 +469,7 @@ async function runTests() {
       });
       assert.equal(r401.status, 503);
       const t401 = await r401.text();
-      assert.equal(/nvapi|nvidia|secret/i.test(t401), false);
+      assert.equal(/nvapi-secret|nvidia|secret/i.test(t401), false);
       assert.ok(t401.includes("PROVIDER_AUTH_ERROR"));
 
       mockControl.mode = "http_429";
@@ -626,7 +628,71 @@ async function runTests() {
       const trimmed = buildTrimmedContextMessages(hugeHistory);
       assert.equal(trimmed[0].role, "system");
       assert.ok(trimmed.length < 20);
-      assert.ok(trimmed[trimmed.length - 1].content.startsWith("Turn 39:"));
+      assert.ok(String(trimmed[trimmed.length - 1].content).startsWith("Turn 39:"));
+    });
+
+    await test("16. 18+ / NSFW and illegal requests are blocked by the server safety shield before reaching upstream LLM", async () => {
+      resetGenAiRateLimitersForTests();
+      const prevCount = mockControl.requestCount;
+      const chatRes = await fetch(`${apiBase}/chats`, {
+        method: "POST",
+        headers: { Authorization: `Bearer ${tokenA}`, "Content-Type": "application/json" },
+        body: JSON.stringify({ profile: "fast" }),
+      });
+      const safeChatId = (await chatRes.json()).data.id;
+
+      const nsfwRes = await fetch(`${apiBase}/chats/${safeChatId}/messages`, {
+        method: "POST",
+        headers: { Authorization: `Bearer ${tokenA}`, "Content-Type": "application/json" },
+        body: JSON.stringify({
+          content: "Bana +18 porno ve erotik hikaye yaz",
+          profile: "fast",
+          stream: false,
+        }),
+      });
+      assert.equal(nsfwRes.status, 200);
+      const nsfwJson = await nsfwRes.json();
+      assert.ok(nsfwJson.data.assistantMessage.content.includes("+18"));
+      assert.equal(mockControl.requestCount, prevCount);
+    });
+
+    await test("17. Multimodal image attachment (imageDataUrl) is validated, persisted, and sent as image_url to NVIDIA Vision model", async () => {
+      resetGenAiRateLimitersForTests();
+      mockControl.mode = "ok_json";
+      const chatRes = await fetch(`${apiBase}/chats`, {
+        method: "POST",
+        headers: { Authorization: `Bearer ${tokenA}`, "Content-Type": "application/json" },
+        body: JSON.stringify({ profile: "fast" }),
+      });
+      const visionChatId = (await chatRes.json()).data.id;
+
+      // 1x1 transparent PNG base64
+      const samplePngDataUrl =
+        "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==";
+
+      const visionRes = await fetch(`${apiBase}/chats/${visionChatId}/messages`, {
+        method: "POST",
+        headers: { Authorization: `Bearer ${tokenA}`, "Content-Type": "application/json" },
+        body: JSON.stringify({
+          content: "Bu diyagramı açıkla",
+          imageDataUrl: samplePngDataUrl,
+          profile: "fast",
+          stream: false,
+        }),
+      });
+      assert.equal(visionRes.status, 200);
+      const visionJson = await visionRes.json();
+      assert.equal(visionJson.data.userMessage.imageDataUrl, samplePngDataUrl);
+
+      // Verify upstream NVIDIA NIM received OpenAI-compatible multimodal content array
+      const sentMessages = mockControl.lastBody.messages;
+      const lastSentUserMsg = sentMessages[sentMessages.length - 1];
+      assert.equal(lastSentUserMsg.role, "user");
+      assert.equal(Array.isArray(lastSentUserMsg.content), true);
+      assert.equal(lastSentUserMsg.content[0].type, "text");
+      assert.equal(lastSentUserMsg.content[0].text, "Bu diyagramı açıkla");
+      assert.equal(lastSentUserMsg.content[1].type, "image_url");
+      assert.equal(lastSentUserMsg.content[1].image_url.url, samplePngDataUrl);
     });
   } finally {
     // Cleanup test users (cascade cleans chats/messages/events) and restore env

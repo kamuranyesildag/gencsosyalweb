@@ -84,8 +84,8 @@ async function startServer() {
     },
     credentials: true
   }));
-  app.use(express.json());
-  app.use(express.urlencoded({ extended: true }));
+  app.use(express.json({ limit: "6mb" }));
+  app.use(express.urlencoded({ extended: true, limit: "6mb" }));
   app.use(cookieParser());
 
   // Structured privacy-safe API request logging
