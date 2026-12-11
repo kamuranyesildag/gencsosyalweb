@@ -899,6 +899,7 @@ export async function runMigration(isStandalone = false) {
         "provider_request_id" varchar(128),
         "error_code" varchar(64),
         "sources_json" text,
+        "image_data_url" text,
         "created_at" timestamp DEFAULT now() NOT NULL,
         "updated_at" timestamp DEFAULT now() NOT NULL
       );
@@ -910,6 +911,7 @@ export async function runMigration(isStandalone = false) {
     await execSafe(`ALTER TABLE "genai_messages" ADD COLUMN IF NOT EXISTS "provider_request_id" varchar(128);`);
     await execSafe(`ALTER TABLE "genai_messages" ADD COLUMN IF NOT EXISTS "error_code" varchar(64);`);
     await execSafe(`ALTER TABLE "genai_messages" ADD COLUMN IF NOT EXISTS "sources_json" text;`);
+    await execSafe(`ALTER TABLE "genai_messages" ADD COLUMN IF NOT EXISTS "image_data_url" text;`);
     await execSafe(`CREATE INDEX IF NOT EXISTS "genai_messages_chat_id_idx" ON "genai_messages" ("chat_id", "created_at");`);
     await execSafe(`CREATE INDEX IF NOT EXISTS "genai_messages_user_id_idx" ON "genai_messages" ("user_id");`);
     await execSafe(`CREATE INDEX IF NOT EXISTS "genai_messages_version_group_idx" ON "genai_messages" ("version_group_id");`);

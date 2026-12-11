@@ -2,17 +2,8 @@ import { fetchApi } from "./api";
 
 export type GenAiProfile = "fast" | "advanced";
 export type GenAiModelProfile = "huwen-1.1" | "huwen-1.9";
-export type GenAiChatMode = "general" | "web" | "creative" | "code" | "study";
+export type GenAiChatMode = "general" | "creative" | "code" | "study";
 export type GenAiServiceStatus = "enabled" | "maintenance" | "disabled";
-
-export interface GenAiWebSource {
-  title: string;
-  url: string;
-  snippet: string;
-  domain: string;
-  publishedAt?: string;
-  provider?: "web" | "news" | "wikipedia" | "url" | "gemini";
-}
 
 export type GenAiAssistAction =
   | "generate_post"
@@ -109,6 +100,7 @@ export interface GenAiPublicConfig {
   capabilities: {
     streaming: boolean;
     webSearch?: boolean;
+    strictSafety?: boolean;
     attachments: boolean;
     imageAnalysis: boolean;
     documentParsing: boolean;
@@ -167,7 +159,7 @@ export interface GenAiMessage {
   isActiveVersion: boolean;
   errorCode: string | null;
   feedback: "like" | "dislike" | null;
-  sources?: GenAiWebSource[];
+  imageDataUrl?: string | null;
   createdAt: string;
   updatedAt: string;
 }
@@ -425,8 +417,6 @@ export interface StreamCallbacks {
     chatId: number;
     title?: string;
     profile: GenAiProfile;
-    webSearchUsed?: boolean;
-    sources?: GenAiWebSource[];
     userMessage?: GenAiMessage;
     assistantMessageId: number;
     versionGroupId: string;
@@ -437,8 +427,6 @@ export interface StreamCallbacks {
   onDone?: (payload: {
     chatId: number;
     title?: string;
-    webSearchUsed?: boolean;
-    sources?: GenAiWebSource[];
     message: GenAiMessage;
   }) => void;
   onCancelled?: (payload: {
@@ -544,9 +532,9 @@ export async function streamGenAiMessage(
   chatId: number,
   body: {
     content: string;
+    imageDataUrl?: string | null;
     profile: GenAiProfile;
     mode?: GenAiChatMode;
-    webSearch?: boolean;
     editMessageId?: number;
   },
   callbacks: StreamCallbacks,
@@ -563,7 +551,7 @@ export async function streamGenAiMessage(
 export async function streamGenAiRegenerate(
   chatId: number,
   messageId: number,
-  body: { profile: GenAiProfile; webSearch?: boolean },
+  body: { profile: GenAiProfile },
   callbacks: StreamCallbacks,
   signal?: AbortSignal
 ): Promise<void> {

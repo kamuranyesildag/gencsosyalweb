@@ -8,10 +8,14 @@ export type GenAiServiceStatus = "enabled" | "maintenance" | "disabled";
 export const CURRENT_GENAI_TOUR_VERSION = 1;
 export const GENAI_ADMIN_CONFIG_KEY = "genai_admin_config";
 
+export const DEFAULT_NVIDIA_BASE_URL = "https://integrate.api.nvidia.com/v1";
+export const DEFAULT_NVIDIA_FAST_MODEL_ID = "meta/llama-3.2-11b-vision-instruct";
+export const DEFAULT_NVIDIA_ADVANCED_MODEL_ID = "meta/llama-3.2-90b-vision-instruct";
+
 /**
  * Internal server-only alias registry.
  * Maps public user-facing profile enums ("fast" | "advanced") to internal
- * alias names and server environment variables.
+ * alias names and server environment variables for NVIDIA NIM API.
  * NEVER expose internal alias names or provider model IDs to clients.
  */
 const INTERNAL_PROFILE_ENV_MAP: Record<
@@ -105,6 +109,7 @@ export interface PublicGenAiConfig {
   capabilities: {
     streaming: boolean;
     webSearch: boolean;
+    strictSafety: boolean;
     attachments: boolean;
     imageAnalysis: boolean;
     documentParsing: boolean;
@@ -130,22 +135,45 @@ export function isValidProviderModelId(value: string | undefined): boolean {
   const trimmed = value.trim();
   if (trimmed.length < 3 || trimmed.length > 160) return false;
   if (isPlaceholderOrAliasModelId(trimmed)) return false;
-  // Valid NVIDIA NIM model identifiers use letters, digits, /, ., _, -, :
+  // Valid NVIDIA NIM model identifiers (e.g. meta/llama-3.2-11b-vision-instruct, meta/llama-3.2-90b-vision-instruct)
   return /^[a-zA-Z0-9._:/-]+$/.test(trimmed);
+}
+
+export function isVisionCapableNvidiaModel(modelId: string): boolean {
+  if (!modelId) return false;
+  return /(?:vision|-vl-|_vl_|multimodal|neva|paligemma|kosmos|phi-3\.5-vision|gemma-3|qwen2\.5-vl|llama-3\.2-(?:11b|90b)-vision)/i.test(
+    modelId
+  );
 }
 
 export function getGenAiEnvSnapshot(): GenAiEnvSnapshot {
   const apiKey = (process.env.NVIDIA_API_KEY || "").trim();
-  const apiKeyConfigured = apiKey.length >= 8 && !/^change_me|^placeholder|^<.*>$/i.test(apiKey);
+  const apiKeyConfigured =
+    apiKey.length >= 8 && !/^change_me|^placeholder|^<.*>$/i.test(apiKey);
 
-  const rawBaseUrl = (process.env.NVIDIA_BASE_URL || "https://integrate.api.nvidia.com/v1").trim();
+  const rawBaseUrl = (process.env.NVIDIA_BASE_URL || DEFAULT_NVIDIA_BASE_URL).trim();
   const baseUrl = rawBaseUrl.replace(/\/+$/, "");
 
-  const fastModelId = (process.env[INTERNAL_PROFILE_ENV_MAP.fast.envVarName] || "").trim();
-  const advancedModelId = (process.env[INTERNAL_PROFILE_ENV_MAP.advanced.envVarName] || "").trim();
+  const rawFastEnv = process.env[INTERNAL_PROFILE_ENV_MAP.fast.envVarName];
+  const rawAdvancedEnv = process.env[INTERNAL_PROFILE_ENV_MAP.advanced.envVarName];
+
+  const fastModelId =
+    rawFastEnv !== undefined && rawFastEnv.trim().length > 0
+      ? rawFastEnv.trim()
+      : apiKeyConfigured
+      ? DEFAULT_NVIDIA_FAST_MODEL_ID
+      : "";
+
+  const advancedModelId =
+    rawAdvancedEnv !== undefined && rawAdvancedEnv.trim().length > 0
+      ? rawAdvancedEnv.trim()
+      : apiKeyConfigured
+      ? DEFAULT_NVIDIA_ADVANCED_MODEL_ID
+      : "";
 
   const fastModelPlaceholderError = Boolean(fastModelId) && isPlaceholderOrAliasModelId(fastModelId);
-  const advancedModelPlaceholderError = Boolean(advancedModelId) && isPlaceholderOrAliasModelId(advancedModelId);
+  const advancedModelPlaceholderError =
+    Boolean(advancedModelId) && isPlaceholderOrAliasModelId(advancedModelId);
 
   const fastModelValid = isValidProviderModelId(fastModelId);
   const advancedModelValid = isValidProviderModelId(advancedModelId);
@@ -324,8 +352,8 @@ export async function saveGenAiAdminRuntimeConfig(
 }
 
 /**
- * Resolves a public profile enum to its server-side verified provider model ID.
- * Returns null if the profile is unconfigured, disabled by admin, or invalid.
+ * Resolves a public profile enum to its server-side verified NVIDIA NIM model ID.
+ * Returns error state if the profile is unconfigured, disabled by admin, or invalid.
  */
 export async function resolveServerModelForProfile(profile: GenAiProfile): Promise<{
   ok: true;
@@ -440,10 +468,10 @@ export async function getPublicGenAiConfig(): Promise<PublicGenAiConfig> {
       id: "fast",
       modelProfile: "huwen-1.1",
       label: "Huwen 1.1",
-      subtitle: "Hızlı Yanıt",
-      shortDescription: "Hızlı Yanıt · Günlük sorular, gönderi taslakları ve anlık fikirler",
+      subtitle: "Hızlı Yanıt & Görsel",
+      shortDescription: "Hızlı Yanıt · Görsel analizi, günlük sorular ve anlık fikirler",
       description:
-        "Huwen 1.1: Günlük sorular, hızlı beyin fırtınası, gönderi/hikâye metinleri ve kısa metin düzenlemeleri için optimize edildi.",
+        "Huwen 1.1: Hızlı görsel/ekran görüntüsü analizi, günlük sorular, gönderi/hikâye metinleri ve kısa metin düzenlemeleri için optimize edildi.",
       available: fastAvailable,
       enabledByAdmin: adminConfig.fastEnabled,
       configured: fastConfigured,
@@ -453,10 +481,10 @@ export async function getPublicGenAiConfig(): Promise<PublicGenAiConfig> {
       id: "advanced",
       modelProfile: "huwen-1.9",
       label: "Huwen 1.9",
-      subtitle: "Derin Yanıt",
-      shortDescription: "Derin Yanıt · Yaratıcı yazarlık, kod analizi ve çok aşamalı planlama",
+      subtitle: "Derin Yanıt & Görsel",
+      shortDescription: "Derin Yanıt · Detaylı görsel inceleme, kod analizi ve planlama",
       description:
-        "Huwen 1.9: Kapsamlı açıklamalar, yaratıcı içerik üretimi, kod mimarisi ve derin teknik analizler için tasarlandı.",
+        "Huwen 1.9: Yüksek doğruluklu görsel/diyagram analizi, kapsamlı açıklamalar, kod mimarisi ve derin teknik analizler için tasarlandı.",
       available: advancedAvailable,
       enabledByAdmin: adminConfig.advancedEnabled,
       configured: advancedConfigured,
@@ -464,9 +492,14 @@ export async function getPublicGenAiConfig(): Promise<PublicGenAiConfig> {
     },
   ];
 
+  const visionSupported =
+    !env.apiKeyConfigured ||
+    isVisionCapableNvidiaModel(env.fastModelId) ||
+    isVisionCapableNvidiaModel(env.advancedModelId);
+
   return {
     productName: "Genç AI",
-    tagline: "Fikirlerini geliştir, öğren, üret ve keşfet.",
+    tagline: "Fikirlerini geliştir, görselleri analiz et, öğren ve üret.",
     status: adminConfig.status,
     isConfigured,
     isOperational,
@@ -487,12 +520,14 @@ export async function getPublicGenAiConfig(): Promise<PublicGenAiConfig> {
     },
     capabilities: {
       streaming: true,
-      webSearch: true,
-      attachments: false,
-      imageAnalysis: false,
+      webSearch: false,
+      strictSafety: true,
+      attachments: visionSupported,
+      imageAnalysis: visionSupported,
       documentParsing: false,
-      attachmentsNote:
-        "Bu modda dosya ve görsel analizi henüz desteklenmiyor. Sorularını, kod parçalarını veya metinlerini doğrudan yazabilirsin.",
+      attachmentsNote: visionSupported
+        ? "PNG, JPG ve WEBP formatında görsel yükleyerek kod ekran görüntüsü, ders sorusu, diyagram veya tasarım analizi yaptırabilirsin."
+        : "Seçili model yalnızca metin girişini destekliyor.",
     },
     tourVersion: CURRENT_GENAI_TOUR_VERSION,
   };

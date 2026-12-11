@@ -13,18 +13,17 @@ import {
   Code2,
   Compass,
   Copy,
-  ExternalLink,
-  Globe,
+  ImagePlus,
   Layers,
   Loader2,
   Menu,
   MessageSquarePlus,
   Moon,
   PanelLeftOpen,
-  Paperclip,
   PenTool,
   Pencil,
   RefreshCw,
+  ShieldCheck,
   Sparkles,
   Square,
   Sun,
@@ -81,15 +80,8 @@ const CHAT_MODE_OPTIONS: Array<{
     id: "general",
     label: "Genel",
     shortLabel: "Genel",
-    placeholder: "Genç AI'a bir soru sor, güncel bilgi ara veya fikir geliştir...",
+    placeholder: "Genç AI'a bir soru sor, fikir geliştir veya metin yaz...",
     icon: Sparkles,
-  },
-  {
-    id: "web",
-    label: "Web Araştırma",
-    shortLabel: "Web",
-    placeholder: "Güncel haber, etkinlik, teknoloji veya web bağlantısı sor...",
-    icon: Globe,
   },
   {
     id: "creative",
@@ -150,6 +142,67 @@ function formatResetTime(iso: string): string {
   }
 }
 
+async function prepareImageDataUrl(file: File): Promise<{
+  dataUrl: string;
+  name: string;
+}> {
+  const allowedTypes = ["image/png", "image/jpeg", "image/jpg", "image/webp"];
+  if (!allowedTypes.includes(file.type.toLowerCase())) {
+    throw new Error("Yalnızca PNG, JPG ve WEBP formatındaki görseller desteklenir.");
+  }
+  if (file.size > 12 * 1024 * 1024) {
+    throw new Error("Görsel boyutu en fazla 12 MB olabilir.");
+  }
+
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onerror = () => reject(new Error("Görsel okunamadı."));
+    reader.onload = () => {
+      const rawDataUrl = typeof reader.result === "string" ? reader.result : "";
+      if (!rawDataUrl) {
+        reject(new Error("Görsel okunamadı."));
+        return;
+      }
+
+      const img = new Image();
+      img.onerror = () => reject(new Error("Görsel yüklenemedi."));
+      img.onload = () => {
+        const maxDim = 1280;
+        let width = img.width;
+        let height = img.height;
+
+        if (width > maxDim || height > maxDim) {
+          if (width >= height) {
+            height = Math.round((height * maxDim) / width);
+            width = maxDim;
+          } else {
+            width = Math.round((width * maxDim) / height);
+            height = maxDim;
+          }
+        }
+
+        const canvas = document.createElement("canvas");
+        canvas.width = width;
+        canvas.height = height;
+        const ctx = canvas.getContext("2d");
+        if (!ctx) {
+          resolve({ dataUrl: rawDataUrl, name: file.name || "gorsel.jpg" });
+          return;
+        }
+        ctx.drawImage(img, 0, 0, width, height);
+        const outputType = file.type === "image/png" ? "image/png" : "image/jpeg";
+        const compressed = canvas.toDataURL(outputType, 0.86);
+        resolve({
+          dataUrl: compressed.length < rawDataUrl.length ? compressed : rawDataUrl,
+          name: file.name || "gorsel.jpg",
+        });
+      };
+      img.src = rawDataUrl;
+    };
+    reader.readAsDataURL(file);
+  });
+}
+
 export function GencAiPage() {
   useSEO({
     title: "Genç AI (Huwen) — Yapay Zeka Asistanı | Genç Sosyal",
@@ -198,12 +251,16 @@ export function GencAiPage() {
   const [chatLoading, setChatLoading] = useState(false);
   const [selectedProfile, setSelectedProfile] = useState<GenAiProfile>("fast");
   const [selectedMode, setSelectedMode] = useState<GenAiChatMode>("general");
-  const [webSearchEnabled, setWebSearchEnabled] = useState<boolean>(true);
   const [profileMenuOpen, setProfileMenuOpen] = useState(false);
-  const [attachmentsInfoOpen, setAttachmentsInfoOpen] = useState(false);
 
   // Composer & streaming state
   const [draft, setDraft] = useState("");
+  const [attachedImage, setAttachedImage] = useState<{
+    dataUrl: string;
+    name: string;
+  } | null>(null);
+  const [imageProcessing, setImageProcessing] = useState(false);
+  const [previewLightboxUrl, setPreviewLightboxUrl] = useState<string | null>(null);
   const [editingMessageId, setEditingMessageId] = useState<number | null>(null);
   const [isStreaming, setIsStreaming] = useState(false);
   const [streamingMessageId, setStreamingMessageId] = useState<number | null>(null);
@@ -211,6 +268,7 @@ export function GencAiPage() {
     code: string;
     message: string;
     retryPrompt?: string;
+    retryImageDataUrl?: string | null;
     retryEditMessageId?: number;
     resetAt?: string;
   } | null>(null);
@@ -220,6 +278,7 @@ export function GencAiPage() {
   const abortRef = useRef<AbortController | null>(null);
   const sendLockRef = useRef(false);
   const textareaRef = useRef<HTMLTextAreaElement>(null);
+  const fileInputRef = useRef<HTMLInputElement>(null);
   const messagesEndRef = useRef<HTMLDivElement>(null);
 
   // Track online/offline status honestly
@@ -444,15 +503,43 @@ export function GencAiPage() {
     }
   };
 
-  const executeSend = async (contentToSend: string, editId?: number) => {
-    const trimmed = contentToSend.trim();
-    if (!trimmed || sendLockRef.current || isStreaming) return;
+  const handleSelectImageFile = async (file: File | null | undefined) => {
+    if (!file) return;
+    setImageProcessing(true);
+    try {
+      const prepared = await prepareImageDataUrl(file);
+      setAttachedImage(prepared);
+      toast.success("Görsel eklendi — sorunu yazıp gönderebilirsin.");
+      window.setTimeout(() => textareaRef.current?.focus(), 40);
+    } catch (err: any) {
+      toast.error(err?.message || "Görsel eklenemedi.");
+    } finally {
+      setImageProcessing(false);
+      if (fileInputRef.current) {
+        fileInputRef.current.value = "";
+      }
+    }
+  };
+
+  const executeSend = async (
+    contentToSend: string,
+    editId?: number,
+    imageOverride?: string | null
+  ) => {
+    const rawTrimmed = contentToSend.trim();
+    const imageToSend =
+      imageOverride !== undefined ? imageOverride : attachedImage?.dataUrl || null;
+    const trimmed =
+      rawTrimmed || (imageToSend ? "Bu görseli inceleyip detaylıca açıklar mısın?" : "");
+
+    if ((!trimmed && !imageToSend) || sendLockRef.current || isStreaming) return;
 
     if (!isOnline) {
       setActiveErrorBanner({
         code: "OFFLINE",
         message: "İnternet bağlantın kesildi. Bağlantın geri geldiğinde tekrar gönderebilirsin.",
         retryPrompt: trimmed,
+        retryImageDataUrl: imageToSend,
         retryEditMessageId: editId,
       });
       return;
@@ -467,6 +554,7 @@ export function GencAiPage() {
     setActiveErrorBanner(null);
 
     const savedDraft = draft;
+    const savedAttachedImage = attachedImage;
     const savedEditId = editingMessageId;
 
     try {
@@ -484,6 +572,7 @@ export function GencAiPage() {
       if (editId) {
         const idx = messages.findIndex((m) => m.id === editId);
         const kept = idx >= 0 ? messages.slice(0, idx) : messages;
+        const previousImg = idx >= 0 ? messages[idx].imageDataUrl : null;
         setMessages([
           ...kept,
           {
@@ -491,6 +580,7 @@ export function GencAiPage() {
             chatId: targetChat.id,
             role: "user",
             content: trimmed,
+            imageDataUrl: imageToSend ?? previousImg ?? null,
             status: "completed",
             profile: selectedProfile,
             parentMessageId: null,
@@ -529,6 +619,7 @@ export function GencAiPage() {
             chatId: targetChat!.id,
             role: "user",
             content: trimmed,
+            imageDataUrl: imageToSend,
             status: "completed",
             profile: selectedProfile,
             parentMessageId: null,
@@ -562,6 +653,7 @@ export function GencAiPage() {
       }
 
       setDraft("");
+      setAttachedImage(null);
       setEditingMessageId(null);
       setIsStreaming(true);
       setStreamingMessageId(tempAssistantId);
@@ -574,15 +666,13 @@ export function GencAiPage() {
       let resolvedAssistantId = tempAssistantId;
       let streamSucceeded = false;
 
-      const effectiveWebSearch = selectedMode === "web" ? true : webSearchEnabled;
-
       await streamGenAiMessage(
         targetChat.id,
         {
           content: trimmed,
+          imageDataUrl: imageToSend,
           profile: selectedProfile,
           mode: selectedMode,
-          webSearch: effectiveWebSearch,
           editMessageId: editId,
         },
         {
@@ -608,7 +698,6 @@ export function GencAiPage() {
                     parentMessageId: meta.userMessage?.id ?? m.parentMessageId,
                     versionGroupId: meta.versionGroupId,
                     versionIndex: meta.versionIndex,
-                    sources: meta.sources || m.sources,
                   };
                 }
                 return m;
@@ -649,8 +738,11 @@ export function GencAiPage() {
             refreshUsage();
           },
           onError: (payload) => {
-            // Preserve user's input text on failure so nothing is lost!
-            setDraft((currentDraft) => (currentDraft.trim() ? currentDraft : trimmed));
+            // Preserve user's input text and attached image on failure so nothing is lost!
+            setDraft((currentDraft) => (currentDraft.trim() ? currentDraft : rawTrimmed));
+            if (savedAttachedImage) {
+              setAttachedImage((curr) => curr || savedAttachedImage);
+            }
             setMessages((prev) =>
               prev.map((m) =>
                 m.id === payload.messageId || m.id === resolvedAssistantId || m.id === tempAssistantId
@@ -667,6 +759,7 @@ export function GencAiPage() {
               code: payload.code,
               message: payload.message,
               retryPrompt: trimmed,
+              retryImageDataUrl: imageToSend,
               retryEditMessageId: editId,
               resetAt: payload.resetAt,
             });
@@ -693,12 +786,14 @@ export function GencAiPage() {
         );
         setLiveStatusAnnouncement("Yanıt üretimi durduruldu.");
       } else {
-        setDraft(savedDraft || trimmed);
+        setDraft(savedDraft || rawTrimmed);
+        if (savedAttachedImage) setAttachedImage(savedAttachedImage);
         setEditingMessageId(savedEditId);
         setActiveErrorBanner({
           code: err?.code || "SEND_ERROR",
           message: err?.message || "Mesaj gönderilemedi. Bağlantını kontrol edip tekrar dene.",
           retryPrompt: trimmed,
+          retryImageDataUrl: imageToSend,
           retryEditMessageId: editId,
         });
       }
@@ -751,11 +846,10 @@ export function GencAiPage() {
     let resolvedId = tempNewId;
 
     try {
-      const effectiveWebSearch = selectedMode === "web" ? true : webSearchEnabled;
       await streamGenAiRegenerate(
         activeChat.id,
         assistantMessage.id,
-        { profile: selectedProfile, webSearch: effectiveWebSearch },
+        { profile: selectedProfile },
         {
           onMeta: (meta) => {
             resolvedId = meta.assistantMessageId;
@@ -769,7 +863,6 @@ export function GencAiPage() {
                       versionGroupId: meta.versionGroupId,
                       versionIndex: meta.versionIndex,
                       totalVersions: meta.totalVersions || m.totalVersions,
-                      sources: meta.sources || m.sources,
                     }
                   : m
               )
@@ -1609,7 +1702,23 @@ export function GencAiPage() {
                 if (isUser) {
                   return (
                     <div key={message.id} className="flex justify-end group">
-                      <div className="max-w-[88%] sm:max-w-[78%] space-y-1">
+                      <div className="max-w-[88%] sm:max-w-[78%] space-y-1.5">
+                        {message.imageDataUrl && (
+                          <div className="flex justify-end">
+                            <button
+                              type="button"
+                              onClick={() => setPreviewLightboxUrl(message.imageDataUrl || null)}
+                              aria-label="Görseli büyüt"
+                              className="overflow-hidden rounded-2xl border border-[var(--lg-border)] bg-[var(--md-sys-color-surface-container)] shadow-xs hover:brightness-105 transition-all cursor-pointer"
+                            >
+                              <img
+                                src={message.imageDataUrl}
+                                alt="Paylaşılan görsel"
+                                className="max-h-[260px] max-w-[280px] sm:max-w-[340px] object-contain"
+                              />
+                            </button>
+                          </div>
+                        )}
                         <div className="px-4 py-3 rounded-2xl rounded-tr-sm bg-[var(--md-sys-color-primary)] text-[var(--md-sys-color-on-primary)] text-[14.5px] leading-relaxed whitespace-pre-wrap break-words shadow-xs">
                           {message.content}
                         </div>
@@ -1654,16 +1763,12 @@ export function GencAiPage() {
                       </div>
 
                       <div className="text-[14.5px] text-[var(--md-sys-color-on-surface)] break-words">
-                        { message.content ? (
+                        {message.content ? (
                           <SafeMarkdown content={message.content} />
                         ) : isThisStreaming ? (
                           <div className="flex items-center gap-2 py-2 text-xs text-[var(--md-sys-color-on-surface-variant)]">
                             <Loader2 className="w-3.5 h-3.5 animate-spin text-[var(--md-sys-color-primary)]" />
-                            <span>
-                              {(selectedMode === "web" || webSearchEnabled)
-                                ? "Canlı web kaynakları taranıyor ve yanıt hazırlanıyor..."
-                                : "Bağlantı kuruldu, yanıt bekleniyor..."}
-                            </span>
+                            <span>Bağlantı kuruldu, yanıt bekleniyor...</span>
                           </div>
                         ) : message.status === "failed" ? (
                           <div className="p-3 rounded-xl bg-rose-500/10 border border-rose-500/25 text-rose-700 dark:text-rose-300 text-xs">
@@ -1675,39 +1780,6 @@ export function GencAiPage() {
                           </div>
                         ) : null}
                       </div>
-
-                      {/* Verified Web Search Sources */}
-                      {message.sources && message.sources.length > 0 && (
-                        <div className="pt-1.5 space-y-1.5">
-                          <div className="inline-flex items-center gap-1.5 text-[11px] font-semibold text-[var(--md-sys-color-on-surface-variant)]">
-                            <Globe className="w-3 h-3 text-[var(--md-sys-color-primary)]" />
-                            <span>Canlı Web Kaynakları ({message.sources.length})</span>
-                          </div>
-                          <div className="flex flex-wrap gap-1.5">
-                            {message.sources.map((src, idx) => (
-                              <a
-                                key={`${src.url}-${idx}`}
-                                href={src.url}
-                                target="_blank"
-                                rel="noopener noreferrer"
-                                title={src.snippet || src.title}
-                                className="inline-flex items-center gap-1.5 max-w-[260px] sm:max-w-[300px] px-2.5 py-1.5 rounded-xl bg-[var(--md-sys-color-surface-container-low)] hover:bg-[var(--md-sys-color-surface-container)] border border-[var(--lg-border)] hover:border-[var(--md-sys-color-primary)]/45 text-xs transition-all group"
-                              >
-                                <span className="w-4 h-4 rounded-md bg-[var(--md-sys-color-primary)]/12 text-[var(--md-sys-color-primary)] text-[10px] font-bold inline-flex items-center justify-center shrink-0">
-                                  {idx + 1}
-                                </span>
-                                <span className="truncate font-medium text-[var(--md-sys-color-on-surface)] group-hover:text-[var(--md-sys-color-primary)]">
-                                  {src.title || src.domain}
-                                </span>
-                                <span className="text-[10px] text-[var(--md-sys-color-on-surface-variant)] shrink-0 hidden sm:inline">
-                                  · {src.domain}
-                                </span>
-                                <ExternalLink className="w-3 h-3 text-[var(--md-sys-color-on-surface-variant)] group-hover:text-[var(--md-sys-color-primary)] shrink-0" />
-                              </a>
-                            ))}
-                          </div>
-                        </div>
-                      )}
 
                       {/* Assistant Action Row */}
                       {!isThisStreaming && message.id > 0 && (
@@ -1826,13 +1898,14 @@ export function GencAiPage() {
                     </div>
                   </div>
                   <div className="flex items-center gap-2 shrink-0">
-                    {activeErrorBanner.retryPrompt && (
+                    {(activeErrorBanner.retryPrompt || activeErrorBanner.retryImageDataUrl) && (
                       <button
                         type="button"
                         onClick={() =>
                           executeSend(
-                            activeErrorBanner.retryPrompt!,
-                            activeErrorBanner.retryEditMessageId
+                            activeErrorBanner.retryPrompt || "",
+                            activeErrorBanner.retryEditMessageId,
+                            activeErrorBanner.retryImageDataUrl
                           )
                         }
                         className="px-3 h-8 rounded-xl bg-rose-600 text-white text-xs font-semibold hover:bg-rose-700 inline-flex items-center gap-1.5 cursor-pointer"
@@ -1883,16 +1956,70 @@ export function GencAiPage() {
               data-tour="genai-composer"
               className="relative rounded-2xl bg-[var(--md-sys-color-surface-container-low)] border border-[var(--lg-border)] focus-within:border-[var(--md-sys-color-primary)]/60 focus-within:ring-2 focus-within:ring-[var(--md-sys-color-primary)]/15 transition-all p-2 sm:p-2.5"
             >
+              {/* Hidden Image Input */}
+              <input
+                ref={fileInputRef}
+                type="file"
+                accept="image/png,image/jpeg,image/webp"
+                className="hidden"
+                onChange={(e) => handleSelectImageFile(e.target.files?.[0])}
+              />
+
+              {/* Attached Image Thumbnail Preview */}
+              {attachedImage && (
+                <div className="mb-2 px-2 pt-1 flex items-center gap-3">
+                  <div className="relative group inline-flex items-center gap-2.5 p-1.5 pr-3 rounded-xl bg-[var(--md-sys-color-surface)] border border-[var(--lg-border)] shadow-2xs">
+                    <img
+                      src={attachedImage.dataUrl}
+                      alt={attachedImage.name}
+                      onClick={() => setPreviewLightboxUrl(attachedImage.dataUrl)}
+                      className="w-12 h-12 rounded-lg object-cover cursor-pointer border border-[var(--lg-border)]"
+                    />
+                    <div className="min-w-0 max-w-[180px] sm:max-w-[240px]">
+                      <div className="text-xs font-semibold text-[var(--md-sys-color-on-surface)] truncate">
+                        {attachedImage.name}
+                      </div>
+                      <div className="text-[11px] text-[var(--md-sys-color-primary)] font-medium">
+                        Görsel analizi için hazır
+                      </div>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => setAttachedImage(null)}
+                      aria-label="Görseli kaldır"
+                      className="w-6 h-6 rounded-full bg-[var(--md-sys-color-surface-container-high)] hover:bg-rose-500/15 hover:text-rose-600 flex items-center justify-center transition-colors cursor-pointer"
+                    >
+                      <X className="w-3.5 h-3.5" />
+                    </button>
+                  </div>
+                </div>
+              )}
+
               <textarea
                 ref={textareaRef}
                 rows={1}
                 value={draft}
                 onChange={(e) => setDraft(e.target.value)}
+                onPaste={(e) => {
+                  const items = e.clipboardData?.items;
+                  if (!items) return;
+                  for (let i = 0; i < items.length; i++) {
+                    const item = items[i];
+                    if (item.type.startsWith("image/")) {
+                      const file = item.getAsFile();
+                      if (file) {
+                        e.preventDefault();
+                        handleSelectImageFile(file);
+                        break;
+                      }
+                    }
+                  }
+                }}
                 onKeyDown={(e) => {
                   const isTouchDevice = window.matchMedia("(pointer: coarse)").matches;
                   if (e.key === "Enter" && !e.shiftKey && !isTouchDevice) {
                     e.preventDefault();
-                    if (!isStreaming && draft.trim()) {
+                    if (!isStreaming && (draft.trim() || attachedImage)) {
                       executeSend(draft, editingMessageId ?? undefined);
                     }
                   }
@@ -1900,6 +2027,8 @@ export function GencAiPage() {
                 placeholder={
                   isServiceUnavailable
                     ? "Genç AI şu anda yanıt üretemiyor..."
+                    : attachedImage
+                    ? "Bu görsel hakkında ne sormak veya analiz ettirmek istiyorsun?"
                     : activeModeMeta.placeholder
                 }
                 aria-label="Genç AI mesaj yazma alanı"
@@ -1908,68 +2037,36 @@ export function GencAiPage() {
 
               <div className="flex items-center justify-between gap-2 pt-1.5 px-1">
                 <div className="flex items-center gap-1.5 relative">
-                  {/* Live Web Search Toggle */}
+                  {/* Multimodal Image Upload Button */}
                   <button
                     type="button"
-                    onClick={() => setWebSearchEnabled((v) => !v)}
-                    aria-pressed={selectedMode === "web" || webSearchEnabled}
-                    aria-label="Canlı web araması"
-                    title={
-                      selectedMode === "web" || webSearchEnabled
-                        ? "Canlı Web Araması Açık — Güncel haber, etkinlik ve web kaynakları taranır"
-                        : "Canlı Web Aramasını Aç"
-                    }
+                    data-tour="genai-attachments"
+                    disabled={imageProcessing || isStreaming}
+                    onClick={() => fileInputRef.current?.click()}
+                    aria-label="Analiz için görsel yükle"
+                    title="PNG, JPG veya WEBP görsel yükle (veya panodan Ctrl+V ile yapıştır)"
                     className={cn(
-                      "inline-flex items-center gap-1.5 px-2.5 h-8 rounded-xl text-xs font-semibold border transition-colors cursor-pointer",
-                      selectedMode === "web" || webSearchEnabled
+                      "inline-flex items-center gap-1.5 px-2.5 h-8 rounded-xl text-xs font-semibold border transition-colors cursor-pointer disabled:opacity-50",
+                      attachedImage
                         ? "bg-[var(--md-sys-color-primary)]/12 text-[var(--md-sys-color-primary)] border-[var(--md-sys-color-primary)]/35"
                         : "bg-transparent text-[var(--md-sys-color-on-surface-variant)] border-transparent hover:text-[var(--md-sys-color-on-surface)] hover:bg-[var(--md-sys-color-surface-container)]"
                     )}
                   >
-                    <Globe className="w-3.5 h-3.5" />
-                    <span>Web&apos;de Ara</span>
+                    {imageProcessing ? (
+                      <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                    ) : (
+                      <ImagePlus className="w-3.5 h-3.5" />
+                    )}
+                    <span>Resim Ekle</span>
                   </button>
 
-                  {/* Honest Attachment Capability Button (never fakes unsupported upload) */}
-                  <button
-                    type="button"
-                    data-tour="genai-attachments"
-                    onClick={() => setAttachmentsInfoOpen((v) => !v)}
-                    aria-label="Dosya ve görsel desteği bilgisi"
-                    aria-expanded={attachmentsInfoOpen}
-                    className="inline-flex items-center gap-1.5 px-2.5 h-8 rounded-xl text-xs font-medium text-[var(--md-sys-color-on-surface-variant)] hover:text-[var(--md-sys-color-on-surface)] hover:bg-[var(--md-sys-color-surface-container)] transition-colors cursor-pointer"
+                  <span
+                    title="18+ ve Genç Güvenlik Kalkanı Aktif"
+                    className="hidden md:inline-flex items-center gap-1 px-2 h-7 rounded-lg bg-emerald-500/10 text-emerald-700 dark:text-emerald-400 text-[11px] font-semibold"
                   >
-                    <Paperclip className="w-3.5 h-3.5" />
-                    <span className="hidden sm:inline">Dosya Ekle</span>
-                  </button>
-
-                  {attachmentsInfoOpen && (
-                    <>
-                      <div
-                        className="fixed inset-0 z-30"
-                        onClick={() => setAttachmentsInfoOpen(false)}
-                      />
-                      <div className="absolute left-0 bottom-10 z-40 w-[280px] sm:w-[320px] rounded-2xl bg-[var(--md-sys-color-surface)] border border-[var(--lg-border)] shadow-xl p-3.5 text-xs space-y-1.5">
-                        <div className="flex items-center justify-between">
-                          <span className="font-bold text-[var(--md-sys-color-on-surface)]">
-                            Dosya ve Görsel Desteği
-                          </span>
-                          <button
-                            type="button"
-                            onClick={() => setAttachmentsInfoOpen(false)}
-                            aria-label="Kapat"
-                            className="p-0.5 text-[var(--md-sys-color-on-surface-variant)] cursor-pointer"
-                          >
-                            <X className="w-3.5 h-3.5" />
-                          </button>
-                        </div>
-                        <p className="text-[var(--md-sys-color-on-surface-variant)] leading-relaxed">
-                          {config?.capabilities.attachmentsNote ||
-                            "Bu modda dosya ve görsel analizi henüz desteklenmiyor. Metin veya kod parçalarını doğrudan mesaj kutusuna yapıştırabilirsin."}
-                        </p>
-                      </div>
-                    </>
-                  )}
+                    <ShieldCheck className="w-3.5 h-3.5" />
+                    <span>Güvenli Mod</span>
+                  </span>
 
                   {draft.length > maxChars * 0.75 && (
                     <span
@@ -2002,7 +2099,7 @@ export function GencAiPage() {
                   ) : (
                     <button
                       type="button"
-                      disabled={!draft.trim() || charRemaining < 0 || !isOnline}
+                      disabled={(!draft.trim() && !attachedImage) || charRemaining < 0 || !isOnline}
                       onClick={() => executeSend(draft, editingMessageId ?? undefined)}
                       aria-label="Mesajı gönder"
                       className="h-9 px-3.5 rounded-xl bg-[var(--md-sys-color-primary)] text-[var(--md-sys-color-on-primary)] text-xs font-semibold inline-flex items-center gap-1.5 hover:opacity-95 disabled:opacity-40 disabled:pointer-events-none transition-all cursor-pointer"
@@ -2021,6 +2118,30 @@ export function GencAiPage() {
           </div>
         </div>
       </div>
+
+      {/* Image Lightbox Modal */}
+      {previewLightboxUrl && (
+        <div
+          className="fixed inset-0 z-50 bg-black/80 backdrop-blur-xs flex items-center justify-center p-4"
+          onClick={() => setPreviewLightboxUrl(null)}
+        >
+          <div className="relative max-w-4xl max-h-[88dvh]">
+            <button
+              type="button"
+              onClick={() => setPreviewLightboxUrl(null)}
+              aria-label="Görsel önizlemesini kapat"
+              className="absolute -top-3 -right-3 w-9 h-9 rounded-full bg-black/75 text-white border border-white/20 flex items-center justify-center hover:bg-black cursor-pointer"
+            >
+              <X className="w-4 h-4" />
+            </button>
+            <img
+              src={previewLightboxUrl}
+              alt="Görsel önizleme"
+              className="max-w-full max-h-[85dvh] rounded-2xl object-contain shadow-2xl"
+            />
+          </div>
+        </div>
+      )}
 
       {/* Interactive First-Use Spotlight Tour */}
       <GencAiSpotlightTour
