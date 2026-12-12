@@ -34,6 +34,7 @@ export function AppLayout() {
 
   const isWidePage =
     isHomeRoute ||
+    isProfilePage ||
     location.pathname.startsWith("/settings") ||
     location.pathname.startsWith("/admin") ||
     isMessagesRoute ||
