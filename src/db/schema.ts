@@ -33,6 +33,7 @@ export const users = pgTable('users', {
   bannedAt: timestamp('banned_at'),
   banReason: text('ban_reason'),
   banExpiresAt: timestamp('ban_expires_at'),
+  referralCode: varchar('referral_code', { length: 24 }).unique(),
   createdAt: timestamp('created_at').defaultNow().notNull(),
   updatedAt: timestamp('updated_at').defaultNow().notNull(),
 });
@@ -2173,6 +2174,35 @@ export const mobilePushTokensRelations = relations(mobilePushTokens, ({ one }) =
 }));
 
 export type MobilePushTokenRow = typeof mobilePushTokens.$inferSelect;
+
+// --- FRIEND INVITES & REFERRAL BADGES ---
+
+export const userReferrals = pgTable('user_referrals', {
+  id: serial('id').primaryKey(),
+  inviterId: integer('inviter_id').notNull().references(() => users.id, { onDelete: 'cascade' }),
+  inviteeId: integer('invitee_id').notNull().references(() => users.id, { onDelete: 'cascade' }).unique(),
+  referralCode: varchar('referral_code', { length: 24 }).notNull(),
+  status: varchar('status', { length: 20 }).default('verified').notNull(), // verified
+  createdAt: timestamp('created_at').defaultNow().notNull(),
+}, (t) => ({
+  inviterCreatedIdx: index('user_referrals_inviter_created_idx').on(t.inviterId, t.createdAt),
+  inviteeUniqueIdx: uniqueIndex('user_referrals_invitee_uidx').on(t.inviteeId),
+}));
+
+export const userReferralsRelations = relations(userReferrals, ({ one }) => ({
+  inviter: one(users, {
+    fields: [userReferrals.inviterId],
+    references: [users.id],
+    relationName: 'referralInviter',
+  }),
+  invitee: one(users, {
+    fields: [userReferrals.inviteeId],
+    references: [users.id],
+    relationName: 'referralInvitee',
+  }),
+}));
+
+export type UserReferralRow = typeof userReferrals.$inferSelect;
 
 
 

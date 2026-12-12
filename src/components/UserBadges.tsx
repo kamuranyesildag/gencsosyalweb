@@ -1,10 +1,27 @@
 import React, { useState, useEffect } from "react";
 import { fetchApi } from "../lib/api";
-import { Award } from "lucide-react";
+import { Award, Crown, Sparkles, Target, Users } from "lucide-react";
 
 interface UserBadgesProps {
   userId: number;
   compact?: boolean;
+}
+
+function renderBadgeIcon(iconUrl: string | null | undefined, sizeClass = "w-4 h-4") {
+  switch (iconUrl) {
+    case "ReferralSpark":
+      return <Sparkles className={`${sizeClass} text-amber-500`} />;
+    case "ReferralConnector":
+      return <Users className={`${sizeClass} text-sky-500`} />;
+    case "ReferralAmbassador":
+      return <Award className={`${sizeClass} text-violet-500`} />;
+    case "ReferralFounder":
+      return <Crown className={`${sizeClass} text-amber-600 dark:text-amber-400`} />;
+    case "Target":
+      return <Target className={`${sizeClass} text-[var(--md-sys-color-primary)]`} />;
+    default:
+      return <Award className={`${sizeClass} text-[var(--md-sys-color-primary)]`} />;
+  }
 }
 
 export function UserBadges({ userId, compact = false }: UserBadgesProps) {
@@ -34,8 +51,8 @@ export function UserBadges({ userId, compact = false }: UserBadgesProps) {
             title={b.badge.description || b.badge.name}
             className="inline-flex items-center gap-1 font-medium text-[var(--md-sys-color-on-surface)]"
           >
-            <span aria-hidden="true">
-              {b.badge.iconUrl === "Target" ? "🎯" : "🏅"}
+            <span aria-hidden="true" className="inline-flex items-center">
+              {renderBadgeIcon(b.badge.iconUrl, "w-3.5 h-3.5")}
             </span>
             <span>{b.badge.name}</span>
           </span>
@@ -66,8 +83,8 @@ export function UserBadges({ userId, compact = false }: UserBadgesProps) {
             key={b.id}
             className="flex items-center gap-3 p-3 rounded-2xl bg-[var(--md-sys-color-surface-container)] border border-[var(--lg-border)]"
           >
-            <div className="w-10 h-10 rounded-xl bg-[var(--md-sys-color-surface-container-lowest)] border border-[var(--lg-border)] flex items-center justify-center text-lg shrink-0">
-              {b.badge.iconUrl === "Target" ? "🎯" : "🏅"}
+            <div className="w-10 h-10 rounded-xl bg-[var(--md-sys-color-surface-container-lowest)] border border-[var(--lg-border)] flex items-center justify-center shrink-0">
+              {renderBadgeIcon(b.badge.iconUrl, "w-5 h-5")}
             </div>
             <div className="min-w-0">
               <p className="text-xs font-bold text-[var(--md-sys-color-on-surface)] truncate">

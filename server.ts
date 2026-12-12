@@ -151,6 +151,14 @@ async function startServer() {
     } catch (leagueInitErr) {
       console.error("League startup initialization failed:", leagueInitErr);
     }
+
+    // Friend Invite & Referral Profile Badges initialization
+    try {
+      const { ensureReferralBadges } = await import("./server/services/referralService.js");
+      await ensureReferralBadges();
+    } catch (refInitErr) {
+      console.error("Referral badges initialization failed:", refInitErr);
+    }
   } catch (migErr) {
     console.error("Database migration/seed check failed on startup:", migErr);
   }
@@ -187,6 +195,7 @@ async function startServer() {
     "/teknofest-kosesi": "/teknofest",
     "/genc-quiz": "/quiz",
     "/genc-ai": "/ai",
+    "/davet": "/invite",
   };
   app.use((req, res, next) => {
     if ((req.method === "GET" || req.method === "HEAD") && canonicalRedirects[req.path]) {
@@ -346,6 +355,10 @@ async function startServer() {
     // Genç AI (Huwen 1.1 & Huwen 1.9 + Hızlı Asistan)
     const { genaiRouter } = await import("./server/routes/genai.js");
     app.use("/api/v1/genai", genaiRouter);
+
+    // Arkadaşını Davet Et & Profil Rozetleri
+    const { referralsRouter } = await import("./server/routes/referrals.js");
+    app.use("/api/v1/referrals", referralsRouter);
   
 // --- API Routes End ---
 

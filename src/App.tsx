@@ -52,6 +52,7 @@ import { BaseLayout } from "./layouts/BaseLayout";
 import { AuthLayout } from "./layouts/AuthLayout";
 import { GencAiStandaloneLayout, isGenAiSubdomain } from "./layouts/GencAiStandaloneLayout";
 import { GencAiPage } from "./pages/GencAiPage";
+import { InviteFriends } from "./pages/InviteFriends";
 import { ToastContainer } from "./components/ui/Toast";
 import { ConfirmDialogContainer } from "./components/ui/ConfirmDialog"; // for logged out
 import { SplashScreen } from "./components/ui/SplashScreen";
@@ -194,6 +195,8 @@ export default function App() {
                 <Route path="/rehber" element={<Guides />} />
                 <Route path="/rehber/:slug" element={<GuideDetail />} />
                 <Route path="/sitemap" element={<HtmlSitemap />} />
+                <Route path="/invite" element={<ProtectedRoute><InviteFriends /></ProtectedRoute>} />
+                <Route path="/davet" element={<Navigate to="/invite" replace />} />
                 <Route path="/settings" element={<ProtectedRoute><Settings /></ProtectedRoute>} />
                 <Route path="/support/:id" element={<ProtectedRoute><SupportDetail /></ProtectedRoute>} />
               </Route>

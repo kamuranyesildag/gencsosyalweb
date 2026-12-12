@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useRef } from 'react';
-import { Link, useNavigate } from 'react-router';
+import { Link, useNavigate, useSearchParams } from 'react-router';
 import { motion, AnimatePresence } from 'motion/react';
 import { 
   User, 
@@ -24,6 +24,7 @@ import { useAuthStore } from '../context/useAuth';
 import { useThemeStore } from '../context/useTheme';
 import { useSEO } from '../hooks/useSEO';
 import { TurnstileWidget, type TurnstileWidgetHandle } from '../components/auth/TurnstileWidget';
+import { Avatar } from '../components/ui/Avatar';
 
 export function Register() {
   useSEO({
@@ -34,9 +35,31 @@ export function Register() {
   });
 
   const navigate = useNavigate();
+  const [searchParams] = useSearchParams();
 
   // Mode: "form" or "otp"
   const [mode, setMode] = useState<"form" | "otp">("form");
+
+  // Referral code captured from ?ref=CODE
+  const [referralCode, setReferralCode] = useState<string>(() => {
+    const paramRef = searchParams.get('ref')?.trim().toUpperCase() || '';
+    if (paramRef) {
+      try {
+        sessionStorage.setItem('gencsosyal_ref_code', paramRef);
+      } catch {}
+      return paramRef;
+    }
+    try {
+      return sessionStorage.getItem('gencsosyal_ref_code') || '';
+    } catch {
+      return '';
+    }
+  });
+  const [inviterPreview, setInviterPreview] = useState<{
+    username: string;
+    displayName: string;
+    avatarUrl: string | null;
+  } | null>(null);
 
   // Form Fields
   const [displayName, setDisplayName] = useState('');
@@ -85,6 +108,31 @@ export function Register() {
   const [turnstileToken, setTurnstileToken] = useState('');
   const turnstileRef = useRef<TurnstileWidgetHandle | null>(null);
   const actualTheme = useThemeStore((state) => state.actualTheme);
+
+  // Validate invite code from URL when present
+  useEffect(() => {
+    const cleanRef = referralCode.trim().toUpperCase();
+    if (!cleanRef || !/^[A-Z0-9_-]{4,24}$/.test(cleanRef)) {
+      setInviterPreview(null);
+      return;
+    }
+    let cancelled = false;
+    fetch(`/api/v1/referrals/validate/${encodeURIComponent(cleanRef)}`)
+      .then((r) => (r.ok ? r.json() : null))
+      .then((json) => {
+        if (!cancelled && json?.success && json.data?.inviter) {
+          setInviterPreview(json.data.inviter);
+        } else if (!cancelled) {
+          setInviterPreview(null);
+        }
+      })
+      .catch(() => {
+        if (!cancelled) setInviterPreview(null);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [referralCode]);
 
   // Cooldown countdown timer for OTP resend
   useEffect(() => {
@@ -229,6 +277,7 @@ export function Register() {
           email: email.trim(),
           password,
           birthDate,
+          referralCode: referralCode.trim() || undefined,
           turnstileToken,
         }),
       });
@@ -276,6 +325,7 @@ export function Register() {
           email: email.trim(),
           password,
           birthDate,
+          referralCode: referralCode.trim() || undefined,
           otp: finalCode
         }),
       });
@@ -285,6 +335,10 @@ export function Register() {
       if (!res.ok) {
         throw new Error(data?.error?.message || 'Doğrulama kodu hatalı veya süresi dolmuş.');
       }
+
+      try {
+        sessionStorage.removeItem('gencsosyal_ref_code');
+      } catch {}
 
       // Save token and authenticate
       if (data?.data?.accessToken) {
@@ -467,6 +521,41 @@ export function Register() {
               Projelerini paylaş, topluluklara katıl ve üretmeye devam et.
             </p>
           </div>
+
+          {inviterPreview && (
+            <div className="flex items-center justify-between gap-3 p-3.5 rounded-2xl bg-[var(--md-sys-color-surface-container-low)] border border-[var(--md-sys-color-primary)]/30">
+              <div className="flex items-center gap-3 min-w-0">
+                <Avatar
+                  url={inviterPreview.avatarUrl}
+                  name={inviterPreview.displayName}
+                  size="sm"
+                  className="w-9 h-9 shrink-0"
+                />
+                <div className="min-w-0">
+                  <p className="text-xs font-semibold text-[var(--md-sys-color-on-surface)] truncate">
+                    {inviterPreview.displayName} seni Genç Sosyal&apos;e davet etti
+                  </p>
+                  <p className="text-[11px] text-[var(--md-sys-color-on-surface-variant)] truncate">
+                    @{inviterPreview.username} · Davet kodu: {referralCode}
+                  </p>
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => {
+                  setReferralCode('');
+                  setInviterPreview(null);
+                  try {
+                    sessionStorage.removeItem('gencsosyal_ref_code');
+                  } catch {}
+                }}
+                aria-label="Davet kodunu kaldır"
+                className="p-1.5 rounded-lg text-[var(--md-sys-color-on-surface-variant)] hover:text-[var(--md-sys-color-on-surface)] cursor-pointer shrink-0"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+          )}
 
           {error && (
             <div 

@@ -161,6 +161,7 @@ export function AppHeader({ onMenuClick }: AppHeaderProps) {
     if (p.startsWith("/notifications")) return "Bildirimler";
     if (p.startsWith("/messages")) return "Mesajlar";
     if (p.startsWith("/bookmarks")) return "Kaydedilenler";
+    if (p.startsWith("/invite")) return "Arkadaşını Davet Et";
     if (p.startsWith("/settings")) return "Ayarlar";
     if (p.startsWith("/admin")) return "Yönetim";
     if (p.startsWith("/create")) return "Yeni Gönderi";

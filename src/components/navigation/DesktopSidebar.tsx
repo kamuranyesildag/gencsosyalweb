@@ -26,6 +26,7 @@ import {
   Repeat,
   Clapperboard,
   Bot,
+  Gift,
 } from 'lucide-react';
 import { Avatar } from '../ui/Avatar';
 import { Tooltip } from '../ui/Tooltip';
@@ -78,6 +79,7 @@ export function DesktopSidebar() {
   ];
 
   const personalGroup: NavItem[] = [
+    { name: 'Arkadaşını Davet Et', path: '/invite', icon: Gift, protected: true },
     { name: 'Kaydedilenler', path: '/bookmarks', icon: Bookmark, protected: true },
     { name: 'Ayarlar', path: '/settings', icon: Settings, protected: true },
   ];

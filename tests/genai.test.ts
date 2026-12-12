@@ -10,6 +10,7 @@ import { runMigration } from "../server/migrate.js";
 import { generateAccessToken } from "../server/utils/jwt.js";
 import { genaiRouter, resetGenAiRateLimitersForTests } from "../server/routes/genai.js";
 import {
+  DEFAULT_NVIDIA_FAST_MODEL_ID,
   invalidateGenAiAdminConfigCache,
   isValidProviderModelId,
 } from "../server/services/genaiConfigService.js";
@@ -20,7 +21,7 @@ function signTestToken(userId: number, role: "USER" | "ADMIN" = "USER"): string 
 }
 
 interface MockUpstreamControl {
-  mode: "ok_sse" | "ok_json" | "http_401" | "http_429" | "http_500" | "slow_sse";
+  mode: "ok_sse" | "ok_json" | "http_401" | "http_429" | "http_500" | "slow_sse" | "http_410_primary_fallback";
   lastAuthHeader: string | null;
   lastBody: any;
   upstreamAborted: boolean;
@@ -69,6 +70,14 @@ async function startMockUpstreamServer(control: MockUpstreamControl) {
         if (control.mode === "http_500") {
           res.writeHead(500, { "Content-Type": "application/json" });
           res.end(JSON.stringify({ error: "Internal provider crash" }));
+          return;
+        }
+        if (
+          control.mode === "http_410_primary_fallback" &&
+          control.lastBody?.model === "meta/llama-3.2-11b-vision-instruct"
+        ) {
+          res.writeHead(410, { "Content-Type": "application/json" });
+          res.end(JSON.stringify({ error: "Model deprecated/retired on NVIDIA NIM" }));
           return;
         }
 
@@ -730,13 +739,61 @@ async function runTests() {
           }),
         });
         assert.equal(res.status, 200);
-        assert.equal(mockControl.lastBody.model, FAST_MODEL);
+        assert.equal(mockControl.lastBody.model, DEFAULT_NVIDIA_FAST_MODEL_ID);
         const sentMessages = mockControl.lastBody.messages;
         const lastUserMsg = sentMessages[sentMessages.length - 1];
         assert.equal(Array.isArray(lastUserMsg.content), true);
         assert.equal(lastUserMsg.content[1].type, "image_url");
         assert.equal(lastUserMsg.content[1].image_url.url, sampleJpegDataUrl);
       } finally {
+        process.env.GENAI_HUWEN_11_MODEL_ID = prevFastModel;
+        invalidateGenAiAdminConfigCache();
+      }
+    });
+
+    await test("19. Retired primary model returning HTTP 410 Gone automatically falls back to active NVIDIA multimodal candidate", async () => {
+      resetGenAiRateLimitersForTests();
+      mockControl.mode = "http_410_primary_fallback";
+      const prevFastModel = process.env.GENAI_HUWEN_11_MODEL_ID;
+      process.env.GENAI_HUWEN_11_MODEL_ID = "meta/llama-3.2-11b-vision-instruct";
+      invalidateGenAiAdminConfigCache();
+
+      try {
+        const chatRes = await fetch(`${apiBase}/chats`, {
+          method: "POST",
+          headers: { Authorization: `Bearer ${tokenA}`, "Content-Type": "application/json" },
+          body: JSON.stringify({ profile: "fast" }),
+        });
+        const chatId = (await chatRes.json()).data.id;
+
+        const textRes = await fetch(`${apiBase}/chats/${chatId}/messages`, {
+          method: "POST",
+          headers: { Authorization: `Bearer ${tokenA}`, "Content-Type": "application/json" },
+          body: JSON.stringify({
+            content: "Merhaba, kendini kısaca tanıtır mısın?",
+            profile: "fast",
+            stream: false,
+          }),
+        });
+        assert.equal(textRes.status, 200);
+        assert.equal(mockControl.lastBody.model, DEFAULT_NVIDIA_FAST_MODEL_ID);
+
+        const samplePngDataUrl =
+          "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==";
+        const visionRes = await fetch(`${apiBase}/chats/${chatId}/messages`, {
+          method: "POST",
+          headers: { Authorization: `Bearer ${tokenA}`, "Content-Type": "application/json" },
+          body: JSON.stringify({
+            content: "Bu görselde ne var?",
+            imageDataUrl: samplePngDataUrl,
+            profile: "fast",
+            stream: false,
+          }),
+        });
+        assert.equal(visionRes.status, 200);
+        assert.equal(mockControl.lastBody.model, DEFAULT_NVIDIA_FAST_MODEL_ID);
+      } finally {
+        mockControl.mode = "ok_json";
         process.env.GENAI_HUWEN_11_MODEL_ID = prevFastModel;
         invalidateGenAiAdminConfigCache();
       }

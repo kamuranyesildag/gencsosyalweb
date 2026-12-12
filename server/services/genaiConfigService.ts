@@ -9,8 +9,8 @@ export const CURRENT_GENAI_TOUR_VERSION = 1;
 export const GENAI_ADMIN_CONFIG_KEY = "genai_admin_config";
 
 export const DEFAULT_NVIDIA_BASE_URL = "https://integrate.api.nvidia.com/v1";
-export const DEFAULT_NVIDIA_FAST_MODEL_ID = "meta/llama-3.2-11b-vision-instruct";
-export const DEFAULT_NVIDIA_ADVANCED_MODEL_ID = "meta/llama-3.2-90b-vision-instruct";
+export const DEFAULT_NVIDIA_FAST_MODEL_ID = "meta/llama-4-scout-17b-16e-instruct";
+export const DEFAULT_NVIDIA_ADVANCED_MODEL_ID = "meta/llama-4-maverick-17b-128e-instruct";
 
 /**
  * Internal server-only alias registry.
@@ -135,13 +135,16 @@ export function isValidProviderModelId(value: string | undefined): boolean {
   const trimmed = value.trim();
   if (trimmed.length < 3 || trimmed.length > 160) return false;
   if (isPlaceholderOrAliasModelId(trimmed)) return false;
-  // Valid NVIDIA NIM model identifiers (e.g. meta/llama-3.2-11b-vision-instruct, meta/llama-3.2-90b-vision-instruct)
+  // Valid NVIDIA NIM model identifiers (e.g. meta/llama-4-scout-17b-16e-instruct, google/gemma-3-27b-it)
   return /^[a-zA-Z0-9._:/-]+$/.test(trimmed);
 }
 
 export function isVisionCapableNvidiaModel(modelId: string): boolean {
   if (!modelId) return false;
-  return /(?:vision|-vl-|_vl_|multimodal|neva|paligemma|kosmos|pixtral|phi-3\.5-vision|phi-4-multimodal|gemma-3|qwen2(?:\.5)?-vl|llama-3\.2-(?:11b|90b)-vision|llama-4-(?:scout|maverick))/i.test(
+  if (/(?:embed|rerank|guard|shield|safety|reward|parse|ocr|asr|tts|whisper|flux|sdxl|stable-diffusion)/i.test(modelId)) {
+    return false;
+  }
+  return /(?:vision|-vl-|-vl$|_vl_|multimodal|neva|paligemma|kosmos|pixtral|phi-3\.5-vision|phi-4-multimodal|gemma-3|qwen2(?:\.5)?-vl|qwen3(?:\.5)?-.*vl|llama-3\.2-(?:11b|90b)-vision|llama-4-(?:scout|maverick))/i.test(
     modelId
   );
 }
@@ -152,10 +155,9 @@ export function isLlama32VisionModel(modelId: string): boolean {
 
 /**
  * Returns the ordered list of NVIDIA NIM vision-capable model IDs to use when a
- * user sends an image. If the active profile's configured model is already
- * vision-capable, it is tried first; otherwise we automatically route image
- * requests to NVIDIA NIM vision models so text-only .env overrides never
- * silently drop screenshots.
+ * user sends an image. Active multimodal models (Llama 4 Scout/Maverick, Gemma 3,
+ * Nemotron VL, Qwen VL) are prioritized ahead of legacy endpoints so retired
+ * models never break screenshot analysis.
  */
 export function getVisionModelCandidates(
   profile: GenAiProfile,
@@ -187,10 +189,48 @@ export function getVisionModelCandidates(
   }
   pushUnique(preferredDefault);
   pushUnique(secondaryDefault);
-  pushUnique("meta/llama-4-scout-17b-16e-instruct");
-  pushUnique("nvidia/llama-3.1-nemotron-nano-vl-8b-v1");
   pushUnique("google/gemma-3-27b-it");
+  pushUnique("nvidia/llama-3.1-nemotron-nano-vl-8b-v1");
+  pushUnique("qwen/qwen2.5-vl-7b-instruct");
   pushUnique("microsoft/phi-3.5-vision-instruct");
+  pushUnique("meta/llama-3.2-11b-vision-instruct");
+  pushUnique("meta/llama-3.2-90b-vision-instruct");
+
+  return candidates;
+}
+
+/**
+ * Returns the ordered list of NVIDIA NIM chat model IDs to use for text-only
+ * requests, starting with the configured profile model and falling back to
+ * active NVIDIA NIM models if a legacy endpoint returns 404/410.
+ */
+export function getTextModelCandidates(
+  profile: GenAiProfile,
+  configuredModelId: string
+): string[] {
+  const preferredDefault =
+    profile === "advanced"
+      ? DEFAULT_NVIDIA_ADVANCED_MODEL_ID
+      : DEFAULT_NVIDIA_FAST_MODEL_ID;
+  const secondaryDefault =
+    profile === "advanced"
+      ? DEFAULT_NVIDIA_FAST_MODEL_ID
+      : DEFAULT_NVIDIA_ADVANCED_MODEL_ID;
+
+  const candidates: string[] = [];
+  const pushUnique = (id: string) => {
+    const clean = id.trim();
+    if (clean && isValidProviderModelId(clean) && !candidates.includes(clean)) {
+      candidates.push(clean);
+    }
+  };
+
+  pushUnique(configuredModelId);
+  pushUnique(preferredDefault);
+  pushUnique(secondaryDefault);
+  pushUnique("google/gemma-3-27b-it");
+  pushUnique("meta/llama-3.3-70b-instruct");
+  pushUnique("meta/llama-3.1-8b-instruct");
 
   return candidates;
 }
