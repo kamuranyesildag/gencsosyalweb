@@ -16,6 +16,7 @@ import {
   postMedia,
   postHashtags,
   teams,
+  teknofestEvents,
 } from "../../src/db/schema.js";
 import { eq, and, desc, asc, gt, isNull, sql } from "drizzle-orm";
 import type { ViteDevServer } from "vite";
@@ -2195,6 +2196,51 @@ export function createSeoMiddleware(vite?: ViteDevServer) {
           },
         ];
 
+        let dbTeknoEvent: {
+          title: string;
+          description: string;
+          location: string;
+          startDate: Date;
+          endDate: Date;
+          coverImageUrl: string | null;
+        } | null = null;
+        try {
+          const [row] = await db
+            .select({
+              title: teknofestEvents.title,
+              description: teknofestEvents.description,
+              location: teknofestEvents.location,
+              startDate: teknofestEvents.startDate,
+              endDate: teknofestEvents.endDate,
+              coverImageUrl: teknofestEvents.coverImageUrl,
+            })
+            .from(teknofestEvents)
+            .where(eq(teknofestEvents.slug, teknofestSlug))
+            .limit(1);
+          if (row) dbTeknoEvent = row;
+        } catch {
+          // Fallback to static TEKNOFEST metadata if DB lookup fails
+        }
+
+        const eventName = dbTeknoEvent?.title || `TEKNOFEST ${teknofestSlug}`;
+        const eventStartIso = dbTeknoEvent?.startDate
+          ? new Date(dbTeknoEvent.startDate).toISOString()
+          : "2026-09-30T09:00:00+03:00";
+        const eventEndIso = dbTeknoEvent?.endDate
+          ? new Date(dbTeknoEvent.endDate).toISOString()
+          : "2026-10-04T19:00:00+03:00";
+        const eventLocationName = dbTeknoEvent?.location || "Şanlıurfa GAP Havalimanı";
+        const eventCoverAbsolute = dbTeknoEvent?.coverImageUrl
+          ? toAbsoluteUrl(dbTeknoEvent.coverImageUrl, domain)
+          : null;
+        const eventImages = eventCoverAbsolute
+          ? Array.from(new Set([eventCoverAbsolute, `${domain}/icon-512.png`]))
+          : [`${domain}/icon-512.png`];
+
+        if (eventCoverAbsolute) {
+          imageUrl = eventCoverAbsolute;
+        }
+
         extraJsonLd.push(
           makeBreadcrumb(domain, [
             { name: "Ana Sayfa", url: "/" },
@@ -2211,22 +2257,43 @@ export function createSeoMiddleware(vite?: ViteDevServer) {
           {
             "@context": "https://schema.org",
             "@type": "Event",
-            name: `TEKNOFEST ${teknofestSlug}`,
+            name: eventName,
             description,
-            startDate: "2026-09-30T09:00:00+03:00",
-            endDate: "2026-10-04T19:00:00+03:00",
+            url: canonicalUrl,
+            image: eventImages,
+            startDate: eventStartIso,
+            endDate: eventEndIso,
             eventStatus: "https://schema.org/EventScheduled",
             eventAttendanceMode: "https://schema.org/OfflineEventAttendanceMode",
             location: {
               "@type": "Place",
-              name: "Şanlıurfa GAP Havalimanı",
+              name: eventLocationName,
               address: {
                 "@type": "PostalAddress",
+                streetAddress: eventLocationName,
                 addressLocality: "Şanlıurfa",
+                addressRegion: "Şanlıurfa",
                 addressCountry: "TR",
               },
             },
-            organizer: { "@id": `${domain}/#organization` },
+            performer: {
+              "@type": "PerformingGroup",
+              name: "TEKNOFEST Teknoloji Yarışması Takımları ve Genç Üreticiler",
+            },
+            offers: {
+              "@type": "Offer",
+              url: canonicalUrl,
+              price: "0",
+              priceCurrency: "TRY",
+              availability: "https://schema.org/InStock",
+              validFrom: "2026-01-01T00:00:00+03:00",
+            },
+            organizer: {
+              "@type": "Organization",
+              "@id": `${domain}/#organization`,
+              name: "Genç Sosyal",
+              url: domain,
+            },
           },
           ...makeServiceAndWebAppSchemas(domain, {
             idSuffix: "teknofest",
