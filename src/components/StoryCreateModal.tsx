@@ -449,10 +449,10 @@ function sendStoryMediaXhr(
     };
 
     xhr.ontimeout = () => {
-      reject(new Error("Yükleme zaman aşımına uğradı."));
+      reject(new Error("Yükleme zaman aşımına uğradı. Bağlantınızı kontrol edip tekrar deneyin."));
     };
 
-    xhr.timeout = 90_000;
+    xhr.timeout = 240_000;
     const formData = new FormData();
     formData.append("file", fileOrBlob, filename);
     xhr.send(formData);
@@ -542,10 +542,10 @@ function sendComposeStoryVideoXhr(
     };
 
     xhr.ontimeout = () => {
-      reject(new Error("Video işleme zaman aşımına uğradı."));
+      reject(new Error("Video işleme zaman aşımına uğradı. Lütfen tekrar deneyin."));
     };
 
-    xhr.timeout = 120_000;
+    xhr.timeout = 180_000;
     const formData = new FormData();
     formData.append("postId", String(params.postId));
     formData.append("mediaUrl", params.mediaUrl);

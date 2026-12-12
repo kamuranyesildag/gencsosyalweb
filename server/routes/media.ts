@@ -148,11 +148,11 @@ mediaRouter.post("/upload", requireAuth, strictLimiter, (req, res, next) => {
   const finalFilePath = path.join(uploadDir, `${baseId}_compressed.mp4`);
   const thumbFilePath = path.join(uploadDir, `${baseId}_thumb.webp`);
 
-  // Handle client disconnection / abort
-  req.on("close", () => {
+  // Handle actual premature client disconnection (use res.on("close"), NOT req.on("close") which fires on Node 18+ right after multer finishes reading the body)
+  res.on("close", () => {
     if (!res.writableEnded) {
       isAborted = true;
-      console.log(`[video] Request closed by client for task ${baseId}`);
+      console.log(`[video] Client disconnected before response completed for task ${baseId}`);
       if (activeFfmpegProcess) {
         try {
           activeFfmpegProcess.kill("SIGKILL");
@@ -324,118 +324,196 @@ mediaRouter.post("/upload", requireAuth, strictLimiter, (req, res, next) => {
     const hasAudio = Boolean(audioStream);
     const origWidth = videoStream.width || 1280;
     const origHeight = videoStream.height || 720;
-    const videoCodec = videoStream.codec_name || "unknown";
-    const audioCodec = audioStream?.codec_name || "none";
+    const videoCodec = (videoStream.codec_name || "unknown").toLowerCase();
+    const audioCodec = (audioStream?.codec_name || "none").toLowerCase();
+    const audioChannels = Number(audioStream?.channels || 2);
+    const pixFmt = (videoStream.pix_fmt || "").toLowerCase();
+    const isWebCompatiblePixFmt = !pixFmt || pixFmt === "yuv420p" || pixFmt === "yuvj420p";
+    const maxDimension = Math.max(origWidth, origHeight);
+    const isMp4CompatibleContainer =
+      mime === "video/mp4" || mime === "video/quicktime" || mime === "application/mp4";
+    const remuxSizeLimit = isStoryContext ? 35 * 1024 * 1024 : 45 * 1024 * 1024;
+    const canFastRemux =
+      isMp4CompatibleContainer &&
+      videoCodec === "h264" &&
+      isWebCompatiblePixFmt &&
+      maxDimension <= 1920 &&
+      fileSize <= remuxSizeLimit;
+    const canCopyAudio = hasAudio && (audioCodec === "aac" || audioCodec === "mp3") && audioChannels <= 2;
 
-    console.log(`[VIDEO] ffprobe result: codec=${videoCodec}, res=${origWidth}x${origHeight}, duration=${duration}s, audioCodec=${audioCodec}, hasAudio=${hasAudio}`);
+    console.log(
+      `[VIDEO] ffprobe result: codec=${videoCodec}, pixFmt=${pixFmt || "unknown"}, res=${origWidth}x${origHeight}, duration=${duration}s, audioCodec=${audioCodec}, fastRemux=${canFastRemux}`
+    );
 
     if (isAborted) return;
 
-    // Run transcoding through concurrency queue
+    const runFfmpegPass = (mode: "remux" | "transcode") =>
+      new Promise<void>((resolve, reject) => {
+        if (isAborted) {
+          return reject(new Error("Transcoding aborted by client."));
+        }
+
+        let ffmpegStderr = "";
+        const maxEdge = isStoryContext ? 1080 : 1280;
+        const passTimeoutMs = mode === "remux" ? 25_000 : 120_000;
+        console.log(`[VIDEO] Starting FFmpeg (${mode}) for ${baseId}...`);
+
+        const cmd = ffmpeg(tempFilePath);
+        if (mode === "remux") {
+          cmd.outputOptions([
+            "-map 0:v:0",
+            "-map_metadata -1",
+            "-c:v copy",
+            ...(hasAudio
+              ? canCopyAudio
+                ? ["-map 0:a:0?", "-c:a copy"]
+                : ["-map 0:a:0?", "-c:a aac", "-b:a 128k", "-ac 2"]
+              : ["-an"]),
+            "-movflags +faststart",
+          ]);
+        } else {
+          cmd.outputOptions([
+            "-map 0:v:0",
+            "-map_metadata -1",
+            "-c:v libx264",
+            "-preset ultrafast",
+            "-tune fastdecode",
+            "-crf 27",
+            "-pix_fmt yuv420p",
+            "-r 30",
+            "-threads 0",
+            `-vf scale=w='min(${maxEdge},iw)':h='min(${maxEdge},ih)':force_original_aspect_ratio=decrease,scale=trunc(iw/2)*2:trunc(ih/2)*2`,
+            "-movflags +faststart",
+            ...(hasAudio
+              ? canCopyAudio
+                ? ["-map 0:a:0?", "-c:a copy"]
+                : ["-map 0:a:0?", "-c:a aac", "-b:a 96k", "-ac 2"]
+              : ["-an"]),
+          ]);
+        }
+
+        const timeoutTimer = setTimeout(() => {
+          console.error(`[VIDEO] FFmpeg ${mode} timeout (${passTimeoutMs / 1000}s) reached for ${baseId}`);
+          try {
+            cmd.kill("SIGKILL");
+          } catch {}
+          reject(new Error("TIMEOUT"));
+        }, passTimeoutMs);
+
+        cmd
+          .toFormat("mp4")
+          .on("start", (commandLine) => {
+            console.log(`[VIDEO] ${mode} command: ${commandLine}`);
+          })
+          .on("stderr", (stderrLine: string) => {
+            ffmpegStderr += stderrLine + "\n";
+            if (ffmpegStderr.length > 40000) {
+              ffmpegStderr = ffmpegStderr.slice(-20000);
+            }
+          })
+          .on("end", () => {
+            clearTimeout(timeoutTimer);
+            activeFfmpegProcess = null;
+            console.log(`[VIDEO] FFmpeg ${mode} finished for ${baseId}`);
+            resolve();
+          })
+          .on("error", (err) => {
+            clearTimeout(timeoutTimer);
+            activeFfmpegProcess = null;
+            console.error(`[VIDEO] FFmpeg ${mode} error for ${baseId}:`, err.message);
+            console.error(`[VIDEO] stderr:\n${ffmpegStderr.slice(-1200)}`);
+            reject(err);
+          })
+          .save(finalFilePath);
+
+        activeFfmpegProcess = cmd;
+      });
+
+    // Fast bounded thumbnail generation (input-seeking, max 6s timeout, non-fatal)
+    const generateFastThumbnail = async () => {
+      const tempThumbJpg = path.join(uploadDir, `${baseId}_thumb.jpg`);
+      const seekSec = duration > 1 ? 1 : 0;
+      try {
+        await new Promise<void>((thumbResolve) => {
+          let settled = false;
+          const finish = () => {
+            if (settled) return;
+            settled = true;
+            thumbResolve();
+          };
+          const thumbCmd = ffmpeg(finalFilePath)
+            .inputOptions(["-ss", String(seekSec)])
+            .outputOptions(["-frames:v", "1", "-vf", "scale=640:-2", "-q:v", "4"]);
+
+          const thumbTimer = setTimeout(() => {
+            try {
+              thumbCmd.kill("SIGKILL");
+            } catch {}
+            finish();
+          }, 6000);
+
+          thumbCmd
+            .on("end", async () => {
+              clearTimeout(thumbTimer);
+              if (fs.existsSync(tempThumbJpg)) {
+                try {
+                  await sharp(tempThumbJpg).webp({ quality: 75 }).toFile(thumbFilePath);
+                  fs.unlinkSync(tempThumbJpg);
+                } catch {}
+              }
+              finish();
+            })
+            .on("error", () => {
+              clearTimeout(thumbTimer);
+              try {
+                if (fs.existsSync(tempThumbJpg)) fs.unlinkSync(tempThumbJpg);
+              } catch {}
+              finish();
+            })
+            .save(tempThumbJpg);
+        });
+      } catch (thumbErr) {
+        console.warn(`[VIDEO] Thumbnail generation warning for ${baseId}:`, thumbErr);
+      }
+    };
+
+    let usedFastRemux = false;
+
+    // Run remux (fast path) or transcode through concurrency queue
     await videoTranscodeQueue.enqueue(
       baseId,
-      () => {
-        return new Promise<void>((resolve, reject) => {
-          if (isAborted) {
-            return reject(new Error("Transcoding aborted by client."));
-          }
-
-          let ffmpegStderr = "";
-          console.log(`[VIDEO] Starting FFmpeg transcoding for ${baseId}...`);
-
-          const cmd = ffmpeg(tempFilePath)
-            .outputOptions([
-              "-map_metadata -1", // Strip all GPS/camera/device metadata from container
-              "-c:v libx264",
-              "-preset veryfast",
-              "-crf 26",
-              "-pix_fmt yuv420p",
-              // Safe scaling: fits within 1280x1280, keeps aspect ratio, ensures even width/height
-              "-vf scale=w='min(1280,iw)':h='min(1280,ih)':force_original_aspect_ratio=decrease,scale=trunc(iw/2)*2:trunc(ih/2)*2",
-              "-movflags +faststart",
-            ]);
-
-          if (hasAudio) {
-            cmd.outputOptions(["-c:a aac", "-b:a 128k", "-ac 2"]);
-          } else {
-            cmd.outputOptions(["-an"]);
-          }
-
-          // Timeout after 180s to prevent hanging
-          const timeoutTimer = setTimeout(() => {
-            console.error(`[VIDEO] Transcode timeout (180s) reached for ${baseId}`);
+      async () => {
+        if (canFastRemux) {
+          try {
+            await runFfmpegPass("remux");
+            if (fs.existsSync(finalFilePath) && fs.statSync(finalFilePath).size > 0) {
+              usedFastRemux = true;
+            }
+          } catch (remuxErr: any) {
+            if (isAborted) throw remuxErr;
+            console.warn(
+              `[VIDEO] Fast remux failed for ${baseId}, falling back to ultrafast transcode:`,
+              remuxErr?.message || remuxErr
+            );
             try {
-              cmd.kill("SIGKILL");
-            } catch (e) {}
-            reject(new Error("TIMEOUT"));
-          }, 180000);
+              if (fs.existsSync(finalFilePath)) fs.unlinkSync(finalFilePath);
+            } catch {}
+          }
+        }
 
-          cmd
-            .toFormat("mp4")
-            .on("start", (commandLine) => {
-              console.log(`[VIDEO] compression command: ${commandLine}`);
-            })
-            .on("stderr", (stderrLine: string) => {
-              ffmpegStderr += stderrLine + "\n";
-              if (ffmpegStderr.length > 50000) {
-                ffmpegStderr = ffmpegStderr.slice(-25000);
-              }
-            })
-            .on("end", async () => {
-              clearTimeout(timeoutTimer);
-              activeFfmpegProcess = null;
-              console.log(`[VIDEO] Transcoding finished for ${baseId}`);
+        if (!usedFastRemux) {
+          await runFfmpegPass("transcode");
+        }
 
-              // Generate thumbnail at 1s (or 0s if short video)
-              try {
-                const seekTime = duration > 1 ? 1 : 0;
-                await new Promise<void>((thumbResolve) => {
-                  ffmpeg(finalFilePath)
-                    .screenshots({
-                      timestamps: [seekTime],
-                      filename: `${baseId}_thumb.png`,
-                      folder: uploadDir,
-                      size: "640x?"
-                    })
-                    .on("end", async () => {
-                      const tempPng = path.join(uploadDir, `${baseId}_thumb.png`);
-                      if (fs.existsSync(tempPng)) {
-                        try {
-                          await sharp(tempPng).webp({ quality: 75 }).toFile(thumbFilePath);
-                          fs.unlinkSync(tempPng);
-                        } catch (e) {}
-                      }
-                      thumbResolve();
-                    })
-                    .on("error", () => {
-                      // Non-fatal if thumbnail fails
-                      thumbResolve();
-                    });
-                });
-              } catch (thumbErr) {
-                console.warn(`[VIDEO] Thumbnail generation warning for ${baseId}:`, thumbErr);
-              }
-
-              resolve();
-            })
-            .on("error", (err) => {
-              clearTimeout(timeoutTimer);
-              activeFfmpegProcess = null;
-              console.error(`[VIDEO] FFmpeg error for ${baseId}:`, err.message);
-              console.error(`[VIDEO] stderr:\n${ffmpegStderr.slice(-1500)}`);
-              reject(err);
-            })
-            .save(finalFilePath);
-
-          activeFfmpegProcess = cmd;
-        });
+        if (!isAborted && fs.existsSync(finalFilePath) && fs.statSync(finalFilePath).size > 0) {
+          await generateFastThumbnail();
+        }
       },
       () => {
-        // Cancel handler
         if (activeFfmpegProcess) {
           try {
             activeFfmpegProcess.kill("SIGKILL");
-          } catch (e) {}
+          } catch {}
         }
       }
     );
@@ -452,27 +530,31 @@ mediaRouter.post("/upload", requireAuth, strictLimiter, (req, res, next) => {
       });
     }
 
-    // 2. Post-transcoding output validation using ffprobe
-    try {
-      const outProbe = await new Promise<ffmpeg.FfprobeData>((resolve, reject) => {
-        ffmpeg.ffprobe(finalFilePath, (err, data) => {
-          if (err) reject(err);
-          else resolve(data);
+    // 2. Post-transcoding output validation (only needed for re-encoded outputs; fast-remux was already validated)
+    if (!usedFastRemux) {
+      try {
+        const outProbe = await new Promise<ffmpeg.FfprobeData>((resolve, reject) => {
+          const probeTimer = setTimeout(() => reject(new Error("PROBE_TIMEOUT")), 6000);
+          ffmpeg.ffprobe(finalFilePath, (err, data) => {
+            clearTimeout(probeTimer);
+            if (err) reject(err);
+            else resolve(data);
+          });
         });
-      });
 
-      const outVideoStream = outProbe.streams?.find(s => s.codec_type === "video");
-      if (!outVideoStream) {
-        throw new Error("Output contains no valid video stream");
+        const outVideoStream = outProbe.streams?.find(s => s.codec_type === "video");
+        if (!outVideoStream) {
+          throw new Error("Output contains no valid video stream");
+        }
+      } catch (valErr: any) {
+        console.error(`[VIDEO] Output validation failed for ${baseId}:`, valErr?.message);
+        if (fs.existsSync(tempFilePath)) fs.unlinkSync(tempFilePath);
+        if (fs.existsSync(finalFilePath)) fs.unlinkSync(finalFilePath);
+        return res.status(500).json({
+          success: false,
+          error: { code: "OUTPUT_INVALID", message: "Sıkıştırılan video çıktısı doğrulanamadı." }
+        });
       }
-    } catch (valErr: any) {
-      console.error(`[VIDEO] Output validation failed for ${baseId}:`, valErr?.message);
-      if (fs.existsSync(tempFilePath)) fs.unlinkSync(tempFilePath);
-      if (fs.existsSync(finalFilePath)) fs.unlinkSync(finalFilePath);
-      return res.status(500).json({
-        success: false,
-        error: { code: "OUTPUT_INVALID", message: "Sıkıştırılan video çıktısı doğrulanamadı." }
-      });
     }
 
     // Clean up original temp raw file
@@ -481,7 +563,9 @@ mediaRouter.post("/upload", requireAuth, strictLimiter, (req, res, next) => {
     }
 
     const compressedSize = fs.statSync(finalFilePath).size;
-    console.log(`[VIDEO] Transcoding successful for ${baseId}: ${(compressedSize / 1024 / 1024).toFixed(2)} MB`);
+    console.log(
+      `[VIDEO] Video ready (${usedFastRemux ? "fast-remux" : "ultrafast-transcode"}) for ${baseId}: ${(compressedSize / 1024 / 1024).toFixed(2)} MB`
+    );
 
     const finalVideoUrl = `/uploads/${baseId}_compressed.mp4`;
     const finalThumbUrl = fs.existsSync(thumbFilePath) ? `/uploads/${baseId}_thumb.webp` : undefined;
@@ -578,7 +662,7 @@ mediaRouter.post(
     let isAborted = false;
     let activeFfmpegProcess: any = null;
 
-    req.on("close", () => {
+    res.on("close", () => {
       if (!res.writableEnded) {
         isAborted = true;
         if (activeFfmpegProcess) {
@@ -699,11 +783,15 @@ mediaRouter.post(
 
       const muteVideo = String(req.body?.muteVideo || "").toLowerCase() === "true";
 
+      const STORY_CANVAS_W = 720;
+      const STORY_CANVAS_H = 1280;
+      const coordScale = STORY_CANVAS_W / 1080;
+
       let hasOverlay = false;
-      let vidX = 152;
-      let vidY = 500;
-      let vidW = 776;
-      let vidH = 440;
+      let vidX = Math.floor((152 * coordScale) / 2) * 2;
+      let vidY = Math.floor((500 * coordScale) / 2) * 2;
+      let vidW = Math.floor((776 * coordScale) / 2) * 2;
+      let vidH = Math.floor((440 * coordScale) / 2) * 2;
 
       if (req.file?.buffer && req.file.buffer.length > 0) {
         const rawW = Number(req.body?.videoW);
@@ -717,16 +805,28 @@ mediaRouter.post(
           rawW >= 120 &&
           rawH >= 120
         ) {
-          vidW = Math.max(120, Math.min(1080, Math.floor(rawW / 2) * 2));
-          vidH = Math.max(120, Math.min(1920, Math.floor(rawH / 2) * 2));
-          vidX = Math.max(0, Math.min(1080 - vidW, Math.floor((Number.isFinite(rawX) ? rawX : 0) / 2) * 2));
-          vidY = Math.max(0, Math.min(1920 - vidH, Math.floor((Number.isFinite(rawY) ? rawY : 0) / 2) * 2));
+          vidW = Math.max(80, Math.min(STORY_CANVAS_W, Math.floor((rawW * coordScale) / 2) * 2));
+          vidH = Math.max(80, Math.min(STORY_CANVAS_H, Math.floor((rawH * coordScale) / 2) * 2));
+          vidX = Math.max(
+            0,
+            Math.min(
+              STORY_CANVAS_W - vidW,
+              Math.floor(((Number.isFinite(rawX) ? rawX : 0) * coordScale) / 2) * 2
+            )
+          );
+          vidY = Math.max(
+            0,
+            Math.min(
+              STORY_CANVAS_H - vidH,
+              Math.floor(((Number.isFinite(rawY) ? rawY : 0) * coordScale) / 2) * 2
+            )
+          );
 
-          // Re-encode overlay PNG through sharp to sanitize and guarantee exact 1080x1920 RGBA dimensions
+          // Re-encode overlay PNG through sharp at 720x1280 (2.25x faster video compositing than 1080x1920)
           await sharp(req.file.buffer, { limitInputPixels: 16_000_000 })
-            .resize(1080, 1920, { fit: "fill" })
+            .resize(STORY_CANVAS_W, STORY_CANVAS_H, { fit: "fill" })
             .ensureAlpha()
-            .png()
+            .png({ compressionLevel: 4 })
             .toFile(overlayPngPath);
           hasOverlay = fs.existsSync(overlayPngPath);
         }
@@ -735,6 +835,7 @@ mediaRouter.post(
       // Inspect source video stream
       let hasAudio = false;
       let sourceDuration = 0;
+      let sourceAudioCodec = "none";
       try {
         const probeData = await new Promise<ffmpeg.FfprobeData>((resolve, reject) => {
           ffmpeg.ffprobe(sourceVideoPath, (err, data) => {
@@ -742,7 +843,9 @@ mediaRouter.post(
             else resolve(data);
           });
         });
-        hasAudio = Boolean(probeData.streams?.some((s) => s.codec_type === "audio"));
+        const srcAudio = probeData.streams?.find((s) => s.codec_type === "audio");
+        hasAudio = Boolean(srcAudio);
+        sourceAudioCodec = (srcAudio?.codec_name || "none").toLowerCase();
         sourceDuration = Number(probeData.format?.duration || 0);
       } catch {
         // Fallback safe defaults
@@ -765,18 +868,38 @@ mediaRouter.post(
               if (isAborted) return reject(new Error("Aborted"));
 
               const cmd = ffmpeg(sourceVideoPath);
+              const audioOpts =
+                hasAudio && !muteVideo
+                  ? sourceAudioCodec === "aac"
+                    ? ["-map 0:a?", "-c:a copy"]
+                    : ["-map 0:a?", "-c:a aac", "-b:a 96k", "-ac 2"]
+                  : ["-an"];
+
               if (hasOverlay) {
                 cmd.input(overlayPngPath);
                 cmd.complexFilter([
-                  `[0:v]scale=${vidW}:${vidH}:force_original_aspect_ratio=decrease,setsar=1,scale=trunc(iw/2)*2:trunc(ih/2)*2,pad=${vidW}:${vidH}:(ow-iw)/2:(oh-ih)/2:#090d16,pad=1080:1920:${vidX}:${vidY}:black[vidbg]`,
+                  `[0:v]scale=${vidW}:${vidH}:force_original_aspect_ratio=decrease,setsar=1,scale=trunc(iw/2)*2:trunc(ih/2)*2,pad=${vidW}:${vidH}:(ow-iw)/2:(oh-ih)/2:#090d16,pad=${STORY_CANVAS_W}:${STORY_CANVAS_H}:${vidX}:${vidY}:black[vidbg]`,
                   `[vidbg][1:v]overlay=0:0:eof_action=repeat,format=yuv420p[outv]`,
                 ]);
                 cmd.outputOptions([
                   "-map [outv]",
-                  ...(hasAudio && !muteVideo ? ["-map 0:a?", "-c:a aac", "-b:a 128k", "-ac 2"] : ["-an"]),
+                  ...audioOpts,
                   "-c:v libx264",
-                  "-preset veryfast",
-                  "-crf 25",
+                  "-preset ultrafast",
+                  "-tune fastdecode",
+                  "-crf 27",
+                  "-r 30",
+                  "-threads 0",
+                  "-t 60",
+                  "-movflags +faststart",
+                  "-map_metadata -1",
+                ]);
+              } else if (sourceVideoPath.toLowerCase().endsWith(".mp4")) {
+                // Fast stream-copy mute/trim without re-encoding video
+                cmd.outputOptions([
+                  "-map 0:v:0",
+                  "-c:v copy",
+                  ...audioOpts,
                   "-t 60",
                   "-movflags +faststart",
                   "-map_metadata -1",
@@ -784,13 +907,16 @@ mediaRouter.post(
               } else {
                 cmd.outputOptions([
                   "-c:v libx264",
-                  "-preset veryfast",
-                  "-crf 25",
+                  "-preset ultrafast",
+                  "-tune fastdecode",
+                  "-crf 27",
                   "-pix_fmt yuv420p",
+                  "-r 30",
+                  "-threads 0",
                   "-t 60",
                   "-movflags +faststart",
                   "-map_metadata -1",
-                  ...(hasAudio && !muteVideo ? ["-c:a aac", "-b:a 128k", "-ac 2"] : ["-an"]),
+                  ...(hasAudio && !muteVideo ? ["-c:a aac", "-b:a 96k", "-ac 2"] : ["-an"]),
                 ]);
               }
 
@@ -799,7 +925,7 @@ mediaRouter.post(
                   cmd.kill("SIGKILL");
                 } catch {}
                 reject(new Error("TIMEOUT"));
-              }, 120000);
+              }, 55_000);
 
               cmd
                 .toFormat("mp4")

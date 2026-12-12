@@ -435,6 +435,9 @@ async function startServer() {
   }
 
   const httpServer = http.createServer(app);
+  httpServer.requestTimeout = 300_000;
+  httpServer.keepAliveTimeout = 65_000;
+  httpServer.headersTimeout = 70_000;
 
   try {
     const { setupQuizWebSocketServer } = await import("./server/services/quizWebSocket.js");
