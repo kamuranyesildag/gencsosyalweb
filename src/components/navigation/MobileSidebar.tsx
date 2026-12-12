@@ -23,6 +23,7 @@ import {
   Shield,
   Clapperboard,
   Bot,
+  Gift,
 } from 'lucide-react';
 import { useAuthStore } from '../../context/useAuth';
 import { useAuthModalStore } from '../../context/useAuthModal';
@@ -78,6 +79,7 @@ export function MobileSidebar({ onItemClick }: { onItemClick?: () => void }) {
   ];
 
   const personalGroup: MobileNavItem[] = [
+    { name: 'Arkadaşını Davet Et', path: '/invite', icon: Gift, protected: true },
     { name: 'Kaydedilenler', path: '/bookmarks', icon: Bookmark, protected: true },
     { name: 'Ayarlar', path: '/settings', icon: Settings, protected: true },
   ];

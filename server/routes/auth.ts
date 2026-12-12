@@ -26,6 +26,7 @@ import { sendVerificationEmail, sendPasswordResetEmail, sendSecurityAlertEmail, 
 import { authRateLimiter, loginRateLimiter, registerRateLimiter, otpSendRateLimiter, otpVerifyRateLimiter } from "../middleware/rateLimiter.js";
 import { verifyTurnstile } from "../middleware/turnstile.js";
 import { requireAuth, requireAuthContext, optionalAuthContext } from "../middleware/auth.js";
+import { recordVerifiedReferralAndAwardBadges } from "../services/referralService.js";
 
 authenticator.options = { window: 1 };
 
@@ -562,7 +563,7 @@ authRouter.post("/register/resend-otp", otpSendRateLimiter, async (req, res) => 
 
 // Helper to verify OTP and complete registration
 async function handleVerifyOtpAndCreateUser(req: Request, res: Response, parsedData: any) {
-  const { username, email, password, displayName, otp, birthDate } = parsedData;
+  const { username, email, password, displayName, otp, birthDate, referralCode } = parsedData;
 
   // 0. Optional Age Classification & Child Safety Preferences
   const ageClassification = birthDate ? classifyAge(birthDate) : { category: 'ADULT', age: 20, legalExplanation: '' };
@@ -715,6 +716,22 @@ async function handleVerifyOtpAndCreateUser(req: Request, res: Response, parsedD
         }
       } catch (e) {
         console.error("Auto-follow error on register:", e);
+      }
+
+      // Record verified friend referral and automatically award unlocked profile badges
+      if (referralCode) {
+        try {
+          await recordVerifiedReferralAndAwardBadges(
+            {
+              rawReferralCode: referralCode,
+              inviteeId: createdUser.id,
+              inviteeDisplayName: displayName || createdUser.username,
+            },
+            tx
+          );
+        } catch (refErr) {
+          console.error("Referral award error on register:", refErr);
+        }
       }
 
       const accessToken = generateAccessToken(createdUser.id, createdUser.role);

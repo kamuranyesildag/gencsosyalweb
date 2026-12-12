@@ -1091,6 +1091,22 @@ export async function runMigration(isStandalone = false) {
     await execSafe(`CREATE UNIQUE INDEX IF NOT EXISTS "mobile_push_tokens_token_uidx" ON "mobile_push_tokens" ("token");`);
     await execSafe(`CREATE INDEX IF NOT EXISTS "mobile_push_tokens_user_id_idx" ON "mobile_push_tokens" ("user_id");`);
 
+    await execSafe(`ALTER TABLE "users" ADD COLUMN IF NOT EXISTS "referral_code" varchar(24);`);
+    await execSafe(`CREATE UNIQUE INDEX IF NOT EXISTS "users_referral_code_uidx" ON "users" ("referral_code") WHERE "referral_code" IS NOT NULL;`);
+
+    await execSafe(`
+      CREATE TABLE IF NOT EXISTS "user_referrals" (
+        "id" serial PRIMARY KEY NOT NULL,
+        "inviter_id" integer NOT NULL REFERENCES "users"("id") ON DELETE CASCADE,
+        "invitee_id" integer NOT NULL REFERENCES "users"("id") ON DELETE CASCADE,
+        "referral_code" varchar(24) NOT NULL,
+        "status" varchar(20) DEFAULT 'verified' NOT NULL,
+        "created_at" timestamp DEFAULT now() NOT NULL
+      );
+    `);
+    await execSafe(`CREATE UNIQUE INDEX IF NOT EXISTS "user_referrals_invitee_uidx" ON "user_referrals" ("invitee_id");`);
+    await execSafe(`CREATE INDEX IF NOT EXISTS "user_referrals_inviter_created_idx" ON "user_referrals" ("inviter_id", "created_at");`);
+
     console.log("✅ Database migrations completed successfully.");
   } catch (error: any) {
     console.error("❌ Database migration failed:", error);

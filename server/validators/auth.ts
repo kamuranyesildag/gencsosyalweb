@@ -1,5 +1,14 @@
 import { z } from "zod";
 
+const optionalReferralCodeSchema = z
+  .string()
+  .trim()
+  .max(24, "Davet kodu çok uzun.")
+  .regex(/^[a-zA-Z0-9_-]{4,24}$/, "Geçersiz davet kodu formatı.")
+  .optional()
+  .nullable()
+  .or(z.literal(""));
+
 export const registerSchema = z.object({
   username: z
     .string()
@@ -15,6 +24,7 @@ export const registerSchema = z.object({
     .regex(/[0-9]/, "Şifre en az bir rakam içermelidir."),
   displayName: z.string().min(2, "Görünen ad en az 2 karakter olmalıdır.").max(50, "Görünen ad en fazla 50 karakter olabilir."),
   birthDate: z.string().optional().nullable().or(z.literal('')),
+  referralCode: optionalReferralCodeSchema,
 });
 
 export const loginSchema = z.object({
@@ -41,6 +51,7 @@ export const sendOtpSchema = z.object({
     .regex(/[0-9]/, "Şifre en az bir rakam içermelidir."),
   displayName: z.string().min(2, "Görünen ad en az 2 karakter olmalıdır.").max(50, "Görünen ad en fazla 50 karakter olabilir."),
   birthDate: z.string().optional().nullable().or(z.literal('')),
+  referralCode: optionalReferralCodeSchema,
 });
 
 export const verifyRegisterOtpSchema = z.object({
@@ -58,6 +69,7 @@ export const verifyRegisterOtpSchema = z.object({
     .regex(/[0-9]/, "Şifre en az bir rakam içermelidir."),
   displayName: z.string().min(2, "Görünen ad en az 2 karakter olmalıdır.").max(50, "Görünen ad en fazla 50 karakter olabilir."),
   birthDate: z.string().optional().nullable().or(z.literal('')),
+  referralCode: optionalReferralCodeSchema,
   otp: z.string().length(6, "Doğrulama kodu 6 haneli olmalıdır.").regex(/^[0-9]{6}$/, "Doğrulama kodu sadece rakamlardan oluşmalıdır.")
 });
 

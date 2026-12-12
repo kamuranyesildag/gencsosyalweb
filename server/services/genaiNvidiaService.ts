@@ -1,6 +1,7 @@
 import {
   GenAiProfile,
   getGenAiEnvSnapshot,
+  getTextModelCandidates,
   getVisionModelCandidates,
   isLlama32VisionModel,
   isVisionCapableNvidiaModel,
@@ -210,12 +211,12 @@ function mapProviderHttpError(
       `http_${httpStatus}`
     );
   }
-  if (httpStatus === 404) {
+  if (httpStatus === 404 || httpStatus === 410) {
     return new GenAiServiceError(
       "PROVIDER_MODEL_UNAVAILABLE",
       503,
       "Seçilen yanıt modu şu anda kullanılamıyor. Diğer yanıt modunu deneyebilir veya daha sonra tekrar deneyebilirsin.",
-      "http_404"
+      `http_${httpStatus}`
     );
   }
   if (httpStatus === 429) {
@@ -246,6 +247,126 @@ function mapProviderHttpError(
 
 function isRetryableStatus(status: number): boolean {
   return status === 502 || status === 503 || status === 504;
+}
+
+function isFallbackEligibleStatus(status: number): boolean {
+  return status === 400 || status === 404 || status === 410 || status === 422;
+}
+
+function extractTextFromContentField(raw: unknown): string {
+  if (typeof raw === "string") return raw;
+  if (Array.isArray(raw)) {
+    return raw
+      .map((part) => {
+        if (typeof part === "string") return part;
+        if (part && typeof part === "object" && typeof (part as { text?: unknown }).text === "string") {
+          return (part as { text: string }).text;
+        }
+        return "";
+      })
+      .join("");
+  }
+  return "";
+}
+
+const LIVE_CATALOG_TTL_MS = 10 * 60 * 1000;
+const liveNvidiaCatalogCache = new Map<string, { ids: Set<string>; fetchedAt: number }>();
+
+async function fetchLiveNvidiaCatalog(
+  baseUrl: string,
+  apiKey: string,
+  parentSignal?: AbortSignal
+): Promise<Set<string> | null> {
+  const cleanBase = baseUrl.replace(/\/+$/, "");
+  if (!cleanBase.toLowerCase().includes("api.nvidia.com")) {
+    return null;
+  }
+
+  const cached = liveNvidiaCatalogCache.get(cleanBase);
+  if (cached && Date.now() - cached.fetchedAt < LIVE_CATALOG_TTL_MS) {
+    return cached.ids;
+  }
+
+  const controller = new AbortController();
+  const onParentAbort = () => controller.abort();
+  parentSignal?.addEventListener("abort", onParentAbort, { once: true });
+  const timer = setTimeout(() => controller.abort(), 5000);
+
+  try {
+    const res = await fetch(`${cleanBase}/models`, {
+      method: "GET",
+      headers: {
+        Authorization: `Bearer ${apiKey}`,
+        Accept: "application/json",
+      },
+      signal: controller.signal,
+    });
+    if (!res.ok) return null;
+
+    const body = (await res.json().catch(() => null)) as {
+      data?: Array<{ id?: string }>;
+    } | null;
+
+    const ids = new Set<string>();
+    if (Array.isArray(body?.data)) {
+      for (const item of body.data) {
+        if (typeof item?.id === "string" && item.id.trim()) {
+          ids.add(item.id.trim());
+        }
+      }
+    }
+
+    if (ids.size > 0) {
+      liveNvidiaCatalogCache.set(cleanBase, { ids, fetchedAt: Date.now() });
+      return ids;
+    }
+    return null;
+  } catch {
+    return null;
+  } finally {
+    clearTimeout(timer);
+    parentSignal?.removeEventListener("abort", onParentAbort);
+  }
+}
+
+function prioritizeCandidatesWithLiveCatalog(
+  staticCandidates: string[],
+  liveCatalog: Set<string> | null,
+  requireVision: boolean
+): string[] {
+  if (!liveCatalog || liveCatalog.size === 0) {
+    return staticCandidates;
+  }
+
+  const prioritized: string[] = [];
+  const pushUnique = (id: string) => {
+    if (id && !prioritized.includes(id)) {
+      prioritized.push(id);
+    }
+  };
+
+  // 1. Static candidates confirmed live on this NVIDIA account first
+  for (const id of staticCandidates) {
+    if (liveCatalog.has(id)) {
+      pushUnique(id);
+    }
+  }
+
+  // 2. For vision requests, append any other live vision models from the account catalog
+  if (requireVision) {
+    for (const liveId of liveCatalog) {
+      if (isVisionCapableNvidiaModel(liveId)) {
+        pushUnique(liveId);
+      }
+    }
+  }
+
+  // 3. Keep remaining static candidates as a final safety net (capped to avoid long waterfalls)
+  for (const id of staticCandidates) {
+    pushUnique(id);
+  }
+
+  return prioritized.slice(0, 8);
 }
 
 function sleep(ms: number, signal?: AbortSignal): Promise<void> {
@@ -326,13 +447,19 @@ export async function generateChatCompletion(params: {
   const hasImageInHistory = params.history.some(
     (t) => t.role === "user" && Boolean(t.imageDataUrl)
   );
-  const visionCandidates = hasImageInHistory
+  const isHostedNvidiaApi = baseUrl.toLowerCase().includes("api.nvidia.com");
+  const staticCandidates = hasImageInHistory
     ? getVisionModelCandidates(params.profile, modelId)
-    : [];
-  const candidateModels = hasImageInHistory
-    ? baseUrl.toLowerCase().includes("api.nvidia.com")
-      ? visionCandidates
-      : [visionCandidates[0] || modelId]
+    : getTextModelCandidates(params.profile, modelId);
+
+  const liveCatalog = isHostedNvidiaApi
+    ? await fetchLiveNvidiaCatalog(baseUrl, apiKey, params.signal)
+    : null;
+
+  const candidateModels = isHostedNvidiaApi
+    ? prioritizeCandidatesWithLiveCatalog(staticCandidates, liveCatalog, hasImageInHistory)
+    : staticCandidates.length > 0
+    ? staticCandidates
     : [modelId];
 
   const timeoutMs = adminConfig.requestTimeoutMs;
@@ -350,7 +477,6 @@ export async function generateChatCompletion(params: {
       : 0.7;
 
   const maxAttempts = 3;
-  let response: Response | null = null;
   let timedOut = false;
 
   const combinedController = new AbortController();
@@ -373,6 +499,8 @@ export async function generateChatCompletion(params: {
   }, timeoutMs);
 
   try {
+    let lastCandidateError: GenAiServiceError | null = null;
+
     for (let candidateIdx = 0; candidateIdx < candidateModels.length; candidateIdx++) {
       const candidateModelId = candidateModels[candidateIdx];
       const hasMoreCandidates = candidateIdx < candidateModels.length - 1;
@@ -392,6 +520,7 @@ export async function generateChatCompletion(params: {
         stream: params.stream,
       };
 
+      let response: Response | null = null;
       let switchToNextCandidate = false;
 
       for (let attempt = 1; attempt <= maxAttempts; attempt++) {
@@ -411,13 +540,14 @@ export async function generateChatCompletion(params: {
             break;
           }
 
-          if (
-            hasMoreCandidates &&
-            (response.status === 400 || response.status === 404 || response.status === 422)
-          ) {
+          if (hasMoreCandidates && isFallbackEligibleStatus(response.status)) {
             await response.text().catch(() => "");
             console.warn(
-              `[Genç AI] Vision model candidate returned HTTP ${response.status}; trying next vision model.`
+              `[Genç AI] Model candidate (${candidateModelId}) returned HTTP ${response.status}; trying next candidate.`
+            );
+            lastCandidateError = mapProviderHttpError(
+              response.status,
+              adminConfig.customErrorMessage
             );
             switchToNextCandidate = true;
             break;
@@ -466,172 +596,207 @@ export async function generateChatCompletion(params: {
         }
       }
 
-      if (response && response.ok) {
-        break;
-      }
       if (switchToNextCandidate) {
         continue;
       }
+
+      if (!response || !response.ok) {
+        if (hasMoreCandidates) {
+          continue;
+        }
+        throw (
+          lastCandidateError ||
+          new GenAiServiceError(
+            "PROVIDER_UNAVAILABLE",
+            502,
+            adminConfig.customErrorMessage ||
+              "Genç AI servisine geçici olarak ulaşılamıyor. Biraz sonra tekrar dene.",
+            "provider_unavailable"
+          )
+        );
+      }
+
+      const contentType = (response.headers.get("content-type") || "").toLowerCase();
+      const isSseResponse = params.stream && contentType.includes("text/event-stream");
+
+      if (!isSseResponse) {
+        const json = (await response.json().catch(() => null)) as Record<string, unknown> | null;
+        const choices = Array.isArray(json?.choices) ? json.choices : [];
+        const firstChoice = choices[0] as Record<string, unknown> | undefined;
+        const messageObj = firstChoice?.message as Record<string, unknown> | undefined;
+        let textContent = extractTextFromContentField(messageObj?.content);
+
+        const outputSafety = checkOutputSafety(textContent);
+        if (!outputSafety.safe && outputSafety.userMessage) {
+          textContent = outputSafety.userMessage;
+        }
+
+        if (!textContent.trim()) {
+          if (hasMoreCandidates) {
+            console.warn(
+              `[Genç AI] Model candidate (${candidateModelId}) returned empty JSON response; trying next candidate.`
+            );
+            continue;
+          }
+          throw new GenAiServiceError(
+            "PROVIDER_EMPTY_RESPONSE",
+            502,
+            "Yanıt oluşturulamadı. Lütfen soruyu biraz daha açık yazıp tekrar dene.",
+            "empty_response"
+          );
+        }
+
+        if (params.stream && params.onDelta) {
+          params.onDelta(textContent);
+        }
+
+        return {
+          content: textContent,
+          providerRequestId: typeof json?.id === "string" ? json.id.slice(0, 120) : null,
+          usage: extractUsage(json?.usage),
+          latencyMs: Date.now() - startedAt,
+        };
+      }
+
+      if (!response.body) {
+        if (hasMoreCandidates) {
+          continue;
+        }
+        throw new GenAiServiceError(
+          "PROVIDER_EMPTY_RESPONSE",
+          502,
+          "Yanıt akışı başlatılamadı. Lütfen tekrar dene.",
+          "empty_stream"
+        );
+      }
+
+      const reader = response.body.getReader();
+      const decoder = new TextDecoder("utf-8");
+      let buffer = "";
+      let fullContent = "";
+      let providerRequestId: string | null = null;
+      let usage: GenAiUsageMetrics = {
+        promptTokens: null,
+        completionTokens: null,
+        totalTokens: null,
+      };
+
+      try {
+        while (true) {
+          const { done, value } = await reader.read();
+          if (done) break;
+          buffer += decoder.decode(value, { stream: true });
+
+          const lines = buffer.split(/\r?\n/);
+          buffer = lines.pop() ?? "";
+
+          for (const rawLine of lines) {
+            const line = rawLine.trim();
+            if (!line || line.startsWith(":")) continue;
+            if (!line.startsWith("data:")) continue;
+
+            const dataStr = line.slice(5).trim();
+            if (dataStr === "[DONE]") {
+              continue;
+            }
+
+            let parsed: Record<string, unknown> | null = null;
+            try {
+              parsed = JSON.parse(dataStr) as Record<string, unknown>;
+            } catch {
+              continue;
+            }
+
+            if (!providerRequestId && typeof parsed.id === "string") {
+              providerRequestId = parsed.id.slice(0, 120);
+            }
+            if (parsed.usage) {
+              usage = extractUsage(parsed.usage);
+            }
+
+            const choices = Array.isArray(parsed.choices) ? parsed.choices : [];
+            const firstChoice = choices[0] as Record<string, unknown> | undefined;
+            const deltaObj = firstChoice?.delta as Record<string, unknown> | undefined;
+            const deltaText = extractTextFromContentField(deltaObj?.content);
+
+            if (deltaText) {
+              fullContent += deltaText;
+              params.onDelta?.(deltaText);
+            }
+          }
+        }
+      } catch (streamErr: unknown) {
+        if (combinedController.signal.aborted) {
+          if (timedOut) {
+            throw new GenAiServiceError(
+              "PROVIDER_TIMEOUT",
+              504,
+              "Yanıt üretimi zaman aşımına uğradı. Lütfen tekrar dene.",
+              "stream_timeout"
+            );
+          }
+          throw new GenAiServiceError(
+            "CLIENT_CANCELLED",
+            499,
+            "Yanıt üretimi durduruldu.",
+            "client_cancelled"
+          );
+        }
+        if (!fullContent.trim() && hasMoreCandidates) {
+          console.warn(
+            `[Genç AI] Model candidate (${candidateModelId}) stream failed before output; trying next candidate.`
+          );
+          continue;
+        }
+        throw new GenAiServiceError(
+          "PROVIDER_STREAM_ERROR",
+          502,
+          adminConfig.customErrorMessage ||
+            "Yanıt aktarılırken bağlantı kesildi. Tekrar deneyebilirsin.",
+          streamErr instanceof Error ? "stream_interrupted" : "stream_error"
+        );
+      } finally {
+        reader.releaseLock();
+      }
+
+      const outputSafety = checkOutputSafety(fullContent);
+      if (!outputSafety.safe && outputSafety.userMessage) {
+        fullContent = outputSafety.userMessage;
+      }
+
+      if (!fullContent.trim()) {
+        if (hasMoreCandidates) {
+          console.warn(
+            `[Genç AI] Model candidate (${candidateModelId}) produced empty stream; trying next candidate.`
+          );
+          continue;
+        }
+        throw new GenAiServiceError(
+          "PROVIDER_EMPTY_RESPONSE",
+          502,
+          "Yanıt oluşturulamadı. Lütfen tekrar dene.",
+          "empty_response"
+        );
+      }
+
+      return {
+        content: fullContent,
+        providerRequestId,
+        usage,
+        latencyMs: Date.now() - startedAt,
+      };
     }
 
-    if (!response || !response.ok) {
-      throw new GenAiServiceError(
+    throw (
+      lastCandidateError ||
+      new GenAiServiceError(
         "PROVIDER_UNAVAILABLE",
         502,
         adminConfig.customErrorMessage ||
           "Genç AI servisine geçici olarak ulaşılamıyor. Biraz sonra tekrar dene.",
         "provider_unavailable"
-      );
-    }
-
-    const contentType = (response.headers.get("content-type") || "").toLowerCase();
-    const isSseResponse = params.stream && contentType.includes("text/event-stream");
-
-    if (!isSseResponse) {
-      const json = (await response.json().catch(() => null)) as Record<string, unknown> | null;
-      const choices = Array.isArray(json?.choices) ? json.choices : [];
-      const firstChoice = choices[0] as Record<string, unknown> | undefined;
-      const messageObj = firstChoice?.message as Record<string, unknown> | undefined;
-      let textContent = typeof messageObj?.content === "string" ? messageObj.content : "";
-
-      const outputSafety = checkOutputSafety(textContent);
-      if (!outputSafety.safe && outputSafety.userMessage) {
-        textContent = outputSafety.userMessage;
-      }
-
-      if (!textContent.trim()) {
-        throw new GenAiServiceError(
-          "PROVIDER_EMPTY_RESPONSE",
-          502,
-          "Yanıt oluşturulamadı. Lütfen soruyu biraz daha açık yazıp tekrar dene.",
-          "empty_response"
-        );
-      }
-
-      if (params.stream && params.onDelta) {
-        params.onDelta(textContent);
-      }
-
-      return {
-        content: textContent,
-        providerRequestId: typeof json?.id === "string" ? json.id.slice(0, 120) : null,
-        usage: extractUsage(json?.usage),
-        latencyMs: Date.now() - startedAt,
-      };
-    }
-
-    if (!response.body) {
-      throw new GenAiServiceError(
-        "PROVIDER_EMPTY_RESPONSE",
-        502,
-        "Yanıt akışı başlatılamadı. Lütfen tekrar dene.",
-        "empty_stream"
-      );
-    }
-
-    const reader = response.body.getReader();
-    const decoder = new TextDecoder("utf-8");
-    let buffer = "";
-    let fullContent = "";
-    let providerRequestId: string | null = null;
-    let usage: GenAiUsageMetrics = {
-      promptTokens: null,
-      completionTokens: null,
-      totalTokens: null,
-    };
-
-    try {
-      while (true) {
-        const { done, value } = await reader.read();
-        if (done) break;
-        buffer += decoder.decode(value, { stream: true });
-
-        const lines = buffer.split(/\r?\n/);
-        buffer = lines.pop() ?? "";
-
-        for (const rawLine of lines) {
-          const line = rawLine.trim();
-          if (!line || line.startsWith(":")) continue;
-          if (!line.startsWith("data:")) continue;
-
-          const dataStr = line.slice(5).trim();
-          if (dataStr === "[DONE]") {
-            continue;
-          }
-
-          let parsed: Record<string, unknown> | null = null;
-          try {
-            parsed = JSON.parse(dataStr) as Record<string, unknown>;
-          } catch {
-            continue;
-          }
-
-          if (!providerRequestId && typeof parsed.id === "string") {
-            providerRequestId = parsed.id.slice(0, 120);
-          }
-          if (parsed.usage) {
-            usage = extractUsage(parsed.usage);
-          }
-
-          const choices = Array.isArray(parsed.choices) ? parsed.choices : [];
-          const firstChoice = choices[0] as Record<string, unknown> | undefined;
-          const deltaObj = firstChoice?.delta as Record<string, unknown> | undefined;
-          const deltaText = typeof deltaObj?.content === "string" ? deltaObj.content : "";
-
-          if (deltaText) {
-            fullContent += deltaText;
-            params.onDelta?.(deltaText);
-          }
-        }
-      }
-    } catch (streamErr: unknown) {
-      if (combinedController.signal.aborted) {
-        if (timedOut) {
-          throw new GenAiServiceError(
-            "PROVIDER_TIMEOUT",
-            504,
-            "Yanıt üretimi zaman aşımına uğradı. Lütfen tekrar dene.",
-            "stream_timeout"
-          );
-        }
-        throw new GenAiServiceError(
-          "CLIENT_CANCELLED",
-          499,
-          "Yanıt üretimi durduruldu.",
-          "client_cancelled"
-        );
-      }
-      throw new GenAiServiceError(
-        "PROVIDER_STREAM_ERROR",
-        502,
-        adminConfig.customErrorMessage ||
-          "Yanıt aktarılırken bağlantı kesildi. Tekrar deneyebilirsin.",
-        streamErr instanceof Error ? "stream_interrupted" : "stream_error"
-      );
-    } finally {
-      reader.releaseLock();
-    }
-
-    const outputSafety = checkOutputSafety(fullContent);
-    if (!outputSafety.safe && outputSafety.userMessage) {
-      fullContent = outputSafety.userMessage;
-    }
-
-    if (!fullContent.trim()) {
-      throw new GenAiServiceError(
-        "PROVIDER_EMPTY_RESPONSE",
-        502,
-        "Yanıt oluşturulamadı. Lütfen tekrar dene.",
-        "empty_response"
-      );
-    }
-
-    return {
-      content: fullContent,
-      providerRequestId,
-      usage,
-      latencyMs: Date.now() - startedAt,
-    };
+      )
+    );
   } finally {
     clearTimeout(timeoutHandle);
     if (params.signal) {
