@@ -1,6 +1,6 @@
 import { useSEO } from "../hooks/useSEO";
 import React, { useEffect, useState, useMemo } from "react";
-import { useNavigate } from "react-router";
+import { useNavigate, useSearchParams } from "react-router";
 import { motion, AnimatePresence } from "motion/react";
 import {
   Users,
@@ -122,6 +122,20 @@ export function Communities() {
   const { isAuthenticated, user } = useAuthStore();
   const { openModal } = useAuthModalStore();
   const navigate = useNavigate();
+  const [searchParams, setSearchParams] = useSearchParams();
+
+  useEffect(() => {
+    if (searchParams.get("create") === "1") {
+      if (!isAuthenticated) {
+        openModal();
+      } else {
+        setShowCreate(true);
+      }
+      const next = new URLSearchParams(searchParams);
+      next.delete("create");
+      setSearchParams(next, { replace: true });
+    }
+  }, [searchParams, isAuthenticated, openModal, setSearchParams]);
 
   const loadCommunities = async () => {
     try {
