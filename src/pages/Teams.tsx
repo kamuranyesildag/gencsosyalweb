@@ -267,21 +267,21 @@ export function Teams() {
               </div>
               <div className="min-w-0">
                 <div className="flex items-center gap-1.5">
-                  <h3 className="text-[15.5px] font-bold text-slate-900 dark:text-white truncate group-hover:text-blue-600 dark:group-hover:text-blue-400 transition-colors">
+                  <h3 className="text-[15.5px] font-bold text-[var(--md-sys-color-on-surface)] truncate group-hover:text-[var(--md-sys-color-primary)] transition-colors">
                     {team.name}
                   </h3>
                   {team.isLocked && (
                     <Lock className="w-3.5 h-3.5 text-amber-500 shrink-0" aria-label="Kilitli Takım" />
                   )}
                 </div>
-                <div className="text-xs font-medium text-slate-500 dark:text-slate-400 truncate mt-0.5">
+                <div className="text-xs font-medium text-[var(--md-sys-color-on-surface-variant)] truncate mt-0.5">
                   {getCategoryLabel(team.category)} · {getVisibilityLabel(team.visibility)}
                 </div>
               </div>
             </div>
 
             {team.myRole && (
-              <span className="shrink-0 inline-flex items-center gap-1 text-[11px] font-bold text-blue-600 dark:text-blue-400">
+              <span className="shrink-0 inline-flex items-center gap-1 text-[11px] font-bold text-[var(--md-sys-color-primary)]">
                 {team.myRole === "CAPTAIN" && <Crown className="w-3.5 h-3.5 text-amber-500" />}
                 {getRoleLabel(team.myRole)}
               </span>
@@ -593,14 +593,14 @@ export function Teams() {
             >
               <div className="flex items-center justify-between">
                 <div className="flex items-center gap-2.5">
-                  <div className="w-10 h-10 rounded-2xl bg-blue-50 dark:bg-blue-500/15 text-blue-600 dark:text-blue-400 flex items-center justify-center">
+                  <div className="w-10 h-10 rounded-2xl bg-[var(--md-sys-color-primary-container)] text-[var(--md-sys-color-primary)] flex items-center justify-center">
                     <KeyRound className="w-5 h-5" />
                   </div>
                   <div>
-                    <h2 className="text-base font-bold text-slate-900 dark:text-white">
+                    <h2 className="text-base font-bold text-[var(--md-sys-color-on-surface)]">
                       Davet Kodu ile Katıl
                     </h2>
-                    <p className="text-xs text-slate-500 dark:text-slate-400">
+                    <p className="text-xs text-[var(--md-sys-color-on-surface-variant)]">
                       Kaptandan aldığın 10 haneli güvenli kodu gir
                     </p>
                   </div>
@@ -609,7 +609,7 @@ export function Teams() {
                   type="button"
                   onClick={() => setShowCodeModal(false)}
                   aria-label="Kapat"
-                  className="w-9 h-9 rounded-xl hover:bg-slate-100 dark:hover:bg-white/[0.06] flex items-center justify-center text-slate-500 cursor-pointer"
+                  className="w-9 h-9 rounded-xl hover:bg-[var(--glass-tint-hover)] flex items-center justify-center text-[var(--md-sys-color-on-surface-variant)] cursor-pointer"
                 >
                   <X className="w-4 h-4" />
                 </button>
@@ -624,21 +624,21 @@ export function Teams() {
                   }
                   placeholder="Davet kodunu girin"
                   autoFocus
-                  className="w-full h-13 px-4 rounded-2xl bg-slate-50 dark:bg-white/[0.04] border border-slate-200 dark:border-white/[0.1] text-center font-mono text-lg font-bold tracking-[0.2em] text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-blue-600/30 focus:border-blue-600"
+                  className="w-full h-13 px-4 rounded-2xl bg-[var(--md-sys-color-surface-container)] border border-[var(--lg-border)] text-center font-mono text-lg font-bold tracking-[0.2em] text-[var(--md-sys-color-on-surface)] focus:outline-none focus:ring-2 focus:ring-[var(--md-sys-color-primary)]/30 focus:border-[var(--md-sys-color-primary)]"
                 />
 
                 <div className="flex items-center justify-end gap-2">
                   <button
                     type="button"
                     onClick={() => setShowCodeModal(false)}
-                    className="h-11 px-4 rounded-xl text-sm font-semibold text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-white/[0.06] cursor-pointer"
+                    className="h-11 px-4 rounded-xl text-sm font-semibold text-[var(--md-sys-color-on-surface-variant)] hover:bg-[var(--glass-tint-hover)] cursor-pointer"
                   >
                     Vazgeç
                   </button>
                   <button
                     type="submit"
                     disabled={joiningByCode || inviteCodeInput.length < 6}
-                    className="h-11 px-5 rounded-xl bg-blue-600 hover:bg-blue-700 disabled:opacity-50 text-white text-sm font-bold cursor-pointer transition-all"
+                    className="h-11 px-5 rounded-xl bg-[var(--md-sys-color-primary)] hover:brightness-110 disabled:opacity-50 text-[var(--md-sys-color-on-primary)] text-sm font-bold cursor-pointer transition-all"
                   >
                     {joiningByCode ? "Doğrulanıyor..." : "Takıma Katıl"}
                   </button>
@@ -812,8 +812,8 @@ export function Teams() {
 
                 {/* Security & Access Controls Section */}
                 <div className="p-4 rounded-2xl bg-slate-50 dark:bg-white/[0.03] border border-slate-200/80 dark:border-white/[0.07] space-y-4">
-                  <div className="flex items-center gap-2 text-xs font-bold text-slate-800 dark:text-slate-100">
-                    <Shield className="w-4 h-4 text-blue-600 dark:text-blue-400" />
+                  <div className="flex items-center gap-2 text-xs font-bold text-[var(--md-sys-color-on-surface)]">
+                    <Shield className="w-4 h-4 text-[var(--md-sys-color-primary)]" />
                     <span>Gizlilik ve Güvenlik Ayarları</span>
                   </div>
 

@@ -56,6 +56,7 @@ import { InviteFriends } from "./pages/InviteFriends";
 import { ToastContainer } from "./components/ui/Toast";
 import { ConfirmDialogContainer } from "./components/ui/ConfirmDialog"; // for logged out
 import { SplashScreen } from "./components/ui/SplashScreen";
+import { BrandGLogoLoader } from "./components/ui/BrandGLogoAnimation";
 import { RouteLoadingBar } from "./components/ui/RouteLoadingBar";
 import { FeatureTourProvider } from "./components/feature-tour/FeatureTourProvider";
 import { useFeedMusicPlayer } from "./context/useFeedMusicPlayer";
@@ -116,6 +117,17 @@ const PublicRoute = ({ children }: { children: React.ReactNode }) => {
   return <>{children}</>;
 };
 
+const HomeEntry = () => {
+  const { isAuthenticated, isLoading } = useAuthStore();
+  if (isLoading) return <BrandGLogoLoader fullPage />;
+  if (!isAuthenticated) return <Landing />;
+  return (
+    <AppLayout>
+      <Feed />
+    </AppLayout>
+  );
+};
+
 export default function App() {
   const aiSubdomain = isGenAiSubdomain();
 
@@ -137,7 +149,8 @@ export default function App() {
                 <Route path="/reset-password" element={<PublicRoute><ResetPassword /></PublicRoute>} />
               </Route>
 
-              {/* 2. Standalone Modern Landing Page */}
+              {/* 2. Standalone Modern Landing Page (Also activated on / for logged-out visitors) */}
+              {!aiSubdomain && <Route path="/" element={<HomeEntry />} />}
               <Route path="/welcome" element={<Landing />} />
               <Route path="/landing" element={<Navigate to="/welcome" replace />} />
 
@@ -161,7 +174,7 @@ export default function App() {
 
               {/* Core Feed & Logged In Routes using AppLayout (Sidebars) */}
               <Route element={<AppLayout />}>
-                {!aiSubdomain && <Route path="/" element={<Feed />} />}
+                <Route path="/feed" element={<Feed />} />
                 <Route path="/home" element={<Navigate to="/" replace />} />
                 <Route path="/create" element={<ProtectedRoute><CreatePostPage /></ProtectedRoute>} />
                 <Route path="/explore" element={<Explore />} />

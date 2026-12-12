@@ -60,18 +60,18 @@ export function CreateMenu({ isOpen, onClose }: { isOpen: boolean; onClose: () =
                 className="relative z-10 w-full max-w-lg mx-auto liquid-glass-strong will-change-transform rounded-t-[32px] sm:rounded-[32px] pb-[var(--sab,0px)] overflow-hidden max-h-[85vh] flex flex-col"
               >
                 {/* Drag Handle */}
-                <div className="w-10 h-1 bg-slate-200 dark:bg-white/[0.12] rounded-full mx-auto my-2.5 shrink-0" />
+                <div className="w-10 h-1 bg-[var(--md-sys-color-outline-variant)] rounded-full mx-auto my-2.5 shrink-0" />
 
                 <div className="px-5 pb-6 pt-1">
                   <div className="flex items-center justify-between mb-4">
                     <div>
                       <h3
                         id="create-sheet-title"
-                        className="text-lg font-bold text-slate-900 dark:text-slate-100 tracking-tight"
+                        className="text-lg font-bold text-[var(--md-sys-color-on-surface)] tracking-tight"
                       >
                         Yeni İçerik Oluştur
                       </h3>
-                      <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
+                      <p className="text-xs text-[var(--md-sys-color-on-surface-variant)] mt-0.5">
                         Toplulukla paylaşmak istediğin türü seç
                       </p>
                     </div>
@@ -79,7 +79,7 @@ export function CreateMenu({ isOpen, onClose }: { isOpen: boolean; onClose: () =
                       type="button"
                       onClick={onClose}
                       aria-label="Kapat"
-                      className="flex items-center justify-center min-w-[40px] min-h-[40px] w-10 h-10 rounded-xl bg-slate-100 dark:bg-white/[0.08] text-slate-500 hover:bg-slate-200 hover:text-slate-900 dark:text-slate-400 dark:hover:text-white transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600 cursor-pointer"
+                      className="flex items-center justify-center min-w-[40px] min-h-[40px] w-10 h-10 rounded-xl bg-[var(--md-sys-color-surface-container)] text-[var(--md-sys-color-on-surface-variant)] hover:bg-[var(--md-sys-color-surface-container-high)] hover:text-[var(--md-sys-color-on-surface)] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--md-sys-color-primary)] cursor-pointer"
                     >
                       <X className="w-5 h-5" />
                     </button>
@@ -97,19 +97,19 @@ export function CreateMenu({ isOpen, onClose }: { isOpen: boolean; onClose: () =
                           openStoryCreate();
                         }
                       }}
-                      className="flex items-center gap-3.5 p-3.5 rounded-xl bg-slate-50/80 dark:bg-[#101C38]/70 hover:bg-slate-100 dark:hover:bg-[#142244] border border-slate-200/60 dark:border-white/[0.06] transition-colors text-left cursor-pointer group"
+                      className="flex items-center gap-3.5 p-3.5 rounded-2xl bg-[var(--md-sys-color-surface-container)] hover:bg-[var(--md-sys-color-surface-container-high)] border border-[var(--lg-border)] transition-colors text-left cursor-pointer group"
                     >
                       <div className="w-10 h-10 rounded-xl bg-gradient-to-tr from-amber-500 via-rose-500 to-purple-600 text-white flex items-center justify-center shrink-0 shadow-xs">
                         <Sparkles className="w-5 h-5 stroke-[2]" />
                       </div>
                       <div className="flex-1 min-w-0">
-                        <div className="font-semibold text-slate-900 dark:text-slate-100 text-sm group-hover:text-rose-600 dark:group-hover:text-rose-400 transition-colors flex items-center gap-1.5">
+                        <div className="font-semibold text-[var(--md-sys-color-on-surface)] text-sm group-hover:text-rose-600 dark:group-hover:text-rose-400 transition-colors flex items-center gap-1.5">
                           <span>Hikaye Oluştur</span>
-                          <span className="text-[10px] font-bold px-1.5 py-0.5 rounded-full bg-rose-100 text-rose-700 dark:bg-rose-950/80 dark:text-rose-300">
+                          <span className="text-[10px] font-bold px-1.5 py-0.5 rounded-full bg-rose-500/15 text-rose-600 dark:text-rose-300">
                             24s
                           </span>
                         </div>
-                        <div className="text-xs text-slate-500 dark:text-slate-400">
+                        <div className="text-xs text-[var(--md-sys-color-on-surface-variant)]">
                           24 saat sonra kaybolacak fotoğraf, video veya düşünceni paylaş
                         </div>
                       </div>
@@ -119,54 +119,54 @@ export function CreateMenu({ isOpen, onClose }: { isOpen: boolean; onClose: () =
                     <button
                       type="button"
                       onClick={() => handleNavigate('/create')}
-                      className="flex items-center gap-3.5 p-3.5 rounded-xl bg-slate-50/80 dark:bg-[#101C38]/70 hover:bg-slate-100 dark:hover:bg-[#142244] border border-slate-200/60 dark:border-white/[0.06] transition-colors text-left cursor-pointer group"
+                      className="flex items-center gap-3.5 p-3.5 rounded-2xl bg-[var(--md-sys-color-surface-container)] hover:bg-[var(--md-sys-color-surface-container-high)] border border-[var(--lg-border)] transition-colors text-left cursor-pointer group"
                     >
-                      <div className="w-10 h-10 rounded-xl bg-blue-100 dark:bg-blue-950/60 text-blue-600 dark:text-blue-400 flex items-center justify-center shrink-0 shadow-xs">
+                      <div className="w-10 h-10 rounded-xl bg-[var(--md-sys-color-primary-container)] text-[var(--md-sys-color-primary)] flex items-center justify-center shrink-0 shadow-xs">
                         <PenTool className="w-5 h-5 stroke-[2]" />
                       </div>
                       <div className="flex-1 min-w-0">
-                        <div className="font-semibold text-slate-900 dark:text-slate-100 text-sm group-hover:text-blue-600 dark:group-hover:text-blue-400 transition-colors">
+                        <div className="font-semibold text-[var(--md-sys-color-on-surface)] text-sm group-hover:text-[var(--md-sys-color-primary)] transition-colors">
                           Yeni Gönderi
                         </div>
-                        <div className="text-xs text-slate-500 dark:text-slate-400">
+                        <div className="text-xs text-[var(--md-sys-color-on-surface-variant)]">
                           Düşüncelerini, sorularını veya güncellemelerini paylaş
                         </div>
                       </div>
                     </button>
 
-                    {/* Option 2: New Project */}
+                    {/* Option 3: New Project */}
                     <button
                       type="button"
                       onClick={() => handleNavigate('/settings?tab=projects')}
-                      className="flex items-center gap-3.5 p-3.5 rounded-xl bg-slate-50/80 dark:bg-[#101C38]/70 hover:bg-slate-100 dark:hover:bg-[#142244] border border-slate-200/60 dark:border-white/[0.06] transition-colors text-left cursor-pointer group"
+                      className="flex items-center gap-3.5 p-3.5 rounded-2xl bg-[var(--md-sys-color-surface-container)] hover:bg-[var(--md-sys-color-surface-container-high)] border border-[var(--lg-border)] transition-colors text-left cursor-pointer group"
                     >
-                      <div className="w-10 h-10 rounded-xl bg-emerald-100 dark:bg-emerald-950/60 text-emerald-600 dark:text-emerald-400 flex items-center justify-center shrink-0 shadow-xs">
+                      <div className="w-10 h-10 rounded-xl bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 flex items-center justify-center shrink-0 shadow-xs">
                         <Rocket className="w-5 h-5 stroke-[2]" />
                       </div>
                       <div className="flex-1 min-w-0">
-                        <div className="font-semibold text-slate-900 dark:text-slate-100 text-sm group-hover:text-emerald-600 dark:group-hover:text-emerald-400 transition-colors">
+                        <div className="font-semibold text-[var(--md-sys-color-on-surface)] text-sm group-hover:text-emerald-600 dark:group-hover:text-emerald-400 transition-colors">
                           Yeni Proje
                         </div>
-                        <div className="text-xs text-slate-500 dark:text-slate-400">
+                        <div className="text-xs text-[var(--md-sys-color-on-surface-variant)]">
                           Portfolyona yeni bir proje, fikir veya prototip ekle
                         </div>
                       </div>
                     </button>
 
-                    {/* Option 3: New Community */}
+                    {/* Option 4: New Community */}
                     <button
                       type="button"
                       onClick={() => handleNavigate('/communities')}
-                      className="flex items-center gap-3.5 p-3.5 rounded-xl bg-slate-50/80 dark:bg-[#101C38]/70 hover:bg-slate-100 dark:hover:bg-[#142244] border border-slate-200/60 dark:border-white/[0.06] transition-colors text-left cursor-pointer group"
+                      className="flex items-center gap-3.5 p-3.5 rounded-2xl bg-[var(--md-sys-color-surface-container)] hover:bg-[var(--md-sys-color-surface-container-high)] border border-[var(--lg-border)] transition-colors text-left cursor-pointer group"
                     >
-                      <div className="w-10 h-10 rounded-xl bg-amber-100 dark:bg-amber-950/60 text-amber-600 dark:text-amber-400 flex items-center justify-center shrink-0 shadow-xs">
+                      <div className="w-10 h-10 rounded-xl bg-amber-500/15 text-amber-600 dark:text-amber-400 flex items-center justify-center shrink-0 shadow-xs">
                         <Users className="w-5 h-5 stroke-[2]" />
                       </div>
                       <div className="flex-1 min-w-0">
-                        <div className="font-semibold text-slate-900 dark:text-slate-100 text-sm group-hover:text-amber-600 dark:group-hover:text-amber-400 transition-colors">
+                        <div className="font-semibold text-[var(--md-sys-color-on-surface)] text-sm group-hover:text-amber-600 dark:group-hover:text-amber-400 transition-colors">
                           Yeni Topluluk
                         </div>
-                        <div className="text-xs text-slate-500 dark:text-slate-400">
+                        <div className="text-xs text-[var(--md-sys-color-on-surface-variant)]">
                           Ortak ilgi alanları ve çalışma grupları için topluluk kur
                         </div>
                       </div>

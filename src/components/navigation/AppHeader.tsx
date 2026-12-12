@@ -15,6 +15,7 @@ import {
   ArrowRight,
   Compass,
   Sparkles,
+  Palette,
 } from "lucide-react";
 import { Button } from "../ui/Button";
 import { Avatar } from "../ui/Avatar";
@@ -30,7 +31,7 @@ interface AppHeaderProps {
 
 export function AppHeader({ onMenuClick }: AppHeaderProps) {
   const { isAuthenticated } = useAuthStore();
-  const { actualTheme, toggleTheme } = useThemeStore();
+  const { actualTheme, toggleTheme, openThemeStudio } = useThemeStore();
   const {
     unreadNotifications,
     unreadMessages,
@@ -358,9 +359,19 @@ export function AppHeader({ onMenuClick }: AppHeaderProps) {
 
                   <button
                     type="button"
+                    onClick={openThemeStudio}
+                    aria-label="Tema Stüdyosunu aç"
+                    title="Temalar"
+                    className="group flex items-center justify-center w-9 h-9 rounded-full text-[var(--md-sys-color-on-surface-variant)] hover:text-[var(--md-sys-color-primary)] hover:bg-[var(--glass-tint-hover)] transition-colors active:scale-90 cursor-pointer"
+                  >
+                    <Palette className="w-[18px] h-[18px] stroke-[1.95]" />
+                  </button>
+
+                  <button
+                    type="button"
                     onClick={toggleTheme}
                     aria-label={actualTheme === "dark" ? "Açık temaya geç" : "Koyu temaya geç"}
-                    className="group flex items-center justify-center w-9 h-9 rounded-full text-[var(--md-sys-color-on-surface-variant)] hover:text-[var(--md-sys-color-on-surface)] hover:bg-white/40 dark:hover:bg-white/[0.08] transition-colors active:scale-90 cursor-pointer"
+                    className="group flex items-center justify-center w-9 h-9 rounded-full text-[var(--md-sys-color-on-surface-variant)] hover:text-[var(--md-sys-color-on-surface)] hover:bg-[var(--glass-tint-hover)] transition-colors active:scale-90 cursor-pointer"
                   >
                     <span key={`mobile-theme-${actualTheme}`} className="inline-flex items-center justify-center icon-anim-theme">
                       {actualTheme === "dark" ? (
@@ -527,10 +538,20 @@ export function AppHeader({ onMenuClick }: AppHeaderProps) {
 
             <button
               type="button"
+              onClick={openThemeStudio}
+              aria-label="Tema Stüdyosu"
+              title="Tema Stüdyosu"
+              className="group flex items-center justify-center w-10 h-10 rounded-full text-[var(--md-sys-color-on-surface-variant)] hover:text-[var(--md-sys-color-primary)] hover:bg-[var(--glass-tint-hover)] transition-colors active:scale-90 cursor-pointer"
+            >
+              <Palette className="w-5 h-5 stroke-[1.8] icon-hover-tilt" />
+            </button>
+
+            <button
+              type="button"
               onClick={toggleTheme}
               aria-label={actualTheme === "dark" ? "Açık temaya geç" : "Koyu temaya geç"}
               title={actualTheme === "dark" ? "Açık Tema" : "Koyu Tema"}
-              className="group flex items-center justify-center w-10 h-10 rounded-full text-[var(--md-sys-color-on-surface-variant)] hover:text-[var(--md-sys-color-on-surface)] hover:bg-[var(--md-sys-color-on-surface)]/8 transition-colors active:scale-90 cursor-pointer"
+              className="group flex items-center justify-center w-10 h-10 rounded-full text-[var(--md-sys-color-on-surface-variant)] hover:text-[var(--md-sys-color-on-surface)] hover:bg-[var(--glass-tint-hover)] transition-colors active:scale-90 cursor-pointer"
             >
               <span key={`desktop-theme-${actualTheme}`} className="inline-flex items-center justify-center icon-anim-theme">
                 {actualTheme === "dark" ? (

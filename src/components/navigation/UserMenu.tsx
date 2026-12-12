@@ -3,7 +3,7 @@ import React, { useState, useRef, useEffect } from 'react';
 import { Link, useNavigate } from 'react-router';
 import { useAuthStore } from '../../context/useAuth';
 import { useAuthModalStore } from '../../context/useAuthModal';
-import { useThemeStore } from '../../context/useTheme';
+import { useThemeStore, THEME_PALETTES } from '../../context/useTheme';
 import { useAccountSwitcherModal } from '../../context/useAccountSwitcherModal';
 import { useGencOneSheet } from '../../context/useGencOneSheet';
 import { Avatar } from '../ui/Avatar';
@@ -23,6 +23,7 @@ import {
   Sun,
   Repeat,
   Layers,
+  Palette,
 } from 'lucide-react';
 import { AnimatePresence, motion } from 'motion/react';
 import { popoverVariants } from '../../lib/motion';
@@ -32,7 +33,8 @@ export function UserMenu() {
   const { openModal } = useAuthModalStore();
   const { openSwitcher } = useAccountSwitcherModal();
   const { openSheet: openGencOneSheet } = useGencOneSheet();
-  const { actualTheme, toggleTheme } = useThemeStore();
+  const { actualTheme, toggleTheme, palette, openThemeStudio } = useThemeStore();
+  const activePaletteMeta = THEME_PALETTES.find((p) => p.id === palette) || THEME_PALETTES[0];
   const navigate = useNavigate();
   const [isOpen, setIsOpen] = useState(false);
   const menuRef = useRef<HTMLDivElement>(null);
@@ -231,11 +233,30 @@ export function UserMenu() {
                 <span>Hesaplar Merkezi</span>
               </button>
 
+              {/* Theme Studio Entry */}
+              <button
+                type="button"
+                role="menuitem"
+                onClick={() => {
+                  setIsOpen(false);
+                  openThemeStudio();
+                }}
+                className="flex items-center justify-between w-full px-3 py-2.5 rounded-2xl text-sm font-medium text-[var(--md-sys-color-on-surface)] hover:bg-[var(--glass-tint-hover)] transition-colors cursor-pointer"
+              >
+                <div className="flex items-center gap-3 min-w-0">
+                  <Palette className="w-4 h-4 text-[var(--md-sys-color-primary)] shrink-0" />
+                  <span className="truncate">Tema Stüdyosu</span>
+                </div>
+                <span className="text-[11px] liquid-glass-pill px-2 py-0.5 rounded-full font-semibold text-[var(--md-sys-color-primary)] shrink-0">
+                  {activePaletteMeta.name.split(' ')[0]}
+                </span>
+              </button>
+
               {/* Theme Toggle Inside Dropdown */}
               <button
                 type="button"
                 onClick={() => toggleTheme()}
-                className="flex items-center justify-between w-full px-3 py-2.5 rounded-2xl text-sm font-medium text-[var(--md-sys-color-on-surface)] hover:bg-white/45 dark:hover:bg-white/[0.08] transition-colors cursor-pointer"
+                className="flex items-center justify-between w-full px-3 py-2.5 rounded-2xl text-sm font-medium text-[var(--md-sys-color-on-surface)] hover:bg-[var(--glass-tint-hover)] transition-colors cursor-pointer"
               >
                 <div className="flex items-center gap-3">
                   {actualTheme === 'dark' ? (

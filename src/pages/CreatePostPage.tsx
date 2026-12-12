@@ -839,7 +839,7 @@ export function CreatePostPage() {
               <button
                 type="button"
                 onClick={() => setStep(2)}
-                className="inline-flex items-center gap-1.5 h-9 px-5 rounded-full bg-blue-600 hover:bg-blue-700 text-white text-xs sm:text-sm font-semibold transition-colors cursor-pointer whitespace-nowrap"
+                className="inline-flex items-center gap-1.5 h-9 px-5 rounded-full bg-[var(--md-sys-color-primary)] hover:opacity-90 text-[var(--md-sys-color-on-primary)] text-xs sm:text-sm font-semibold transition-all cursor-pointer whitespace-nowrap"
               >
                 <span>{mediaItems.length > 0 ? "İleri" : "Metinle Devam Et"}</span>
                 <ArrowRight className="w-4 h-4" />
@@ -850,7 +850,7 @@ export function CreatePostPage() {
               type="button"
               disabled={!isFormValid}
               onClick={handlePublishPost}
-              className="inline-flex items-center gap-2 h-9 px-5 rounded-full bg-blue-600 hover:bg-blue-700 text-white text-xs sm:text-sm font-semibold transition-colors disabled:opacity-45 disabled:cursor-not-allowed cursor-pointer whitespace-nowrap"
+              className="inline-flex items-center gap-2 h-9 px-5 rounded-full bg-[var(--md-sys-color-primary)] hover:opacity-90 text-[var(--md-sys-color-on-primary)] text-xs sm:text-sm font-semibold transition-all disabled:opacity-45 disabled:cursor-not-allowed cursor-pointer whitespace-nowrap"
             >
               {submitting || isMediaUploading ? (
                 <Loader2 className="w-4 h-4 animate-spin" />
@@ -887,11 +887,11 @@ export function CreatePostPage() {
                 className={cn(
                   "rounded-3xl border-2 border-dashed p-10 sm:p-16 text-center transition-all cursor-pointer flex flex-col items-center justify-center min-h-[380px] bg-[var(--md-sys-color-surface-container-low)]",
                   isDraggingOver
-                    ? "border-blue-500 bg-blue-500/8 scale-[1.01]"
-                    : "border-[var(--lg-border)] hover:border-blue-500/60"
+                    ? "border-[var(--md-sys-color-primary)] bg-[var(--md-sys-color-primary-container)]/50 scale-[1.01]"
+                    : "border-[var(--lg-border)] hover:border-[var(--md-sys-color-primary)]/60"
                 )}
               >
-                <div className="w-16 h-16 rounded-2xl bg-blue-600/10 text-blue-600 dark:text-blue-400 flex items-center justify-center mb-5">
+                <div className="w-16 h-16 rounded-2xl bg-[var(--md-sys-color-primary-container)] text-[var(--md-sys-color-on-primary-container)] flex items-center justify-center mb-5">
                   <ImageIcon className="w-8 h-8 stroke-[1.7]" />
                 </div>
 
@@ -908,7 +908,7 @@ export function CreatePostPage() {
                     e.stopPropagation();
                     fileInputRef.current?.click();
                   }}
-                  className="inline-flex items-center gap-2 px-6 py-3 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-sm font-semibold transition-colors cursor-pointer"
+                  className="inline-flex items-center gap-2 px-6 py-3 rounded-xl bg-[var(--md-sys-color-primary)] hover:opacity-90 text-[var(--md-sys-color-on-primary)] text-sm font-semibold transition-all cursor-pointer"
                 >
                   <Plus className="w-4 h-4" />
                   <span>Cihazdan Seç</span>
@@ -928,7 +928,7 @@ export function CreatePostPage() {
                   onClick={() => setStep(2)}
                   className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl border border-[var(--lg-border)] bg-[var(--md-sys-color-surface)] hover:bg-[var(--md-sys-color-surface-container-high)] text-xs font-semibold transition-colors whitespace-nowrap shrink-0 cursor-pointer"
                 >
-                  <FileText className="w-4 h-4 text-blue-600 dark:text-blue-400" />
+                  <FileText className="w-4 h-4 text-[var(--md-sys-color-primary)]" />
                   <span>Metin / Anket Yaz</span>
                   <ArrowRight className="w-3.5 h-3.5" />
                 </button>
@@ -1072,7 +1072,7 @@ export function CreatePostPage() {
                       className={cn(
                         "relative w-20 h-20 rounded-xl overflow-hidden shrink-0 border-2 cursor-pointer transition-all group",
                         activeSlideIdx === idx
-                          ? "border-blue-600 ring-2 ring-blue-500/25"
+                          ? "border-[var(--md-sys-color-primary)] ring-2 ring-[var(--md-sys-color-primary)]/25"
                           : "border-transparent opacity-75 hover:opacity-100"
                       )}
                     >
@@ -1144,7 +1144,7 @@ export function CreatePostPage() {
                     <button
                       type="button"
                       onClick={() => fileInputRef.current?.click()}
-                      className="w-20 h-20 rounded-xl border-2 border-dashed border-[var(--lg-border)] hover:border-blue-500 flex flex-col items-center justify-center gap-1 text-[var(--md-sys-color-on-surface-variant)] hover:text-blue-600 transition-colors shrink-0 cursor-pointer"
+                      className="w-20 h-20 rounded-xl border-2 border-dashed border-[var(--lg-border)] hover:border-[var(--md-sys-color-primary)] flex flex-col items-center justify-center gap-1 text-[var(--md-sys-color-on-surface-variant)] hover:text-[var(--md-sys-color-primary)] transition-colors shrink-0 cursor-pointer"
                     >
                       <Plus className="w-5 h-5" />
                       <span className="text-[10px] font-semibold">Ekle</span>
@@ -1202,7 +1202,7 @@ export function CreatePostPage() {
                               className={cn(
                                 "w-full aspect-square rounded-xl overflow-hidden border-2 transition-all",
                                 isSelected
-                                  ? "border-blue-600 ring-2 ring-blue-500/25"
+                                  ? "border-[var(--md-sys-color-primary)] ring-2 ring-[var(--md-sys-color-primary)]/25"
                                   : "border-transparent group-hover:border-[var(--lg-border)]"
                               )}
                             >
@@ -1226,7 +1226,7 @@ export function CreatePostPage() {
                               className={cn(
                                 "text-[11px] font-medium truncate w-full text-center",
                                 isSelected
-                                  ? "text-blue-600 dark:text-blue-400 font-bold"
+                                  ? "text-[var(--md-sys-color-primary)] font-bold"
                                   : "text-[var(--md-sys-color-on-surface-variant)]"
                               )}
                             >
@@ -1243,7 +1243,7 @@ export function CreatePostPage() {
                           type="button"
                           onClick={handleBakeFilterToActiveImage}
                           disabled={bakingFilter}
-                          className="flex-1 py-2.5 px-4 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-semibold transition-colors cursor-pointer disabled:opacity-50"
+                          className="flex-1 py-2.5 px-4 rounded-xl bg-[var(--md-sys-color-primary)] hover:opacity-90 text-[var(--md-sys-color-on-primary)] text-xs font-semibold transition-all cursor-pointer disabled:opacity-50"
                         >
                           {bakingFilter ? "Uygulanıyor..." : "Filtreyi Fotoğrafa Kaydet"}
                         </button>
@@ -1274,7 +1274,7 @@ export function CreatePostPage() {
                               className={cn(
                                 "py-2 rounded-xl text-xs font-semibold border transition-colors cursor-pointer",
                                 aspectRatio === ratio
-                                  ? "bg-blue-600 text-white border-blue-600"
+                                  ? "bg-[var(--md-sys-color-primary)] text-[var(--md-sys-color-on-primary)] border-[var(--md-sys-color-primary)]"
                                   : "border-[var(--lg-border)] bg-[var(--md-sys-color-surface)] hover:bg-[var(--md-sys-color-surface-container)]"
                               )}
                             >
@@ -1310,7 +1310,7 @@ export function CreatePostPage() {
                                 setSelectedPresetId("custom");
                                 ctrl.set(Number(e.target.value));
                               }}
-                              className="w-full accent-blue-600 cursor-pointer"
+                              className="w-full accent-[var(--md-sys-color-primary)] cursor-pointer"
                             />
                           </div>
                         ))}
@@ -1321,7 +1321,7 @@ export function CreatePostPage() {
                               type="button"
                               onClick={handleBakeFilterToActiveImage}
                               disabled={bakingFilter}
-                              className="flex-1 py-2.5 px-4 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-semibold transition-colors cursor-pointer"
+                              className="flex-1 py-2.5 px-4 rounded-xl bg-[var(--md-sys-color-primary)] hover:opacity-90 text-[var(--md-sys-color-on-primary)] text-xs font-semibold transition-all cursor-pointer"
                             >
                               {bakingFilter ? "İşleniyor..." : "Ayarları Uygula"}
                             </button>
@@ -1343,7 +1343,7 @@ export function CreatePostPage() {
                   <button
                     type="button"
                     onClick={() => setStep(2)}
-                    className="w-full py-3 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-sm font-semibold flex items-center justify-center gap-2 transition-colors cursor-pointer"
+                    className="w-full py-3 rounded-xl bg-[var(--md-sys-color-primary)] hover:opacity-90 text-[var(--md-sys-color-on-primary)] text-sm font-semibold flex items-center justify-center gap-2 transition-all cursor-pointer"
                   >
                     <span>Devam Et: Detayları Ekle</span>
                     <ArrowRight className="w-4 h-4" />
@@ -1479,7 +1479,7 @@ export function CreatePostPage() {
                         className={cn(
                           "px-3 py-1.5 rounded-xl text-xs font-semibold flex items-center gap-1.5 border transition-colors cursor-pointer",
                           active
-                            ? "bg-[var(--md-sys-color-primary-container)] text-[var(--md-sys-color-on-primary-container)] border-blue-500/30"
+                            ? "bg-[var(--md-sys-color-primary-container)] text-[var(--md-sys-color-on-primary-container)] border-[var(--md-sys-color-primary)]/30"
                             : "border-[var(--lg-border)] text-[var(--md-sys-color-on-surface-variant)] hover:text-[var(--md-sys-color-on-surface)]"
                         )}
                       >
@@ -1495,14 +1495,14 @@ export function CreatePostPage() {
                   <div className="pt-2 space-y-2.5 border-t border-[var(--lg-border)]">
                     <div className="flex items-center justify-between text-xs font-semibold">
                       <span className="flex items-center gap-1.5">
-                        <ListOrdered className="w-4 h-4 text-blue-500" />
+                        <ListOrdered className="w-4 h-4 text-[var(--md-sys-color-primary)]" />
                         Anket Seçenekleri
                       </span>
                       {pollOptions.length < 4 && (
                         <button
                           type="button"
                           onClick={() => setPollOptions([...pollOptions, ""])}
-                          className="text-blue-600 dark:text-blue-400 hover:underline cursor-pointer"
+                          className="text-[var(--md-sys-color-primary)] hover:underline cursor-pointer"
                         >
                           + Seçenek Ekle
                         </button>
@@ -1520,7 +1520,7 @@ export function CreatePostPage() {
                             setPollOptions(next);
                           }}
                           placeholder={`Seçenek ${idx + 1}`}
-                          className="flex-1 px-3.5 py-2 rounded-xl border border-[var(--lg-border)] bg-[var(--md-sys-color-surface)] text-sm outline-none focus:border-blue-500"
+                          className="flex-1 px-3.5 py-2 rounded-xl border border-[var(--lg-border)] bg-[var(--md-sys-color-surface)] text-sm outline-none focus:border-[var(--md-sys-color-primary)]"
                         />
                         {pollOptions.length > 2 && (
                           <button
@@ -1549,7 +1549,7 @@ export function CreatePostPage() {
                       value={contentWarning}
                       onChange={(e) => setContentWarning(e.target.value)}
                       placeholder="Örn: Spoiler içerir veya hassas görsel"
-                      className="w-full px-3.5 py-2 rounded-xl border border-[var(--lg-border)] bg-[var(--md-sys-color-surface)] text-sm outline-none focus:border-blue-500"
+                      className="w-full px-3.5 py-2 rounded-xl border border-[var(--lg-border)] bg-[var(--md-sys-color-surface)] text-sm outline-none focus:border-[var(--md-sys-color-primary)]"
                     />
                   </div>
                 )}
@@ -1615,7 +1615,7 @@ export function CreatePostPage() {
                     className="w-full px-4 py-3.5 flex items-center justify-between hover:bg-[var(--md-sys-color-surface-container)] transition-colors cursor-pointer"
                   >
                     <span className="flex items-center gap-3 text-sm font-semibold">
-                      <Hash className="w-4 h-4 text-blue-600 dark:text-blue-400" />
+                      <Hash className="w-4 h-4 text-[var(--md-sys-color-primary)]" />
                       <span>Konu Etiketleri</span>
                     </span>
                     <span className="flex items-center gap-2 text-xs text-[var(--md-sys-color-on-surface-variant)]">
@@ -1640,7 +1640,7 @@ export function CreatePostPage() {
                         />
                         <button
                           type="submit"
-                          className="px-4 py-2 rounded-xl bg-blue-600 text-white text-xs font-semibold cursor-pointer"
+                          className="px-4 py-2 rounded-xl bg-[var(--md-sys-color-primary)] text-[var(--md-sys-color-on-primary)] text-xs font-semibold cursor-pointer"
                         >
                           Ekle
                         </button>
@@ -1656,7 +1656,7 @@ export function CreatePostPage() {
                               className={cn(
                                 "px-2.5 py-1 rounded-lg text-xs font-medium border transition-colors cursor-pointer",
                                 selected
-                                  ? "bg-blue-600 text-white border-blue-600"
+                                  ? "bg-[var(--md-sys-color-primary)] text-[var(--md-sys-color-on-primary)] border-[var(--md-sys-color-primary)]"
                                   : "border-[var(--lg-border)] text-[var(--md-sys-color-on-surface-variant)] hover:text-[var(--md-sys-color-on-surface)]"
                               )}
                             >
@@ -1710,7 +1710,7 @@ export function CreatePostPage() {
                             className={cn(
                               "px-2.5 py-1 rounded-lg text-xs border transition-colors cursor-pointer",
                               locationText === loc
-                                ? "bg-blue-600 text-white border-blue-600"
+                                ? "bg-[var(--md-sys-color-primary)] text-[var(--md-sys-color-on-primary)] border-[var(--md-sys-color-primary)]"
                                 : "border-[var(--lg-border)] text-[var(--md-sys-color-on-surface-variant)]"
                             )}
                           >
@@ -1871,7 +1871,7 @@ export function CreatePostPage() {
                     className="w-full px-4 py-3.5 flex items-center justify-between hover:bg-[var(--md-sys-color-surface-container)] transition-colors cursor-pointer"
                   >
                     <span className="flex items-center gap-3 text-sm font-semibold">
-                      <Users className="w-4 h-4 text-indigo-500" />
+                      <Users className="w-4 h-4 text-[var(--md-sys-color-primary)]" />
                       <span>Topluluk Seç</span>
                     </span>
                     <span className="flex items-center gap-2 text-xs text-[var(--md-sys-color-on-surface-variant)]">
@@ -1905,7 +1905,7 @@ export function CreatePostPage() {
                           className={cn(
                             "w-full px-3 py-2 rounded-xl text-left text-xs font-medium flex items-center justify-between cursor-pointer",
                             !selectedCommunityId
-                              ? "bg-blue-600 text-white"
+                              ? "bg-[var(--md-sys-color-primary)] text-[var(--md-sys-color-on-primary)]"
                               : "hover:bg-[var(--md-sys-color-surface-container)]"
                           )}
                         >
@@ -1920,7 +1920,7 @@ export function CreatePostPage() {
                             className={cn(
                               "w-full px-3 py-2 rounded-xl text-left text-xs font-medium flex items-center justify-between cursor-pointer",
                               selectedCommunityId === c.id
-                                ? "bg-blue-600 text-white"
+                                ? "bg-[var(--md-sys-color-primary)] text-[var(--md-sys-color-on-primary)]"
                                 : "hover:bg-[var(--md-sys-color-surface-container)]"
                             )}
                           >
@@ -1961,7 +1961,7 @@ export function CreatePostPage() {
                           type="checkbox"
                           checked={showProjectCard}
                           onChange={(e) => setShowProjectCard(e.target.checked)}
-                          className="accent-blue-600"
+                          className="accent-[var(--md-sys-color-primary)]"
                         />
                         <span>Gönderiye proje bilgisi ekle</span>
                       </label>
@@ -2028,12 +2028,12 @@ export function CreatePostPage() {
                             className={cn(
                               "w-full p-3 rounded-xl border text-left flex items-center justify-between gap-3 cursor-pointer transition-colors",
                               active
-                                ? "border-blue-600 bg-blue-500/8"
+                                ? "border-[var(--md-sys-color-primary)] bg-[var(--md-sys-color-primary-container)]/50"
                                 : "border-[var(--lg-border)] hover:bg-[var(--md-sys-color-surface-container)]"
                             )}
                           >
                             <div className="flex items-center gap-2.5">
-                              <Icon className="w-4 h-4 text-blue-600 dark:text-blue-400" />
+                              <Icon className="w-4 h-4 text-[var(--md-sys-color-primary)]" />
                               <div>
                                 <div className="text-xs font-bold">{opt.label}</div>
                                 <div className="text-[11px] text-[var(--md-sys-color-on-surface-variant)]">
@@ -2041,7 +2041,7 @@ export function CreatePostPage() {
                                 </div>
                               </div>
                             </div>
-                            {active && <Check className="w-4 h-4 text-blue-600" />}
+                            {active && <Check className="w-4 h-4 text-[var(--md-sys-color-primary)]" />}
                           </button>
                         );
                       })}
@@ -2101,7 +2101,7 @@ export function CreatePostPage() {
                   onClick={handleSaveDraft}
                   className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl border border-[var(--lg-border)] bg-[var(--md-sys-color-surface-container-low)] hover:bg-[var(--md-sys-color-surface-container-high)] text-xs font-semibold transition-colors cursor-pointer"
                 >
-                  <BookmarkCheck className="w-4 h-4 text-blue-600 dark:text-blue-400" />
+                  <BookmarkCheck className="w-4 h-4 text-[var(--md-sys-color-primary)]" />
                   <span>Taslağı Kaydet</span>
                 </button>
 
@@ -2109,7 +2109,7 @@ export function CreatePostPage() {
                   type="button"
                   disabled={!isFormValid}
                   onClick={handlePublishPost}
-                  className="inline-flex items-center gap-2 px-7 py-3 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-sm font-semibold transition-colors disabled:opacity-45 disabled:cursor-not-allowed cursor-pointer"
+                  className="inline-flex items-center gap-2 px-7 py-3 rounded-xl bg-[var(--md-sys-color-primary)] hover:opacity-90 text-[var(--md-sys-color-on-primary)] text-sm font-semibold transition-all disabled:opacity-45 disabled:cursor-not-allowed cursor-pointer"
                 >
                   {submitting || isMediaUploading ? (
                     <Loader2 className="w-4 h-4 animate-spin" />

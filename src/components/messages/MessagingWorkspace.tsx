@@ -335,7 +335,7 @@ export function MessagingWorkspace({ activeConversationId }: MessagingWorkspaceP
         ? `${typingList[0].displayName || typingList[0].username} yazıyor...`
         : "yazıyor...";
       return (
-        <span className="text-blue-600 dark:text-blue-400 font-semibold truncate">
+        <span className="text-[var(--md-sys-color-primary)] font-semibold truncate">
           {label}
         </span>
       );
@@ -367,7 +367,7 @@ export function MessagingWorkspace({ activeConversationId }: MessagingWorkspaceP
           <CheckCheck
             className={cn(
               "w-3.5 h-3.5 shrink-0",
-              lm.isRead ? "text-blue-500" : "text-slate-400"
+              lm.isRead ? "text-[var(--md-sys-color-primary)]" : "text-slate-400"
             )}
           />
         )}

@@ -210,20 +210,28 @@
         try {
           var saved = localStorage.getItem('gencsosyal_theme') || localStorage.getItem('theme');
           var isDark = saved === 'dark' || (saved === 'system' && window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches);
+          var root = document.documentElement;
           if (isDark) {
-            document.documentElement.classList.add('dark');
-            document.documentElement.setAttribute('data-theme', 'dark');
-            document.documentElement.style.colorScheme = 'dark';
+            root.classList.add('dark');
+            root.setAttribute('data-theme', 'dark');
+            root.style.colorScheme = 'dark';
           } else {
-            document.documentElement.classList.remove('dark');
-            document.documentElement.setAttribute('data-theme', 'light');
-            document.documentElement.style.colorScheme = 'light';
+            root.classList.remove('dark');
+            root.setAttribute('data-theme', 'light');
+            root.style.colorScheme = 'light';
+          }
+          var palette = localStorage.getItem('gencsosyal_palette') || 'cobalt';
+          var surface = localStorage.getItem('gencsosyal_surface') || 'glass';
+          root.setAttribute('data-palette', palette);
+          root.setAttribute('data-surface', surface);
+          if (localStorage.getItem('gencsosyal_reduced_motion') === 'true') {
+            root.setAttribute('data-motion', 'reduced');
           }
         } catch (e) {}
       })();
     </script>
   </head>
-  <body class="bg-white dark:bg-slate-950 text-slate-900 dark:text-slate-100">
+  <body class="bg-[var(--md-sys-color-surface)] text-[var(--md-sys-color-on-surface)]">
     <!--ssr-root-start--><div id="root">
       <div id="initial-app-loader" style="min-height:100vh;display:flex;flex-direction:column;align-items:center;justify-content:center;font-family:system-ui,-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;background-color:#ffffff;color:#0f172a;padding:24px;box-sizing:border-box;">
         <style>

@@ -1530,9 +1530,9 @@ export function createSeoMiddleware(vite?: ViteDevServer) {
           `${overviewHtml}${listHtml}${howToContributeHtml}${relatedTagsHtml}${renderFaqSectionHtml(tagFaqs, `#${tagName} Hakkında Sıkça Sorulan Sorular`)}`,
           { modifiedDate: formatDateTr(latestPostDateIso) }
         );
-      } else if (cleanPath === "/") {
+      } else if (cleanPath === "/" || cleanPath === "/feed") {
         routeMatched = true;
-        canonicalUrl = `${domain}/`;
+        canonicalUrl = cleanPath === "/feed" ? `${domain}/feed` : `${domain}/`;
         title = "Genç Sosyal — Türkiye'nin Gençlik Sosyal Ağı";
         description =
           "Türkiye'nin 81 ilindeki genç üreticiler için 0 TL ücretsiz sosyal ağ: akış, Scroll kısa videoları, proje vitrini, yazılım toplulukları, TEKNOFEST takımları, Genç Quiz ve Genç AI (Huwen 1.1 & 1.9).";
