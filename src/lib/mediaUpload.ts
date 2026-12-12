@@ -261,6 +261,16 @@ export function uploadMediaFile(
       });
     };
 
+    xhr.ontimeout = () => {
+      onUpdate({
+        ...item,
+        xhr: undefined,
+        phase: "error",
+        statusMessage: "Zaman aşımı",
+        error: "Yükleme zaman aşımına uğradı. İnternet bağlantınızı kontrol edip tekrar deneyin.",
+      });
+    };
+
     xhr.onabort = () => {
       onUpdate({
         ...item,
@@ -272,6 +282,7 @@ export function uploadMediaFile(
     };
 
     xhr.open("POST", "/api/v1/media/upload", true);
+    xhr.timeout = isVideo ? 240_000 : 60_000;
     xhr.withCredentials = true;
     if (accessToken) {
       xhr.setRequestHeader("Authorization", `Bearer ${accessToken}`);
