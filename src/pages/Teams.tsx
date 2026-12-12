@@ -1,5 +1,5 @@
 import React, { useEffect, useState, useCallback } from "react";
-import { useNavigate } from "react-router";
+import { useNavigate, useSearchParams } from "react-router";
 import { motion, AnimatePresence } from "motion/react";
 import {
   Shield,
@@ -46,6 +46,7 @@ export function Teams() {
   });
 
   const navigate = useNavigate();
+  const [searchParams, setSearchParams] = useSearchParams();
   const { isAuthenticated } = useAuthStore();
   const { openModal } = useAuthModalStore();
 
@@ -123,6 +124,19 @@ export function Teams() {
   useEffect(() => {
     loadPersonalData();
   }, [loadPersonalData]);
+
+  useEffect(() => {
+    if (searchParams.get("create") === "1") {
+      if (!isAuthenticated) {
+        openModal();
+      } else {
+        setShowCreateModal(true);
+      }
+      const next = new URLSearchParams(searchParams);
+      next.delete("create");
+      setSearchParams(next, { replace: true });
+    }
+  }, [searchParams, isAuthenticated, openModal, setSearchParams]);
 
   const handleOpenCreate = () => {
     if (!isAuthenticated) {

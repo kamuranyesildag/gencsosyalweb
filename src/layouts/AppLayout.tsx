@@ -6,7 +6,7 @@ import { DesktopSidebar } from "../components/navigation/DesktopSidebar";
 import { MobileBottomNav } from "../components/navigation/MobileBottomNav";
 import { RightSidebar } from "../components/navigation/RightSidebar";
 import { LoginBottomSheet } from "../components/auth/LoginBottomSheet";
-import { BrandGLogoLoader } from "../components/ui/BrandGLogoAnimation";
+import { PageSilhouette } from "../components/ui/Skeleton";
 import { PageTransition } from "../components/ui/PageTransition";
 import { MobileSidebarDrawer } from "../components/navigation/MobileSidebarDrawer";
 import { StoryCreateModal } from "../components/StoryCreateModal";
@@ -16,6 +16,7 @@ import { GencOneCenterSheet } from "../components/settings/GencOneCenterSheet";
 import { AccountSwitcherSheet } from "../components/auth/AccountSwitcherSheet";
 import { WelcomeIntroSheet } from "../components/ui/WelcomeIntroSheet";
 import { ThemeStudioModal } from "../components/ui/ThemeStudioModal";
+import { CreateMenu } from "../components/navigation/CreateMenu";
 
 export function AppLayout({ children }: { children?: React.ReactNode } = {}) {
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
@@ -23,7 +24,11 @@ export function AppLayout({ children }: { children?: React.ReactNode } = {}) {
   const location = useLocation();
 
   if (isLoading) {
-    return <BrandGLogoLoader fullPage />;
+    return (
+      <div className="min-h-screen bg-transparent pt-6">
+        <PageSilhouette pathname={location.pathname} />
+      </div>
+    );
   }
 
   const isHomeRoute =
@@ -92,7 +97,7 @@ export function AppLayout({ children }: { children?: React.ReactNode } = {}) {
           } ${isMessagesRoute || isCreateRoute || isScrollRoute ? "md:pb-0" : "md:pb-10"} ${
             hideGlobalHeader
               ? "min-h-screen"
-              : "min-h-[calc(100vh-52px)] md:min-h-[calc(100vh-64px)]"
+              : "min-h-[calc(100vh-56px)] md:min-h-[calc(100vh-64px)]"
           } transition-colors`}
         >
           <PageTransition>
@@ -124,6 +129,7 @@ export function AppLayout({ children }: { children?: React.ReactNode } = {}) {
       <AccountSwitcherSheet />
       <WelcomeIntroSheet />
       <ThemeStudioModal />
+      <CreateMenu />
     </div>
   );
 }

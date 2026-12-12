@@ -25,6 +25,7 @@ import {
 import { AnimatePresence, motion } from "motion/react";
 import { Avatar } from "../components/ui/Avatar";
 import { VerifiedBadge } from "../components/VerifiedBadge";
+import { ScrollSilhouette } from "../components/ui/Skeleton";
 import { RichText } from "../components/RichText";
 import {
   Dropdown,
@@ -1477,12 +1478,7 @@ export function ScrollFeed() {
 
       {/* Main Vertical Snap Scroll Viewport */}
       {isLoading ? (
-        <div className="w-full h-full flex flex-col items-center justify-center gap-3 text-white/80 bg-slate-950 md:bg-transparent">
-          <Loader2 className="w-8 h-8 animate-spin text-sky-400" />
-          <p className="text-sm font-medium text-[var(--md-sys-color-on-surface-variant)] md:text-current">
-            Scroll akışı hazırlanıyor...
-          </p>
-        </div>
+        <ScrollSilhouette showTopBar={false} />
       ) : loadError ? (
         <div className="w-full h-full flex flex-col items-center justify-center gap-4 px-6 text-center">
           <p className="text-sm font-medium text-white md:text-[var(--md-sys-color-on-surface)]">

@@ -1,5 +1,5 @@
 import React from 'react';
-import { Link, NavLink, useLocation, useNavigate } from 'react-router';
+import { Link, NavLink, useLocation } from 'react-router';
 import { useAuthStore } from '../../context/useAuth';
 import { useAuthModalStore } from '../../context/useAuthModal';
 import { useUnreadStore } from '../../context/useUnreadStore';
@@ -22,13 +22,14 @@ import {
   Gamepad2,
   Sparkles,
   Shield,
-  PenSquare,
   Repeat,
   Clapperboard,
   Bot,
   Gift,
   Palette,
+  Plus,
 } from 'lucide-react';
+import { useCreateMenuStore } from '../../context/useCreateMenu';
 import { useThemeStore, THEME_PALETTES } from '../../context/useTheme';
 import { Avatar } from '../ui/Avatar';
 import { Tooltip } from '../ui/Tooltip';
@@ -51,10 +52,10 @@ export function DesktopSidebar() {
   const { openSheet: openGencOneSheet } = useGencOneSheet();
   const { unreadNotifications, unreadMessages } = useUnreadStore();
   const { palette, actualTheme, openThemeStudio } = useThemeStore();
+  const { openCreateMenu } = useCreateMenuStore();
   const activePaletteMeta = THEME_PALETTES.find((p) => p.id === palette) || THEME_PALETTES[0];
   const activeSwatch = actualTheme === 'dark' ? activePaletteMeta.darkSwatch : activePaletteMeta.lightSwatch;
   const location = useLocation();
-  const navigate = useNavigate();
   const shouldReduceMotion = useReducedMotion();
 
   const { handlers: cardLongPressHandlers, consumeLongPressClick } = useLongPress({
@@ -96,8 +97,8 @@ export function DesktopSidebar() {
   const profilePath = isAuthenticated && user ? `/profile/${user.username}` : '#';
 
   const handleCreateClick = () => {
-    if (!isAuthenticated) openModal();
-    else navigate('/create');
+    triggerHaptic('medium');
+    openCreateMenu();
   };
 
   const renderNavLink = (item: NavItem) => {
@@ -191,15 +192,15 @@ export function DesktopSidebar() {
         {/* PRIMARY COMPOSE CTA */}
         <div className="w-full pt-0.5 pb-1">
           <div className="xl:hidden w-full flex justify-center">
-            <Tooltip content="Gönderi Oluştur" placement="right">
+            <Tooltip content="Oluştur" placement="right">
               <button
                 type="button"
                 data-tour="sidebar-create"
                 onClick={handleCreateClick}
                 className="group liquid-glass-orb flex items-center justify-center w-11 h-11 rounded-xl cursor-pointer active:scale-95 transition-transform"
-                aria-label="Gönderi Oluştur"
+                aria-label="Oluştur menüsünü aç"
               >
-                <PenSquare className="w-[18px] h-[18px] stroke-[2.1] icon-hover-tilt" />
+                <Plus className="w-[20px] h-[20px] stroke-[2.4] transition-transform group-hover:rotate-90" />
               </button>
             </Tooltip>
           </div>
@@ -210,8 +211,8 @@ export function DesktopSidebar() {
               onClick={handleCreateClick}
               className="group liquid-glass-orb flex items-center justify-center gap-2 h-11 px-5 rounded-xl w-full cursor-pointer active:scale-[0.98] transition-transform text-[13.5px] font-semibold tracking-tight"
             >
-              <PenSquare className="w-4 h-4 stroke-[2.2] icon-hover-tilt" />
-              <span>Yeni Gönderi</span>
+              <Plus className="w-4.5 h-4.5 stroke-[2.4] transition-transform group-hover:rotate-90" />
+              <span>Oluştur</span>
             </button>
           </div>
         </div>
