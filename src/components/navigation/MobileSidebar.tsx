@@ -24,6 +24,7 @@ import {
   Clapperboard,
   Bot,
   Gift,
+  Palette,
 } from 'lucide-react';
 import { useAuthStore } from '../../context/useAuth';
 import { useAuthModalStore } from '../../context/useAuthModal';
@@ -44,7 +45,7 @@ interface MobileNavItem {
 export function MobileSidebar({ onItemClick }: { onItemClick?: () => void }) {
   const { user, isAuthenticated, logout } = useAuthStore();
   const { openModal } = useAuthModalStore();
-  const { actualTheme, toggleTheme } = useThemeStore();
+  const { actualTheme, toggleTheme, openThemeStudio } = useThemeStore();
   const { unreadNotifications, unreadMessages } = useUnreadStore();
   const location = useLocation();
   const navigate = useNavigate();
@@ -228,17 +229,30 @@ export function MobileSidebar({ onItemClick }: { onItemClick?: () => void }) {
         <div className="flex items-center gap-2">
           <button
             type="button"
+            onClick={() => {
+              onItemClick?.();
+              openThemeStudio();
+            }}
+            aria-label="Tema Stüdyosunu aç"
+            className="h-11 px-3.5 rounded-full liquid-glass hover:bg-[var(--glass-tint-hover)] flex items-center justify-center gap-1.5 text-[var(--md-sys-color-primary)] text-xs font-semibold transition-colors cursor-pointer shrink-0"
+          >
+            <Palette className="w-4 h-4 shrink-0" />
+            <span>Temalar</span>
+          </button>
+
+          <button
+            type="button"
             onClick={() => toggleTheme()}
             aria-label={actualTheme === 'dark' ? 'Açık temaya geç' : 'Koyu temaya geç'}
-            className="flex-1 h-11 px-4 rounded-full liquid-glass hover:bg-white/75 dark:hover:bg-white/[0.10] flex items-center justify-between gap-2 text-[var(--md-sys-color-on-surface)] transition-colors cursor-pointer"
+            className="flex-1 h-11 px-3.5 rounded-full liquid-glass hover:bg-[var(--glass-tint-hover)] flex items-center justify-center gap-2 text-[var(--md-sys-color-on-surface)] transition-colors cursor-pointer"
           >
-            <span className="flex items-center gap-2 text-xs font-semibold truncate">
+            <span className="flex items-center gap-1.5 text-xs font-semibold truncate">
               {actualTheme === 'dark' ? (
                 <Sun className="w-4 h-4 text-amber-300 shrink-0" />
               ) : (
                 <Moon className="w-4 h-4 text-[var(--md-sys-color-primary)] shrink-0" />
               )}
-              <span>{actualTheme === 'dark' ? 'Açık Tema' : 'Koyu Tema'}</span>
+              <span>{actualTheme === 'dark' ? 'Açık' : 'Koyu'}</span>
             </span>
           </button>
 

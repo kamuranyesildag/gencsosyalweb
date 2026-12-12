@@ -472,7 +472,7 @@ export function Communities() {
                 özel
               </div>
             </div>
-            <div className="w-10 h-10 rounded-xl bg-blue-500/10 border border-blue-500/20 flex items-center justify-center text-[var(--md-sys-color-primary)]">
+            <div className="w-10 h-10 rounded-xl bg-[var(--md-sys-color-primary-container)] border border-[var(--md-sys-color-primary)]/25 flex items-center justify-center text-[var(--md-sys-color-primary)]">
               <Compass className="w-5 h-5" />
             </div>
           </div>
@@ -1333,7 +1333,7 @@ export function Communities() {
                       className={cn(
                         "p-3.5 rounded-2xl border text-left transition-all cursor-pointer flex items-start gap-3",
                         !newIsPrivate
-                          ? "border-[var(--md-sys-color-primary)] bg-blue-500/10"
+                          ? "border-[var(--md-sys-color-primary)] bg-[var(--md-sys-color-primary-container)]"
                           : "border-[var(--lg-border)] bg-[var(--md-sys-color-surface-container)]"
                       )}
                     >
@@ -1358,7 +1358,7 @@ export function Communities() {
                       className={cn(
                         "p-3.5 rounded-2xl border text-left transition-all cursor-pointer flex items-start gap-3",
                         newIsPrivate
-                          ? "border-[var(--md-sys-color-primary)] bg-blue-500/10"
+                          ? "border-[var(--md-sys-color-primary)] bg-[var(--md-sys-color-primary-container)]"
                           : "border-[var(--lg-border)] bg-[var(--md-sys-color-surface-container)]"
                       )}
                     >

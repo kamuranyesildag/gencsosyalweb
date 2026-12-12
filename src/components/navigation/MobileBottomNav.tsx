@@ -122,7 +122,7 @@ export function MobileBottomNav() {
               navigate("/create");
             }}
             aria-label="Yeni Gönderi Oluştur"
-            className="md:hidden fixed bottom-[calc(76px+env(safe-area-inset-bottom,0px))] right-4 z-40 w-[52px] h-[52px] rounded-full liquid-glass-orb flex items-center justify-center cursor-pointer ring-1 ring-white/45 dark:ring-sky-300/35 will-change-transform"
+            className="md:hidden fixed bottom-[calc(76px+env(safe-area-inset-bottom,0px))] right-4 z-40 w-[52px] h-[52px] rounded-full liquid-glass-orb flex items-center justify-center cursor-pointer ring-1 ring-white/30 will-change-transform"
           >
             <Plus className="w-6 h-6 stroke-[2.5]" />
           </motion.button>

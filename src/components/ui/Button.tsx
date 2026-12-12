@@ -18,22 +18,16 @@ export interface ButtonProps extends React.ButtonHTMLAttributes<HTMLButtonElemen
 }
 
 const variantStyles: Record<ButtonVariant, string> = {
-  // Liquid Glass Specular Primary Button
   primary:
-    'liquid-glass-orb hover:brightness-[1.06] active:brightness-[0.96] border border-white/25',
-  // Frosted Liquid Glass Tonal Button
+    'liquid-glass-orb hover:brightness-[1.06] active:brightness-[0.96] border border-white/20',
   secondary:
-    'liquid-glass-pill text-[var(--md-sys-color-primary)] hover:bg-white/75 dark:hover:bg-white/[0.14]',
-  // Frosted Outlined Glass Button (no nested backdrop-filter over cards)
+    'liquid-glass-pill text-[var(--md-sys-color-primary)] hover:brightness-95 dark:hover:brightness-110',
   outline:
-    'bg-white/55 dark:bg-white/[0.06] border border-[var(--lg-border)] text-[var(--md-sys-color-primary)] hover:bg-white/80 dark:hover:bg-white/[0.12] active:bg-white/90 dark:active:bg-white/[0.16]',
-  // Translucent Text Button
+    'bg-[var(--md-sys-color-surface-container-low)] border border-[var(--lg-border)] text-[var(--md-sys-color-primary)] hover:bg-[var(--md-sys-color-surface-container)] active:bg-[var(--md-sys-color-surface-container-high)]',
   ghost:
-    'bg-transparent text-[var(--md-sys-color-on-surface-variant)] hover:text-[var(--md-sys-color-on-surface)] hover:bg-white/45 dark:hover:bg-white/[0.08] active:bg-white/60 dark:active:bg-white/[0.12] border border-transparent',
-  // Specular Error Button
+    'bg-transparent text-[var(--md-sys-color-on-surface-variant)] hover:text-[var(--md-sys-color-on-surface)] hover:bg-[var(--glass-tint-hover)] border border-transparent',
   danger:
     'bg-[var(--md-sys-color-error)] text-[var(--md-sys-color-on-error)] shadow-[inset_0_1px_0_rgba(255,255,255,0.28)] hover:brightness-[1.06] border border-white/15',
-  // Specular Success Button
   success:
     'bg-emerald-700 hover:bg-emerald-800 dark:bg-emerald-400 dark:text-emerald-950 dark:hover:bg-emerald-300 text-white shadow-[inset_0_1px_0_rgba(255,255,255,0.25)] border border-white/15',
 };

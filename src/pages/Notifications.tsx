@@ -860,7 +860,7 @@ export function Notifications() {
         >
           <div className="px-4 sm:px-5 py-3.5 border-b border-[var(--lg-border)] flex items-center justify-between gap-3">
             <div className="flex items-center gap-2.5 min-w-0">
-              <div className="w-9 h-9 rounded-xl bg-blue-500/12 text-[var(--md-sys-color-primary)] flex items-center justify-center shrink-0">
+              <div className="w-9 h-9 rounded-xl bg-[var(--md-sys-color-primary-container)] text-[var(--md-sys-color-on-primary-container)] flex items-center justify-center shrink-0">
                 <UserPlus className="w-4.5 h-4.5" />
               </div>
               <div className="min-w-0">

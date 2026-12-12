@@ -150,8 +150,8 @@ export function StoriesBar() {
                 className={cn(
                   "relative rounded-full p-[2.5px] transition-transform duration-150 cursor-pointer active:scale-95",
                   hasCurrentUserStories
-                    ? "bg-gradient-to-tr from-[var(--md-sys-color-primary)] via-sky-400 to-indigo-500 hover:scale-[1.03]"
-                    : "ring-1.5 ring-[var(--lg-border)] bg-white/40 dark:bg-white/[0.06] hover:ring-[var(--md-sys-color-primary)]"
+                    ? "bg-gradient-to-tr from-[var(--md-sys-color-primary)] via-[var(--md-sys-color-secondary)] to-[var(--md-sys-color-tertiary)] hover:scale-[1.03]"
+                    : "ring-1.5 ring-[var(--lg-border)] bg-[var(--md-sys-color-surface-container)] hover:ring-[var(--md-sys-color-primary)]"
                 )}
               >
                 <div className="rounded-full p-[2px] bg-[var(--md-sys-color-surface)]">
@@ -218,7 +218,7 @@ export function StoriesBar() {
               >
                 <div
                   data-story-ring="true"
-                  className="rounded-full p-[2.5px] bg-gradient-to-tr from-[var(--md-sys-color-primary)] via-sky-400 to-indigo-500 transition-transform duration-150 group-hover:scale-[1.04] active:scale-95"
+                  className="rounded-full p-[2.5px] bg-gradient-to-tr from-[var(--md-sys-color-primary)] via-[var(--md-sys-color-secondary)] to-[var(--md-sys-color-tertiary)] transition-transform duration-150 group-hover:scale-[1.04] active:scale-95"
                 >
                   <div className="rounded-full p-[2px] bg-[var(--md-sys-color-surface)]">
                     <Avatar

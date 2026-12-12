@@ -529,9 +529,9 @@ export function PostCard({
       )}
 
       {!post.repostedBy && hasCollab && firstCollab && (
-        <div className="flex items-center gap-1.5 px-4 sm:px-5 pt-2.5 pb-1 text-[12px] font-medium text-blue-600 dark:text-blue-400">
+        <div className="flex items-center gap-1.5 px-4 sm:px-5 pt-2.5 pb-1 text-[12px] font-medium text-[var(--md-sys-color-primary)]">
           <Users className="w-3.5 h-3.5 shrink-0" />
-          <span className="font-semibold text-slate-700 dark:text-slate-300">
+          <span className="font-semibold text-[var(--md-sys-color-on-surface-variant)]">
             Ortak Yayın:
           </span>
           <Link
@@ -541,7 +541,7 @@ export function PostCard({
           >
             {post.user?.displayName || post.user?.username}
           </Link>
-          <span className="text-slate-400 dark:text-slate-500">ve</span>
+          <span className="text-[var(--md-sys-color-outline)]">ve</span>
           <Link
             to={`/profile/${firstCollab.username}`}
             onClick={(e) => e.stopPropagation()}
@@ -606,19 +606,19 @@ export function PostCard({
               </Link>
             </div>
           ) : (
-            <Link
-              to={`/profile/${post.user?.username}`}
-              onClick={(e) => e.stopPropagation()}
-              aria-label={`${post.user?.displayName || post.user?.username} profili`}
-              className="block rounded-full focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-blue-500 relative z-0 transition-transform duration-150 hover:scale-105"
-            >
-              <Avatar
-                url={post.user?.avatarUrl}
-                name={post.user?.displayName || post.user?.username}
-                size="md"
-                className="hover:opacity-95 transition-opacity"
-              />
-            </Link>
+              <Link
+                to={`/profile/${post.user?.username}`}
+                onClick={(e) => e.stopPropagation()}
+                aria-label={`${post.user?.displayName || post.user?.username} profili`}
+                className="block rounded-full focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-[var(--md-sys-color-primary)] relative z-0 transition-transform duration-150 hover:scale-105"
+              >
+                <Avatar
+                  url={post.user?.avatarUrl}
+                  name={post.user?.displayName || post.user?.username}
+                  size="md"
+                  className="hover:opacity-95 transition-opacity"
+                />
+              </Link>
           )}
         </div>
 
@@ -682,12 +682,12 @@ export function PostCard({
                     onClick={(e) => e.stopPropagation()}
                     className="flex items-center gap-1 min-w-0 group/author"
                   >
-                    <span className="font-bold text-slate-900 dark:text-slate-100 text-[14px] sm:text-[15px] group-hover/author:underline truncate leading-snug">
+                    <span className="font-bold text-[var(--md-sys-color-on-surface)] text-[14px] sm:text-[15px] group-hover/author:underline truncate leading-snug">
                       {post.user?.displayName || post.user?.username}
                     </span>
                     {post.user?.isVerified && (
                       <VerifiedBadge
-                        iconClassName="w-3.5 h-3.5 text-blue-500 shrink-0"
+                        iconClassName="w-3.5 h-3.5 text-[var(--md-sys-color-primary)] shrink-0"
                         targetUser={{
                           username: post.user.username,
                           isVerified: !!post.user.isVerified,
@@ -823,7 +823,7 @@ export function PostCard({
             <div className="mt-2 mb-3" onClick={(e) => e.stopPropagation()}>
               <textarea
                 autoFocus
-                className="w-full bg-slate-50 dark:bg-slate-900 border border-slate-300 dark:border-slate-700 rounded-xl p-3 text-[15px] text-slate-900 dark:text-slate-100 focus:outline-hidden focus:ring-2 focus:ring-blue-500 focus:border-blue-500 transition-all resize-none min-h-[100px] leading-relaxed"
+                className="w-full bg-[var(--md-sys-color-surface-container)] border border-[var(--lg-border)] rounded-xl p-3 text-[15px] text-[var(--md-sys-color-on-surface)] focus:outline-hidden focus:ring-2 focus:ring-[var(--md-sys-color-primary)]/40 focus:border-[var(--md-sys-color-primary)] transition-all resize-none min-h-[100px] leading-relaxed"
                 value={editContent}
                 onChange={(e) => setEditContent(e.target.value)}
               />
@@ -849,14 +849,14 @@ export function PostCard({
               </div>
             </div>
           ) : (
-            <div className="text-[15px] leading-relaxed text-slate-900 dark:text-slate-100 break-words">
+            <div className="text-[15px] leading-relaxed text-[var(--md-sys-color-on-surface)] break-words">
               {post.postType === "SENSITIVE" && !isRevealed ? (
-                <div className="p-4 my-2 bg-slate-50 dark:bg-slate-900/60 border border-slate-200/80 dark:border-slate-800 rounded-xl text-center">
+                <div className="p-4 my-2 bg-[var(--md-sys-color-surface-container)] border border-[var(--lg-border)] rounded-xl text-center">
                   <ShieldAlert className="w-6 h-6 text-amber-500 mx-auto mb-2" />
-                  <p className="text-sm font-semibold text-slate-800 dark:text-slate-200 mb-1">
+                  <p className="text-sm font-semibold text-[var(--md-sys-color-on-surface)] mb-1">
                     {post.contentWarning || "Hassas İçerik"}
                   </p>
-                  <p className="text-xs text-slate-500 dark:text-slate-400 mb-3">
+                  <p className="text-xs text-[var(--md-sys-color-on-surface-variant)] mb-3">
                     Bu gönderi içerik uyarısı nedeniyle gizlenmiştir.
                   </p>
                   <Button
@@ -874,7 +874,7 @@ export function PostCard({
               ) : (
                 <>
                   {currentContent && (
-                    <div className="mb-2.5 text-[14px] sm:text-[15px] text-slate-800 dark:text-slate-200 leading-relaxed break-words [overflow-wrap:anywhere] [word-break:break-word] select-text">
+                    <div className="mb-2.5 text-[14px] sm:text-[15px] text-[var(--md-sys-color-on-surface)] leading-relaxed break-words [overflow-wrap:anywhere] [word-break:break-word] select-text">
                       <RichText text={currentContent} />
                     </div>
                   )}
@@ -920,8 +920,8 @@ export function PostCard({
                               className={cn(
                                 "absolute inset-y-0 left-0 transition-all duration-500 ease-out",
                                 isVotedByMe
-                                  ? "bg-blue-100/70 dark:bg-blue-950/50"
-                                  : "bg-slate-200/50 dark:bg-slate-800/50"
+                                  ? "bg-[var(--md-sys-color-primary-container)]"
+                                  : "bg-[var(--md-sys-color-surface-container-high)]"
                               )}
                               style={{
                                 width: `${
@@ -936,8 +936,8 @@ export function PostCard({
                               className={cn(
                                 "relative z-10 text-sm font-medium",
                                 isVotedByMe
-                                  ? "text-blue-700 dark:text-blue-300 font-semibold"
-                                  : "text-slate-800 dark:text-slate-200"
+                                  ? "text-[var(--md-sys-color-primary)] font-semibold"
+                                  : "text-[var(--md-sys-color-on-surface)]"
                               )}
                             >
                               {opt.text}
@@ -997,7 +997,7 @@ export function PostCard({
                         {post.quotedPost.content}
                       </div>
                       {post.quotedPost.media && post.quotedPost.media.length > 0 && (
-                        <div className="mt-2 text-xs font-semibold text-blue-600 dark:text-blue-400 flex items-center gap-1">
+                        <div className="mt-2 text-xs font-semibold text-[var(--md-sys-color-primary)] flex items-center gap-1">
                           <ImageIcon className="w-3.5 h-3.5" /> Media eklentisi
                         </div>
                       )}
@@ -1026,7 +1026,7 @@ export function PostCard({
           )}
 
           {/* Action Bar */}
-          <div className="flex items-center justify-between text-slate-500 dark:text-slate-400 pt-2.5 mt-1 select-none border-t border-slate-100 dark:border-white/[0.05]">
+          <div className="flex items-center justify-between text-[var(--md-sys-color-on-surface-variant)] pt-2.5 mt-1 select-none border-t border-[var(--lg-border)]">
             <div className="flex items-center gap-2 sm:gap-3">
               {/* Comment */}
               <button
@@ -1036,7 +1036,7 @@ export function PostCard({
                   navigate(`/post/${postPublicId}`);
                 }}
                 aria-label={`${post.commentCount || 0} yorum. Yorum yap.`}
-                className="group/btn inline-flex items-center gap-1.5 py-1 px-2 rounded-lg text-slate-500 dark:text-slate-400 hover:text-blue-600 dark:hover:text-blue-400 hover:bg-blue-50/70 dark:hover:bg-blue-950/30 transition-colors active:scale-95 cursor-pointer"
+                className="group/btn inline-flex items-center gap-1.5 py-1 px-2 rounded-lg text-[var(--md-sys-color-on-surface-variant)] hover:text-[var(--md-sys-color-primary)] hover:bg-[var(--md-sys-color-primary-container)] transition-colors active:scale-95 cursor-pointer"
               >
                 <MessageCircle className="w-4 h-4 stroke-[1.8] icon-hover-lift" />
                 <span className="text-xs font-medium tabular-nums">
@@ -1216,8 +1216,8 @@ export function PostCard({
                 className={cn(
                   "group/btn w-8 h-8 rounded-lg transition-colors flex items-center justify-center active:scale-90 cursor-pointer",
                   saved
-                    ? "text-blue-600 dark:text-blue-400 bg-blue-50/70 dark:bg-blue-950/30"
-                    : "text-slate-500 dark:text-slate-400 hover:text-blue-600 dark:hover:text-blue-400 hover:bg-blue-50/70 dark:hover:bg-blue-950/30"
+                    ? "text-[var(--md-sys-color-primary)] bg-[var(--md-sys-color-primary-container)]"
+                    : "text-[var(--md-sys-color-on-surface-variant)] hover:text-[var(--md-sys-color-primary)] hover:bg-[var(--md-sys-color-primary-container)]"
                 )}
               >
                 <span
@@ -1228,7 +1228,7 @@ export function PostCard({
                     className={cn(
                       "w-4 h-4 icon-hover-lift",
                       saved
-                        ? "fill-blue-600 dark:fill-blue-400 stroke-blue-600 dark:stroke-blue-400"
+                        ? "fill-[var(--md-sys-color-primary)] stroke-[var(--md-sys-color-primary)]"
                         : "stroke-[1.8]"
                     )}
                   />
@@ -1240,7 +1240,7 @@ export function PostCard({
                   <button
                     type="button"
                     aria-label="Paylaş"
-                    className="group/btn w-8 h-8 rounded-lg text-slate-500 dark:text-slate-400 hover:text-blue-600 dark:hover:text-blue-400 hover:bg-blue-50/70 dark:hover:bg-blue-950/30 transition-colors flex items-center justify-center active:scale-90 cursor-pointer"
+                    className="group/btn w-8 h-8 rounded-lg text-[var(--md-sys-color-on-surface-variant)] hover:text-[var(--md-sys-color-primary)] hover:bg-[var(--md-sys-color-primary-container)] transition-colors flex items-center justify-center active:scale-90 cursor-pointer"
                   >
                     <Share2 className="w-4 h-4 stroke-[1.8] icon-hover-tilt" />
                   </button>

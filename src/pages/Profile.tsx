@@ -1221,7 +1221,7 @@ export function Profile() {
                 )}
                 {profile.isMinor && (
                   <span
-                    className="inline-flex items-center gap-1 text-xs sm:text-sm font-medium text-blue-600 dark:text-blue-400"
+                    className="inline-flex items-center gap-1 text-xs sm:text-sm font-medium text-[var(--md-sys-color-primary)]"
                     title="Yüksek korumalı genç hesabı"
                   >
                     · <Shield className="w-3.5 h-3.5" /> 15-18 Genç
@@ -1581,7 +1581,7 @@ export function Profile() {
         <div className="mt-6 space-y-5 px-1 sm:px-3">
           {/* Pending Follow Requests (Owner Only) */}
           {isMe && pendingFollowRequests.length > 0 && (
-            <div className="rounded-2xl border border-blue-500/30 bg-blue-500/[0.06] p-4 sm:p-5 space-y-3">
+            <div className="rounded-2xl border border-[var(--md-sys-color-primary)]/30 bg-[var(--md-sys-color-primary-container)]/50 p-4 sm:p-5 space-y-3">
               <div className="flex items-center justify-between gap-2">
                 <div className="flex items-center gap-2 min-w-0">
                   <UserPlus className="w-4 h-4 text-[var(--md-sys-color-primary)] shrink-0" />

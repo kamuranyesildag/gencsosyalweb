@@ -684,7 +684,7 @@ export function Settings() {
                           onClick={() => handleTabChange(item.id)}
                           className={`flex items-center gap-3 w-full px-3 py-2.5 rounded-2xl transition-all text-left group cursor-pointer border ${
                             isActive
-                              ? "bg-blue-500/10 dark:bg-blue-500/15 border-blue-500/25 text-[var(--md-sys-color-on-surface)]"
+                              ? "bg-[var(--md-sys-color-primary-container)] border-[var(--md-sys-color-primary)]/30 text-[var(--md-sys-color-on-surface)]"
                               : "border-transparent text-[var(--md-sys-color-on-surface-variant)] hover:bg-[var(--md-sys-color-surface-container)] hover:text-[var(--md-sys-color-on-surface)]"
                           }`}
                         >
@@ -730,7 +730,7 @@ export function Settings() {
             {activeTab !== "verification" && activeTab !== "genc-one" && (
               <div className="m3-card rounded-[22px] px-5 py-4 flex items-center justify-between gap-4">
                 <div className="flex items-center gap-3.5 min-w-0">
-                  <div className="w-10 h-10 rounded-xl bg-blue-500/10 border border-blue-500/20 flex items-center justify-center shrink-0">
+                  <div className="w-10 h-10 rounded-xl bg-[var(--md-sys-color-primary-container)] border border-[var(--md-sys-color-primary)]/25 flex items-center justify-center shrink-0">
                     <CurrentSectionIcon className="w-5 h-5 text-[var(--md-sys-color-primary)]" />
                   </div>
                   <div className="min-w-0">

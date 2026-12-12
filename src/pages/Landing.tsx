@@ -1,941 +1,977 @@
-import React, { useState } from 'react';
-import { Link } from 'react-router';
-import { motion, AnimatePresence } from 'motion/react';
-import { 
+import React, { useState } from "react";
+import { Link } from "react-router";
+import {
   ArrowRight,
-  Code2,
-  Users,
-  MessageSquare,
-  Sparkles,
-  Rocket,
-  ShieldCheck,
-  Zap,
-  FolderGit2,
-  CheckCircle2,
-  ExternalLink,
+  ArrowUpRight,
   ChevronDown,
-  ChevronUp,
-  Star,
-  Layers,
-  Cpu,
-  Compass,
-  Terminal,
-  Sun,
-  Moon,
+  Download,
   Menu,
+  Moon,
+  Sun,
   X,
-  Share2,
-  Heart,
-  BadgeCheck,
-  Trophy,
-  Flame,
-  Radio,
-  Eye,
-  Bookmark
-} from 'lucide-react';
-import { useSEO } from '../hooks/useSEO';
-import { useThemeStore } from '../context/useTheme';
+  Check,
+  ShieldCheck,
+  Clock,
+} from "lucide-react";
+import { useSEO } from "../hooks/useSEO";
+import { useThemeStore } from "../context/useTheme";
+import { useAuthStore } from "../context/useAuth";
+
+const ANDROID_APK_URL = "https://gencsosyal.com/genc-sosyal.apk";
+
+function AndroidLogo({ className }: { className?: string }) {
+  return (
+    <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" className={className}>
+      <path d="M17.523 15.341a1.003 1.003 0 0 1-1.002-1.002c0-.553.45-1.002 1.002-1.002.553 0 1.002.45 1.002 1.002a1.003 1.003 0 0 1-1.002 1.002m-11.046 0a1.003 1.003 0 0 1-1.002-1.002c0-.553.45-1.002 1.002-1.002.553 0 1.002.45 1.002 1.002a1.003 1.003 0 0 1-1.002 1.002m11.405-6.02 1.997-3.46a.416.416 0 0 0-.152-.567.416.416 0 0 0-.568.152L17.136 8.95C15.612 8.255 13.868 7.868 12 7.868s-3.612.387-5.136 1.082L4.841 5.446a.416.416 0 0 0-.568-.152.416.416 0 0 0-.152.567l1.997 3.46C2.688 11.185.344 14.659 0 18.76h24c-.344-4.101-2.688-7.575-6.118-9.439" />
+    </svg>
+  );
+}
+
+function AppleLogo({ className }: { className?: string }) {
+  return (
+    <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" className={className}>
+      <path d="M18.71 19.5c-.83 1.24-1.71 2.45-3.05 2.47-1.34.03-1.77-.79-3.29-.79-1.53 0-2 .77-3.27.82-1.31.05-2.3-1.32-3.14-2.53C4.25 17 2.94 12.45 4.7 9.39c.87-1.52 2.43-2.48 4.12-2.51 1.28-.02 2.5.87 3.29.87.78 0 2.26-1.07 3.81-.91.65.03 2.47.26 3.64 1.98-.09.06-2.17 1.28-2.15 3.81.03 3.02 2.65 4.03 2.68 4.04-.03.07-.42 1.44-1.38 2.83M15.96 6.33c.67-.81 1.12-1.94 1-3.07-.96.04-2.13.64-2.82 1.45-.61.7-.115 1.85-.99 2.96 1.07.08 2.15-.53 2.81-1.34" />
+    </svg>
+  );
+}
+
+function WindowsLogo({ className }: { className?: string }) {
+  return (
+    <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" className={className}>
+      <path d="M3 5.557 10.354 4.5v7.078H3V5.557Zm0 12.886 7.354 1.057v-7.022H3v5.965Zm8.163 1.174L21 21v-8.522h-9.837v7.139Zm0-15.234v7.195H21V3l-9.837 1.383Z" />
+    </svg>
+  );
+}
+
+function LinuxLogo({ className }: { className?: string }) {
+  return (
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" className={className}>
+      <rect x="3" y="4" width="18" height="16" rx="3" />
+      <path d="m7 15 3-3-3-3" />
+      <path d="M13 15h4" />
+    </svg>
+  );
+}
+
+interface ImageFrameProps {
+  src: string;
+  alt: string;
+  fallbackTitle: string;
+  fallbackCaption: string;
+  className?: string;
+}
+
+function EditorialImageFrame({
+  src,
+  alt,
+  fallbackTitle,
+  fallbackCaption,
+  className = "",
+}: ImageFrameProps) {
+  const [failed, setFailed] = useState(false);
+
+  if (failed) {
+    return (
+      <div
+        className={`w-full h-full flex flex-col justify-end p-8 bg-gradient-to-br from-slate-900 via-slate-800 to-blue-950 text-white ${className}`}
+      >
+        <p className="text-lg font-semibold tracking-tight">{fallbackTitle}</p>
+        <p className="text-sm text-slate-300 mt-1">{fallbackCaption}</p>
+      </div>
+    );
+  }
+
+  return (
+    <img
+      src={src}
+      alt={alt}
+      referrerPolicy="no-referrer"
+      onError={() => setFailed(true)}
+      className={`w-full h-full object-cover ${className}`}
+    />
+  );
+}
 
 export function Landing() {
-  useSEO({ 
-    title: "Genç Sosyal'e Hoş Geldiniz — Genç Üretici ve Yazılımcı Ağı", 
-    description: "Genç üreticilerin, yazılımcıların ve tasarımcıların projelerini sergilediği, takım ve topluluk kurduğu, birlikte ürettiği yerli sosyal ağ.",
-    canonicalPath: "/welcome",
+  useSEO({
+    title: "Genç Sosyal — Genç Üretici, Proje ve Topluluk Ağı",
+    description:
+      "Genç yazılımcıların, tasarımcıların ve TEKNOFEST takımlarının projelerini sergilediği, ekip kurduğu ve birlikte ürettiği ücretsiz yerli sosyal ağ. Android APK uygulamasını hemen indir.",
+    canonicalPath: "/",
     allowIndexing: true,
   });
 
   const { actualTheme, toggleTheme } = useThemeStore();
+  const { isAuthenticated } = useAuthStore();
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
-  const [activeTab, setActiveTab] = useState<'feed' | 'projects' | 'teknofest' | 'communities'>('feed');
   const [openFaq, setOpenFaq] = useState<number | null>(0);
-  const [likedPreview, setLikedPreview] = useState(false);
-  const [likeCountPreview, setLikeCountPreview] = useState(48);
-
-  const toggleFaq = (idx: number) => {
-    setOpenFaq(openFaq === idx ? null : idx);
-  };
-
-  const handleLikePreview = (e: React.MouseEvent) => {
-    e.preventDefault();
-    if (likedPreview) {
-      setLikedPreview(false);
-      setLikeCountPreview(prev => prev - 1);
-    } else {
-      setLikedPreview(true);
-      setLikeCountPreview(prev => prev + 1);
-    }
-  };
+  const [selectedUpcoming, setSelectedUpcoming] = useState<string | null>(null);
+  const [apkDownloadStarted, setApkDownloadStarted] = useState(false);
 
   const faqs = [
     {
-      q: "Genç Sosyal kimler içindir?",
-      a: "Genç Sosyal; lise ve üniversite öğrencileri, genç yazılımcılar, tasarımcılar, donanım geliştiricileri ve dijital içerik üreticileri için tasarlanmıştır. Teknolojiye tutku duyan her genç üreticiye kapımız açıktır."
+      q: "Genç Sosyal kimler için tasarlandı?",
+      a: "Lise ve üniversite öğrencileri, genç yazılımcılar, donanım geliştiricileri, tasarımcılar ve TEKNOFEST yarışma ekipleri için kuruldu. 15 yaş ve üzeri üretmeye meraklı herkes ücretsiz katılabilir.",
     },
     {
-      q: "Platformu kullanmak tamamen ücretsiz mi?",
-      a: "Evet! Genç Sosyal kâr amacı gütmeyen üretici kültürünü destekler. Hesap oluşturmak, projeleri sergilemek, topluluk kurmak ve platformun tüm özelliklerinden yararlanmak tamamen ücretsizdir."
+      q: "Android uygulamasını nasıl kurabilirim?",
+      a: "Sayfadaki 'Android APK İndir' butonuna tıklayarak resmi genc-sosyal.apk paketini cihazına indir. İndirme tamamlandığında dosyayı açıp Android'in 'Bilinmeyen kaynaklardan uygulama yükleme' iznini onaylayarak kurulumu birkaç saniyede tamamlayabilirsin.",
     },
     {
-      q: "Projelerimi profilimde nasıl sergileyebilirim?",
-      a: "Kayıt olduktan sonra 'Projelerim' sekmesinden projenin GitHub reposunu, canlı demo bağlantısını, ekran görüntülerini ve mimari açıklamalarını ekleyerek projenizi yaşayan bir portföy olarak vitrine çıkarabilirsiniz."
+      q: "App Store, Windows ve Linux sürümleri ne zaman gelecek?",
+      a: "iOS için App Store sürümümüz çok yakında yayına alınacak. Masaüstü deneyimi için Windows ve Linux uygulamalarımız da yakında indirmeye açılacak. O zamana kadar tüm cihazlardan tarayıcı üzerinden kesintisiz kullanabilirsin.",
     },
     {
-      q: "Okul kulübüm veya Teknofest takımım için topluluk açabilir miyim?",
-      a: "Kesinlikle! Topluluklar bölümünden üniversite/lise kulübünüz veya yarışma takımınız için özel bir alan kurabilir; duyurularınızı paylaşabilir, etkinlik düzenleyebilir ve yeni takım arkadaşları arayabilirsiniz."
+      q: "Platform tamamen ücretsiz ve güvenli mi?",
+      a: "Evet. Genç Sosyal tamamen ücretsizdir, ödeme duvarı veya reklam takibi içermez. Tüm veriler 6698 sayılı KVKK standartlarına uygun biçimde korunur ve üçüncü taraflarla paylaşılmaz.",
     },
     {
-      q: "Profilimi iş veya staj başvurularında portföy olarak kullanabilir miyim?",
-      a: "Evet. Genç Sosyal profilleri ve proje sayfaları arama motorlarında indekslenebilir (tercihinize bağlı olarak), SEO uyumlu ve doğrudan paylaşılabilir şekilde yapılandırılmıştır. Profil bağlantınızı özgeçmişinize güvenle ekleyebilirsiniz."
+      q: "Okul kulübüm veya TEKNOFEST takımım için alan açabilir miyim?",
+      a: "Evet. Takımlar bölümünden yazılım, elektronik, mekanik ve sunum rollerinde ücretsiz ilan açabilir; Topluluklar alanında okul kulübünü veya yarışma grubunu organize edebilirsin.",
+    },
+  ];
+
+  const upcomingPlatforms = [
+    {
+      id: "ios",
+      name: "App Store",
+      status: "Çok yakında",
+      detail: "iPhone ve iPad uygulaması mağaza incelemesine hazırlanıyor.",
+      icon: AppleLogo,
     },
     {
-      q: "Verilerim ve gizliliğim nasıl korunuyor?",
-      a: "Verileriniz KVKK standartlarına uygun olarak en güncel şifreleme protokolleriyle korunur. Verileriniz asla reklam ağlarına veya üçüncü taraf şirketlere satılmaz; platformda algoritmik manipülasyon veya gözetleme yoktur."
-    }
+      id: "windows",
+      name: "Windows",
+      status: "Yakında",
+      detail: "Windows 10 ve 11 için yerel masaüstü kurulum paketi hazırlanıyor.",
+      icon: WindowsLogo,
+    },
+    {
+      id: "linux",
+      name: "Linux",
+      status: "Yakında",
+      detail: "AppImage ve .deb paketleri yakında yayınlanacak.",
+      icon: LinuxLogo,
+    },
   ];
 
   return (
-    <div className="w-full min-h-screen bg-[var(--md-sys-color-surface)] text-[var(--md-sys-color-on-surface)] selection:bg-[var(--md-sys-color-primary)] selection:text-[var(--md-sys-color-on-primary)] transition-colors relative overflow-x-clip">
-
-      {/* 1. TOP APP BAR */}
-      <header className="sticky top-0 z-50 w-full bg-[var(--md-sys-color-surface)]/92 backdrop-blur-md border-b border-[var(--md-sys-color-outline-variant)] transition-colors">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between">
-          {/* Brand Logo */}
-          <Link 
-            to="/" 
-            className="flex items-center gap-2.5 group focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--md-sys-color-primary)] rounded-full py-1"
-            aria-label="Genç Sosyal Ana Sayfa"
+    <div className="min-h-screen w-full bg-[var(--md-sys-color-surface)] text-[var(--md-sys-color-on-surface)] selection:bg-[var(--md-sys-color-primary)] selection:text-[var(--md-sys-color-on-primary)] transition-colors overflow-x-clip">
+      {/* 1. TOP BAR — STRICT 3-ZONE CONTRACT */}
+      <header className="sticky top-0 z-50 w-full bg-[var(--md-sys-color-surface)]/92 backdrop-blur-md border-b border-[var(--md-sys-color-outline-variant)]">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between gap-8">
+          {/* Zone 1: Single text wordmark */}
+          <Link
+            to={isAuthenticated ? "/feed" : "/"}
+            className="text-lg font-extrabold tracking-tight text-[var(--md-sys-color-on-surface)] whitespace-nowrap shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--md-sys-color-primary)] rounded-md"
           >
-            <div className="w-9 h-9 rounded-2xl bg-[var(--md-sys-color-primary)] text-[var(--md-sys-color-on-primary)] flex items-center justify-center font-black text-sm tracking-tight group-hover:scale-105 transition-transform">
-              GS
-            </div>
-            <div className="flex flex-col">
-              <span className="font-extrabold text-base tracking-tight text-[var(--md-sys-color-on-surface)] flex items-center gap-1">
-                Genç <span className="text-[var(--md-sys-color-primary)]">Sosyal</span>
-              </span>
-              <span className="hidden sm:inline-block text-[10px] font-semibold tracking-wide uppercase text-[var(--md-sys-color-on-surface-variant)]">
-                Genç Üretici Platformu
-              </span>
-            </div>
+            Genç Sosyal
           </Link>
 
-          {/* Desktop Nav Links */}
-          <nav className="hidden md:flex items-center gap-1 text-sm font-semibold text-[var(--md-sys-color-on-surface-variant)]">
-            <Link 
-              to="/" 
-              className="px-3.5 py-2 rounded-full hover:text-[var(--md-sys-color-primary)] hover:bg-[var(--md-sys-color-surface-container-high)] transition-all flex items-center gap-1.5"
+          {/* Zone 2: 5 concise single-line navigation links */}
+          <nav
+            aria-label="Ana gezinme"
+            className="hidden md:flex items-center gap-7 text-sm font-medium text-[var(--md-sys-color-on-surface-variant)]"
+          >
+            <a
+              href="#uygulama"
+              className="hover:text-[var(--md-sys-color-on-surface)] hover:underline underline-offset-4 transition-colors whitespace-nowrap shrink-0"
             >
-              <Radio className="w-3.5 h-3.5 text-[var(--md-sys-color-primary)] animate-pulse" />
-              <span>Canlı Akış</span>
-            </Link>
-            <Link 
-              to="/explore" 
-              className="px-3.5 py-2 rounded-full hover:text-[var(--md-sys-color-on-surface)] hover:bg-[var(--md-sys-color-surface-container-high)] transition-all"
+              Uygulamayı İndir
+            </a>
+            <a
+              href="#ozellikler"
+              className="hover:text-[var(--md-sys-color-on-surface)] hover:underline underline-offset-4 transition-colors whitespace-nowrap shrink-0"
             >
-              Keşfet
-            </Link>
-            <Link 
-              to="/projects" 
-              className="px-3.5 py-2 rounded-full hover:text-[var(--md-sys-color-on-surface)] hover:bg-[var(--md-sys-color-surface-container-high)] transition-all"
+              Özellikler
+            </a>
+            <Link
+              to="/projects"
+              className="hover:text-[var(--md-sys-color-on-surface)] hover:underline underline-offset-4 transition-colors whitespace-nowrap shrink-0"
             >
               Projeler
             </Link>
-            <Link 
-              to="/communities" 
-              className="px-3.5 py-2 rounded-full hover:text-[var(--md-sys-color-on-surface)] hover:bg-[var(--md-sys-color-surface-container-high)] transition-all"
+            <Link
+              to="/teknofest"
+              className="hover:text-[var(--md-sys-color-on-surface)] hover:underline underline-offset-4 transition-colors whitespace-nowrap shrink-0"
             >
-              Topluluklar
+              TEKNOFEST
             </Link>
-            <Link 
-              to="/ai" 
-              className="px-3.5 py-2 rounded-full hover:text-[var(--md-sys-color-primary)] hover:bg-[var(--md-sys-color-surface-container-high)] transition-all"
+            <Link
+              to="/ai"
+              className="hover:text-[var(--md-sys-color-on-surface)] hover:underline underline-offset-4 transition-colors whitespace-nowrap shrink-0"
             >
               Genç AI
             </Link>
-            <Link 
-              to="/quiz" 
-              className="px-3.5 py-2 rounded-full hover:text-[var(--md-sys-color-on-surface)] hover:bg-[var(--md-sys-color-surface-container-high)] transition-all"
-            >
-              Genç Quiz
-            </Link>
-            <Link 
-              to="/teknofest" 
-              className="px-3.5 py-2 rounded-full hover:text-[var(--md-sys-color-on-surface)] hover:bg-[var(--md-sys-color-surface-container-high)] transition-all flex items-center gap-1.5"
-            >
-              <span>TEKNOFEST</span>
-              <span className="text-[10px] px-2 py-0.5 rounded-full bg-[var(--md-sys-color-primary-container)] text-[var(--md-sys-color-on-primary-container)] font-bold">2026</span>
-            </Link>
           </nav>
 
-          {/* Desktop Right Actions */}
-          <div className="hidden md:flex items-center gap-2.5">
-            <button
-              type="button"
-              onClick={toggleTheme}
-              className="w-10 h-10 rounded-full flex items-center justify-center text-[var(--md-sys-color-on-surface-variant)] hover:text-[var(--md-sys-color-on-surface)] hover:bg-[var(--md-sys-color-surface-container-high)] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--md-sys-color-primary)]"
-              aria-label={actualTheme === "dark" ? "Açık temaya geç" : "Koyu temaya geç"}
-            >
-              {actualTheme === "dark" ? <Sun className="w-4 h-4 text-amber-400" /> : <Moon className="w-4 h-4" />}
-            </button>
-
+          {/* Zone 3: Single primary action (+ mobile menu trigger on small screens) */}
+          <div className="flex items-center gap-3 shrink-0">
             <Link
-              to="/login"
-              className="px-4 py-2 text-sm font-bold text-[var(--md-sys-color-on-surface)] hover:bg-[var(--md-sys-color-surface-container-high)] rounded-full transition-all"
+              to={isAuthenticated ? "/feed" : "/register"}
+              className="hidden sm:inline-flex items-center justify-center px-5 py-2.5 text-sm font-semibold rounded-xl bg-[var(--md-sys-color-primary)] text-[var(--md-sys-color-on-primary)] hover:opacity-92 transition-opacity whitespace-nowrap shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:ring-[var(--md-sys-color-primary)]"
             >
-              Giriş Yap
+              {isAuthenticated ? "Akışa Dön" : "Ücretsiz Katıl"}
             </Link>
 
-            <Link
-              to="/register"
-              className="px-5 py-2.5 text-sm font-bold bg-[var(--md-sys-color-primary)] hover:opacity-95 text-[var(--md-sys-color-on-primary)] rounded-full transition-all flex items-center gap-1.5"
-            >
-              <span>Kayıt Ol</span>
-              <ArrowRight className="w-3.5 h-3.5" />
-            </Link>
-          </div>
-
-          {/* Mobile Right Controls */}
-          <div className="flex md:hidden items-center gap-1.5">
             <button
               type="button"
-              onClick={toggleTheme}
-              className="w-10 h-10 rounded-full flex items-center justify-center text-[var(--md-sys-color-on-surface-variant)] hover:bg-[var(--md-sys-color-surface-container-high)]"
-              aria-label="Tema değiştir"
-            >
-              {actualTheme === "dark" ? <Sun className="w-4 h-4 text-amber-400" /> : <Moon className="w-4 h-4" />}
-            </button>
-            <button
-              type="button"
-              onClick={() => setMobileMenuOpen(!mobileMenuOpen)}
-              className="w-10 h-10 rounded-full flex items-center justify-center text-[var(--md-sys-color-on-surface)] hover:bg-[var(--md-sys-color-surface-container-high)]"
+              onClick={() => setMobileMenuOpen((prev) => !prev)}
               aria-label={mobileMenuOpen ? "Menüyü kapat" : "Menüyü aç"}
+              aria-expanded={mobileMenuOpen}
+              className="md:hidden w-11 h-11 rounded-xl flex items-center justify-center text-[var(--md-sys-color-on-surface)] hover:bg-[var(--md-sys-color-surface-container-high)] transition-colors cursor-pointer"
             >
               {mobileMenuOpen ? <X className="w-5 h-5" /> : <Menu className="w-5 h-5" />}
             </button>
           </div>
         </div>
 
-        {/* Mobile Dropdown Menu */}
-        <AnimatePresence>
-          {mobileMenuOpen && (
-            <motion.div
-              initial={{ opacity: 0, height: 0 }}
-              animate={{ opacity: 1, height: 'auto' }}
-              exit={{ opacity: 0, height: 0 }}
-              className="md:hidden border-t border-[var(--md-sys-color-outline-variant)] bg-[var(--md-sys-color-surface)] px-4 pt-3 pb-6 space-y-3"
-            >
-              <div className="flex flex-col space-y-1.5 text-sm font-semibold">
-                <Link 
-                  to="/" 
-                  onClick={() => setMobileMenuOpen(false)}
-                  className="px-4 py-2.5 rounded-full bg-[var(--md-sys-color-secondary-container)] text-[var(--md-sys-color-on-secondary-container)] flex items-center gap-2"
-                >
-                  <Radio className="w-4 h-4 animate-pulse" />
-                  <span>Canlı Akışa Git</span>
-                </Link>
-                <Link to="/explore" onClick={() => setMobileMenuOpen(false)} className="px-4 py-2.5 rounded-full hover:bg-[var(--md-sys-color-surface-container-high)] text-[var(--md-sys-color-on-surface)]">
-                  Keşfet
-                </Link>
-                <Link to="/projects" onClick={() => setMobileMenuOpen(false)} className="px-4 py-2.5 rounded-full hover:bg-[var(--md-sys-color-surface-container-high)] text-[var(--md-sys-color-on-surface)]">
-                  Projeler
-                </Link>
-                <Link to="/communities" onClick={() => setMobileMenuOpen(false)} className="px-4 py-2.5 rounded-full hover:bg-[var(--md-sys-color-surface-container-high)] text-[var(--md-sys-color-on-surface)]">
-                  Topluluklar
-                </Link>
-                <Link to="/teknofest" onClick={() => setMobileMenuOpen(false)} className="px-4 py-2.5 rounded-full hover:bg-[var(--md-sys-color-surface-container-high)] text-[var(--md-sys-color-on-surface)]">
-                  TEKNOFEST
-                </Link>
-              </div>
+        {/* Mobile Drawer */}
+        {mobileMenuOpen && (
+          <div className="md:hidden border-t border-[var(--md-sys-color-outline-variant)] bg-[var(--md-sys-color-surface)] px-4 py-4 space-y-2">
+            <nav className="flex flex-col space-y-1 text-sm font-medium">
+              <a
+                href="#uygulama"
+                onClick={() => setMobileMenuOpen(false)}
+                className="px-3 py-2.5 rounded-lg text-[var(--md-sys-color-on-surface)] hover:bg-[var(--md-sys-color-surface-container-high)]"
+              >
+                Uygulamayı İndir
+              </a>
+              <a
+                href="#ozellikler"
+                onClick={() => setMobileMenuOpen(false)}
+                className="px-3 py-2.5 rounded-lg text-[var(--md-sys-color-on-surface)] hover:bg-[var(--md-sys-color-surface-container-high)]"
+              >
+                Özellikler
+              </a>
+              <Link
+                to="/feed"
+                onClick={() => setMobileMenuOpen(false)}
+                className="px-3 py-2.5 rounded-lg text-[var(--md-sys-color-on-surface)] hover:bg-[var(--md-sys-color-surface-container-high)]"
+              >
+                Canlı Akış
+              </Link>
+              <Link
+                to="/projects"
+                onClick={() => setMobileMenuOpen(false)}
+                className="px-3 py-2.5 rounded-lg text-[var(--md-sys-color-on-surface)] hover:bg-[var(--md-sys-color-surface-container-high)]"
+              >
+                Projeler
+              </Link>
+              <Link
+                to="/teknofest"
+                onClick={() => setMobileMenuOpen(false)}
+                className="px-3 py-2.5 rounded-lg text-[var(--md-sys-color-on-surface)] hover:bg-[var(--md-sys-color-surface-container-high)]"
+              >
+                TEKNOFEST
+              </Link>
+              <Link
+                to="/ai"
+                onClick={() => setMobileMenuOpen(false)}
+                className="px-3 py-2.5 rounded-lg text-[var(--md-sys-color-on-surface)] hover:bg-[var(--md-sys-color-surface-container-high)]"
+              >
+                Genç AI
+              </Link>
+            </nav>
 
-              <div className="pt-3 border-t border-[var(--md-sys-color-outline-variant)] flex flex-col gap-2.5">
+            <div className="pt-3 border-t border-[var(--md-sys-color-outline-variant)] flex items-center gap-2.5">
+              <Link
+                to={isAuthenticated ? "/feed" : "/register"}
+                onClick={() => setMobileMenuOpen(false)}
+                className="flex-1 text-center px-4 py-3 rounded-xl text-sm font-semibold bg-[var(--md-sys-color-primary)] text-[var(--md-sys-color-on-primary)] whitespace-nowrap"
+              >
+                {isAuthenticated ? "Akışa Dön" : "Ücretsiz Katıl"}
+              </Link>
+              {!isAuthenticated && (
                 <Link
                   to="/login"
                   onClick={() => setMobileMenuOpen(false)}
-                  className="w-full py-2.5 text-center text-sm font-bold text-[var(--md-sys-color-on-surface)] bg-[var(--md-sys-color-surface-container-high)] rounded-full"
+                  className="px-4 py-3 rounded-xl text-sm font-semibold border border-[var(--md-sys-color-outline-variant)] text-[var(--md-sys-color-on-surface)] whitespace-nowrap"
                 >
                   Giriş Yap
                 </Link>
-                <Link
-                  to="/register"
-                  onClick={() => setMobileMenuOpen(false)}
-                  className="w-full py-2.5 text-center text-sm font-bold text-[var(--md-sys-color-on-primary)] bg-[var(--md-sys-color-primary)] rounded-full"
-                >
-                  Kayıt Ol
-                </Link>
-              </div>
-            </motion.div>
-          )}
-        </AnimatePresence>
+              )}
+            </div>
+          </div>
+        )}
       </header>
 
-      {/* 2. HERO SECTION */}
-      <section className="relative w-full max-w-7xl mx-auto pt-14 sm:pt-20 pb-12 px-4 sm:px-6 lg:px-8 flex flex-col items-center text-center">
-        <motion.div 
-          initial={{ opacity: 0, y: -10 }}
-          animate={{ opacity: 1, y: 0 }}
-          className="inline-flex items-center gap-2 px-4 py-1.5 rounded-full bg-[var(--md-sys-color-primary-container)] text-[var(--md-sys-color-on-primary-container)] text-xs font-bold mb-6"
-        >
-          <Sparkles className="w-3.5 h-3.5" />
-          <span>TÜRKİYE'NİN GENÇ DİJİTAL ÜRETİCİ AĞI</span>
-        </motion.div>
-
-        <motion.h1 
-          initial={{ opacity: 0, y: 15 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ delay: 0.1 }}
-          className="text-4xl sm:text-5xl md:text-6xl lg:text-7xl font-black text-[var(--md-sys-color-on-surface)] tracking-tight leading-[1.08] max-w-4xl mb-6"
-        >
-          Fikirlerini Kodla.{' '}
-          <span className="text-[var(--md-sys-color-primary)]">
-            Projelerini Sergile.
-          </span>{' '}
-          Takımını Kur.
-        </motion.h1>
-
-        <motion.p 
-          initial={{ opacity: 0, y: 15 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ delay: 0.2 }}
-          className="text-base sm:text-lg md:text-xl text-[var(--md-sys-color-on-surface-variant)] font-normal max-w-2xl leading-relaxed mb-8"
-        >
-          Algoritmik gürültüden ve reklam kirliliğinden arındırılmış; yalnızca yazılımcılar, tasarımcılar ve genç üreticilere adanmış yeni nesil sosyal ekosistem.
-        </motion.p>
-
-        {/* High-Impact M3 Pill CTA Row */}
-        <motion.div 
-          initial={{ opacity: 0, y: 15 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ delay: 0.3 }}
-          className="flex flex-col sm:flex-row items-center gap-3 w-full sm:w-auto mb-10"
-        >
-          <Link
-            to="/"
-            className="w-full sm:w-auto px-7 py-3.5 rounded-full bg-[var(--md-sys-color-primary)] hover:opacity-95 text-[var(--md-sys-color-on-primary)] font-bold text-sm sm:text-base transition-all flex items-center justify-center gap-2 cursor-pointer"
-          >
-            <Radio className="w-4 h-4 animate-pulse" />
-            <span>Canlı Akışı Keşfet</span>
-            <ArrowRight className="w-4 h-4" />
-          </Link>
-
-          <Link
-            to="/register"
-            className="w-full sm:w-auto px-7 py-3.5 rounded-full bg-[var(--md-sys-color-secondary-container)] hover:opacity-90 text-[var(--md-sys-color-on-secondary-container)] font-bold text-sm sm:text-base transition-all flex items-center justify-center gap-2 cursor-pointer"
-          >
-            <Sparkles className="w-4 h-4" />
-            <span>Ücretsiz Kayıt Ol</span>
-          </Link>
-
-          <Link
-            to="/projects"
-            className="w-full sm:w-auto px-6 py-3.5 rounded-full border border-[var(--md-sys-color-outline-variant)] text-[var(--md-sys-color-on-surface)] hover:bg-[var(--md-sys-color-surface-container-high)] font-bold text-sm sm:text-base transition-all flex items-center justify-center gap-1.5"
-          >
-            <FolderGit2 className="w-4 h-4 text-[var(--md-sys-color-primary)]" />
-            <span>Projeler</span>
-          </Link>
-        </motion.div>
-
-        {/* M3 Assist Chips */}
-        <div className="flex flex-wrap items-center justify-center gap-2.5 max-w-4xl text-xs font-semibold">
-          <div className="px-4 py-2 rounded-full bg-[var(--md-sys-color-surface-container-low)] border border-[var(--md-sys-color-outline-variant)] text-[var(--md-sys-color-on-surface-variant)] flex items-center gap-1.5">
-            <CheckCircle2 className="w-3.5 h-3.5 text-emerald-500" />
-            <span>100+ Doğrulanmış Açık Kaynak Proje</span>
-          </div>
-          <div className="px-4 py-2 rounded-full bg-[var(--md-sys-color-surface-container-low)] border border-[var(--md-sys-color-outline-variant)] text-[var(--md-sys-color-on-surface-variant)] flex items-center gap-1.5">
-            <Trophy className="w-3.5 h-3.5 text-amber-500" />
-            <span>TEKNOFEST & Kulüp Takımları</span>
-          </div>
-          <div className="px-4 py-2 rounded-full bg-[var(--md-sys-color-surface-container-low)] border border-[var(--md-sys-color-outline-variant)] text-[var(--md-sys-color-on-surface-variant)] flex items-center gap-1.5">
-            <ShieldCheck className="w-3.5 h-3.5 text-[var(--md-sys-color-primary)]" />
-            <span>%100 Reklamsız & Şeffaf Akış</span>
-          </div>
-        </div>
-      </section>
-
-      {/* 3. INTERACTIVE PRODUCT SHOWCASE */}
-      <section className="w-full max-w-5xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
-        <div className="m3-card rounded-[32px] p-4 sm:p-7 relative overflow-hidden">
-          {/* Top Bar */}
-          <div className="flex flex-col sm:flex-row items-center justify-between gap-3 pb-4 sm:pb-5 border-b border-[var(--md-sys-color-outline-variant)]">
-            <div className="flex items-center gap-2">
-              <div className="flex items-center gap-1.5">
-                <span className="w-3 h-3 rounded-full bg-rose-500/80" />
-                <span className="w-3 h-3 rounded-full bg-amber-500/80" />
-                <span className="w-3 h-3 rounded-full bg-emerald-500/80" />
-              </div>
-              <span className="ml-2 text-xs font-mono font-medium text-[var(--md-sys-color-on-surface-variant)]">
-                app.gencsosyal.com
-              </span>
-            </div>
-
-            {/* M3 Segmented Pill Switcher */}
-            <div className="flex flex-wrap items-center justify-center gap-1 p-1 bg-[var(--md-sys-color-surface-container)] rounded-full border border-[var(--md-sys-color-outline-variant)]">
-              <button
-                type="button"
-                onClick={() => setActiveTab('feed')}
-                className={`px-3.5 py-1.5 text-xs font-bold rounded-full transition-all flex items-center gap-1.5 cursor-pointer ${
-                  activeTab === 'feed'
-                    ? 'bg-[var(--md-sys-color-secondary-container)] text-[var(--md-sys-color-on-secondary-container)]'
-                    : 'text-[var(--md-sys-color-on-surface-variant)] hover:text-[var(--md-sys-color-on-surface)]'
-                }`}
-              >
-                <Radio className="w-3.5 h-3.5" />
-                <span>Canlı Akış</span>
-              </button>
-              <button
-                type="button"
-                onClick={() => setActiveTab('projects')}
-                className={`px-3.5 py-1.5 text-xs font-bold rounded-full transition-all flex items-center gap-1.5 cursor-pointer ${
-                  activeTab === 'projects'
-                    ? 'bg-[var(--md-sys-color-secondary-container)] text-[var(--md-sys-color-on-secondary-container)]'
-                    : 'text-[var(--md-sys-color-on-surface-variant)] hover:text-[var(--md-sys-color-on-surface)]'
-                }`}
-              >
-                <FolderGit2 className="w-3.5 h-3.5" />
-                <span>Proje Vitrini</span>
-              </button>
-              <button
-                type="button"
-                onClick={() => setActiveTab('teknofest')}
-                className={`px-3.5 py-1.5 text-xs font-bold rounded-full transition-all flex items-center gap-1.5 cursor-pointer ${
-                  activeTab === 'teknofest'
-                    ? 'bg-[var(--md-sys-color-secondary-container)] text-[var(--md-sys-color-on-secondary-container)]'
-                    : 'text-[var(--md-sys-color-on-surface-variant)] hover:text-[var(--md-sys-color-on-surface)]'
-                }`}
-              >
-                <Trophy className="w-3.5 h-3.5" />
-                <span>TEKNOFEST</span>
-              </button>
-              <button
-                type="button"
-                onClick={() => setActiveTab('communities')}
-                className={`px-3.5 py-1.5 text-xs font-bold rounded-full transition-all flex items-center gap-1.5 cursor-pointer ${
-                  activeTab === 'communities'
-                    ? 'bg-[var(--md-sys-color-secondary-container)] text-[var(--md-sys-color-on-secondary-container)]'
-                    : 'text-[var(--md-sys-color-on-surface-variant)] hover:text-[var(--md-sys-color-on-surface)]'
-                }`}
-              >
-                <Users className="w-3.5 h-3.5" />
-                <span>Topluluk</span>
-              </button>
-            </div>
-          </div>
-
-          {/* Tab Content Display */}
-          <div className="pt-5">
-            {/* 1. FEED PREVIEW */}
-            {activeTab === 'feed' && (
-              <motion.div initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} className="space-y-4">
-                <div className="p-5 rounded-[24px] bg-[var(--md-sys-color-surface-container-low)] border border-[var(--md-sys-color-outline-variant)]">
-                  <div className="flex items-center justify-between pb-3">
-                    <div className="flex items-center gap-3">
-                      <div className="w-10 h-10 rounded-full bg-[var(--md-sys-color-primary)] text-[var(--md-sys-color-on-primary)] font-bold text-xs flex items-center justify-center">
-                        BK
-                      </div>
-                      <div>
-                        <div className="flex items-center gap-1.5">
-                          <span className="font-bold text-sm text-[var(--md-sys-color-on-surface)]">Burak Kılıç</span>
-                          <BadgeCheck className="w-4 h-4 text-[var(--md-sys-color-primary)]" />
-                          <span className="text-xs text-[var(--md-sys-color-on-surface-variant)]">@burak · 12 dk önce</span>
-                        </div>
-                        <span className="text-[11px] font-semibold text-[var(--md-sys-color-primary)]">
-                          Açık Kaynak Geliştirici & ODTÜ Bilgisayar
-                        </span>
-                      </div>
-                    </div>
-                    <span className="text-[11px] px-3 py-1 rounded-full bg-[var(--md-sys-color-primary-container)] text-[var(--md-sys-color-on-primary-container)] font-bold">
-                      #yazılım
-                    </span>
-                  </div>
-
-                  <p className="text-sm sm:text-base text-[var(--md-sys-color-on-surface)] leading-relaxed pt-1">
-                    Rust ile yazdığımız yeni yüksek performanslı Redis protokol uyumlu önbellek motorunu açık kaynak olarak yayınladık! 🚀 Sıfır bellek sızıntısı ve 1.2M RPS benchmark sonuçlarına ulaştık. Repoyu inceleyip yıldız vermeyi unutmayın!
-                  </p>
-
-                  <div className="mt-3 p-3.5 rounded-2xl bg-slate-950 text-slate-200 font-mono text-xs border border-white/[0.08] flex items-center justify-between">
-                    <div className="flex items-center gap-2 overflow-x-auto">
-                      <Terminal className="w-4 h-4 text-sky-400 shrink-0" />
-                      <span className="text-emerald-400">$ cargo add gencsosyal-cache-rs</span>
-                    </div>
-                    <span className="text-[10px] text-slate-500 shrink-0">v0.9.4</span>
-                  </div>
-
-                  <div className="mt-4 pt-3 border-t border-[var(--md-sys-color-outline-variant)] flex items-center justify-between text-xs font-semibold">
-                    <div className="flex items-center gap-5">
-                      <button
-                        type="button"
-                        onClick={handleLikePreview}
-                        className={`flex items-center gap-1.5 transition-colors cursor-pointer ${
-                          likedPreview ? 'text-rose-500 font-bold' : 'text-[var(--md-sys-color-on-surface-variant)] hover:text-rose-500'
-                        }`}
-                      >
-                        <Heart className={`w-4 h-4 ${likedPreview ? 'fill-rose-500 text-rose-500' : ''}`} />
-                        <span>{likeCountPreview}</span>
-                      </button>
-                      <span className="flex items-center gap-1.5 text-[var(--md-sys-color-on-surface-variant)]">
-                        <MessageSquare className="w-4 h-4 text-[var(--md-sys-color-primary)]" />
-                        <span>18 yanıt</span>
-                      </span>
-                      <span className="flex items-center gap-1.5 text-[var(--md-sys-color-on-surface-variant)]">
-                        <Share2 className="w-4 h-4 text-emerald-500" />
-                        <span>7 alıntı</span>
-                      </span>
-                    </div>
-                    <Link
-                      to="/"
-                      className="px-4 py-1.5 rounded-full bg-[var(--md-sys-color-primary)] text-[var(--md-sys-color-on-primary)] font-bold hover:opacity-95 transition-all flex items-center gap-1"
-                    >
-                      <span>Akışta İncele</span>
-                      <ArrowRight className="w-3.5 h-3.5" />
-                    </Link>
-                  </div>
-                </div>
-              </motion.div>
-            )}
-
-            {/* 2. PROJECTS PREVIEW */}
-            {activeTab === 'projects' && (
-              <motion.div initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} className="space-y-4">
-                <div className="p-5 rounded-[24px] bg-[var(--md-sys-color-surface-container-low)] border border-[var(--md-sys-color-outline-variant)]">
-                  <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3 border-b border-[var(--md-sys-color-outline-variant)]">
-                    <div className="flex items-center gap-3">
-                      <div className="w-11 h-11 rounded-2xl bg-[var(--md-sys-color-primary-container)] text-[var(--md-sys-color-on-primary-container)] flex items-center justify-center font-bold">
-                        <FolderGit2 className="w-5 h-5" />
-                      </div>
-                      <div>
-                        <h4 className="font-extrabold text-base text-[var(--md-sys-color-on-surface)] tracking-tight flex items-center gap-2">
-                          Açık Kaynak Geliştirici Kiti
-                          <span className="text-[11px] font-semibold text-emerald-700 dark:text-emerald-300 bg-emerald-500/15 px-2.5 py-0.5 rounded-full">
-                            v1.4.0
-                          </span>
-                        </h4>
-                        <div className="flex items-center gap-2 text-xs text-[var(--md-sys-color-on-surface-variant)] mt-0.5">
-                          <span>@imran</span>
-                          <span>·</span>
-                          <span>React 19, TypeScript, Tailwind</span>
-                          <span>·</span>
-                          <span className="flex items-center gap-1 text-amber-500 font-bold">
-                            <Star className="w-3.5 h-3.5 fill-amber-500" /> 210 yıldız
-                          </span>
-                        </div>
-                      </div>
-                    </div>
-                    <Link
-                      to="/projects"
-                      className="px-4 py-1.5 rounded-full bg-[var(--md-sys-color-secondary-container)] text-[var(--md-sys-color-on-secondary-container)] font-bold text-xs hover:opacity-90 transition-opacity self-start sm:self-center"
-                    >
-                      Tüm Projeleri Keşfet
-                    </Link>
-                  </div>
-
-                  <p className="text-sm text-[var(--md-sys-color-on-surface-variant)] leading-relaxed pt-3">
-                    Türkiye'deki genç yazılımcıların portföy ve açık kaynak projelerini tek bir çatı altında toplayan modüler mimari. Otomatik GitHub Actions entegrasyonu ve canlı demo desteği içerir.
-                  </p>
-
-                  <div className="pt-3 flex flex-wrap items-center justify-between gap-3 text-xs">
-                    <div className="flex items-center gap-2">
-                      <span className="px-3 py-1 rounded-full bg-[var(--md-sys-color-surface-container-high)] font-mono text-[var(--md-sys-color-on-surface-variant)]">#açıkkaynak</span>
-                      <span className="px-3 py-1 rounded-full bg-[var(--md-sys-color-surface-container-high)] font-mono text-[var(--md-sys-color-on-surface-variant)]">#typescript</span>
-                      <span className="px-3 py-1 rounded-full bg-[var(--md-sys-color-surface-container-high)] font-mono text-[var(--md-sys-color-on-surface-variant)]">#web</span>
-                    </div>
-                    <Link 
-                      to="/projects"
-                      className="inline-flex items-center gap-1 text-xs font-bold text-[var(--md-sys-color-primary)] hover:underline"
-                    >
-                      <span>Detayları İncele</span>
-                      <ArrowRight className="w-3.5 h-3.5" />
-                    </Link>
-                  </div>
-                </div>
-              </motion.div>
-            )}
-
-            {/* 3. TEKNOFEST PREVIEW */}
-            {activeTab === 'teknofest' && (
-              <motion.div initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} className="space-y-4">
-                <div className="p-5 rounded-[24px] bg-gradient-to-br from-[#0B57D0] via-[#1B6EF3] to-[#0842A0] text-white">
-                  <div className="flex items-center justify-between pb-3 border-b border-white/15">
-                    <div className="flex items-center gap-2.5">
-                      <div className="w-10 h-10 rounded-2xl bg-white/15 text-white flex items-center justify-center font-bold">
-                        <Trophy className="w-5 h-5" />
-                      </div>
-                      <div>
-                        <h4 className="font-extrabold text-base text-white tracking-tight">
-                          TEKNOFEST Havacılık & Teknoloji Festivali
-                        </h4>
-                        <span className="text-xs text-white/80 font-medium">
-                          Geleceği Kodlayan Genç Mühendisler ve Takımlar
-                        </span>
-                      </div>
-                    </div>
-                    <span className="text-xs font-bold px-3 py-1 rounded-full bg-white/20 text-white">
-                      Aktif Köşe
-                    </span>
-                  </div>
-
-                  <p className="text-sm text-white/90 leading-relaxed pt-3">
-                    İnsansız hava araçları, otonom kara robotları, roket sistemleri ve yapay zekâ kategorilerinde yarışan takımların proje bültenleri, teknik videoları ve ekip arayışları.
-                  </p>
-
-                  <div className="pt-4 flex flex-wrap items-center justify-between gap-3 text-xs">
-                    <div className="flex items-center gap-2 text-white/80">
-                      <span>46 Yarışma Kategorisi</span>
-                      <span>·</span>
-                      <span>32,000+ Geliştirici Takımı</span>
-                    </div>
-                    <Link
-                      to="/teknofest"
-                      className="px-4 py-2 rounded-full bg-white text-[#0B57D0] font-bold text-xs hover:bg-white/90 transition-colors flex items-center gap-1"
-                    >
-                      <span>TEKNOFEST Köşesine Git</span>
-                      <ArrowRight className="w-3.5 h-3.5" />
-                    </Link>
-                  </div>
-                </div>
-              </motion.div>
-            )}
-
-            {/* 4. COMMUNITIES PREVIEW */}
-            {activeTab === 'communities' && (
-              <motion.div initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} className="space-y-4">
-                <div className="p-5 rounded-[24px] bg-[var(--md-sys-color-surface-container-low)] border border-[var(--md-sys-color-outline-variant)]">
-                  <div className="flex items-center justify-between pb-3 border-b border-[var(--md-sys-color-outline-variant)]">
-                    <div className="flex items-center gap-3">
-                      <div className="w-10 h-10 rounded-2xl bg-[var(--md-sys-color-primary-container)] text-[var(--md-sys-color-on-primary-container)] flex items-center justify-center font-bold">
-                        <Users className="w-5 h-5" />
-                      </div>
-                      <div>
-                        <h4 className="font-extrabold text-base text-[var(--md-sys-color-on-surface)] tracking-tight flex items-center gap-1.5">
-                          Yazılım & Yapay Zekâ Topluluğu
-                          <BadgeCheck className="w-4 h-4 text-[var(--md-sys-color-primary)]" />
-                        </h4>
-                        <span className="text-xs text-[var(--md-sys-color-on-surface-variant)]">
-                          480 Aktif Geliştirici · Haftalık Hackathonlar & Kod İncelemeleri
-                        </span>
-                      </div>
-                    </div>
-                    <Link
-                      to="/communities"
-                      className="px-4 py-1.5 rounded-full bg-[var(--md-sys-color-secondary-container)] text-[var(--md-sys-color-on-secondary-container)] font-bold text-xs hover:opacity-90 transition-opacity"
-                    >
-                      Tüm Topluluklar
-                    </Link>
-                  </div>
-
-                  <p className="text-sm text-[var(--md-sys-color-on-surface-variant)] leading-relaxed pt-3">
-                    Üniversite kulüpleri, açık kaynak hacker grupları ve bağımsız maker'lar burada toplanıyor. Birlikte projeler üretin, takım arkadaşları edinin.
-                  </p>
-
-                  <div className="pt-3 flex items-center justify-between text-xs text-[var(--md-sys-color-on-surface-variant)]">
-                    <span>Son tartışma: "LLM Destekli Kod İnceleme Ajanları Nasıl Kurulur?"</span>
-                    <Link to="/communities" className="text-[var(--md-sys-color-primary)] font-bold hover:underline">
-                      Topluluğa Katıl →
-                    </Link>
-                  </div>
-                </div>
-              </motion.div>
-            )}
-          </div>
-        </div>
-      </section>
-
-      {/* 4. VALUE PILLARS */}
-      <section className="w-full max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-16">
-        <div className="text-center max-w-2xl mx-auto mb-12">
-          <h2 className="text-xs font-bold tracking-widest text-[var(--md-sys-color-primary)] uppercase mb-2">
-            NEDEN GENÇ SOSYAL?
-          </h2>
-          <h3 className="text-3xl sm:text-4xl font-black text-[var(--md-sys-color-on-surface)] tracking-tight">
-            Geliştirici Kültürü İçin İnşa Edildi
-          </h3>
-          <p className="text-[var(--md-sys-color-on-surface-variant)] text-sm sm:text-base mt-2.5 leading-relaxed">
-            Geleneksel sosyal medyanın yüzeysel etkileşimleri yerine, somut projelere ve derin teknik paylaşımlara odaklanıyoruz.
-          </p>
-        </div>
-
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-5">
-          {/* Card 1 */}
-          <div className="m3-card rounded-[28px] p-6 flex flex-col justify-between hover:-translate-y-1 transition-all">
-            <div>
-              <div className="w-12 h-12 rounded-2xl bg-[var(--md-sys-color-primary-container)] text-[var(--md-sys-color-on-primary-container)] flex items-center justify-center mb-4">
-                <FolderGit2 className="w-5 h-5" />
-              </div>
-              <h4 className="text-lg font-bold text-[var(--md-sys-color-on-surface)] tracking-tight mb-2">
-                Yaşayan Proje Portföyü
-              </h4>
-              <p className="text-[var(--md-sys-color-on-surface-variant)] text-xs sm:text-sm leading-relaxed">
-                Statik PDF özgeçmişleri unutun. Geliştirdiğiniz yazılımları, repolarınızı, canlı demolarınızı profilinizde vitrine çıkarın.
+      <main>
+        {/* 2. HERO SECTION — SPLIT EDITORIAL PROPOSITION */}
+        <section className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-10 sm:pt-14 lg:pt-20 pb-12 lg:pb-16">
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-12 items-stretch">
+            {/* Left Proposition Column */}
+            <div className="lg:col-span-6 flex flex-col justify-center space-y-6">
+              <p className="text-xs sm:text-[13px] font-medium text-[var(--md-sys-color-on-surface-variant)]">
+                Türkiye&apos;nin Genç Üretici Ağı
+                <span className="mx-2" aria-hidden="true">·</span>
+                Tamamen Ücretsiz
+                <span className="mx-2" aria-hidden="true">·</span>
+                KVKK Uyumlu
               </p>
-            </div>
-            <div className="mt-5 pt-3 border-t border-[var(--md-sys-color-outline-variant)]">
-              <Link to="/projects" className="text-xs font-bold text-[var(--md-sys-color-primary)] inline-flex items-center gap-1 hover:underline">
-                <span>Projeleri Gör</span>
-                <ArrowRight className="w-3 h-3" />
-              </Link>
-            </div>
-          </div>
 
-          {/* Card 2 */}
-          <div className="m3-card rounded-[28px] p-6 flex flex-col justify-between hover:-translate-y-1 transition-all">
-            <div>
-              <div className="w-12 h-12 rounded-2xl bg-indigo-500/15 text-indigo-600 dark:text-indigo-400 flex items-center justify-center mb-4">
-                <Users className="w-5 h-5" />
-              </div>
-              <h4 className="text-lg font-bold text-[var(--md-sys-color-on-surface)] tracking-tight mb-2">
-                Kulüpler & Takımlar
-              </h4>
-              <p className="text-[var(--md-sys-color-on-surface-variant)] text-xs sm:text-sm leading-relaxed">
-                Yalnız kodlama devri bitti. Teknofest ve yarışmalar için yetenekli takım arkadaşları bulun, etkinlikler düzenleyin.
-              </p>
-            </div>
-            <div className="mt-5 pt-3 border-t border-[var(--md-sys-color-outline-variant)]">
-              <Link to="/communities" className="text-xs font-bold text-indigo-600 dark:text-indigo-400 inline-flex items-center gap-1 hover:underline">
-                <span>Toplulukları İncele</span>
-                <ArrowRight className="w-3 h-3" />
-              </Link>
-            </div>
-          </div>
-
-          {/* Card 3 */}
-          <div className="m3-card rounded-[28px] p-6 flex flex-col justify-between hover:-translate-y-1 transition-all">
-            <div>
-              <div className="w-12 h-12 rounded-2xl bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 flex items-center justify-center mb-4">
-                <ShieldCheck className="w-5 h-5" />
-              </div>
-              <h4 className="text-lg font-bold text-[var(--md-sys-color-on-surface)] tracking-tight mb-2">
-                Şeffaf & Temiz Akış
-              </h4>
-              <p className="text-[var(--md-sys-color-on-surface-variant)] text-xs sm:text-sm leading-relaxed">
-                Bağımlılık algoritmaları ve reklamlar yok. Yalnızca takip ettiğiniz üreticiler, topluluklar ve somut üretimler var.
-              </p>
-            </div>
-            <div className="mt-5 pt-3 border-t border-[var(--md-sys-color-outline-variant)]">
-              <Link to="/" className="text-xs font-bold text-emerald-600 dark:text-emerald-400 inline-flex items-center gap-1 hover:underline">
-                <span>Canlı Akışa Geç</span>
-                <ArrowRight className="w-3 h-3" />
-              </Link>
-            </div>
-          </div>
-
-          {/* Card 4 */}
-          <div className="m3-card rounded-[28px] p-6 flex flex-col justify-between hover:-translate-y-1 transition-all">
-            <div>
-              <div className="w-12 h-12 rounded-2xl bg-amber-500/15 text-amber-600 dark:text-amber-400 flex items-center justify-center mb-4">
-                <Trophy className="w-5 h-5" />
-              </div>
-              <h4 className="text-lg font-bold text-[var(--md-sys-color-on-surface)] tracking-tight mb-2">
-                19 Mayıs Gençlik Ligi
-              </h4>
-              <p className="text-[var(--md-sys-color-on-surface-variant)] text-xs sm:text-sm leading-relaxed">
-                Bilim, tarih ve teknoloji düellolarında 1v1 yarışın. Unvanlar ve şampiyonluk puanları kazanarak itibarınızı yükseltin.
-              </p>
-            </div>
-            <div className="mt-5 pt-3 border-t border-[var(--md-sys-color-outline-variant)]">
-              <Link to="/youth-league" className="text-xs font-bold text-amber-600 dark:text-amber-400 inline-flex items-center gap-1 hover:underline">
-                <span>Ligi İncele</span>
-                <ArrowRight className="w-3 h-3" />
-              </Link>
-            </div>
-          </div>
-        </div>
-      </section>
-
-      {/* 5. OFFICIAL INFRASTRUCTURE SPONSOR: BILHOST */}
-      <section className="w-full max-w-7xl mx-auto py-12 px-4 sm:px-6 lg:px-8 text-center">
-        <div className="max-w-2xl mx-auto flex flex-col items-center">
-          <span className="text-xs font-bold tracking-widest text-[var(--md-sys-color-on-surface-variant)] uppercase mb-4">
-            RESMİ ALTYAPI SPONSORUMUZ
-          </span>
-
-          <a 
-            href="https://www.bilhost.com/" 
-            target="_blank" 
-            rel="noopener noreferrer"
-            className="group block"
-            aria-label="Bilhost Resmi Web Sitesi"
-          >
-            <div className="px-10 py-6 m3-card rounded-[28px] group-hover:-translate-y-0.5 transition-all flex items-center justify-center">
-              <img 
-                src="https://www.bilhost.com/assets/images/logo.svg" 
-                alt="Bilhost Logo" 
-                referrerPolicy="no-referrer"
-                className="h-9 md:h-11 w-auto object-contain transition-all duration-300 opacity-85 group-hover:opacity-100 dark:brightness-0 dark:invert"
-              />
-            </div>
-          </a>
-
-          <p className="text-[var(--md-sys-color-on-surface-variant)] text-xs sm:text-sm mt-4 leading-relaxed">
-            Genç Sosyal'in yüksek performanslı, kesintisiz ve güvenli sunucu altyapısı{' '}
-            <strong className="text-[var(--md-sys-color-on-surface)] font-bold">Bilhost</strong> tarafından sağlanmaktadır.
-          </p>
-        </div>
-      </section>
-
-      {/* 6. FREQUENTLY ASKED QUESTIONS */}
-      <section className="w-full max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 py-14">
-        <div className="text-center mb-10">
-          <h2 className="text-xs font-bold tracking-widest text-[var(--md-sys-color-primary)] uppercase mb-2">
-            MERAK EDİLENLER
-          </h2>
-          <h3 className="text-2xl sm:text-3xl font-black text-[var(--md-sys-color-on-surface)] tracking-tight">
-            Sıkça Sorulan Sorular
-          </h3>
-        </div>
-
-        <div className="space-y-3">
-          {faqs.map((faq, idx) => {
-            const isOpen = openFaq === idx;
-            return (
-              <div 
-                key={idx}
-                className="m3-card rounded-[24px] overflow-hidden transition-all"
+              <h1
+                className="font-bold tracking-tight text-balance text-[var(--md-sys-color-on-surface)] leading-[1.06]"
+                style={{ fontSize: "clamp(2.25rem, 4.2vw, 3.75rem)" }}
               >
-                <button
-                  type="button"
-                  onClick={() => toggleFaq(idx)}
-                  className="w-full px-6 py-4 text-left font-bold text-sm sm:text-base text-[var(--md-sys-color-on-surface)] flex items-center justify-between gap-4 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--md-sys-color-primary)]"
-                  aria-expanded={isOpen}
+                Üreten gençlerin ortak buluşma noktası.
+              </h1>
+
+              <p className="text-[15.5px] sm:text-base lg:text-[17px] leading-relaxed text-[var(--md-sys-color-on-surface-variant)] max-w-xl">
+                Yazılım ve donanım projelerini vitrine çıkar, TEKNOFEST ve okul kulübü
+                ekiplerine katıl, Genç AI ile araştırmalarını hızlandır ve reklamsız bir
+                akışta fikirlerini paylaş.
+              </p>
+
+              {/* Action Row — 1 Primary CTA + Clean Secondary Paths */}
+              <div className="flex flex-wrap items-center gap-3 pt-2">
+                <Link
+                  to={isAuthenticated ? "/feed" : "/register"}
+                  className="inline-flex items-center justify-center gap-2 px-6 py-3.5 rounded-xl bg-[var(--md-sys-color-primary)] text-[var(--md-sys-color-on-primary)] text-sm sm:text-[15px] font-semibold hover:opacity-92 transition-opacity whitespace-nowrap shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:ring-[var(--md-sys-color-primary)]"
                 >
-                  <span>{faq.q}</span>
-                  {isOpen ? (
-                    <ChevronUp className="w-4 h-4 text-[var(--md-sys-color-primary)] shrink-0" />
-                  ) : (
-                    <ChevronDown className="w-4 h-4 text-[var(--md-sys-color-on-surface-variant)] shrink-0" />
-                  )}
-                </button>
-                <AnimatePresence initial={false}>
-                  {isOpen && (
-                    <motion.div
-                      initial={{ height: 0, opacity: 0 }}
-                      animate={{ height: 'auto', opacity: 1 }}
-                      exit={{ height: 0, opacity: 0 }}
-                      transition={{ duration: 0.2 }}
-                      className="px-6 pb-5 text-xs sm:text-sm text-[var(--md-sys-color-on-surface-variant)] leading-relaxed border-t border-[var(--md-sys-color-outline-variant)] pt-3"
-                    >
-                      {faq.a}
-                    </motion.div>
-                  )}
-                </AnimatePresence>
-              </div>
-            );
-          })}
-        </div>
-      </section>
+                  <span>{isAuthenticated ? "Akışa Geç" : "Ücretsiz Hesap Oluştur"}</span>
+                  <ArrowRight className="w-4 h-4" />
+                </Link>
 
-      {/* 7. FINAL CONVERSION BANNER */}
-      <section className="w-full max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 py-14">
-        <div className="relative rounded-[32px] bg-gradient-to-br from-[#0B57D0] via-[#1B6EF3] to-[#0842A0] text-white p-8 sm:p-14 text-center overflow-hidden">
-          <div className="relative z-10 max-w-2xl mx-auto space-y-5">
-            <h2 className="text-3xl sm:text-4xl md:text-5xl font-black text-white tracking-tight leading-tight">
-              Geleceği Kodlayanların <br />
-              Arasında Yerini Al.
-            </h2>
-            <p className="text-white/85 text-sm sm:text-base leading-relaxed">
-              Fikirlerini gerçeğe dönüştürmek, projelerini binlerce geliştiriciye duyurmak ve benzer tutkudaki genç üreticilerle tanışmak için bugün aramıza katıl.
-            </p>
-            <div className="pt-2 flex flex-col sm:flex-row items-center justify-center gap-3.5">
-              <Link
-                to="/register"
-                className="w-full sm:w-auto px-8 py-3.5 rounded-full bg-white hover:bg-white/95 text-[#0B57D0] font-bold text-sm sm:text-base transition-all flex items-center justify-center gap-2 cursor-pointer"
-              >
-                <span>Ücretsiz Hesap Oluştur</span>
-                <ArrowRight className="w-4 h-4" />
-              </Link>
-              <Link
-                to="/"
-                className="w-full sm:w-auto px-8 py-3.5 rounded-full bg-white/15 hover:bg-white/25 text-white font-bold text-sm sm:text-base transition-all flex items-center justify-center cursor-pointer border border-white/25"
-              >
-                <Radio className="w-4 h-4 mr-1.5" />
-                <span>Canlı Akışı Keşfet</span>
-              </Link>
-            </div>
-          </div>
-        </div>
-      </section>
-
-      {/* 8. ARCHITECTURAL FOOTER */}
-      <footer className="w-full border-t border-[var(--md-sys-color-outline-variant)] bg-[var(--md-sys-color-surface-container-low)] py-12 transition-colors">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-          <div className="grid grid-cols-2 md:grid-cols-5 gap-8 mb-10">
-            {/* Brand column */}
-            <div className="col-span-2 space-y-3.5">
-              <Link to="/" className="flex items-center gap-2.5">
-                <div className="w-8 h-8 rounded-2xl bg-[var(--md-sys-color-primary)] text-[var(--md-sys-color-on-primary)] flex items-center justify-center font-black text-xs">
-                  GS
-                </div>
-                <span className="font-extrabold text-base tracking-tight text-[var(--md-sys-color-on-surface)]">
-                  Genç <span className="text-[var(--md-sys-color-primary)]">Sosyal</span>
-                </span>
-              </Link>
-              <p className="text-xs text-[var(--md-sys-color-on-surface-variant)] max-w-sm leading-relaxed">
-                Genç üreticilerin, yazılımcıların ve tasarımcıların projelerini sergilediği, topluluklar kurduğu ve birlikte ürettiği bağımsız dijital ekosistem.
-              </p>
-              <div className="text-xs text-[var(--md-sys-color-on-surface-variant)]">
-                Altyapı Sponsorumuz:{' '}
-                <a 
-                  href="https://www.bilhost.com/" 
-                  target="_blank" 
-                  rel="noopener noreferrer" 
-                  className="font-semibold text-[var(--md-sys-color-on-surface)] hover:text-[var(--md-sys-color-primary)] underline"
+                <a
+                  href={ANDROID_APK_URL}
+                  download="genc-sosyal.apk"
+                  onClick={() => setApkDownloadStarted(true)}
+                  className="inline-flex items-center justify-center gap-2 px-5 py-3.5 rounded-xl border border-[var(--md-sys-color-outline-variant)] bg-[var(--md-sys-color-surface-container-low)] hover:bg-[var(--md-sys-color-surface-container-high)] text-[var(--md-sys-color-on-surface)] text-sm sm:text-[15px] font-semibold transition-colors whitespace-nowrap shrink-0"
                 >
-                  Bilhost
+                  <AndroidLogo className="w-4 h-4 text-emerald-600 dark:text-emerald-400" />
+                  <span>Android APK İndir</span>
                 </a>
               </div>
+
+              <div className="flex flex-wrap items-center gap-x-5 gap-y-2 pt-1 text-sm text-[var(--md-sys-color-on-surface-variant)]">
+                {!isAuthenticated && (
+                  <Link
+                    to="/login"
+                    className="font-semibold text-[var(--md-sys-color-on-surface)] hover:text-[var(--md-sys-color-primary)] hover:underline underline-offset-4 transition-colors whitespace-nowrap"
+                  >
+                    Zaten hesabın var mı? Giriş Yap
+                  </Link>
+                )}
+                <Link
+                  to="/feed"
+                  className="font-medium hover:text-[var(--md-sys-color-on-surface)] hover:underline underline-offset-4 transition-colors inline-flex items-center gap-1 whitespace-nowrap"
+                >
+                  <span>Canlı Akışa Göz At</span>
+                  <ArrowUpRight className="w-3.5 h-3.5" />
+                </Link>
+              </div>
             </div>
 
-            {/* Links: Platform */}
-            <div className="space-y-2.5">
-              <h4 className="text-xs font-bold uppercase tracking-wider text-[var(--md-sys-color-on-surface)]">
-                Platform
-              </h4>
-              <ul className="space-y-2 text-xs text-[var(--md-sys-color-on-surface-variant)]">
-                <li><Link to="/" className="hover:text-[var(--md-sys-color-primary)] transition-colors font-medium">Canlı Akış</Link></li>
-                <li><Link to="/explore" className="hover:text-[var(--md-sys-color-primary)] transition-colors">Keşfet</Link></li>
-                <li><Link to="/communities" className="hover:text-[var(--md-sys-color-primary)] transition-colors">Topluluklar</Link></li>
-                <li><Link to="/projects" className="hover:text-[var(--md-sys-color-primary)] transition-colors">Projeler</Link></li>
-                <li><Link to="/ai" className="hover:text-[var(--md-sys-color-primary)] transition-colors">Genç AI</Link></li>
-                <li><Link to="/quiz" className="hover:text-[var(--md-sys-color-primary)] transition-colors">Genç Quiz</Link></li>
-                <li><Link to="/profile/gencsosyal" className="hover:text-[var(--md-sys-color-primary)] transition-colors font-semibold">Resmî @gencsosyal</Link></li>
+            {/* Right Dominant Focal Visual (16:9 Editorial Photograph) */}
+            <div className="lg:col-span-6">
+              <div className="relative w-full aspect-[16/10] lg:aspect-auto lg:h-full min-h-[280px] sm:min-h-[360px] rounded-2xl overflow-hidden border border-[var(--md-sys-color-outline-variant)] bg-[var(--md-sys-color-surface-container)]">
+                <EditorialImageFrame
+                  src="/images/landing/hero.jpg"
+                  alt="Genç yazılımcılar ve öğrenciler bir tasarım masasında ortak proje geliştiriyor"
+                  fallbackTitle="Genç Sosyal Üretici Ağı"
+                  fallbackCaption="Projeler, takımlar ve topluluklar tek platformda."
+                />
+              </div>
+            </div>
+          </div>
+
+          {/* 4-COLUMN PLATFORM FACTS STRIP (FULL-WIDTH ROW BELOW HERO SPLIT) */}
+          <div className="mt-12 lg:mt-16 pt-8 border-t border-[var(--md-sys-color-outline-variant)] grid grid-cols-2 lg:grid-cols-4 gap-6 sm:gap-8">
+            <div>
+              <p className="text-2xl sm:text-3xl font-bold tracking-tight tabular-nums text-[var(--md-sys-color-on-surface)]">
+                0 TL
+              </p>
+              <p className="text-sm text-[var(--md-sys-color-on-surface-variant)] mt-1">
+                Kalıcı ücretsiz üyelik ve proje vitrini
+              </p>
+            </div>
+            <div>
+              <p className="text-2xl sm:text-3xl font-bold tracking-tight tabular-nums text-[var(--md-sys-color-on-surface)]">
+                81 İl
+              </p>
+              <p className="text-sm text-[var(--md-sys-color-on-surface-variant)] mt-1">
+                Türkiye genelinde lise ve üniversite toplulukları
+              </p>
+            </div>
+            <div>
+              <p className="text-2xl sm:text-3xl font-bold tracking-tight tabular-nums text-[var(--md-sys-color-on-surface)]">
+                15+ Yaş
+              </p>
+              <p className="text-sm text-[var(--md-sys-color-on-surface-variant)] mt-1">
+                KVKK uyumlu, güvenli ve reklamsız sosyal alan
+              </p>
+            </div>
+            <div>
+              <p className="text-2xl sm:text-3xl font-bold tracking-tight tabular-nums text-[var(--md-sys-color-on-surface)]">
+                Android + Web
+              </p>
+              <p className="text-sm text-[var(--md-sys-color-on-surface-variant)] mt-1">
+                Resmi Android APK yayında, masaüstü ve iOS yolda
+              </p>
+            </div>
+          </div>
+        </section>
+
+        {/* 3. APPLICATION DOWNLOAD HUB (#uygulama) */}
+        <section
+          id="uygulama"
+          aria-labelledby="download-heading"
+          className="border-y border-[var(--md-sys-color-outline-variant)] bg-[var(--md-sys-color-surface-container-low)]"
+        >
+          <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-16 lg:py-24">
+            <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-12 items-stretch">
+              {/* Left Visual Column */}
+              <div className="lg:col-span-5">
+                <div className="w-full aspect-[4/3] lg:aspect-auto lg:h-full min-h-[260px] rounded-2xl overflow-hidden border border-[var(--md-sys-color-outline-variant)] bg-[var(--md-sys-color-surface-container)]">
+                  <EditorialImageFrame
+                    src="/images/landing/app-studio.jpg"
+                    alt="Genç Sosyal mobil ve masaüstü deneyimini temsil eden çalışma masası"
+                    fallbackTitle="Her Cihazda Genç Sosyal"
+                    fallbackCaption="Android APK yayında · App Store, Windows ve Linux hazırlanıyor"
+                  />
+                </div>
+              </div>
+
+              {/* Right Download Matrix */}
+              <div className="lg:col-span-7 flex flex-col justify-center space-y-6">
+                <div className="space-y-3">
+                  <p className="text-xs sm:text-[13px] font-medium text-[var(--md-sys-color-on-surface-variant)]">
+                    Uygulama Merkezi
+                    <span className="mx-2" aria-hidden="true">·</span>
+                    Resmi İndirme Bağlantısı
+                  </p>
+                  <h2
+                    id="download-heading"
+                    className="text-2xl sm:text-3xl lg:text-4xl font-bold tracking-tight text-balance text-[var(--md-sys-color-on-surface)]"
+                  >
+                    Genç Sosyal&apos;i cihazına indir.
+                  </h2>
+                  <p className="text-[15px] sm:text-base leading-relaxed text-[var(--md-sys-color-on-surface-variant)] max-w-2xl">
+                    Android cihazlar için resmi kurulum paketini doğrudan indirip kullanmaya
+                    başlayabilirsin. iOS, Windows ve Linux uygulamalarımız için geliştirme
+                    sürecimiz hızla devam ediyor.
+                  </p>
+                </div>
+
+                {/* Primary Active Download: Android APK */}
+                <div className="rounded-2xl border border-[var(--md-sys-color-outline-variant)] bg-[var(--md-sys-color-surface)] p-5 sm:p-6 space-y-4">
+                  <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                    <div className="flex items-start gap-4 min-w-0">
+                      <div className="w-12 h-12 rounded-xl bg-emerald-500/12 text-emerald-700 dark:text-emerald-400 flex items-center justify-center shrink-0">
+                        <AndroidLogo className="w-6 h-6" />
+                      </div>
+                      <div className="min-w-0">
+                        <div className="flex flex-wrap items-center gap-x-2.5 gap-y-0.5">
+                          <h3 className="text-lg font-bold text-[var(--md-sys-color-on-surface)]">
+                            Android Uygulaması
+                          </h3>
+                          <span className="text-xs font-semibold text-emerald-700 dark:text-emerald-400">
+                            İndirmeye Hazır
+                          </span>
+                        </div>
+                        <p className="text-xs sm:text-[13px] text-[var(--md-sys-color-on-surface-variant)] mt-1">
+                          genc-sosyal.apk
+                          <span className="mx-1.5" aria-hidden="true">·</span>
+                          Doğrudan Resmi Kurulum
+                          <span className="mx-1.5" aria-hidden="true">·</span>
+                          Android 8.0+
+                        </p>
+                      </div>
+                    </div>
+
+                    <a
+                      href={ANDROID_APK_URL}
+                      download="genc-sosyal.apk"
+                      onClick={() => setApkDownloadStarted(true)}
+                      className="inline-flex items-center justify-center gap-2 px-5 py-3 rounded-xl bg-[var(--md-sys-color-primary)] text-[var(--md-sys-color-on-primary)] text-sm font-semibold hover:opacity-92 transition-opacity whitespace-nowrap shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:ring-[var(--md-sys-color-primary)]"
+                    >
+                      <Download className="w-4 h-4" />
+                      <span>APK İndir</span>
+                    </a>
+                  </div>
+
+                  <div className="pt-3 border-t border-[var(--md-sys-color-outline-variant)] flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs text-[var(--md-sys-color-on-surface-variant)]">
+                    <span className="inline-flex items-center gap-1.5">
+                      <ShieldCheck className="w-4 h-4 text-emerald-600 dark:text-emerald-400 shrink-0" />
+                      <span>
+                        {apkDownloadStarted
+                          ? "İndirme başlatıldı. Dosyayı açarak kurulumu tamamlayabilirsin."
+                          : "Resmi gencsosyal.com sunucusundan güvenli doğrudan indirme."}
+                      </span>
+                    </span>
+                    <span className="font-mono text-[11px] opacity-80 truncate">
+                      gencsosyal.com/genc-sosyal.apk
+                    </span>
+                  </div>
+                </div>
+
+                {/* Upcoming Platforms: App Store (Çok Yakında), Windows (Yakında), Linux (Yakında) */}
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+                  {upcomingPlatforms.map((platform) => {
+                    const Icon = platform.icon;
+                    const isSelected = selectedUpcoming === platform.id;
+                    return (
+                      <button
+                        key={platform.id}
+                        type="button"
+                        onClick={() =>
+                          setSelectedUpcoming((prev) =>
+                            prev === platform.id ? null : platform.id
+                          )
+                        }
+                        aria-expanded={isSelected}
+                        className={`text-left rounded-2xl border p-4 sm:p-5 transition-colors cursor-pointer ${
+                          isSelected
+                            ? "border-[var(--md-sys-color-primary)] bg-[var(--md-sys-color-surface)]"
+                            : "border-[var(--md-sys-color-outline-variant)] bg-[var(--md-sys-color-surface)]/70 hover:bg-[var(--md-sys-color-surface)]"
+                        }`}
+                      >
+                        <div className="flex items-center justify-between gap-2">
+                          <div className="w-10 h-10 rounded-xl bg-[var(--md-sys-color-surface-container-high)] text-[var(--md-sys-color-on-surface)] flex items-center justify-center shrink-0">
+                            <Icon className="w-5 h-5" />
+                          </div>
+                          <span className="inline-flex items-center gap-1 text-xs font-semibold text-[var(--md-sys-color-on-surface-variant)] whitespace-nowrap">
+                            <Clock className="w-3.5 h-3.5" />
+                            <span>{platform.status}</span>
+                          </span>
+                        </div>
+                        <h3 className="text-base font-bold text-[var(--md-sys-color-on-surface)] mt-4">
+                          {platform.name}
+                        </h3>
+                        <p className="text-xs leading-relaxed text-[var(--md-sys-color-on-surface-variant)] mt-1">
+                          {platform.detail}
+                        </p>
+                      </button>
+                    );
+                  })}
+                </div>
+
+                {selectedUpcoming && (
+                  <div className="flex flex-wrap items-center justify-between gap-3 pt-1 text-xs sm:text-[13px] text-[var(--md-sys-color-on-surface-variant)]">
+                    <span className="inline-flex items-center gap-2">
+                      <Check className="w-4 h-4 text-[var(--md-sys-color-primary)] shrink-0" />
+                      <span>
+                        {selectedUpcoming === "ios"
+                          ? "App Store sürümü çok yakında yayında olacak. Şimdilik Safari üzerinden ana ekrana ekleyerek uygulama gibi kullanabilirsin."
+                          : selectedUpcoming === "windows"
+                          ? "Windows uygulaması yakında yayınlanacak. Şimdilik tarayıcıdan tam ekran web sürümüne erişebilirsin."
+                          : "Linux sürümü yakında yayınlanacak. Şimdilik tüm masaüstü tarayıcılardan eksiksiz kullanabilirsin."}
+                      </span>
+                    </span>
+                    <Link
+                      to={isAuthenticated ? "/feed" : "/register"}
+                      className="font-semibold text-[var(--md-sys-color-primary)] hover:underline whitespace-nowrap"
+                    >
+                      Web Sürümüyle Devam Et →
+                    </Link>
+                  </div>
+                )}
+              </div>
+            </div>
+          </div>
+        </section>
+
+        {/* 4. CORE CAPABILITIES — ASYMMETRIC BENTO GRID */}
+        <section
+          id="ozellikler"
+          aria-labelledby="features-heading"
+          className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-16 lg:py-24"
+        >
+          <div className="max-w-2xl space-y-3 mb-10 lg:mb-14">
+            <p className="text-xs sm:text-[13px] font-medium text-[var(--md-sys-color-on-surface-variant)]">
+              Platform Yetenekleri
+            </p>
+            <h2
+              id="features-heading"
+              className="text-2xl sm:text-3xl lg:text-4xl font-bold tracking-tight text-balance text-[var(--md-sys-color-on-surface)]"
+            >
+              Sosyal ağdan fazlası: üretim ve ekip çalışması için tek çatı.
+            </h2>
+          </div>
+
+          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5 sm:gap-6">
+            {/* 01. Wide Marquee Card */}
+            <Link
+              to="/projects"
+              className="lg:col-span-2 group rounded-2xl border border-[var(--md-sys-color-outline-variant)] bg-[var(--md-sys-color-surface-container-low)] hover:border-[var(--md-sys-color-primary)]/45 p-6 sm:p-8 flex flex-col justify-between gap-6 transition-colors"
+            >
+              <div className="space-y-3">
+                <p className="text-xs font-medium text-[var(--md-sys-color-on-surface-variant)] tabular-nums">
+                  01. Proje Vitrini ve Portföy
+                </p>
+                <h3 className="text-xl sm:text-2xl font-bold tracking-tight text-[var(--md-sys-color-on-surface)] group-hover:text-[var(--md-sys-color-primary)] transition-colors">
+                  Projelerini yaşayan bir portföy olarak sergile.
+                </h3>
+                <p className="text-sm sm:text-[15px] leading-relaxed text-[var(--md-sys-color-on-surface-variant)] max-w-2xl">
+                  GitHub deponu, canlı demo bağlantını, ekran görüntülerini ve teknik mimari
+                  notlarını tek kartta topla. Diğer geliştiricilerden geri bildirim al,
+                  staj ve yarışma başvurularında doğrudan paylaş.
+                </p>
+              </div>
+              <div className="flex items-center justify-between pt-4 border-t border-[var(--md-sys-color-outline-variant)] text-sm font-semibold text-[var(--md-sys-color-primary)]">
+                <span>Projeleri İncele</span>
+                <ArrowUpRight className="w-4 h-4 transition-transform group-hover:translate-x-0.5 group-hover:-translate-y-0.5" />
+              </div>
+            </Link>
+
+            {/* 02. Genç AI */}
+            <Link
+              to="/ai"
+              className="group rounded-2xl border border-[var(--md-sys-color-outline-variant)] bg-[var(--md-sys-color-surface-container-low)] hover:border-[var(--md-sys-color-primary)]/45 p-6 sm:p-8 flex flex-col justify-between gap-6 transition-colors"
+            >
+              <div className="space-y-3">
+                <p className="text-xs font-medium text-[var(--md-sys-color-on-surface-variant)] tabular-nums">
+                  02. Genç AI
+                </p>
+                <h3 className="text-xl font-bold tracking-tight text-[var(--md-sys-color-on-surface)] group-hover:text-[var(--md-sys-color-primary)] transition-colors">
+                  Kod, görsel ve teknik rapor asistanı.
+                </h3>
+                <p className="text-sm sm:text-[15px] leading-relaxed text-[var(--md-sys-color-on-surface-variant)]">
+                  Hata ayıklama, ekran görüntüsü analizi, algoritma soruları ve TEKNOFEST
+                  rapor taslakları için 15+ güvenli yapay zekâ çalışma alanı.
+                </p>
+              </div>
+              <div className="flex items-center justify-between pt-4 border-t border-[var(--md-sys-color-outline-variant)] text-sm font-semibold text-[var(--md-sys-color-primary)]">
+                <span>Genç AI&apos;ı Aç</span>
+                <ArrowUpRight className="w-4 h-4 transition-transform group-hover:translate-x-0.5 group-hover:-translate-y-0.5" />
+              </div>
+            </Link>
+
+            {/* 03. Takımlar & Topluluklar */}
+            <Link
+              to="/teams"
+              className="group rounded-2xl border border-[var(--md-sys-color-outline-variant)] bg-[var(--md-sys-color-surface-container-low)] hover:border-[var(--md-sys-color-primary)]/45 p-6 sm:p-8 flex flex-col justify-between gap-6 transition-colors"
+            >
+              <div className="space-y-3">
+                <p className="text-xs font-medium text-[var(--md-sys-color-on-surface-variant)] tabular-nums">
+                  03. Takımlar ve Topluluklar
+                </p>
+                <h3 className="text-xl font-bold tracking-tight text-[var(--md-sys-color-on-surface)] group-hover:text-[var(--md-sys-color-primary)] transition-colors">
+                  Eksik ekip arkadaşını rol bazlı bul.
+                </h3>
+                <p className="text-sm sm:text-[15px] leading-relaxed text-[var(--md-sys-color-on-surface-variant)]">
+                  Yazılım, mekanik, elektronik veya tasarım rolleri için takım ilanı aç;
+                  okul kulübün için özel topluluk alanı kur.
+                </p>
+              </div>
+              <div className="flex items-center justify-between pt-4 border-t border-[var(--md-sys-color-outline-variant)] text-sm font-semibold text-[var(--md-sys-color-primary)]">
+                <span>Takımlara Göz At</span>
+                <ArrowUpRight className="w-4 h-4 transition-transform group-hover:translate-x-0.5 group-hover:-translate-y-0.5" />
+              </div>
+            </Link>
+
+            {/* 04. Scroll, Hikâyeler ve Akış */}
+            <Link
+              to="/feed"
+              className="group rounded-2xl border border-[var(--md-sys-color-outline-variant)] bg-[var(--md-sys-color-surface-container-low)] hover:border-[var(--md-sys-color-primary)]/45 p-6 sm:p-8 flex flex-col justify-between gap-6 transition-colors"
+            >
+              <div className="space-y-3">
+                <p className="text-xs font-medium text-[var(--md-sys-color-on-surface-variant)] tabular-nums">
+                  04. Akış, Hikâyeler ve Scroll
+                </p>
+                <h3 className="text-xl font-bold tracking-tight text-[var(--md-sys-color-on-surface)] group-hover:text-[var(--md-sys-color-primary)] transition-colors">
+                  Sade ve reklamsız paylaşım akışı.
+                </h3>
+                <p className="text-sm sm:text-[15px] leading-relaxed text-[var(--md-sys-color-on-surface-variant)]">
+                  Fotoğraf, 100 MB&apos;a kadar kısa video, müzikli hikâyeler ve proje
+                  güncellemeleriyle gününü üretici topluluğuyla paylaş.
+                </p>
+              </div>
+              <div className="flex items-center justify-between pt-4 border-t border-[var(--md-sys-color-outline-variant)] text-sm font-semibold text-[var(--md-sys-color-primary)]">
+                <span>Canlı Akışa Git</span>
+                <ArrowUpRight className="w-4 h-4 transition-transform group-hover:translate-x-0.5 group-hover:-translate-y-0.5" />
+              </div>
+            </Link>
+
+            {/* 05. Genç Quiz & 19 Mayıs Ligi */}
+            <Link
+              to="/quiz"
+              className="group rounded-2xl border border-[var(--md-sys-color-outline-variant)] bg-[var(--md-sys-color-surface-container-low)] hover:border-[var(--md-sys-color-primary)]/45 p-6 sm:p-8 flex flex-col justify-between gap-6 transition-colors"
+            >
+              <div className="space-y-3">
+                <p className="text-xs font-medium text-[var(--md-sys-color-on-surface-variant)] tabular-nums">
+                  05. Genç Quiz ve Gençlik Ligi
+                </p>
+                <h3 className="text-xl font-bold tracking-tight text-[var(--md-sys-color-on-surface)] group-hover:text-[var(--md-sys-color-primary)] transition-colors">
+                  Bilgiyle yarış, kalıcı rozetler kazan.
+                </h3>
+                <p className="text-sm sm:text-[15px] leading-relaxed text-[var(--md-sys-color-on-surface-variant)]">
+                  1v1 sezonluk lig düellolarına katıl, arkadaşlarınla canlı bilgi yarışması
+                  odaları kur ve profilinde özel başarı rozetleri sergile.
+                </p>
+              </div>
+              <div className="flex items-center justify-between pt-4 border-t border-[var(--md-sys-color-outline-variant)] text-sm font-semibold text-[var(--md-sys-color-primary)]">
+                <span>Yarışmaları Keşfet</span>
+                <ArrowUpRight className="w-4 h-4 transition-transform group-hover:translate-x-0.5 group-hover:-translate-y-0.5" />
+              </div>
+            </Link>
+          </div>
+        </section>
+
+        {/* 5. TEKNOFEST & MAKER PROOF SECTION */}
+        <section className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pb-16 lg:pb-24">
+          <div className="rounded-3xl border border-[var(--md-sys-color-outline-variant)] bg-[var(--md-sys-color-surface-container-low)] overflow-hidden grid grid-cols-1 lg:grid-cols-12 items-stretch">
+            <div className="lg:col-span-7 min-h-[260px] sm:min-h-[340px]">
+              <EditorialImageFrame
+                src="/images/landing/teknofest-makers.jpg"
+                alt="TEKNOFEST yarışması için insansız hava aracı prototipi hazırlayan genç mühendisler"
+                fallbackTitle="TEKNOFEST 2026 Köşesi"
+                fallbackCaption="30 Eylül – 4 Ekim 2026 · Şanlıurfa GAP Havalimanı"
+              />
+            </div>
+
+            <div className="lg:col-span-5 p-6 sm:p-10 flex flex-col justify-center space-y-5">
+              <p className="text-xs sm:text-[13px] font-medium text-[var(--md-sys-color-on-surface-variant)]">
+                TEKNOFEST 2026
+                <span className="mx-2" aria-hidden="true">·</span>
+                30 Eylül – 4 Ekim
+                <span className="mx-2" aria-hidden="true">·</span>
+                Şanlıurfa
+              </p>
+
+              <h2 className="text-2xl sm:text-3xl font-bold tracking-tight text-balance text-[var(--md-sys-color-on-surface)]">
+                Yarışma hazırlığından sahaya kadar aynı ekipte.
+              </h2>
+
+              <p className="text-sm sm:text-[15px] leading-relaxed text-[var(--md-sys-color-on-surface-variant)]">
+                İHA, Roket, Savaşan İHA, Yapay Zekâ ve Eğitim Teknolojileri kategorilerindeki
+                öğrenci ekipleri atölye notlarını, saha testlerini ve festival anılarını
+                TEKNOFEST Köşesi&apos;nde arşivliyor.
+              </p>
+
+              <ul className="space-y-2 text-sm text-[var(--md-sys-color-on-surface)]">
+                <li className="flex items-start gap-2.5">
+                  <Check className="w-4 h-4 text-[var(--md-sys-color-primary)] mt-0.5 shrink-0" />
+                  <span>Ön Tasarım ve Kritik Tasarım rehberleriyle planlı hazırlık</span>
+                </li>
+                <li className="flex items-start gap-2.5">
+                  <Check className="w-4 h-4 text-[var(--md-sys-color-primary)] mt-0.5 shrink-0" />
+                  <span>81 ilden öğrenci ve danışmanlarla ücretsiz ekip kurma</span>
+                </li>
+                <li className="flex items-start gap-2.5">
+                  <Check className="w-4 h-4 text-[var(--md-sys-color-primary)] mt-0.5 shrink-0" />
+                  <span>Fotoğraf, video ve proje arşiviyle kalıcı takım hafızası</span>
+                </li>
+              </ul>
+
+              <div className="flex flex-wrap items-center gap-4 pt-2">
+                <Link
+                  to="/teknofest"
+                  className="inline-flex items-center gap-1.5 text-sm font-semibold text-[var(--md-sys-color-primary)] hover:underline underline-offset-4 whitespace-nowrap"
+                >
+                  <span>TEKNOFEST Köşesini Gör</span>
+                  <ArrowRight className="w-4 h-4" />
+                </Link>
+                <Link
+                  to="/rehber"
+                  className="inline-flex items-center gap-1 text-sm font-medium text-[var(--md-sys-color-on-surface-variant)] hover:text-[var(--md-sys-color-on-surface)] hover:underline underline-offset-4 whitespace-nowrap"
+                >
+                  <span>Hazırlık Rehberleri</span>
+                </Link>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        {/* 6. FAQ SECTION */}
+        <section
+          aria-labelledby="faq-heading"
+          className="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 pb-16 lg:pb-24"
+        >
+          <div className="space-y-2 mb-8">
+            <p className="text-xs sm:text-[13px] font-medium text-[var(--md-sys-color-on-surface-variant)]">
+              Sıkça Sorulan Sorular
+            </p>
+            <h2
+              id="faq-heading"
+              className="text-2xl sm:text-3xl font-bold tracking-tight text-[var(--md-sys-color-on-surface)]"
+            >
+              Merak edilenler
+            </h2>
+          </div>
+
+          <div className="divide-y divide-[var(--md-sys-color-outline-variant)] border-y border-[var(--md-sys-color-outline-variant)]">
+            {faqs.map((item, idx) => {
+              const isOpen = openFaq === idx;
+              return (
+                <div key={item.q}>
+                  <button
+                    type="button"
+                    onClick={() => setOpenFaq(isOpen ? null : idx)}
+                    aria-expanded={isOpen}
+                    className="w-full py-5 flex items-center justify-between gap-4 text-left cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--md-sys-color-primary)] rounded-lg"
+                  >
+                    <span className="text-[15px] sm:text-base font-semibold text-[var(--md-sys-color-on-surface)]">
+                      {item.q}
+                    </span>
+                    <ChevronDown
+                      className={`w-5 h-5 text-[var(--md-sys-color-on-surface-variant)] shrink-0 transition-transform duration-200 ${
+                        isOpen ? "rotate-180" : ""
+                      }`}
+                    />
+                  </button>
+                  {isOpen && (
+                    <div className="pb-5 pr-8 text-sm sm:text-[15px] leading-relaxed text-[var(--md-sys-color-on-surface-variant)]">
+                      {item.a}
+                    </div>
+                  )}
+                </div>
+              );
+            })}
+          </div>
+        </section>
+
+        {/* 7. FINAL CONVERSION BAND */}
+        <section className="border-t border-[var(--md-sys-color-outline-variant)] bg-[var(--md-sys-color-surface-container-low)]">
+          <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-14 sm:py-20 flex flex-col lg:flex-row lg:items-center justify-between gap-8">
+            <div className="space-y-2.5 max-w-xl">
+              <h2 className="text-2xl sm:text-3xl lg:text-4xl font-bold tracking-tight text-balance text-[var(--md-sys-color-on-surface)]">
+                Projelerini paylaşmaya bugün başla.
+              </h2>
+              <p className="text-sm sm:text-base text-[var(--md-sys-color-on-surface-variant)]">
+                Web üzerinden saniyeler içinde hesabını oluştur veya Android uygulamasını
+                indirerek Genç Sosyal&apos;i cebinde taşı.
+              </p>
+            </div>
+
+            <div className="flex flex-wrap items-center gap-3 shrink-0">
+              <Link
+                to={isAuthenticated ? "/feed" : "/register"}
+                className="inline-flex items-center justify-center gap-2 px-6 py-3.5 rounded-xl bg-[var(--md-sys-color-primary)] text-[var(--md-sys-color-on-primary)] text-sm sm:text-[15px] font-semibold hover:opacity-92 transition-opacity whitespace-nowrap shrink-0"
+              >
+                <span>{isAuthenticated ? "Akışa Git" : "Ücretsiz Hesap Oluştur"}</span>
+                <ArrowRight className="w-4 h-4" />
+              </Link>
+              <a
+                href={ANDROID_APK_URL}
+                download="genc-sosyal.apk"
+                onClick={() => setApkDownloadStarted(true)}
+                className="inline-flex items-center justify-center gap-2 px-5 py-3.5 rounded-xl border border-[var(--md-sys-color-outline-variant)] bg-[var(--md-sys-color-surface)] hover:bg-[var(--md-sys-color-surface-container-high)] text-[var(--md-sys-color-on-surface)] text-sm sm:text-[15px] font-semibold transition-colors whitespace-nowrap shrink-0"
+              >
+                <Download className="w-4 h-4" />
+                <span>Android APK İndir</span>
+              </a>
+            </div>
+          </div>
+        </section>
+      </main>
+
+      {/* 8. QUIET FOOTER */}
+      <footer className="border-t border-[var(--md-sys-color-outline-variant)] bg-[var(--md-sys-color-surface)]">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-12">
+          <div className="grid grid-cols-2 md:grid-cols-4 gap-8 pb-10 border-b border-[var(--md-sys-color-outline-variant)]">
+            <div className="col-span-2 md:col-span-1 space-y-3">
+              <Link
+                to="/"
+                className="text-base font-extrabold tracking-tight text-[var(--md-sys-color-on-surface)]"
+              >
+                Genç Sosyal
+              </Link>
+              <p className="text-xs sm:text-[13px] leading-relaxed text-[var(--md-sys-color-on-surface-variant)] max-w-xs">
+                Genç üreticilerin, yazılımcıların ve öğrenci takımlarının ücretsiz yerli
+                sosyal ağı.
+              </p>
+            </div>
+
+            <div className="space-y-2.5 text-sm">
+              <p className="font-semibold text-[var(--md-sys-color-on-surface)]">Platform</p>
+              <ul className="space-y-2 text-[var(--md-sys-color-on-surface-variant)]">
+                <li>
+                  <Link to="/feed" className="hover:text-[var(--md-sys-color-on-surface)]">
+                    Canlı Akış
+                  </Link>
+                </li>
+                <li>
+                  <Link to="/projects" className="hover:text-[var(--md-sys-color-on-surface)]">
+                    Proje Vitrini
+                  </Link>
+                </li>
+                <li>
+                  <Link to="/teams" className="hover:text-[var(--md-sys-color-on-surface)]">
+                    Takımlar
+                  </Link>
+                </li>
+                <li>
+                  <Link to="/communities" className="hover:text-[var(--md-sys-color-on-surface)]">
+                    Topluluklar
+                  </Link>
+                </li>
+                <li>
+                  <Link to="/teknofest" className="hover:text-[var(--md-sys-color-on-surface)]">
+                    TEKNOFEST
+                  </Link>
+                </li>
               </ul>
             </div>
 
-            {/* Links: Hesap */}
-            <div className="space-y-2.5">
-              <h4 className="text-xs font-bold uppercase tracking-wider text-[var(--md-sys-color-on-surface)]">
-                Hesap
-              </h4>
-              <ul className="space-y-2 text-xs text-[var(--md-sys-color-on-surface-variant)]">
-                <li><Link to="/login" className="hover:text-[var(--md-sys-color-primary)] transition-colors">Giriş Yap</Link></li>
-                <li><Link to="/register" className="hover:text-[var(--md-sys-color-primary)] transition-colors">Kayıt Ol</Link></li>
-                <li><Link to="/forgot-password" className="hover:text-[var(--md-sys-color-primary)] transition-colors">Şifremi Unuttum</Link></li>
-                <li><Link to="/sitemap" className="hover:text-[var(--md-sys-color-primary)] transition-colors">Site Haritası</Link></li>
+            <div className="space-y-2.5 text-sm">
+              <p className="font-semibold text-[var(--md-sys-color-on-surface)]">Uygulamalar</p>
+              <ul className="space-y-2 text-[var(--md-sys-color-on-surface-variant)]">
+                <li>
+                  <a
+                    href={ANDROID_APK_URL}
+                    download="genc-sosyal.apk"
+                    className="text-[var(--md-sys-color-primary)] font-medium hover:underline"
+                  >
+                    Android (APK İndir)
+                  </a>
+                </li>
+                <li>App Store · Çok yakında</li>
+                <li>Windows · Yakında</li>
+                <li>Linux · Yakında</li>
               </ul>
             </div>
 
-            {/* Links: Yasal */}
-            <div className="space-y-2.5">
-              <h4 className="text-xs font-bold uppercase tracking-wider text-[var(--md-sys-color-on-surface)]">
-                Yasal &amp; Güvenlik
-              </h4>
-              <ul className="space-y-2 text-xs text-[var(--md-sys-color-on-surface-variant)]">
-                <li><Link to="/privacy" className="hover:text-[var(--md-sys-color-primary)] transition-colors">Gizlilik Politikası</Link></li>
-                <li><Link to="/terms" className="hover:text-[var(--md-sys-color-primary)] transition-colors">Kullanım Şartları</Link></li>
-                <li><Link to="/kvkk" className="hover:text-[var(--md-sys-color-primary)] transition-colors">KVKK Aydınlatma Metni</Link></li>
-                <li><a href="/robots.txt" target="_blank" rel="noopener noreferrer" className="hover:text-[var(--md-sys-color-primary)] transition-colors">Robots.txt</a></li>
-                <li><a href="/sitemap.xml" target="_blank" rel="noopener noreferrer" className="hover:text-[var(--md-sys-color-primary)] transition-colors">Sitemap.xml</a></li>
+            <div className="space-y-2.5 text-sm">
+              <p className="font-semibold text-[var(--md-sys-color-on-surface)]">Yasal ve Bilgi</p>
+              <ul className="space-y-2 text-[var(--md-sys-color-on-surface-variant)]">
+                <li>
+                  <Link to="/rehber" className="hover:text-[var(--md-sys-color-on-surface)]">
+                    Rehberler
+                  </Link>
+                </li>
+                <li>
+                  <Link to="/privacy" className="hover:text-[var(--md-sys-color-on-surface)]">
+                    Gizlilik Politikası
+                  </Link>
+                </li>
+                <li>
+                  <Link to="/kvkk" className="hover:text-[var(--md-sys-color-on-surface)]">
+                    KVKK Aydınlatma Metni
+                  </Link>
+                </li>
+                <li>
+                  <Link to="/terms" className="hover:text-[var(--md-sys-color-on-surface)]">
+                    Kullanım Koşulları
+                  </Link>
+                </li>
               </ul>
             </div>
           </div>
 
-          <div className="pt-6 border-t border-[var(--md-sys-color-outline-variant)] flex flex-col sm:flex-row items-center justify-between text-xs text-[var(--md-sys-color-on-surface-variant)] gap-3">
-            <p>© {new Date().getFullYear()} Genç Sosyal. Genç üreticiler için açık ve bağımsız ekosistem.</p>
-            <div className="flex items-center gap-4">
-              <span>https://gencsosyal.com</span>
-              <span>·</span>
-              <span>Bitlis, Türkiye</span>
-            </div>
+          <div className="pt-6 flex flex-col sm:flex-row items-center justify-between gap-4 text-xs text-[var(--md-sys-color-on-surface-variant)]">
+            <p>© {new Date().getFullYear()} Genç Sosyal. Tüm hakları saklıdır.</p>
+            <button
+              type="button"
+              onClick={toggleTheme}
+              className="inline-flex items-center gap-2 px-3 py-1.5 rounded-lg border border-[var(--md-sys-color-outline-variant)] hover:bg-[var(--md-sys-color-surface-container-high)] text-[var(--md-sys-color-on-surface)] transition-colors cursor-pointer"
+            >
+              {actualTheme === "dark" ? (
+                <>
+                  <Sun className="w-3.5 h-3.5 text-amber-400" />
+                  <span>Açık Temaya Geç</span>
+                </>
+              ) : (
+                <>
+                  <Moon className="w-3.5 h-3.5" />
+                  <span>Koyu Temaya Geç</span>
+                </>
+              )}
+            </button>
           </div>
         </div>
       </footer>
     </div>
   );
 }
-

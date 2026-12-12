@@ -274,7 +274,7 @@ export function Explore() {
           {/* Search Input Row */}
           <div className="flex items-center gap-2.5">
             <div className="relative flex-1 group">
-              <Search className="w-4 h-4 absolute left-3.5 top-1/2 -translate-y-1/2 text-[var(--md-sys-color-on-surface-variant)] group-focus-within:text-blue-600 transition-colors pointer-events-none" />
+              <Search className="w-4 h-4 absolute left-3.5 top-1/2 -translate-y-1/2 text-[var(--md-sys-color-on-surface-variant)] group-focus-within:text-[var(--md-sys-color-primary)] transition-colors pointer-events-none" />
               <input
                 ref={searchInputRef}
                 type="text"
@@ -291,7 +291,7 @@ export function Explore() {
                 }}
                 placeholder="Ara: Kişi, #etiket veya gönderi..."
                 aria-label="Keşfet Arama"
-                className="w-full h-10 bg-[var(--md-sys-color-surface-container-high)] focus:bg-[var(--md-sys-color-surface-container-highest)] rounded-xl pl-10 pr-9 text-sm font-medium outline-none ring-1 ring-transparent focus:ring-blue-500/40 transition-all placeholder:text-[var(--md-sys-color-on-surface-variant)]"
+                className="w-full h-10 bg-[var(--md-sys-color-surface-container-high)] focus:bg-[var(--md-sys-color-surface-container-highest)] rounded-xl pl-10 pr-9 text-sm font-medium outline-none ring-1 ring-transparent focus:ring-[var(--md-sys-color-primary)]/40 transition-all placeholder:text-[var(--md-sys-color-on-surface-variant)]"
               />
               {query.length > 0 && (
                 <button
@@ -309,7 +309,7 @@ export function Explore() {
               <button
                 type="button"
                 onClick={handleCancelSearch}
-                className="text-sm font-semibold text-[var(--md-sys-color-on-surface)] hover:text-blue-600 px-2 py-1.5 transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+                className="text-sm font-semibold text-[var(--md-sys-color-on-surface)] hover:text-[var(--md-sys-color-primary)] px-2 py-1.5 transition-colors whitespace-nowrap shrink-0 cursor-pointer"
               >
                 İptal
               </button>
@@ -342,7 +342,7 @@ export function Explore() {
                     className={cn(
                       "py-2 text-xs sm:text-[13px] font-semibold border-b-2 transition-colors cursor-pointer whitespace-nowrap",
                       active
-                        ? "border-blue-600 text-[var(--md-sys-color-on-surface)]"
+                        ? "border-[var(--md-sys-color-primary)] text-[var(--md-sys-color-on-surface)]"
                         : "border-transparent text-[var(--md-sys-color-on-surface-variant)] hover:text-[var(--md-sys-color-on-surface)]"
                     )}
                   >
@@ -398,7 +398,7 @@ export function Explore() {
                       <button
                         type="button"
                         onClick={clearAllRecentSearches}
-                        className="text-xs font-semibold text-blue-600 dark:text-blue-400 hover:underline cursor-pointer"
+                        className="text-xs font-semibold text-[var(--md-sys-color-primary)] hover:underline cursor-pointer"
                       >
                         Tümünü Temizle
                       </button>
@@ -417,7 +417,7 @@ export function Explore() {
                             <div className="w-9 h-9 rounded-full bg-[var(--md-sys-color-surface-container)] flex items-center justify-center shrink-0">
                               <Clock className="w-4 h-4 text-[var(--md-sys-color-on-surface-variant)]" />
                             </div>
-                            <span className="text-sm font-medium truncate group-hover:text-blue-600 transition-colors">
+                            <span className="text-sm font-medium truncate group-hover:text-[var(--md-sys-color-primary)] transition-colors">
                               {term}
                             </span>
                           </button>
@@ -438,7 +438,7 @@ export function Explore() {
                 {trendingTags.length > 0 && (
                   <section className="space-y-3">
                     <div className="flex items-center gap-2">
-                      <TrendingUp className="w-4 h-4 text-blue-600 dark:text-blue-400" />
+                      <TrendingUp className="w-4 h-4 text-[var(--md-sys-color-primary)]" />
                       <h2 className="text-sm font-bold">Popüler Etiketler</h2>
                     </div>
                     <div className="divide-y divide-[var(--lg-border)]">
@@ -507,7 +507,7 @@ export function Explore() {
                           <button
                             type="button"
                             onClick={() => setActiveTab("users")}
-                            className="text-xs font-semibold text-blue-600 dark:text-blue-400 cursor-pointer"
+                            className="text-xs font-semibold text-[var(--md-sys-color-primary)] cursor-pointer"
                           >
                             Tümünü Gör
                           </button>
@@ -533,7 +533,7 @@ export function Explore() {
                                 />
                                 <div className="min-w-0">
                                   <div className="flex items-center gap-1">
-                                    <span className="text-sm font-bold truncate group-hover:text-blue-600 transition-colors">
+                                    <span className="text-sm font-bold truncate group-hover:text-[var(--md-sys-color-primary)] transition-colors">
                                       {u.displayName || u.username}
                                     </span>
                                     {u.isVerified && <VerifiedBadge iconClassName="w-3.5 h-3.5" />}
@@ -553,7 +553,7 @@ export function Explore() {
                                     "px-4 py-1.5 rounded-lg text-xs font-semibold transition-colors shrink-0 cursor-pointer",
                                     isFollowing
                                       ? "bg-[var(--md-sys-color-surface-container-high)] text-[var(--md-sys-color-on-surface)]"
-                                      : "bg-blue-600 hover:bg-blue-700 text-white"
+                                      : "bg-[var(--md-sys-color-primary)] hover:brightness-110 text-[var(--md-sys-color-on-primary)]"
                                   )}
                                 >
                                   {isFollowing ? "Takipte" : "Takip Et"}
@@ -588,7 +588,7 @@ export function Explore() {
                                 <Hash className="w-4.5 h-4.5" />
                               </div>
                               <div className="min-w-0">
-                                <div className="text-sm font-bold group-hover:text-blue-600 transition-colors">
+                                <div className="text-sm font-bold group-hover:text-[var(--md-sys-color-primary)] transition-colors">
                                   #{tag.name}
                                 </div>
                                 <div className="text-xs text-[var(--md-sys-color-on-surface-variant)] tabular-nums">
@@ -782,7 +782,7 @@ export function Explore() {
                       setActiveTab("users");
                       setTimeout(() => searchInputRef.current?.focus(), 40);
                     }}
-                    className="text-xs font-semibold text-blue-600 dark:text-blue-400 hover:underline cursor-pointer"
+                    className="text-xs font-semibold text-[var(--md-sys-color-primary)] hover:underline cursor-pointer"
                   >
                     Ara
                   </button>
@@ -826,7 +826,7 @@ export function Explore() {
                             "w-full mt-3 py-1.5 px-3 rounded-lg text-xs font-semibold transition-colors cursor-pointer",
                             isFollowing
                               ? "bg-[var(--md-sys-color-surface-container-high)] text-[var(--md-sys-color-on-surface)]"
-                              : "bg-blue-600 hover:bg-blue-700 text-white"
+                              : "bg-[var(--md-sys-color-primary)] hover:brightness-110 text-[var(--md-sys-color-on-primary)]"
                           )}
                         >
                           {isFollowing ? "Takipte" : "Takip Et"}
@@ -842,14 +842,14 @@ export function Explore() {
             <div className="px-3 sm:px-5 pb-4">
               <Link
                 to="/projects"
-                className="rounded-2xl border border-[var(--lg-border)] bg-[var(--md-sys-color-surface-container-low)] hover:border-blue-500/40 px-4 py-3.5 flex items-center justify-between gap-3 transition-colors group"
+                className="rounded-2xl border border-[var(--lg-border)] bg-[var(--md-sys-color-surface-container-low)] hover:border-[var(--md-sys-color-primary)]/40 px-4 py-3.5 flex items-center justify-between gap-3 transition-colors group"
               >
                 <div className="flex items-center gap-3 min-w-0">
-                  <div className="w-10 h-10 rounded-xl bg-blue-600/10 text-blue-600 dark:text-blue-400 flex items-center justify-center shrink-0">
+                  <div className="w-10 h-10 rounded-xl bg-[var(--md-sys-color-primary-container)] text-[var(--md-sys-color-primary)] flex items-center justify-center shrink-0">
                     <Rocket className="w-5 h-5" />
                   </div>
                   <div className="min-w-0">
-                    <div className="text-sm font-bold truncate group-hover:text-blue-600 transition-colors">
+                    <div className="text-sm font-bold truncate group-hover:text-[var(--md-sys-color-primary)] transition-colors">
                       Genç Üretici Projelerini İncele
                     </div>
                     <div className="text-xs text-[var(--md-sys-color-on-surface-variant)] truncate">

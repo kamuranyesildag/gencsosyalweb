@@ -418,7 +418,7 @@ async function startServer() {
       if (req.path.match(/\.(env|php|git|map|bak|sql|config|yml|yaml|js\.map|log)$/i) || req.path.match(/^\/(wp-admin|graphql|\.git|admin\.php)/i)) {
         return res.status(403).json({ success: false, error: { message: "403 Forbidden: Access is denied." } });
       }
-      if (req.path.startsWith('/assets/') || req.path.match(/\.(js|mjs|css|png|jpg|jpeg|webp|gif|ico|svg|woff2?|ttf|mp4|webm|json)$/i)) {
+      if (req.path.startsWith('/assets/') || req.path.match(/\.(js|mjs|css|png|jpg|jpeg|webp|gif|ico|svg|woff2?|ttf|mp4|webm|json|apk)$/i)) {
         return res.status(404).type('text/plain').send('Asset not found');
       }
       next();

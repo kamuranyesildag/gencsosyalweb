@@ -15,8 +15,9 @@ import { EmergencyAlertBanner } from "../components/emergency/EmergencyAlertBann
 import { GencOneCenterSheet } from "../components/settings/GencOneCenterSheet";
 import { AccountSwitcherSheet } from "../components/auth/AccountSwitcherSheet";
 import { WelcomeIntroSheet } from "../components/ui/WelcomeIntroSheet";
+import { ThemeStudioModal } from "../components/ui/ThemeStudioModal";
 
-export function AppLayout() {
+export function AppLayout({ children }: { children?: React.ReactNode } = {}) {
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
   const { isLoading } = useAuthStore();
   const location = useLocation();
@@ -25,7 +26,10 @@ export function AppLayout() {
     return <BrandGLogoLoader fullPage />;
   }
 
-  const isHomeRoute = location.pathname === "/" || location.pathname === "/home";
+  const isHomeRoute =
+    location.pathname === "/" ||
+    location.pathname === "/home" ||
+    location.pathname === "/feed";
   const isProfilePage = location.pathname.startsWith("/profile");
   const isMessagesRoute = location.pathname.startsWith("/messages");
   const isExploreRoute = location.pathname.startsWith("/explore");
@@ -92,7 +96,7 @@ export function AppLayout() {
           } transition-colors`}
         >
           <PageTransition>
-            <Outlet />
+            {children ?? <Outlet />}
           </PageTransition>
         </main>
 
@@ -119,6 +123,7 @@ export function AppLayout() {
       <GencOneCenterSheet />
       <AccountSwitcherSheet />
       <WelcomeIntroSheet />
+      <ThemeStudioModal />
     </div>
   );
 }
