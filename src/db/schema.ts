@@ -2204,14 +2204,48 @@ export const userReferralsRelations = relations(userReferrals, ({ one }) => ({
 
 export type UserReferralRow = typeof userReferrals.$inferSelect;
 
+// --- MESSAGE NOTES (INSTAGRAM-STYLE 24H NOTES IN MESSAGES) ---
 
+export const messageNotes = pgTable('message_notes', {
+  id: serial('id').primaryKey(),
+  userId: integer('user_id').notNull().references(() => users.id, { onDelete: 'cascade' }),
+  content: varchar('content', { length: 60 }).default('').notNull(),
+  emoji: varchar('emoji', { length: 16 }),
+  musicMeta: jsonb('music_meta'),
+  audience: varchar('audience', { length: 20 }).default('followers').notNull(), // 'followers' | 'mutuals'
+  createdAt: timestamp('created_at').defaultNow().notNull(),
+  expiresAt: timestamp('expires_at').notNull(),
+}, (t) => ({
+  userIdUniqueIdx: uniqueIndex('message_notes_user_id_uidx').on(t.userId),
+  expiresAtIdx: index('message_notes_expires_at_idx').on(t.expiresAt),
+}));
 
+export const messageNoteLikes = pgTable('message_note_likes', {
+  noteId: integer('note_id').notNull().references(() => messageNotes.id, { onDelete: 'cascade' }),
+  userId: integer('user_id').notNull().references(() => users.id, { onDelete: 'cascade' }),
+  createdAt: timestamp('created_at').defaultNow().notNull(),
+}, (t) => ({
+  pk: primaryKey({ columns: [t.noteId, t.userId] }),
+  noteIdIdx: index('message_note_likes_note_id_idx').on(t.noteId),
+}));
 
+export const messageNotesRelations = relations(messageNotes, ({ one, many }) => ({
+  user: one(users, {
+    fields: [messageNotes.userId],
+    references: [users.id],
+  }),
+  likes: many(messageNoteLikes),
+}));
 
+export const messageNoteLikesRelations = relations(messageNoteLikes, ({ one }) => ({
+  note: one(messageNotes, {
+    fields: [messageNoteLikes.noteId],
+    references: [messageNotes.id],
+  }),
+  user: one(users, {
+    fields: [messageNoteLikes.userId],
+    references: [users.id],
+  }),
+}));
 
-
-
-
-
-
-
+export type MessageNoteRow = typeof messageNotes.$inferSelect;

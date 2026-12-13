@@ -21,6 +21,7 @@ import { NewMessageDialog } from "../NewMessageDialog";
 import { CreateGroupModal } from "./CreateGroupModal";
 import { GroupAvatar } from "./GroupAvatar";
 import { ChatThreadPanel } from "./ChatThreadPanel";
+import { MessageNotesTray } from "./MessageNotesTray";
 import { formatTimeAgo, cn } from "../../lib/utils";
 import { toast } from "../ui/Toast";
 import type {
@@ -53,6 +54,7 @@ export function MessagingWorkspace({ activeConversationId }: MessagingWorkspaceP
   const [lastIncomingMessage, setLastIncomingMessage] = useState<ChatMessage | null>(null);
   const [detailRefreshNonce, setDetailRefreshNonce] = useState(0);
   const [readReceiptNonce, setReadReceiptNonce] = useState(0);
+  const [notesRefreshNonce, setNotesRefreshNonce] = useState(0);
   const [typingByConv, setTypingByConv] = useState<Record<number, TypingUserEvent[]>>({});
   const typingTimeoutsRef = useRef<Map<string, ReturnType<typeof setTimeout>>>(new Map());
 
@@ -207,6 +209,14 @@ export function MessagingWorkspace({ activeConversationId }: MessagingWorkspaceP
           [evt.conversationId]: list.filter((t) => t.userId !== evt.userId),
         };
       });
+    },
+
+    onNoteUpdated: () => {
+      setNotesRefreshNonce((n) => n + 1);
+    },
+
+    onNoteDeleted: () => {
+      setNotesRefreshNonce((n) => n + 1);
     },
   });
 
@@ -500,59 +510,18 @@ export function MessagingWorkspace({ activeConversationId }: MessagingWorkspaceP
 
         {/* Scrollable Inbox Body */}
         <div className="flex-1 overflow-y-auto">
-          {/* Quick Start Contacts Strip */}
-          {!searchQuery && filter !== "groups" && quickContacts.length > 0 && (
-            <div className="px-4 pt-3.5 pb-3 border-b border-[var(--md-sys-color-outline-variant)]">
-              <div className="flex items-center justify-between mb-2">
-                <span className="text-[11px] font-bold uppercase tracking-wider text-[var(--md-sys-color-on-surface-variant)]">
-                  Hızlı Başlat
-                </span>
-              </div>
-              <div className="flex items-center gap-3 overflow-x-auto no-scrollbar pb-0.5">
-                <button
-                  type="button"
-                  onClick={() => setShowCreateGroup(true)}
-                  className="flex flex-col items-center gap-1.5 shrink-0 group cursor-pointer"
-                >
-                  <div className="w-12 h-12 rounded-2xl bg-[var(--md-sys-color-primary-container)] text-[var(--md-sys-color-on-primary-container)] flex items-center justify-center group-hover:bg-[var(--md-sys-color-primary)] group-hover:text-[var(--md-sys-color-on-primary)] transition-all">
-                    <Users className="w-5 h-5" />
-                  </div>
-                  <span className="text-[11px] font-semibold text-[var(--md-sys-color-primary)] max-w-[60px] truncate">
-                    Yeni Grup
-                  </span>
-                </button>
-
-                {quickContacts.map((contact) => {
-                  const isOnline = onlineUserIds.has(contact.id);
-                  return (
-                    <button
-                      key={contact.id}
-                      type="button"
-                      onClick={() => handleStartDirectChat(contact.id)}
-                      className="flex flex-col items-center gap-1.5 shrink-0 group cursor-pointer"
-                    >
-                      <div className="relative">
-                        <Avatar
-                          url={contact.avatarUrl}
-                          name={contact.displayName || contact.username}
-                          size="md"
-                          className="w-12 h-12 ring-1 ring-[var(--md-sys-color-outline-variant)] group-hover:ring-[var(--md-sys-color-primary)] transition-all"
-                        />
-                        {isOnline && (
-                          <span
-                            title="Çevrimiçi"
-                            className="absolute bottom-0 right-0 w-3 h-3 rounded-full bg-emerald-500 ring-2 ring-[var(--md-sys-color-surface-container-low)]"
-                          />
-                        )}
-                      </div>
-                      <span className="text-[11px] font-medium text-[var(--md-sys-color-on-surface)] max-w-[60px] truncate">
-                        {(contact.displayName || contact.username).split(" ")[0]}
-                      </span>
-                    </button>
-                  );
-                })}
-              </div>
-            </div>
+          {/* Instagram-style Story-Integrated Notes Tray */}
+          {!searchQuery && filter !== "groups" && (
+            <MessageNotesTray
+              onlineUserIds={onlineUserIds}
+              quickContacts={quickContacts}
+              notesRefreshNonce={notesRefreshNonce}
+              onStartDirectChat={handleStartDirectChat}
+              onNoteReplySent={(conversationId, msg) => {
+                handleMessageSent(conversationId, msg);
+                fetchConversations(true);
+              }}
+            />
           )}
 
           {/* Conversations List */}

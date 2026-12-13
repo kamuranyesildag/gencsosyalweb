@@ -10,6 +10,8 @@ export interface MessagesSocketEventHandlers {
   onConversationRead?: (payload: { conversationId: number; readerId: number; readAt: string }) => void;
   onTypingStart?: (payload: TypingUserEvent) => void;
   onTypingStop?: (payload: TypingUserEvent) => void;
+  onNoteUpdated?: (payload: { userId: number; noteId?: number }) => void;
+  onNoteDeleted?: (payload: { userId: number }) => void;
 }
 
 export function useMessagesSocket(handlers: MessagesSocketEventHandlers = {}) {
@@ -120,6 +122,12 @@ export function useMessagesSocket(handlers: MessagesSocketEventHandlers = {}) {
                 break;
               case "typing:stop":
                 handlersRef.current.onTypingStop?.(data);
+                break;
+              case "note:updated":
+                handlersRef.current.onNoteUpdated?.(data);
+                break;
+              case "note:deleted":
+                handlersRef.current.onNoteDeleted?.(data);
                 break;
               default:
                 break;
