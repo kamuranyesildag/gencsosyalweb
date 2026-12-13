@@ -694,6 +694,8 @@ export function PostCard({
                         iconClassName="w-3.5 h-3.5 text-[var(--md-sys-color-primary)] shrink-0"
                         targetUser={{
                           username: post.user.username,
+                          displayName: post.user.displayName,
+                          avatarUrl: post.user.avatarUrl,
                           isVerified: !!post.user.isVerified,
                           verificationCategory: post.user.verificationCategory,
                         }}
@@ -719,6 +721,8 @@ export function PostCard({
                             iconClassName="w-3.5 h-3.5 text-blue-500 shrink-0"
                             targetUser={{
                               username: firstCollab.username,
+                              displayName: firstCollab.displayName,
+                              avatarUrl: firstCollab.avatarUrl,
                               isVerified: !!firstCollab.isVerified,
                               verificationCategory: firstCollab.verificationCategory,
                             }}

@@ -1,6 +1,6 @@
-import React, { useState } from 'react';
-import { BadgeCheck } from 'lucide-react';
-import { VerificationBottomSheet } from './VerificationBottomSheet';
+import React, { useState } from "react";
+import { BadgeCheck } from "lucide-react";
+import { VerificationBottomSheet } from "./VerificationBottomSheet";
 
 export const VERIFICATION_CATEGORY_META: Record<
   string,
@@ -9,27 +9,32 @@ export const VERIFICATION_CATEGORY_META: Record<
   INDIVIDUAL: {
     label: "Bireysel",
     badgeTitle: "Doğrulanmış Bireysel Hesap",
-    description: "Tanınan veya Genç Sosyal topluluğu içinde bilinirliği onaylanmış gerçek kişi.",
+    description:
+      "Tanınan veya Genç Sosyal topluluğu içinde bilinirliği onaylanmış gerçek kişi.",
   },
   CREATOR: {
     label: "İçerik Üreticisi",
     badgeTitle: "Doğrulanmış İçerik Üreticisi",
-    description: "Düzenli, özgün ve topluluğa değer katan içerik üreten doğrulanmış hesap.",
+    description:
+      "Düzenli, özgün ve topluluğa değer katan içerik üreten doğrulanmış hesap.",
   },
   ORGANIZATION: {
     label: "Kurum / Marka",
     badgeTitle: "Doğrulanmış Kurum / Marka",
-    description: "Resmî kurum, şirket, üniversite kulübü veya doğrulanmış organizasyon hesabı.",
+    description:
+      "Resmî kurum, şirket, üniversite kulübü veya doğrulanmış organizasyon hesabı.",
   },
   COMMUNITY: {
     label: "Topluluk",
     badgeTitle: "Doğrulanmış Topluluk",
-    description: "Gerçek, aktif ve topluluk kurallarına uygun faaliyet gösteren doğrulanmış topluluk.",
+    description:
+      "Gerçek, aktif ve topluluk kurallarına uygun faaliyet gösteren doğrulanmış topluluk.",
   },
   PROJECT: {
     label: "Proje",
     badgeTitle: "Doğrulanmış Proje / Takım",
-    description: "TEKNOFEST projeleri, teknoloji takımları veya özgün öğrenci projelerini temsil eden doğrulanmış hesap.",
+    description:
+      "TEKNOFEST projeleri, teknoloji takımları veya özgün öğrenci projelerini temsil eden doğrulanmış hesap.",
   },
 };
 
@@ -38,9 +43,22 @@ export function getVerificationCategoryLabel(category?: string | null): string {
   return VERIFICATION_CATEGORY_META[category]?.label || "Doğrulanmış Hesap";
 }
 
-export function getVerificationCategoryBadgeTitle(category?: string | null): string {
+export function getVerificationCategoryBadgeTitle(
+  category?: string | null
+): string {
   if (!category) return "Doğrulanmış Hesap";
   return VERIFICATION_CATEGORY_META[category]?.badgeTitle || "Doğrulanmış Hesap";
+}
+
+export interface VerifiedTargetUser {
+  username: string;
+  displayName?: string | null;
+  avatarUrl?: string | null;
+  isVerified: boolean;
+  isOfficialAccount?: boolean;
+  verificationCategory?: string | null;
+  verifiedAt?: string | null;
+  createdAt?: string | null;
 }
 
 interface VerifiedBadgeProps {
@@ -49,12 +67,7 @@ interface VerifiedBadgeProps {
   onClick?: (e: React.MouseEvent) => void;
   withModal?: boolean;
   showCategoryPill?: boolean;
-  targetUser?: {
-    username: string;
-    isVerified: boolean;
-    verificationCategory?: string | null;
-    verifiedAt?: string | null;
-  };
+  targetUser?: VerifiedTargetUser;
 }
 
 export function VerifiedBadge({
@@ -77,7 +90,9 @@ export function VerifiedBadge({
     }
   };
 
-  const categoryTitle = getVerificationCategoryBadgeTitle(targetUser?.verificationCategory);
+  const categoryTitle = getVerificationCategoryBadgeTitle(
+    targetUser?.verificationCategory
+  );
   const categoryShort = targetUser?.verificationCategory
     ? VERIFICATION_CATEGORY_META[targetUser.verificationCategory]?.label
     : null;
@@ -86,14 +101,17 @@ export function VerifiedBadge({
     <>
       <button
         type="button"
+        data-plain-btn="true"
         onClick={handleClick}
         title={categoryTitle}
         aria-label={categoryTitle}
-        className={`inline-flex items-center gap-1.5 justify-center focus:outline-none hover:opacity-85 transition-opacity shrink-0 ${className}`}
+        className={`inline-flex items-center gap-1.5 justify-center focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-500/60 rounded-full hover:opacity-85 active:scale-95 transition-all shrink-0 cursor-pointer ${className}`}
       >
-        <BadgeCheck className={`fill-blue-500 text-white shrink-0 ${iconClassName}`} />
+        <BadgeCheck
+          className={`fill-sky-500 text-white shrink-0 drop-shadow-[0_1px_2px_rgba(14,165,233,0.35)] ${iconClassName}`}
+        />
         {showCategoryPill && categoryShort && (
-          <span className="inline-flex items-center px-2 py-0.5 rounded-md text-[11px] font-semibold bg-blue-500/12 text-blue-400 border border-blue-500/25 tracking-tight">
+          <span className="text-xs font-semibold text-sky-600 dark:text-sky-400 tracking-tight whitespace-nowrap">
             {categoryShort}
           </span>
         )}

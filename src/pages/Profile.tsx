@@ -1201,9 +1201,13 @@ export function Profile() {
                     showCategoryPill={true}
                     targetUser={{
                       username: profile.username,
+                      displayName: profile.displayName,
+                      avatarUrl: profile.avatarUrl,
                       isVerified: !!profile.isVerified,
+                      isOfficialAccount: !!profile.isOfficialAccount,
                       verificationCategory: profile.verificationCategory,
                       verifiedAt: profile.verifiedAt,
+                      createdAt: profile.createdAt,
                     }}
                   />
                 )}
