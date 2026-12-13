@@ -1,5 +1,4 @@
 import React from 'react';
-
 import { Loader2 } from 'lucide-react';
 import { cn } from '../../lib/utils';
 import { tokens } from '../../lib/design-tokens';
@@ -8,7 +7,7 @@ import { type ButtonVariant } from './Button';
 export type IconButtonSize = 'sm' | 'md' | 'lg';
 
 export interface IconButtonProps extends React.ButtonHTMLAttributes<HTMLButtonElement> {
-  'aria-label': string; // Mandatory for accessibility
+  'aria-label': string;
   variant?: ButtonVariant;
   size?: IconButtonSize;
   isLoading?: boolean;
@@ -16,18 +15,12 @@ export interface IconButtonProps extends React.ButtonHTMLAttributes<HTMLButtonEl
 }
 
 const variantStyles: Record<ButtonVariant, string> = {
-  primary:
-    'bg-blue-600 hover:bg-blue-700 active:bg-blue-800 text-white shadow-xs shadow-blue-500/20 border border-blue-500/30',
-  secondary:
-    'bg-slate-100 hover:bg-slate-200/80 active:bg-slate-300 text-slate-800 dark:bg-[#101C38] dark:hover:bg-[#142244] dark:text-slate-100 border border-slate-200/80 dark:border-white/[0.08] shadow-xs',
-  outline:
-    'bg-transparent border border-slate-200/80 hover:border-slate-300 hover:bg-slate-50/80 active:bg-slate-100 dark:border-white/[0.12] dark:hover:border-white/[0.2] dark:hover:bg-white/[0.04] text-slate-700 dark:text-slate-200 shadow-xs',
-  ghost:
-    'bg-transparent hover:bg-slate-100/80 active:bg-slate-200/80 text-slate-700 hover:text-slate-900 dark:text-slate-300 dark:hover:text-white dark:hover:bg-white/[0.06] border border-transparent',
-  danger:
-    'bg-rose-600 hover:bg-rose-700 active:bg-rose-800 text-white shadow-xs dark:bg-rose-600 dark:hover:bg-rose-500 border border-transparent',
-  success:
-    'bg-emerald-600 hover:bg-emerald-700 active:bg-emerald-800 text-white shadow-xs dark:bg-emerald-600 dark:hover:bg-emerald-500 border border-transparent',
+  primary: 'lg-btn-primary',
+  secondary: 'lg-btn-secondary',
+  outline: 'lg-btn-outline',
+  ghost: 'lg-btn-ghost',
+  danger: 'lg-btn-danger',
+  success: 'lg-btn-success',
 };
 
 const sizeStyles: Record<IconButtonSize, string> = {
@@ -61,11 +54,10 @@ export const IconButton = React.forwardRef<HTMLButtonElement, IconButtonProps>(
         aria-label={ariaLabel}
         disabled={isDisabled}
         aria-busy={isLoading}
-        
         className={cn(
-          'inline-flex items-center justify-center shrink-0 select-none relative cursor-pointer transition-all active:scale-[0.97] duration-150',
+          'inline-flex items-center justify-center shrink-0 select-none relative cursor-pointer',
           variant === 'danger' ? tokens.focus.ringDanger : tokens.focus.ring,
-          isRounded ? tokens.radius.pill : tokens.radius.md,
+          isRounded ? tokens.radius.pill : 'rounded-2xl',
           variantStyles[variant],
           sizeStyles[size],
           isDisabled && 'opacity-50 cursor-not-allowed pointer-events-none shadow-none',

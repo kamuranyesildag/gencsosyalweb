@@ -127,22 +127,22 @@ export async function ensureLeagueBadges() {
   const starterBadges = [
     {
       key: "LEAGUE_CHAMPION",
-      name: "🏆 19 Mayıs Gençlik Ligi Şampiyonu",
+      name: "19 Mayıs Gençlik Ligi Şampiyonu",
       description: "19 Mayıs Gençlik Ligi finalini kazanarak sezon şampiyonu olan genç yetenek.",
     },
     {
       key: "LEAGUE_FINALIST",
-      name: "🥇 Gençlik Ligi Finalisti",
+      name: "Gençlik Ligi Finalisti",
       description: "19 Mayıs Gençlik Ligi final aşamasına kadar yükselme başarısı gösteren yarışmacı.",
     },
     {
       key: "LEAGUE_SPEED_DEMON",
-      name: "⚡ Hızlı Cevapçı",
+      name: "Hızlı Cevapçı",
       description: "Soruları 5 saniyenin altında doğru yanıtlayarak maksimum hız bonusu kazanan deha.",
     },
     {
       key: "LEAGUE_KNOWLEDGE_MASTER",
-      name: "🧠 Bilgi Ustası",
+      name: "Bilgi Ustası",
       description: "Gençlik Ligi'nde tek bir maçta tüm soruları firesiz doğru yanıtlayan yarışmacı.",
     }
   ];

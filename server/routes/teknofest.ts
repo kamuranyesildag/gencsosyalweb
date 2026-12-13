@@ -546,7 +546,7 @@ teknofestRouter.post("/events/:slug/submit", requireAuth, async (req: any, res) 
       .where(eq(users.id, userId))
       .limit(1);
 
-    const creditName = user?.username ? `📷 @${user.username}` : "📷 Genç Sosyal Üyesi";
+    const creditName = user?.username ? `@${user.username}` : "Genç Sosyal Üyesi";
 
     if (type === "MEMORY") {
       if (!caption || caption.trim().length < 10) {
@@ -882,12 +882,12 @@ teknofestRouter.post("/admin/events", requireAuth, requireAdmin, async (req, res
 
     // Create default categories for new event
     await db.insert(teknofestCategories).values([
-      { eventId: newEvent.id, name: "📸 Etkinlik", slug: "etkinlik", icon: "Camera", sortOrder: 1 },
-      { eventId: newEvent.id, name: "🚀 Projeler", slug: "projeler", icon: "Rocket", sortOrder: 2 },
-      { eventId: newEvent.id, name: "🤖 Teknoloji", slug: "teknoloji", icon: "Cpu", sortOrder: 3 },
-      { eventId: newEvent.id, name: "🧑‍🤝‍🧑 Gençler", slug: "gencler", icon: "Users", sortOrder: 4 },
-      { eventId: newEvent.id, name: "🏆 Yarışmalar", slug: "yarismalar", icon: "Trophy", sortOrder: 5 },
-      { eventId: newEvent.id, name: "🌆 Festival Alanı", slug: "alan", icon: "MapPin", sortOrder: 6 }
+      { eventId: newEvent.id, name: "Etkinlik", slug: "etkinlik", icon: "Camera", sortOrder: 1 },
+      { eventId: newEvent.id, name: "Projeler", slug: "projeler", icon: "Rocket", sortOrder: 2 },
+      { eventId: newEvent.id, name: "Teknoloji", slug: "teknoloji", icon: "Cpu", sortOrder: 3 },
+      { eventId: newEvent.id, name: "Gençler", slug: "gencler", icon: "Users", sortOrder: 4 },
+      { eventId: newEvent.id, name: "Yarışmalar", slug: "yarismalar", icon: "Trophy", sortOrder: 5 },
+      { eventId: newEvent.id, name: "Festival Alanı", slug: "alan", icon: "MapPin", sortOrder: 6 }
     ]).catch(() => {});
 
     return res.json({
@@ -1049,7 +1049,7 @@ teknofestRouter.post("/admin/media", requireAuth, requireAdmin, async (req: any,
         title: title?.trim() || "TEKNOFEST Medyası",
         caption: caption?.trim() || null,
         altText: altText?.trim() || title?.trim() || "TEKNOFEST Etkinlik Fotoğrafı",
-        credit: credit?.trim() || "📷 Genç Sosyal",
+        credit: credit?.trim() || "Genç Sosyal",
         aspectRatio: aspectRatio || "4:3",
         duration: duration ? parseInt(duration, 10) : null,
         isFeatured: Boolean(isFeatured),
@@ -1098,7 +1098,7 @@ teknofestRouter.post("/admin/media/batch", requireAuth, requireAdmin, async (req
           title: item.title?.trim() || "TEKNOFEST Medyası",
           caption: item.caption?.trim() || null,
           altText: item.altText?.trim() || item.title?.trim() || "TEKNOFEST Etkinlik Fotoğrafı",
-          credit: item.credit?.trim() || "📷 Genç Sosyal",
+          credit: item.credit?.trim() || "Genç Sosyal",
           aspectRatio: item.aspectRatio || "4:3",
           duration: item.duration || null,
           isFeatured: Boolean(item.isFeatured),

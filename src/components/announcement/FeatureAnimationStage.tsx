@@ -16,6 +16,8 @@ import {
   Bell,
   Heart,
   Zap,
+  Palette,
+  Flame,
 } from "lucide-react";
 import type {
   AnnouncementAccentColor,
@@ -161,9 +163,9 @@ function StoryStudioScene() {
       {/* Animated Feature Badges */}
       <div className="flex flex-col gap-2 text-left">
         {[
-          { icon: "Aa", text: "Yazı & Boyut", color: "bg-sky-500/20 text-sky-300 border-sky-400/30" },
-          { icon: "🎵", text: "Müzik & Konum", color: "bg-violet-500/20 text-violet-300 border-violet-400/30" },
-          { icon: "🎨", text: "Neon Çizim", color: "bg-emerald-500/20 text-emerald-300 border-emerald-400/30" },
+          { icon: <span className="font-black text-[11px]">Aa</span>, text: "Yazı & Boyut", color: "bg-sky-500/20 text-sky-300 border-sky-400/30" },
+          { icon: <Music className="w-3.5 h-3.5" />, text: "Müzik & Konum", color: "bg-violet-500/20 text-violet-300 border-violet-400/30" },
+          { icon: <Palette className="w-3.5 h-3.5" />, text: "Neon Çizim", color: "bg-emerald-500/20 text-emerald-300 border-emerald-400/30" },
         ].map((chip, idx) => (
           <motion.div
             key={chip.text}
@@ -175,7 +177,7 @@ function StoryStudioScene() {
               chip.color
             )}
           >
-            <span>{chip.icon}</span>
+            <span className="inline-flex items-center justify-center">{chip.icon}</span>
             <span>{chip.text}</span>
           </motion.div>
         ))}
@@ -254,7 +256,8 @@ function CloseFriendsScene() {
         transition={{ duration: 2.4, repeat: Infinity }}
         className="px-4 py-1.5 rounded-full bg-emerald-500/20 border border-emerald-400/40 text-emerald-300 text-xs font-extrabold flex items-center gap-2"
       >
-        <span>★ Sadece Yakın Arkadaşlar</span>
+        <Star className="w-3.5 h-3.5 fill-current shrink-0" />
+        <span>Sadece Yakın Arkadaşlar</span>
       </motion.div>
     </div>
   );
@@ -347,8 +350,9 @@ function TeknofestScene() {
         <Rocket className="w-8 h-8" />
       </motion.div>
       <div className="space-y-1.5 text-left">
-        <div className="px-3 py-1 rounded-full bg-white/10 border border-white/15 text-[11px] font-extrabold text-white">
-          🚀 TEKNOFEST Proje Vitrini
+        <div className="px-3 py-1 rounded-full bg-white/10 border border-white/15 text-[11px] font-extrabold text-white inline-flex items-center gap-1.5">
+          <Rocket className="w-3.5 h-3.5 text-violet-300 shrink-0" />
+          <span>TEKNOFEST Proje Vitrini</span>
         </div>
         <div className="px-3 py-1 rounded-full bg-emerald-500/20 border border-emerald-400/30 text-[10px] font-bold text-emerald-300">
           +3 Takım Arkadaşı Katıldı
@@ -387,7 +391,8 @@ function LiveChatScene() {
         className="self-start mr-auto max-w-[82%] px-3 py-2 rounded-2xl rounded-tl-sm bg-white/15 border border-white/15 text-[11px] font-semibold text-white flex items-center gap-1.5"
       >
         <MessageCircle className="w-3.5 h-3.5 text-sky-300 shrink-0" />
-        <span>Yeni hikâyeni çok beğendim! 🔥</span>
+        <span>Yeni hikâyeni çok beğendim!</span>
+        <Flame className="w-3.5 h-3.5 text-amber-400 shrink-0" />
       </motion.div>
       <motion.div
         animate={{ opacity: [0.6, 1, 0.6], x: [4, 0, 4] }}

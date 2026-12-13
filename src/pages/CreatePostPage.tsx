@@ -620,20 +620,20 @@ export function CreatePostPage() {
     }
 
     if (showProjectCard && projectTitle.trim()) {
-      const projLines: string[] = [`🚀 Proje: ${projectTitle.trim()}`];
+      const projLines: string[] = [`Proje: ${projectTitle.trim()}`];
       if (projectTechStack.trim()) {
-        projLines.push(`🛠️ Teknolojiler: ${projectTechStack.trim()}`);
+        projLines.push(`Teknolojiler: ${projectTechStack.trim()}`);
       }
       if (projectLink.trim()) {
-        projLines.push(`🔗 Bağlantı: ${projectLink.trim()}`);
+        projLines.push(`Bağlantı: ${projectLink.trim()}`);
       }
       parts.push(projLines.join("\n"));
     }
 
     const metaBadges: string[] = [];
-    if (locationText.trim()) metaBadges.push(`📍 ${locationText.trim()}`);
+    if (locationText.trim()) metaBadges.push(`Konum: ${locationText.trim()}`);
     if (taggedPeople.length > 0) {
-      metaBadges.push(`👥 ${taggedPeople.map((p) => `@${p.username}`).join(" ")}`);
+      metaBadges.push(`Etiketlenenler: ${taggedPeople.map((p) => `@${p.username}`).join(" ")}`);
     }
     if (metaBadges.length > 0) {
       parts.push(metaBadges.join(" · "));

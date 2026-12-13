@@ -315,7 +315,7 @@ leagueRouter.post("/register", requireAuth, async (req: any, res) => {
     res.json({
       success: true,
       participant,
-      message: "✓ Katılımın tamamlandı! 19 Mayıs Gençlik Ligi'ne hoş geldin.",
+      message: "Katılımın tamamlandı! 19 Mayıs Gençlik Ligi'ne hoş geldin.",
     });
   } catch (err: any) {
     console.error("Error registering user to league:", err);

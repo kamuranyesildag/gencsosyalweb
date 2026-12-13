@@ -19,6 +19,10 @@ import {
   Lock,
   Globe,
   Sparkles,
+  ThumbsUp,
+  Laugh,
+  Frown,
+  Flame,
 } from "lucide-react";
 import { Avatar } from "./ui/Avatar";
 import { Button } from "./ui/Button";
@@ -1131,24 +1135,29 @@ export function PostCard({
                     initial={{ opacity: 0, y: 10, scale: 0.9 }}
                     animate={{ opacity: 1, y: 0, scale: 1 }}
                     exit={{ opacity: 0, y: 10, scale: 0.9 }}
-                    className="absolute bottom-full left-0 mb-2 flex items-center gap-1 p-1 bg-white/95 dark:bg-[#0B1329]/95 border border-slate-200/90 dark:border-white/[0.12] shadow-xl rounded-xl z-50 backdrop-blur-xl"
+                    className="absolute bottom-full left-0 mb-2 flex items-center gap-1 p-1.5 liquid-glass-strong border border-[var(--lg-border)] shadow-xl rounded-2xl z-50"
                   >
                     {[
-                      { type: "like", icon: "👍" },
-                      { type: "love", icon: "❤️" },
-                      { type: "haha", icon: "😂" },
-                      { type: "wow", icon: "😮" },
-                      { type: "sad", icon: "😢" },
-                      { type: "angry", icon: "😡" },
-                    ].map((r) => (
+                      { type: "like", label: "Beğen", Icon: ThumbsUp, color: "text-sky-500 hover:bg-sky-500/15" },
+                      { type: "love", label: "Sevgi", Icon: Heart, color: "text-rose-500 hover:bg-rose-500/15" },
+                      { type: "haha", label: "Güldürdü", Icon: Laugh, color: "text-amber-500 hover:bg-amber-500/15" },
+                      { type: "wow", label: "Harika", Icon: Sparkles, color: "text-violet-500 hover:bg-violet-500/15" },
+                      { type: "sad", label: "Üzücü", Icon: Frown, color: "text-indigo-400 hover:bg-indigo-500/15" },
+                      { type: "angry", label: "Ateşli", Icon: Flame, color: "text-orange-500 hover:bg-orange-500/15" },
+                    ].map(({ type, label, Icon, color }) => (
                       <button
-                        key={r.type}
+                        key={type}
                         type="button"
-                        onClick={(e) => handleReaction(e, r.type)}
-                        className="p-1.5 hover:scale-125 transition-transform origin-bottom text-lg leading-none active:scale-95 cursor-pointer"
-                        title={r.type}
+                        onClick={(e) => handleReaction(e, type)}
+                        className={cn(
+                          "w-8 h-8 rounded-xl inline-flex items-center justify-center hover:scale-115 transition-all origin-bottom active:scale-95 cursor-pointer",
+                          color,
+                          reactionType === type && "bg-[var(--md-sys-color-primary-container)] ring-1 ring-[var(--md-sys-color-primary)]/40"
+                        )}
+                        title={label}
+                        aria-label={label}
                       >
-                        {r.icon}
+                        <Icon className={cn("w-4 h-4", type === "love" && "fill-current")} />
                       </button>
                     ))}
                   </motion.div>
@@ -1172,25 +1181,15 @@ export function PostCard({
                     {reactionType === "love" ? (
                       <Heart className="w-4 h-4 fill-rose-600 stroke-rose-600 dark:fill-rose-500 dark:stroke-rose-500 icon-hover-lift" />
                     ) : reactionType === "haha" ? (
-                      <span className="text-[15px] leading-none icon-hover-lift">
-                        😂
-                      </span>
+                      <Laugh className="w-4 h-4 text-amber-500 icon-hover-lift" />
                     ) : reactionType === "wow" ? (
-                      <span className="text-[15px] leading-none icon-hover-lift">
-                        😮
-                      </span>
+                      <Sparkles className="w-4 h-4 text-violet-500 icon-hover-lift" />
                     ) : reactionType === "sad" ? (
-                      <span className="text-[15px] leading-none icon-hover-lift">
-                        😢
-                      </span>
+                      <Frown className="w-4 h-4 text-indigo-400 icon-hover-lift" />
                     ) : reactionType === "angry" ? (
-                      <span className="text-[15px] leading-none icon-hover-lift">
-                        😡
-                      </span>
+                      <Flame className="w-4 h-4 text-orange-500 fill-orange-500/30 icon-hover-lift" />
                     ) : reactionType === "like" ? (
-                      <span className="text-[15px] leading-none icon-hover-lift">
-                        👍
-                      </span>
+                      <ThumbsUp className="w-4 h-4 text-sky-500 fill-sky-500/20 icon-hover-lift" />
                     ) : (
                       <Heart className="w-4 h-4 stroke-[1.8] icon-hover-lift" />
                     )}

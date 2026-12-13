@@ -29,7 +29,9 @@ import {
   CheckCircle2,
   SlidersHorizontal,
   FolderPlus,
-  Play
+  Play,
+  Heart,
+  Video,
 } from "lucide-react";
 import { Button } from "../ui/Button";
 import { Card } from "../ui/Card";
@@ -236,7 +238,7 @@ export function AdminTeknofest() {
     thumbnailUrl: "",
     title: "",
     caption: "",
-    credit: "📷 Genç Sosyal",
+    credit: "Genç Sosyal",
     altText: "",
     categoryId: "",
     aspectRatio: "4:3",
@@ -385,7 +387,7 @@ export function AdminTeknofest() {
         title: cleanName.charAt(0).toUpperCase() + cleanName.slice(1),
         caption: "",
         categoryId: categories.length > 0 ? String(categories[0].id) : "",
-        credit: "📷 Genç Sosyal",
+        credit: "Genç Sosyal",
         altText: `TEKNOFEST — ${cleanName}`,
         isFeatured: false,
         aspectRatio: "4:3"
@@ -480,7 +482,7 @@ export function AdminTeknofest() {
               updateQueueItem(item.id, {
                 phase: "completed",
                 progress: 100,
-                statusMessage: "Yüklendi ✓",
+                statusMessage: "Yüklendi",
                 uploadedUrl: json.data.url,
                 thumbnailUrl: json.data.thumbnailUrl || null,
                 duration: json.data.duration,
@@ -591,7 +593,7 @@ export function AdminTeknofest() {
         title: i.title.trim() || "TEKNOFEST Medyası",
         caption: i.caption.trim() || null,
         altText: i.altText.trim() || i.title.trim() || "TEKNOFEST Etkinlik Fotoğrafı",
-        credit: i.credit.trim() || "📷 Genç Sosyal",
+        credit: i.credit.trim() || "Genç Sosyal",
         aspectRatio: i.aspectRatio || "4:3",
         duration: i.duration || null,
         isFeatured: i.isFeatured
@@ -646,7 +648,7 @@ export function AdminTeknofest() {
           thumbnailUrl: "",
           title: "",
           caption: "",
-          credit: "📷 Genç Sosyal",
+          credit: "Genç Sosyal",
           altText: "",
           categoryId: "",
           aspectRatio: "4:3",
@@ -1113,8 +1115,18 @@ export function AdminTeknofest() {
                     )}
 
                     <div className="absolute top-2 left-2 flex items-center gap-1">
-                      <Badge variant="neutral" className="bg-black/60 text-white backdrop-blur-xs text-[10px] py-0.5 px-1.5">
-                        {item.mediaType === "VIDEO" ? "🎥 Video" : "📸 Fotoğraf"}
+                      <Badge variant="neutral" className="bg-black/60 text-white backdrop-blur-xs text-[10px] py-0.5 px-1.5 inline-flex items-center gap-1">
+                        {item.mediaType === "VIDEO" ? (
+                          <>
+                            <Video className="w-3 h-3" />
+                            <span>Video</span>
+                          </>
+                        ) : (
+                          <>
+                            <Camera className="w-3 h-3" />
+                            <span>Fotoğraf</span>
+                          </>
+                        )}
                       </Badge>
                       {item.isFeatured && (
                         <Badge variant="warning" className="text-[10px] py-0.5 px-1.5">
@@ -1149,9 +1161,15 @@ export function AdminTeknofest() {
                     </div>
 
                     <div className="pt-2.5 border-t border-slate-100 dark:border-slate-800/80 flex items-center justify-between">
-                      <div className="flex items-center gap-2 text-[10px] text-slate-400 font-medium">
-                        <span>❤️ {item.likesCount}</span>
-                        <span>📅 {new Date(item.createdAt).toLocaleDateString("tr-TR")}</span>
+                      <div className="flex items-center gap-2.5 text-[10px] text-slate-400 font-medium">
+                        <span className="inline-flex items-center gap-1">
+                          <Heart className="w-3 h-3 text-rose-500" />
+                          {item.likesCount}
+                        </span>
+                        <span className="inline-flex items-center gap-1">
+                          <Calendar className="w-3 h-3" />
+                          {new Date(item.createdAt).toLocaleDateString("tr-TR")}
+                        </span>
                       </div>
 
                       <div className="flex items-center gap-1">
@@ -1244,9 +1262,19 @@ export function AdminTeknofest() {
                       )}
                       <Badge
                         variant="neutral"
-                        className="absolute top-2.5 left-2.5 bg-black/60 text-white backdrop-blur-xs text-[10px]"
+                        className="absolute top-2.5 left-2.5 bg-black/60 text-white backdrop-blur-xs text-[10px] inline-flex items-center gap-1"
                       >
-                        {item.mediaType === "VIDEO" ? "🎥 Video" : "📸 Fotoğraf"}
+                        {item.mediaType === "VIDEO" ? (
+                          <>
+                            <Video className="w-3 h-3" />
+                            <span>Video</span>
+                          </>
+                        ) : (
+                          <>
+                            <Camera className="w-3 h-3" />
+                            <span>Fotoğraf</span>
+                          </>
+                        )}
                       </Badge>
                     </div>
                   )}
@@ -1665,7 +1693,7 @@ export function AdminTeknofest() {
                               value={item.credit}
                               onChange={(e) => updateQueueItem(item.id, { credit: e.target.value })}
                               className="w-full p-1.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-xs mt-0.5"
-                              placeholder="📷 Genç Sosyal"
+                              placeholder="Genç Sosyal"
                             />
                           </div>
                         </div>
@@ -1709,8 +1737,8 @@ export function AdminTeknofest() {
                       onChange={(e) => setUrlForm({ ...urlForm, mediaType: e.target.value as any })}
                       className="w-full p-2 rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-xs mt-1"
                     >
-                      <option value="IMAGE">📸 Fotoğraf</option>
-                      <option value="VIDEO">🎥 Video</option>
+                      <option value="IMAGE">Fotoğraf</option>
+                      <option value="VIDEO">Video</option>
                     </select>
                   </div>
                   <div>
@@ -1756,7 +1784,7 @@ export function AdminTeknofest() {
                     <label className="text-[11px] font-bold text-slate-600 dark:text-slate-400">Kredi</label>
                     <input
                       type="text"
-                      placeholder="📷 @kullanici veya 📷 Genç Sosyal"
+                      placeholder="@kullanici veya Genç Sosyal"
                       value={urlForm.credit}
                       onChange={(e) => setUrlForm({ ...urlForm, credit: e.target.value })}
                       className="w-full p-2 rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-xs mt-1"

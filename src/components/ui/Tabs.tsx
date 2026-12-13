@@ -136,7 +136,7 @@ export function TabTrigger({
         <motion.div
           layoutId={`${layoutIdPrefix}-pill-indicator`}
           transition={{ type: 'spring', stiffness: 460, damping: 34 }}
-          className="absolute inset-0 liquid-glass-pill rounded-full -z-10"
+          className="absolute inset-0 liquid-glass-lens rounded-full -z-10"
         />
       )}
 

@@ -94,10 +94,7 @@ import {
 } from "lucide-react";
 import { motion } from "motion/react";
 import { cn } from "../lib/utils";
-import {
-  ProfileAnalyticsTab,
-  AccountTypeIcon,
-} from "../components/ProfileAnalyticsTab";
+import { AccountTypeIcon } from "../components/ProfileAnalyticsTab";
 import { getAccountTypeMeta } from "../constants/accountTypes";
 
 export type ProfileTab =
@@ -107,8 +104,7 @@ export type ProfileTab =
   | "followers"
   | "following"
   | "quiz"
-  | "likes"
-  | "analytics";
+  | "likes";
 export type PostsViewMode = "grid" | "feed";
 export type MediaSubFilter = "media" | "videos" | "photos";
 
@@ -752,10 +748,7 @@ export function Profile() {
     { id: "following", label: "Takip Edilenler", count: profile.followingCount },
     { id: "quiz", label: "Başarılar & Quiz" },
     ...(isMe
-      ? [
-          { id: "analytics" as ProfileTab, label: "Analizler" },
-          { id: "likes" as ProfileTab, label: "Beğenilenler" },
-        ]
+      ? [{ id: "likes" as ProfileTab, label: "Beğenilenler" }]
       : []),
   ];
 
@@ -1306,7 +1299,7 @@ export function Profile() {
               <div className="mt-4 flex flex-wrap items-center gap-2.5">
                 <button
                   type="button"
-                  onClick={() => jumpToTab("analytics")}
+                  onClick={() => navigate("/analytics")}
                   className="inline-flex items-center gap-2.5 h-11 px-4 sm:px-5 rounded-full bg-[var(--md-sys-color-surface-container-low)] hover:bg-[var(--md-sys-color-surface-container-high)] border border-[var(--lg-border)] text-[var(--md-sys-color-on-surface)] text-[14px] sm:text-[14.5px] font-semibold transition-colors active:scale-95 cursor-pointer whitespace-nowrap"
                 >
                   <BarChart2 className="w-[17px] h-[17px] shrink-0" />
@@ -1324,7 +1317,7 @@ export function Profile() {
 
                 <button
                   type="button"
-                  onClick={() => jumpToTab("analytics")}
+                  onClick={() => navigate("/analytics?view=account")}
                   className="inline-flex items-center gap-2.5 h-11 px-4 sm:px-5 rounded-full bg-[var(--md-sys-color-surface-container-low)] hover:bg-[var(--md-sys-color-surface-container-high)] border border-[var(--lg-border)] text-[var(--md-sys-color-on-surface)] text-[14px] sm:text-[14.5px] font-semibold transition-colors active:scale-95 cursor-pointer whitespace-nowrap"
                 >
                   <SlidersHorizontal className="w-[17px] h-[17px] shrink-0" />
@@ -1434,7 +1427,7 @@ export function Profile() {
             {isMe && (
               <button
                 type="button"
-                onClick={() => jumpToTab("analytics")}
+                onClick={() => navigate("/analytics")}
                 className="mt-4 w-full text-left rounded-[24px] p-4 sm:p-5 bg-[var(--md-sys-color-surface-container-low)] hover:bg-[var(--md-sys-color-surface-container)] border border-[var(--lg-border)] flex items-center gap-4 transition-colors active:scale-[0.99] cursor-pointer group"
               >
                 <div className="w-12 h-12 sm:w-[54px] sm:h-[54px] rounded-2xl bg-[var(--md-sys-color-primary)]/14 text-[var(--md-sys-color-primary)] flex items-center justify-center shrink-0">
@@ -1445,8 +1438,11 @@ export function Profile() {
                     Analizler
                   </div>
                   <div className="text-[13.5px] sm:text-sm text-[var(--md-sys-color-on-surface-variant)] mt-0.5 leading-snug">
-                    Gönderilerinin ve hesabının istatistikleri
+                    Gönderilerinin ve hesabının detaylı analiz stüdyosu
                   </div>
+                </div>
+                <div className="w-9 h-9 rounded-full bg-[var(--md-sys-color-surface-container-high)]/70 border border-[var(--lg-border)] flex items-center justify-center text-[var(--md-sys-color-on-surface-variant)] group-hover:text-[var(--md-sys-color-primary)] group-hover:translate-x-0.5 group-hover:-translate-y-0.5 transition-all shrink-0">
+                  <ArrowUpRight className="w-4 h-4" />
                 </div>
               </button>
             )}
@@ -2478,19 +2474,6 @@ export function Profile() {
                 </div>
               )}
 
-              {/* 7. Profile Analytics & Account Type Hub Tab (Owner Only) */}
-              {activeTab === "analytics" && isMe && (
-                <ProfileAnalyticsTab
-                  currentAccountType={profile.accountType}
-                  currentAccountCategory={profile.accountCategory}
-                  currentPublicAnalyticsEnabled={Boolean(profile.publicAnalyticsEnabled)}
-                  isMinor={Boolean(profile.isMinor)}
-                  onAccountTypeUpdated={(patch) =>
-                    setProfile((prev: any) => (prev ? { ...prev, ...patch } : prev))
-                  }
-                  onOpenEditProfile={() => setShowQuickEdit(true)}
-                />
-              )}
             </div>
           </>
         )}

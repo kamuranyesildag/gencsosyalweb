@@ -228,7 +228,7 @@ export function AdminLeague() {
       const json = await res.json();
       if (json.success) {
         showToast({
-          title: `✓ ${json.createdCount} soru Gemini tarafından üretildi ve Taslak olarak eklendi!`,
+          title: `${json.createdCount} soru Gemini tarafından üretildi ve Taslak olarak eklendi!`,
           type: "success",
         });
         setActiveTab("questions");
@@ -511,12 +511,12 @@ export function AdminLeague() {
                 onChange={(e) => setAiCategory(e.target.value)}
                 className="w-full bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-2.5"
               >
-                <option value="Tarih ve Kültür">🇹🇷 Tarih ve Kültür</option>
-                <option value="Bilim">🔬 Bilim</option>
-                <option value="Teknoloji">💻 Teknoloji</option>
-                <option value="Genel Kültür">🌍 Genel Kültür</option>
-                <option value="Mantık">🧠 Mantık</option>
-                <option value="Spor">🏆 Spor</option>
+                <option value="Tarih ve Kültür">Tarih ve Kültür</option>
+                <option value="Bilim">Bilim</option>
+                <option value="Teknoloji">Teknoloji</option>
+                <option value="Genel Kültür">Genel Kültür</option>
+                <option value="Mantık">Mantık</option>
+                <option value="Spor">Spor</option>
               </select>
             </div>
 

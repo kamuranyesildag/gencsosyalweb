@@ -24,10 +24,9 @@ import {
   type SelectedMusicTrack,
 } from "../stories/MusicPickerSheet";
 import type { MessageNoteItem } from "./types";
+import { NOTE_MOODS, NoteMoodIcon, resolveNoteMood } from "./noteMoods";
 
 const MAX_NOTE_LENGTH = 60;
-
-const QUICK_EMOJIS = ["🎧", "☕", "🚀", "📚", "✨", "🌙", "🔥", "💭"];
 
 interface NoteComposerModalProps {
   isOpen: boolean;
@@ -65,7 +64,8 @@ export function NoteComposerModal({
   useEffect(() => {
     if (!isOpen) return;
     setContent(existingNote?.content || "");
-    setEmoji(existingNote?.emoji || null);
+    const resolved = resolveNoteMood(existingNote?.emoji);
+    setEmoji(resolved ? resolved.id : null);
     setAudience(existingNote?.audience === "mutuals" ? "mutuals" : "followers");
     if (existingNote?.musicMeta) {
       setSelectedMusic({
@@ -335,10 +335,10 @@ export function NoteComposerModal({
                       <button
                         type="button"
                         onClick={() => setEmoji(null)}
-                        title="Emojiyi kaldır"
-                        className="text-lg leading-none pt-0.5 shrink-0 hover:scale-110 transition-transform cursor-pointer"
+                        title="Mod ikonunu kaldır"
+                        className="w-7 h-7 rounded-xl bg-[var(--md-sys-color-primary-container)] inline-flex items-center justify-center shrink-0 hover:scale-105 transition-transform cursor-pointer"
                       >
-                        {emoji}
+                        <NoteMoodIcon value={emoji} size="md" />
                       </button>
                     )}
                     <textarea
@@ -398,24 +398,27 @@ export function NoteComposerModal({
                 </div>
               </div>
 
-              {/* Mood Emoji Strip */}
+              {/* Mood Icon Strip */}
               <div className="mt-4 w-full">
                 <div className="flex items-center justify-center gap-1.5 flex-wrap">
-                  {QUICK_EMOJIS.map((item) => {
-                    const active = emoji === item;
+                  {NOTE_MOODS.map((item) => {
+                    const active = emoji === item.id;
+                    const Icon = item.Icon;
                     return (
                       <button
-                        key={item}
+                        key={item.id}
                         type="button"
-                        onClick={() => setEmoji(active ? null : item)}
+                        title={item.label}
+                        aria-label={item.label}
+                        onClick={() => setEmoji(active ? null : item.id)}
                         className={cn(
-                          "w-10 h-10 rounded-2xl text-lg flex items-center justify-center transition-all cursor-pointer active:scale-90",
+                          "w-10 h-10 rounded-2xl flex items-center justify-center transition-all cursor-pointer active:scale-90",
                           active
                             ? "bg-[var(--md-sys-color-primary-container)] ring-2 ring-[var(--md-sys-color-primary)] scale-105"
                             : "bg-[var(--md-sys-color-surface-container-high)]/70 hover:bg-[var(--md-sys-color-surface-container-high)]"
                         )}
                       >
-                        {item}
+                        <Icon className={cn("w-4.5 h-4.5", item.colorClass)} />
                       </button>
                     );
                   })}

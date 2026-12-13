@@ -14,6 +14,7 @@ import { unlockStoryAudio } from "../../lib/storyAudio";
 import { cn } from "../../lib/utils";
 import { NoteComposerModal } from "./NoteComposerModal";
 import { NoteViewerSheet } from "./NoteViewerSheet";
+import { NoteMoodIcon, resolveNoteMood } from "./noteMoods";
 import type { ChatMessage, MessageNoteItem, MessageUserBrief } from "./types";
 
 interface MessageNotesTrayProps {
@@ -305,10 +306,16 @@ export function MessageNotesTray({
                 </div>
               )}
               {(note.content || note.emoji) && (
-                <p className="text-[10.5px] font-semibold text-[var(--md-sys-color-on-surface)] leading-[1.2] line-clamp-2 break-words">
-                  {note.emoji ? `${note.emoji}${note.content ? " " : ""}` : ""}
-                  {note.content}
-                </p>
+                <div className="flex items-center justify-center gap-1 max-w-full">
+                  {note.emoji && resolveNoteMood(note.emoji) && (
+                    <NoteMoodIcon value={note.emoji} size="xs" />
+                  )}
+                  {note.content && (
+                    <p className="text-[10.5px] font-semibold text-[var(--md-sys-color-on-surface)] leading-[1.2] line-clamp-2 break-words">
+                      {note.content}
+                    </p>
+                  )}
+                </div>
               )}
             </div>
           ) : null}

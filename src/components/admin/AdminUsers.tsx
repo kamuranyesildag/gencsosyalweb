@@ -614,8 +614,8 @@ export function AdminUsers() {
               onChange={(e) => setAgeFilter(e.target.value)}
               options={[
                 { value: 'ALL', label: 'Tüm Yaş Statüleri' },
-                { value: 'MINOR', label: '🔞 15-18 Yaş Kısıtlamalı' },
-                { value: 'ADULT', label: '✅ 18+ Yetişkin (Kısıtsız)' },
+                { value: 'MINOR', label: '15-18 Yaş Kısıtlamalı' },
+                { value: 'ADULT', label: '18+ Yetişkin (Kısıtsız)' },
               ]}
             />
           </div>
@@ -627,8 +627,8 @@ export function AdminUsers() {
               onChange={(e) => setStatusFilter(e.target.value)}
               options={[
                 { value: 'ALL', label: 'Tüm Durumlar' },
-                { value: 'ACTIVE', label: '🟢 Aktifler' },
-                { value: 'BANNED', label: '🔴 Yasaklılar' },
+                { value: 'ACTIVE', label: 'Aktifler' },
+                { value: 'BANNED', label: 'Yasaklılar' },
               ]}
             />
           </div>
@@ -640,9 +640,9 @@ export function AdminUsers() {
               onChange={(e) => setRoleFilter(e.target.value)}
               options={[
                 { value: 'ALL', label: 'Tüm Roller' },
-                { value: 'ADMIN', label: '🛡️ Admin' },
-                { value: 'MODERATOR', label: '⚖️ Moderatör' },
-                { value: 'USER', label: '👤 Üye' },
+                { value: 'ADMIN', label: 'Admin' },
+                { value: 'MODERATOR', label: 'Moderatör' },
+                { value: 'USER', label: 'Üye' },
               ]}
             />
           </div>
@@ -848,15 +848,15 @@ export function AdminUsers() {
                           <td className="py-4 px-4">
                             {u.role === 'ADMIN' ? (
                               <Badge variant="danger" size="sm">
-                                🛡️ Admin
+                                Admin
                               </Badge>
                             ) : u.role === 'MODERATOR' ? (
                               <Badge variant="warning" size="sm">
-                                ⚖️ Moderatör
+                                Moderatör
                               </Badge>
                             ) : (
                               <Badge variant="secondary" size="sm">
-                                👤 Üye
+                                Üye
                               </Badge>
                             )}
                           </td>

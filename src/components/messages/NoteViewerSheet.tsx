@@ -15,6 +15,10 @@ import {
   UserCheck,
   Music2,
   Camera,
+  Flame,
+  Laugh,
+  ThumbsUp,
+  Rocket,
 } from "lucide-react";
 import { fetchApi } from "../../lib/api";
 import { useAuthStore } from "../../context/useAuth";
@@ -23,8 +27,16 @@ import { VerifiedBadge } from "../VerifiedBadge";
 import { toast } from "../ui/Toast";
 import { cn, formatTimeAgo } from "../../lib/utils";
 import type { ChatMessage, MessageNoteItem } from "./types";
+import { NoteMoodIcon, resolveNoteMood } from "./noteMoods";
 
-const QUICK_REACTIONS = ["❤️", "🔥", "😂", "😮", "👏", "🙌"];
+const QUICK_REACTIONS = [
+  { id: "heart", label: "Bayıldım", reply: "Bayıldım!", Icon: Heart, color: "text-rose-500" },
+  { id: "fire", label: "Efsane", reply: "Efsane!", Icon: Flame, color: "text-orange-500" },
+  { id: "laugh", label: "Çok iyi", reply: "Çok iyi!", Icon: Laugh, color: "text-amber-500" },
+  { id: "wow", label: "Harika", reply: "Harika!", Icon: Sparkles, color: "text-violet-500" },
+  { id: "like", label: "Süper", reply: "Süper!", Icon: ThumbsUp, color: "text-sky-500" },
+  { id: "rocket", label: "Başarılar", reply: "Başarılar!", Icon: Rocket, color: "text-emerald-500" },
+] as const;
 
 function formatRemainingHours(expiresAt: string): string {
   const diffMs = new Date(expiresAt).getTime() - Date.now();
@@ -303,8 +315,10 @@ export function NoteViewerSheet({
             <div className="px-6 py-6 flex flex-col items-center">
               {/* Large Thought Cloud */}
               <div className="w-full max-w-[320px] rounded-[26px] px-5 py-5 bg-[var(--md-sys-color-surface-container-lowest)] dark:bg-[var(--md-sys-color-surface-container-high)] border border-[var(--lg-border)] shadow-lg text-center space-y-3.5">
-                {note.emoji && (
-                  <div className="text-3xl leading-none select-none">{note.emoji}</div>
+                {note.emoji && resolveNoteMood(note.emoji) && (
+                  <div className="inline-flex items-center justify-center w-12 h-12 rounded-2xl bg-[var(--md-sys-color-primary-container)]/75 border border-[var(--lg-border)] mx-auto shadow-xs">
+                    <NoteMoodIcon value={note.emoji} size="lg" />
+                  </div>
                 )}
 
                 {note.content && (
@@ -478,16 +492,21 @@ export function NoteViewerSheet({
             ) : (
               <div className="px-5 pt-3 pb-4 border-t border-[var(--lg-border)] bg-[var(--md-sys-color-surface-container-low)]/60 space-y-3">
                 {/* Quick Reactions */}
-                <div className="flex items-center justify-between gap-1">
-                  {QUICK_REACTIONS.map((rx) => (
+                <div className="flex items-center justify-between gap-1.5">
+                  {QUICK_REACTIONS.map(({ id, label, reply, Icon, color }) => (
                     <button
-                      key={rx}
+                      key={id}
                       type="button"
                       disabled={sendingReply}
-                      onClick={() => handleSendReply(rx)}
-                      className="flex-1 min-h-[40px] rounded-2xl text-lg flex items-center justify-center bg-[var(--md-sys-color-surface-container-high)]/75 hover:bg-[var(--md-sys-color-surface-container-high)] hover:scale-105 active:scale-90 transition-all cursor-pointer"
+                      onClick={() => handleSendReply(reply)}
+                      title={label}
+                      aria-label={`${label} yanıtı gönder`}
+                      className={cn(
+                        "flex-1 min-h-[40px] rounded-2xl flex items-center justify-center bg-[var(--md-sys-color-surface-container-high)]/75 hover:bg-[var(--md-sys-color-surface-container-high)] hover:scale-105 active:scale-90 transition-all cursor-pointer",
+                        color
+                      )}
                     >
-                      {rx}
+                      <Icon className={cn("w-4.5 h-4.5", id === "heart" && "fill-current")} />
                     </button>
                   ))}
                 </div>

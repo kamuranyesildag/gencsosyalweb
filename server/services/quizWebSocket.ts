@@ -376,7 +376,7 @@ export function setupQuizWebSocketServer(httpServer: HttpServer) {
             const room = activeRoomsByCode.get(ws.roomCode);
             if (!room) return;
 
-            const emoji = payload?.emoji || "🔥";
+            const emoji = payload?.emoji || "flame";
             broadcastToRoom(room, "LOBBY_REACTION", {
               userId: ws.userId,
               username: ws.username || "Oyuncu",
