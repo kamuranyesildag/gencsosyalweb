@@ -1,205 +1,243 @@
 import React from "react";
-import { Link, Outlet } from "react-router";
+import { Link, Outlet, useLocation } from "react-router";
 import {
-  Sparkles,
   ArrowLeft,
   Moon,
   Sun,
-  CheckCircle2,
-  Heart,
-  MessageSquare,
+  Palette,
+  Rocket,
+  Users,
+  Sparkles,
+  ShieldCheck,
 } from "lucide-react";
 import { useThemeStore } from "../context/useTheme";
 import { PageTransition } from "../components/ui/PageTransition";
 import { BilhostSponsor } from "../components/BilhostSponsor";
+import { ThemeStudioModal } from "../components/ui/ThemeStudioModal";
 
 export function AuthLayout() {
-  const { actualTheme, toggleTheme } = useThemeStore();
+  const { actualTheme, toggleTheme, openThemeStudio } = useThemeStore();
+  const location = useLocation();
+
+  const isRegister = location.pathname.startsWith("/register");
+  const isRecovery =
+    location.pathname.startsWith("/forgot-password") ||
+    location.pathname.startsWith("/reset-password");
+
+  const editorialCopy = isRecovery
+    ? {
+        eyebrow: "Hesap Güvenliği",
+        title: "Erişimini saniyeler içinde geri kazan.",
+        subtitle:
+          "Uçtan uca korunan kimlik doğrulama akışıyla şifreni güvenle yenile ve kaldığın yerden devam et.",
+      }
+    : isRegister
+    ? {
+        eyebrow: "Yeni Nesil Üretici Ağı",
+        title: "Fikrini büyüt, ekibini kur, dünyayla paylaş.",
+        subtitle:
+          "Projelerini sergileyebileceğin, TEKNOFEST ve yazılım topluluklarıyla buluşabileceğin bağımsız gençlik platformu.",
+      }
+    : {
+        eyebrow: "Genç Sosyal",
+        title: "Üretmeye kaldığın yerden devam et.",
+        subtitle:
+          "Yazılım, tasarım, girişimcilik ve Genç AI araçlarıyla gürültüden uzak, ilham odaklı sosyal deneyim.",
+      };
 
   return (
-    <div className="min-h-screen w-full flex bg-[var(--md-sys-color-surface)] text-[var(--md-sys-color-on-surface)]">
-      {/* LEFT: Brand Showcase Panel (Desktop only, 1024px+) */}
-      <aside className="hidden lg:flex lg:w-1/2 xl:w-[48%] relative bg-gradient-to-br from-[#070d1f] via-[#0d1b3e] to-[#172554] text-white flex-col justify-between p-12 overflow-hidden border-r border-white/10">
-        {/* Subtle Ambient Glow */}
-        <div
-          aria-hidden="true"
-          className="pointer-events-none absolute -top-24 -left-24 w-96 h-96 rounded-full bg-blue-500/20 blur-3xl"
-        />
-        <div
-          aria-hidden="true"
-          className="pointer-events-none absolute -bottom-28 -right-20 w-96 h-96 rounded-full bg-indigo-500/20 blur-3xl"
-        />
+    <div className="min-h-screen w-full flex bg-[var(--md-sys-color-surface)] text-[var(--md-sys-color-on-surface)] relative overflow-x-hidden">
+      {/* LEFT: Sculptural Editorial Poster Showcase (Desktop 1024px+) */}
+      <aside className="hidden lg:flex lg:w-[46%] xl:w-[48%] p-3.5 shrink-0">
+        <div className="relative w-full h-full min-h-[calc(100vh-28px)] rounded-[32px] overflow-hidden bg-[#060911] text-white flex flex-col justify-between p-10 xl:p-12 ring-1 ring-white/10 shadow-2xl">
+          {/* Bespoke Sculptural Glass Backdrop Artwork */}
+          <img
+            src="/assets/auth-editorial-glass.jpg"
+            alt=""
+            aria-hidden="true"
+            className="absolute inset-0 w-full h-full object-cover object-center opacity-85 scale-[1.03] select-none pointer-events-none"
+          />
+          {/* Atmospheric Vignette & Editorial Contrast Layer */}
+          <div
+            aria-hidden="true"
+            className="absolute inset-0 bg-gradient-to-b from-[#050811]/75 via-[#050811]/35 to-[#050811]/95 pointer-events-none"
+          />
+          <div
+            aria-hidden="true"
+            className="absolute inset-0 bg-[radial-gradient(ellipse_at_top_right,color-mix(in_srgb,var(--md-sys-color-primary)_26%,transparent),transparent_58%)] pointer-events-none"
+          />
 
-        {/* Brand Top Header */}
-        <div className="relative z-10">
-          <Link
-            to="/"
-            className="inline-flex items-center gap-3 group focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 rounded-xl"
-            aria-label="Genç Sosyal Ana Sayfa"
-          >
-            <div className="w-10 h-10 rounded-2xl bg-gradient-to-tr from-blue-600 to-indigo-500 text-white flex items-center justify-center font-black text-lg tracking-tight shadow-lg shadow-blue-600/30">
-              G
-            </div>
-            <div className="flex flex-col">
-              <span className="font-extrabold text-xl tracking-tight text-white flex items-center gap-1">
-                Genç <span className="text-blue-400">Sosyal</span>
-              </span>
-              <span className="text-[11px] font-medium tracking-wide uppercase text-slate-300/80">
-                Genç Üretici Platformu
-              </span>
-            </div>
-          </Link>
-        </div>
-
-        {/* Center: Brand Manifesto & Frosted Glass Preview Card */}
-        <div className="relative z-10 my-auto py-10 space-y-8 max-w-lg">
-          <div>
-            <div className="inline-flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-blue-300 mb-3">
-              <Sparkles className="w-3.5 h-3.5" />
-              <span>Geleceğe Üreten Gençlik</span>
-            </div>
-            <h1 className="text-3xl xl:text-4xl font-extrabold text-white tracking-tight leading-tight mb-4">
-              Fikirlerini sadece düşünme. <br />
-              <span className="text-blue-200/85">Burada üret, paylaş ve sergile.</span>
-            </h1>
-            <p className="text-slate-300 text-[15px] leading-relaxed">
-              Yazılımcılar, tasarımcılar ve dijital üreticiler için gürültüden uzak, proje ve topluluk odaklı bağımsız sosyal ağ.
-            </p>
-          </div>
-
-          {/* Frosted Glass Preview Card */}
-          <div className="bg-white/[0.07] backdrop-blur-xl border border-white/15 rounded-3xl p-5 space-y-3.5 shadow-2xl shadow-black/30">
-            <div className="flex items-center justify-between">
-              <div className="flex items-center gap-3">
-                <div className="w-9 h-9 rounded-full bg-gradient-to-tr from-blue-600 to-indigo-500 text-white font-bold text-xs flex items-center justify-center">
-                  BY
-                </div>
-                <div>
-                  <div className="flex items-center gap-1.5">
-                    <span className="font-semibold text-sm text-white">Berk Yılmaz</span>
-                    <CheckCircle2 className="w-3.5 h-3.5 text-blue-400" />
-                  </div>
-                  <span className="text-xs text-slate-300/80">@berkyilmaz · 2 saat önce</span>
-                </div>
+          {/* Top Brand Lockup */}
+          <div className="relative z-10 flex items-center justify-between">
+            <Link
+              to="/"
+              className="inline-flex items-center gap-3 group focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/60 rounded-2xl"
+              aria-label="Genç Sosyal Ana Sayfa"
+            >
+              <div className="w-10 h-10 rounded-2xl bg-white/12 backdrop-blur-xl border border-white/20 text-white flex items-center justify-center font-black text-lg tracking-tight shadow-lg group-hover:scale-105 transition-transform">
+                G
               </div>
-              <span className="text-[11px] font-semibold text-blue-200 bg-blue-500/20 border border-blue-400/25 px-2.5 py-1 rounded-full">
-                #açıkkaynak
-              </span>
-            </div>
-
-            <p className="text-xs sm:text-[13.5px] text-slate-100 leading-relaxed">
-              Son 3 aydır geliştirdiğim açık kaynak IoT veri izleme kitini topluluğun kullanımına sundum! Canlı demoyu ve projeyi profilimdeki projeler sekmesinden inceleyebilirsiniz.
-            </p>
-
-            <div className="pt-2.5 border-t border-white/10 flex items-center justify-between text-xs text-slate-300">
-              <div className="flex items-center gap-4">
-                <span className="flex items-center gap-1.5">
-                  <Heart className="w-3.5 h-3.5 text-rose-400 fill-rose-400" /> 38
+              <div className="flex flex-col">
+                <span className="font-black text-[19px] tracking-[-0.03em] text-white leading-none">
+                  Genç <span className="text-sky-300">Sosyal</span>
                 </span>
-                <span className="flex items-center gap-1.5">
-                  <MessageSquare className="w-3.5 h-3.5" /> 12
+                <span className="text-[10.5px] font-medium tracking-[0.14em] uppercase text-white/60 mt-1">
+                  Üretici Platformu
                 </span>
               </div>
-              <span className="text-[11px] text-slate-300/75">Proje: IoT-Dashboard v1.2</span>
+            </Link>
+
+            <span className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-white/[0.08] backdrop-blur-md border border-white/15 text-[11px] font-semibold text-white/85">
+              <ShieldCheck className="w-3.5 h-3.5 text-emerald-400" />
+              <span>Genç One Koruması</span>
+            </span>
+          </div>
+
+          {/* Bottom-Weighted Editorial Typography & Liquid Glass Pillars */}
+          <div className="relative z-10 mt-auto pt-16 space-y-7 max-w-lg">
+            <div className="space-y-3.5">
+              <p className="text-[11px] font-bold uppercase tracking-[0.18em] text-sky-300/90">
+                {editorialCopy.eyebrow}
+              </p>
+              <h2 className="text-3xl xl:text-[38px] font-extrabold text-white tracking-[-0.035em] leading-[1.12]">
+                {editorialCopy.title}
+              </h2>
+              <p className="text-white/70 text-[14.5px] leading-relaxed">
+                {editorialCopy.subtitle}
+              </p>
             </div>
-          </div>
 
-          {/* Key Value Propositions */}
-          <ul className="space-y-2.5 text-sm text-slate-200">
-            <li className="flex items-center gap-2.5">
-              <CheckCircle2 className="w-4 h-4 text-blue-400 shrink-0" />
-              <span>Açık kaynak projelerini profilinde kalıcı olarak sergile</span>
-            </li>
-            <li className="flex items-center gap-2.5">
-              <CheckCircle2 className="w-4 h-4 text-blue-400 shrink-0" />
-              <span>Yazılım, tasarım ve yapay zeka topluluklarıyla iş birliği kur</span>
-            </li>
-            <li className="flex items-center gap-2.5">
-              <CheckCircle2 className="w-4 h-4 text-blue-400 shrink-0" />
-              <span>Doğrudan genç üretici ve topluluk odaklı sosyal akış</span>
-            </li>
-          </ul>
-        </div>
+            {/* Frosted Liquid Glass 3-Pillar Strip */}
+            <div className="grid grid-cols-3 divide-x divide-white/12 rounded-[22px] bg-white/[0.07] backdrop-blur-2xl border border-white/15 overflow-hidden shadow-xl">
+              <div className="p-3.5 space-y-1">
+                <Rocket className="w-4 h-4 text-sky-300 mb-1.5" />
+                <div className="text-xs font-bold text-white">Projeler</div>
+                <div className="text-[11px] text-white/60 leading-snug">
+                  Portfolyonu sergile
+                </div>
+              </div>
+              <div className="p-3.5 space-y-1">
+                <Users className="w-4 h-4 text-emerald-300 mb-1.5" />
+                <div className="text-xs font-bold text-white">Takımlar</div>
+                <div className="text-[11px] text-white/60 leading-snug">
+                  Birlikte üret
+                </div>
+              </div>
+              <div className="p-3.5 space-y-1">
+                <Sparkles className="w-4 h-4 text-amber-300 mb-1.5" />
+                <div className="text-xs font-bold text-white">Genç AI</div>
+                <div className="text-[11px] text-white/60 leading-snug">
+                  Akıllı asistan
+                </div>
+              </div>
+            </div>
 
-        {/* Left Bottom Footer */}
-        <div className="relative z-10 pt-4 border-t border-white/10 flex flex-wrap items-center justify-between gap-3 text-xs text-slate-300/80">
-          <div className="flex items-center gap-3">
-            <span>© {new Date().getFullYear()} Genç Sosyal</span>
-            <span aria-hidden="true">·</span>
-            <BilhostSponsor variant="dark-inline" />
-          </div>
-          <div className="flex items-center gap-4">
-            <Link to="/privacy" className="hover:text-white transition-colors">Gizlilik</Link>
-            <Link to="/terms" className="hover:text-white transition-colors">Kullanım Şartları</Link>
-            <Link to="/kvkk" className="hover:text-white transition-colors">KVKK</Link>
+            {/* Minimal Legal Footer */}
+            <div className="pt-4 border-t border-white/10 flex flex-wrap items-center justify-between gap-3 text-[11.5px] text-white/55">
+              <div className="flex items-center gap-2.5">
+                <span>© {new Date().getFullYear()} Genç Sosyal</span>
+                <span aria-hidden="true">·</span>
+                <BilhostSponsor variant="dark-inline" />
+              </div>
+              <div className="flex items-center gap-3.5">
+                <Link to="/privacy" className="hover:text-white transition-colors">
+                  Gizlilik
+                </Link>
+                <Link to="/terms" className="hover:text-white transition-colors">
+                  Şartlar
+                </Link>
+                <Link to="/kvkk" className="hover:text-white transition-colors">
+                  KVKK
+                </Link>
+              </div>
+            </div>
           </div>
         </div>
       </aside>
 
-      {/* RIGHT: Form & Actions Container */}
-      <main className="w-full lg:w-1/2 xl:w-[52%] flex flex-col justify-between p-4 sm:p-8 lg:p-12 xl:p-16 min-h-screen bg-transparent">
-        {/* Top Bar for Form View */}
-        <div className="w-full max-w-md mx-auto flex items-center justify-between mb-6">
+      {/* RIGHT: Clean V90 Auth Workspace */}
+      <main className="w-full lg:w-[54%] xl:w-[52%] flex flex-col justify-between px-4 py-5 sm:px-8 sm:py-7 lg:px-12 xl:px-16 min-h-screen relative">
+        {/* Top Navigation & Theme Controls */}
+        <header className="w-full max-w-[440px] mx-auto flex items-center justify-between gap-2 pb-4">
           <Link
             to="/"
-            className="inline-flex items-center gap-1.5 text-xs sm:text-sm font-semibold text-[var(--md-sys-color-on-surface-variant)] hover:text-[var(--md-sys-color-on-surface)] transition-colors rounded-full px-3 py-1.5 -ml-2 hover:bg-[var(--glass-tint-hover)]"
+            className="inline-flex items-center gap-1.5 h-9 px-3 rounded-full bg-[var(--md-sys-color-surface-container)]/85 hover:bg-[var(--md-sys-color-surface-container-high)] border border-[var(--lg-border)] text-xs font-semibold text-[var(--md-sys-color-on-surface-variant)] hover:text-[var(--md-sys-color-on-surface)] transition-colors"
           >
-            <ArrowLeft className="w-4 h-4" />
+            <ArrowLeft className="w-3.5 h-3.5" />
             <span>Ana Sayfa</span>
           </Link>
 
-          {/* Mobile Center Logo (visible only on <1024px) */}
-          <div className="lg:hidden flex items-center gap-2">
-            <div className="w-7 h-7 rounded-xl liquid-glass-orb flex items-center justify-center font-black text-xs">
-              G
-            </div>
-            <span className="font-bold text-sm tracking-tight text-[var(--md-sys-color-on-surface)]">
+          {/* Mobile Brand Lockup */}
+          <Link
+            to="/"
+            className="lg:hidden flex items-center gap-1.5 select-none"
+            aria-label="Genç Sosyal"
+          >
+            <span className="font-black text-[17px] tracking-[-0.035em] text-[var(--md-sys-color-on-surface)]">
               Genç <span className="text-[var(--md-sys-color-primary)]">Sosyal</span>
             </span>
+          </Link>
+
+          {/* Grouped Theme Studio + Light/Dark Capsule */}
+          <div className="flex items-center gap-0.5 p-1 rounded-full bg-[var(--md-sys-color-surface-container)]/85 border border-[var(--lg-border)]">
+            <button
+              type="button"
+              onClick={openThemeStudio}
+              aria-label="Tema Stüdyosunu aç"
+              title="Temalar"
+              className="w-8 h-8 rounded-full flex items-center justify-center text-[var(--md-sys-color-on-surface-variant)] hover:text-[var(--md-sys-color-primary)] hover:bg-[var(--glass-tint-hover)] transition-colors cursor-pointer"
+            >
+              <Palette className="w-4 h-4" />
+            </button>
+            <button
+              type="button"
+              onClick={toggleTheme}
+              aria-label={actualTheme === "dark" ? "Açık temaya geç" : "Koyu temaya geç"}
+              title={actualTheme === "dark" ? "Açık Tema" : "Koyu Tema"}
+              className="w-8 h-8 rounded-full flex items-center justify-center text-[var(--md-sys-color-on-surface-variant)] hover:text-[var(--md-sys-color-on-surface)] hover:bg-[var(--glass-tint-hover)] transition-colors cursor-pointer"
+            >
+              {actualTheme === "dark" ? (
+                <Sun className="w-4 h-4 text-amber-400" />
+              ) : (
+                <Moon className="w-4 h-4" />
+              )}
+            </button>
           </div>
+        </header>
 
-          {/* Theme Toggle */}
-          <button
-            type="button"
-            onClick={toggleTheme}
-            className="w-9 h-9 rounded-full liquid-glass hover:brightness-95 flex items-center justify-center text-[var(--md-sys-color-on-surface-variant)] hover:text-[var(--md-sys-color-on-surface)] transition-all cursor-pointer"
-            aria-label={actualTheme === "dark" ? "Açık temaya geç" : "Koyu temaya geç"}
-          >
-            {actualTheme === "dark" ? <Sun className="w-4 h-4 text-amber-300" /> : <Moon className="w-4 h-4" />}
-          </button>
-        </div>
-
-        {/* Center: Auth Form Container */}
-        <div className="w-full max-w-md mx-auto my-auto py-4">
+        {/* Center: Auth View */}
+        <div className="w-full max-w-[440px] mx-auto my-auto py-3">
           <PageTransition>
             <Outlet />
           </PageTransition>
         </div>
 
-        {/* Bottom Helper Links */}
-        <footer className="w-full max-w-md mx-auto pt-6 text-center text-xs text-[var(--md-sys-color-on-surface-variant)] space-y-2.5">
-          <div className="flex flex-wrap items-center justify-center gap-3">
-            <Link to="/privacy" className="hover:underline">
-              Gizlilik Politikası
+        {/* Bottom Minimal Footer */}
+        <footer className="w-full max-w-[440px] mx-auto pt-6 pb-2 text-center text-[11.5px] text-[var(--md-sys-color-on-surface-variant)] space-y-2">
+          <div className="flex flex-wrap items-center justify-center gap-x-3 gap-y-1">
+            <Link to="/privacy" className="hover:text-[var(--md-sys-color-on-surface)] transition-colors">
+              Gizlilik
             </Link>
-            <span>·</span>
-            <Link to="/terms" className="hover:underline">
+            <span className="opacity-40">·</span>
+            <Link to="/terms" className="hover:text-[var(--md-sys-color-on-surface)] transition-colors">
               Kullanım Şartları
             </Link>
-            <span>·</span>
-            <Link to="/kvkk" className="hover:underline">
-              Aydınlatma Metni
+            <span className="opacity-40">·</span>
+            <Link to="/kvkk" className="hover:text-[var(--md-sys-color-on-surface)] transition-colors">
+              KVKK
             </Link>
-            <span>·</span>
-            <Link to="/sitemap" className="hover:underline">
+            <span className="opacity-40">·</span>
+            <Link to="/sitemap" className="hover:text-[var(--md-sys-color-on-surface)] transition-colors">
               Site Haritası
             </Link>
           </div>
-          <div>
+          <div className="lg:hidden">
             <BilhostSponsor variant="inline" />
           </div>
         </footer>
       </main>
+
+      <ThemeStudioModal />
     </div>
   );
 }
