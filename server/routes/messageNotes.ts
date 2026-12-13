@@ -712,7 +712,7 @@ messageNotesRouter.post("/:id/reply", requireAuth, standardLimiter, async (req, 
     const noteContext = note.content
       ? `"${note.content.slice(0, 42)}${note.content.length > 42 ? "…" : ""}"`
       : noteMusic?.title
-      ? `🎵 ${noteMusic.title}`
+      ? `Şarkı: ${noteMusic.title}`
       : "not";
 
     const replyMessageText = `Notuna yanıt (${noteContext}): ${parsed.data.content}`;

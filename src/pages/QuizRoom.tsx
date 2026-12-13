@@ -30,6 +30,12 @@ import {
   Lightbulb,
   X,
   Plus,
+  Rocket,
+  Brain,
+  Zap,
+  PartyPopper,
+  ThumbsUp,
+  Sparkles,
 } from "lucide-react";
 import { Button } from "../components/ui/Button";
 import { Avatar } from "../components/ui/Avatar";
@@ -46,6 +52,31 @@ import {
   type OptionVisualState,
 } from "../components/quiz/QuizPrimitives";
 import { cn } from "../lib/utils";
+
+const LOBBY_REACTIONS = [
+  { id: "flame", label: "Ateş", icon: Flame, color: "text-orange-500", bg: "bg-orange-500/14 border-orange-500/30" },
+  { id: "rocket", label: "Roket", icon: Rocket, color: "text-sky-500", bg: "bg-sky-500/14 border-sky-500/30" },
+  { id: "brain", label: "Zeka", icon: Brain, color: "text-violet-500", bg: "bg-violet-500/14 border-violet-500/30" },
+  { id: "zap", label: "Hız", icon: Zap, color: "text-amber-500", bg: "bg-amber-500/14 border-amber-500/30" },
+  { id: "party", label: "Kutlama", icon: PartyPopper, color: "text-pink-500", bg: "bg-pink-500/14 border-pink-500/30" },
+  { id: "thumbs", label: "Harika", icon: ThumbsUp, color: "text-emerald-500", bg: "bg-emerald-500/14 border-emerald-500/30" },
+  { id: "sparkles", label: "Parlak", icon: Sparkles, color: "text-cyan-500", bg: "bg-cyan-500/14 border-cyan-500/30" },
+] as const;
+
+const LEGACY_REACTION_MAP: Record<string, (typeof LOBBY_REACTIONS)[number]["id"]> = {
+  "🔥": "flame",
+  "🚀": "rocket",
+  "🧠": "brain",
+  "⚡": "zap",
+  "🎉": "party",
+  "👏": "thumbs",
+  "👋": "sparkles",
+};
+
+function resolveLobbyReaction(raw: string) {
+  const mappedId = LEGACY_REACTION_MAP[raw] || raw;
+  return LOBBY_REACTIONS.find((r) => r.id === mappedId) || LOBBY_REACTIONS[0];
+}
 
 interface Player {
   userId: number;
@@ -710,21 +741,33 @@ export function QuizRoom() {
       {/* FLOATING LOBBY REACTIONS OVERLAY */}
       <div className="fixed inset-0 pointer-events-none z-50 overflow-hidden" aria-hidden="true">
         <AnimatePresence>
-          {floatingReactions.map((r) => (
-            <motion.div
-              key={r.id}
-              initial={{ opacity: 0, y: "82vh", scale: 0.6, x: `${r.x}vw` }}
-              animate={{ opacity: 1, y: "24vh", scale: 1.2 }}
-              exit={{ opacity: 0, scale: 1.4 }}
-              transition={{ duration: 2.1, ease: "easeOut" }}
-              className="absolute flex flex-col items-center gap-1 select-none"
-            >
-              <span className="text-3xl sm:text-4xl drop-shadow-sm">{r.emoji}</span>
-              <span className="text-[10px] font-bold bg-black/70 text-white px-2.5 py-0.5 rounded-full">
-                {r.username}
-              </span>
-            </motion.div>
-          ))}
+          {floatingReactions.map((r) => {
+            const meta = resolveLobbyReaction(r.emoji);
+            const ReactionIcon = meta.icon;
+            return (
+              <motion.div
+                key={r.id}
+                initial={{ opacity: 0, y: "82vh", scale: 0.6, x: `${r.x}vw` }}
+                animate={{ opacity: 1, y: "24vh", scale: 1.15 }}
+                exit={{ opacity: 0, scale: 1.35 }}
+                transition={{ duration: 2.1, ease: "easeOut" }}
+                className="absolute flex flex-col items-center gap-1.5 select-none"
+              >
+                <span
+                  className={cn(
+                    "w-12 h-12 rounded-2xl liquid-glass-strong border flex items-center justify-center shadow-lg",
+                    meta.bg,
+                    meta.color
+                  )}
+                >
+                  <ReactionIcon className="w-6 h-6" />
+                </span>
+                <span className="text-[10px] font-bold bg-black/70 backdrop-blur-md text-white px-2.5 py-0.5 rounded-full">
+                  {r.username}
+                </span>
+              </motion.div>
+            );
+          })}
         </AnimatePresence>
       </div>
 
@@ -1128,16 +1171,24 @@ export function QuizRoom() {
                   Lobi Tepkisi
                 </span>
                 <div className="flex items-center gap-1.5 sm:gap-2 overflow-x-auto no-scrollbar">
-                  {["🔥", "🚀", "🧠", "⚡", "🎉", "👏", "👋"].map((emoji) => (
-                    <button
-                      key={emoji}
-                      type="button"
-                      onClick={() => handleSendReaction(emoji)}
-                      className="w-9 h-9 rounded-full bg-[var(--md-sys-color-surface-container-high)] border border-[var(--md-sys-color-outline-variant)] hover:border-[var(--md-sys-color-primary)]/40 hover:scale-110 active:scale-95 transition-all text-base flex items-center justify-center cursor-pointer shrink-0"
-                    >
-                      {emoji}
-                    </button>
-                  ))}
+                  {LOBBY_REACTIONS.map((reaction) => {
+                    const ReactionIcon = reaction.icon;
+                    return (
+                      <button
+                        key={reaction.id}
+                        type="button"
+                        onClick={() => handleSendReaction(reaction.id)}
+                        title={reaction.label}
+                        aria-label={`${reaction.label} tepkisi gönder`}
+                        className={cn(
+                          "w-9 h-9 rounded-full lg-btn-outline hover:scale-110 active:scale-95 transition-all flex items-center justify-center cursor-pointer shrink-0",
+                          reaction.color
+                        )}
+                      >
+                        <ReactionIcon className="w-4 h-4" />
+                      </button>
+                    );
+                  })}
                 </div>
               </div>
             </section>

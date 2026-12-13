@@ -549,7 +549,7 @@ export async function runMigration(isStandalone = false) {
         "title" varchar(200),
         "caption" text,
         "alt_text" varchar(255),
-        "credit" varchar(200) DEFAULT '📷 Genç Sosyal Topluluğu' NOT NULL,
+        "credit" varchar(200) DEFAULT 'Genç Sosyal Topluluğu' NOT NULL,
         "aspect_ratio" varchar(20) DEFAULT '4:3',
         "duration" integer,
         "views_count" integer DEFAULT 0 NOT NULL,
@@ -658,14 +658,14 @@ export async function runMigration(isStandalone = false) {
         if (eventId) {
           await db.execute(sql`
             INSERT INTO "teknofest_categories" ("event_id", "name", "slug", "icon", "sort_order") VALUES
-            (${eventId}, '📸 Etkinlik', 'etkinlik', 'Camera', 1),
-            (${eventId}, '🚀 Projeler', 'projeler', 'Rocket', 2),
-            (${eventId}, '🤖 Teknoloji', 'teknoloji', 'Cpu', 3),
-            (${eventId}, '🧑‍🤝‍🧑 Gençler', 'gencler', 'Users', 4),
-            (${eventId}, '🏆 Yarışmalar', 'yarismalar', 'Trophy', 5),
-            (${eventId}, '🎤 Sahne & Uçuş', 'sahne', 'Plane', 6),
-            (${eventId}, '🌆 Festival Alanı', 'alan', 'MapPin', 7),
-            (${eventId}, '💡 İlham', 'ilham', 'Sparkles', 8)
+            (${eventId}, 'Etkinlik', 'etkinlik', 'Camera', 1),
+            (${eventId}, 'Projeler', 'projeler', 'Rocket', 2),
+            (${eventId}, 'Teknoloji', 'teknoloji', 'Cpu', 3),
+            (${eventId}, 'Gençler', 'gencler', 'Users', 4),
+            (${eventId}, 'Yarışmalar', 'yarismalar', 'Trophy', 5),
+            (${eventId}, 'Sahne & Uçuş', 'sahne', 'Plane', 6),
+            (${eventId}, 'Festival Alanı', 'alan', 'MapPin', 7),
+            (${eventId}, 'İlham', 'ilham', 'Sparkles', 8)
             ON CONFLICT DO NOTHING;
           `);
 

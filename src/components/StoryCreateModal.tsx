@@ -291,14 +291,14 @@ const POST_CARD_THEMES: Array<{
 ];
 
 const BADGE_STICKERS = [
-  "🚀 Mutlaka İnceleyin",
-  "🔥 Kodlama Zamanı",
-  "💻 Yeni Proje",
-  "☕ Kahve & Kod",
-  "⚡ Günün Fikri",
-  "✨ İlham Verici",
-  "🎯 Hedef Tamam",
-  "🏆 TEKNOFEST Hazırlık",
+  "Mutlaka İnceleyin",
+  "Kodlama Zamanı",
+  "Yeni Proje",
+  "Kahve & Kod",
+  "Günün Fikri",
+  "İlham Verici",
+  "Hedef Tamam",
+  "TEKNOFEST Hazırlık",
 ];
 
 const QUICK_EMOJIS = ["🔥", "🚀", "❤️", "👏", "✨", "💡", "💻", "🎯", "⚡", "🎉", "🙌", "💯"];
@@ -2994,7 +2994,7 @@ export function StoryCreateModal({ onClose, onSuccess }: StoryCreateModalProps =
                     className="px-3 py-2.5 rounded-2xl bg-sky-500/20 hover:bg-sky-500/30 border border-sky-400/30 text-sky-300 text-xs font-extrabold flex items-center justify-center gap-1.5 cursor-pointer"
                   >
                     <MapPin className="w-4 h-4" />
-                    <span>📍 Konum</span>
+                    <span>Konum</span>
                   </button>
 
                   <button
@@ -3004,12 +3004,12 @@ export function StoryCreateModal({ onClose, onSuccess }: StoryCreateModalProps =
                         hour: "2-digit",
                         minute: "2-digit",
                       });
-                      addStickerItem("time", `🕒 ${nowStr}`, "rgba(15, 23, 42, 0.9)");
+                      addStickerItem("time", nowStr, "rgba(15, 23, 42, 0.9)");
                     }}
                     className="px-3 py-2.5 rounded-2xl bg-amber-500/20 hover:bg-amber-500/30 border border-amber-400/30 text-amber-300 text-xs font-extrabold flex items-center justify-center gap-1.5 cursor-pointer"
                   >
                     <Clock className="w-4 h-4" />
-                    <span>🕒 Saat Etiketi</span>
+                    <span>Saat Etiketi</span>
                   </button>
 
                   <button

@@ -21,7 +21,15 @@ import {
   Archive,
   RefreshCw,
   Zap,
-  BookOpen
+  BookOpen,
+  Landmark,
+  FlaskConical,
+  Cpu,
+  Globe,
+  Brain,
+  Crown,
+  Medal,
+  X,
 } from "lucide-react";
 import { Button } from "../components/ui/Button";
 import { Card } from "../components/ui/Card";
@@ -189,7 +197,7 @@ export default function YouthLeague() {
       });
       const json = await res.json();
       if (json.success) {
-        showToast({ title: json.message || "✓ Katılımın tamamlandı!", type: "success" });
+        showToast({ title: json.message || "Katılımın tamamlandı!", type: "success" });
         setShowRegisterModal(false);
         fetchLeagueData();
       } else {
@@ -476,19 +484,24 @@ export default function YouthLeague() {
 
             <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3">
               {[
-                { name: "Tarih ve Kültür", icon: "🇹🇷", desc: "Milli mücadele, cumhuriyet ve sanat", color: "border-red-500/25 bg-red-500/5" },
-                { name: "Bilim", icon: "🔬", desc: "Fizik, kimya, biyoloji ve astronomi", color: "border-cyan-500/25 bg-cyan-500/5" },
-                { name: "Teknoloji", icon: "💻", desc: "Yazılım, yapay zeka, milli uydu", color: "border-blue-500/25 bg-blue-500/5" },
-                { name: "Genel Kültür", icon: "🌍", desc: "Dünya mirası, coğrafya ve keşif", color: "border-amber-500/25 bg-amber-500/5" },
-                { name: "Mantık", icon: "🧠", desc: "Problem çözme ve örüntüler", color: "border-purple-500/25 bg-purple-500/5" },
-                { name: "Spor", icon: "🏆", desc: "Olimpiyatlar, milli sporcular", color: "border-emerald-500/25 bg-emerald-500/5" },
-              ].map((c) => (
-                <Card key={c.name} className={`m3-card p-4 rounded-[24px] border ${c.color} text-center space-y-2`}>
-                  <div className="text-3xl select-none">{c.icon}</div>
-                  <div className="font-bold text-xs text-[var(--md-sys-color-on-surface)]">{c.name}</div>
-                  <div className="text-[10px] text-[var(--md-sys-color-on-surface-variant)] leading-tight">{c.desc}</div>
-                </Card>
-              ))}
+                { name: "Tarih ve Kültür", Icon: Landmark, desc: "Milli mücadele, cumhuriyet ve sanat", color: "border-red-500/25 bg-red-500/5", iconColor: "bg-red-500/14 text-red-500" },
+                { name: "Bilim", Icon: FlaskConical, desc: "Fizik, kimya, biyoloji ve astronomi", color: "border-cyan-500/25 bg-cyan-500/5", iconColor: "bg-cyan-500/14 text-cyan-500" },
+                { name: "Teknoloji", Icon: Cpu, desc: "Yazılım, yapay zeka, milli uydu", color: "border-blue-500/25 bg-blue-500/5", iconColor: "bg-blue-500/14 text-blue-500" },
+                { name: "Genel Kültür", Icon: Globe, desc: "Dünya mirası, coğrafya ve keşif", color: "border-amber-500/25 bg-amber-500/5", iconColor: "bg-amber-500/14 text-amber-500" },
+                { name: "Mantık", Icon: Brain, desc: "Problem çözme ve örüntüler", color: "border-purple-500/25 bg-purple-500/5", iconColor: "bg-purple-500/14 text-purple-500" },
+                { name: "Spor", Icon: Trophy, desc: "Olimpiyatlar, milli sporcular", color: "border-emerald-500/25 bg-emerald-500/5", iconColor: "bg-emerald-500/14 text-emerald-500" },
+              ].map((c) => {
+                const CatIcon = c.Icon;
+                return (
+                  <Card key={c.name} className={`m3-card p-4 rounded-[24px] border ${c.color} text-center space-y-2.5 flex flex-col items-center`}>
+                    <div className={`w-11 h-11 rounded-2xl flex items-center justify-center ${c.iconColor}`}>
+                      <CatIcon className="w-5 h-5" />
+                    </div>
+                    <div className="font-bold text-xs text-[var(--md-sys-color-on-surface)]">{c.name}</div>
+                    <div className="text-[10px] text-[var(--md-sys-color-on-surface-variant)] leading-tight">{c.desc}</div>
+                  </Card>
+                );
+              })}
             </div>
           </div>
 
@@ -522,8 +535,15 @@ export default function YouthLeague() {
                         : "border-amber-700/40 bg-amber-700/8"
                     }`}
                   >
-                    <div className="absolute top-3 right-3 text-lg font-black">
-                      {idx === 0 ? "🥇 #1" : idx === 1 ? "🥈 #2" : "🥉 #3"}
+                    <div className="absolute top-3 right-3 inline-flex items-center gap-1 text-xs font-black tabular-nums">
+                      {idx === 0 ? (
+                        <Crown className="w-4 h-4 text-amber-500" />
+                      ) : idx === 1 ? (
+                        <Medal className="w-4 h-4 text-slate-400" />
+                      ) : (
+                        <Award className="w-4 h-4 text-amber-700 dark:text-amber-500" />
+                      )}
+                      <span>#{idx + 1}</span>
                     </div>
                     <Avatar
                       url={leader.avatarUrl || undefined}
@@ -588,8 +608,16 @@ export default function YouthLeague() {
                     }`}
                   >
                     <div className="flex items-center gap-4">
-                      <span className="font-mono font-black text-base w-6 text-center text-[var(--md-sys-color-on-surface-variant)]">
-                        {idx === 0 ? "🥇" : idx === 1 ? "🥈" : idx === 2 ? "🥉" : `#${idx + 1}`}
+                      <span className="font-mono font-black text-sm w-7 flex items-center justify-center text-[var(--md-sys-color-on-surface-variant)]">
+                        {idx === 0 ? (
+                          <Crown className="w-4 h-4 text-amber-500" />
+                        ) : idx === 1 ? (
+                          <Medal className="w-4 h-4 text-slate-400" />
+                        ) : idx === 2 ? (
+                          <Award className="w-4 h-4 text-amber-700 dark:text-amber-500" />
+                        ) : (
+                          `#${idx + 1}`
+                        )}
                       </span>
                       <Avatar url={p.avatarUrl || undefined} name={p.username} size="sm" />
                       <div>
@@ -664,41 +692,48 @@ export default function YouthLeague() {
           {[
             {
               key: "LEAGUE_CHAMPION",
-              name: "🏆 19 Mayıs Gençlik Ligi Şampiyonu",
+              name: "19 Mayıs Gençlik Ligi Şampiyonu",
               desc: "Sezon finalinde en yüksek puanı toplayarak şampiyonluk tacını takan genç deha.",
               color: "border-amber-400/50 bg-amber-500/10 text-amber-500",
+              Icon: Trophy,
             },
             {
               key: "LEAGUE_FINALIST",
-              name: "🥇 Gençlik Ligi Finalisti",
+              name: "Gençlik Ligi Finalisti",
               desc: "19 Mayıs Gençlik Ligi final aşamasına kadar yükselme başarısı gösteren yarışmacı.",
               color: "border-[var(--md-sys-color-outline)] bg-[var(--md-sys-color-surface-container-high)] text-[var(--md-sys-color-on-surface)]",
+              Icon: Medal,
             },
             {
               key: "LEAGUE_SPEED_DEMON",
-              name: "⚡ Hızlı Cevapçı",
+              name: "Hızlı Cevapçı",
               desc: "Soruları 5 saniyenin altında doğru yanıtlayarak hız bonusunu silip süpüren yarışmacı.",
               color: "border-blue-400/50 bg-blue-500/10 text-blue-500",
+              Icon: Zap,
             },
             {
               key: "LEAGUE_KNOWLEDGE_MASTER",
-              name: "🧠 Bilgi Ustası",
+              name: "Bilgi Ustası",
               desc: "Gençlik Ligi'nde tek bir maçta tüm soruları firesiz doğru yanıtlayan yarışmacı.",
               color: "border-purple-400/50 bg-purple-500/10 text-purple-500",
+              Icon: Brain,
             },
-          ].map((b) => (
-            <Card key={b.key} className="m3-card p-5 rounded-[24px] space-y-3">
-              <div className="flex items-center gap-3">
-                <div className={`w-12 h-12 rounded-2xl flex items-center justify-center text-xl font-bold border ${b.color}`}>
-                  {b.key === "LEAGUE_CHAMPION" ? "🏆" : b.key === "LEAGUE_SPEED_DEMON" ? "⚡" : b.key === "LEAGUE_KNOWLEDGE_MASTER" ? "🧠" : "🥇"}
+          ].map((b) => {
+            const BadgeIcon = b.Icon;
+            return (
+              <Card key={b.key} className="m3-card p-5 rounded-[24px] space-y-3">
+                <div className="flex items-center gap-3">
+                  <div className={`w-12 h-12 rounded-2xl flex items-center justify-center border shrink-0 ${b.color}`}>
+                    <BadgeIcon className="w-5 h-5" />
+                  </div>
+                  <div>
+                    <h4 className="font-extrabold text-sm text-[var(--md-sys-color-on-surface)]">{b.name}</h4>
+                    <p className="text-xs text-[var(--md-sys-color-on-surface-variant)] leading-tight mt-0.5">{b.desc}</p>
+                  </div>
                 </div>
-                <div>
-                  <h4 className="font-extrabold text-sm text-[var(--md-sys-color-on-surface)]">{b.name}</h4>
-                  <p className="text-xs text-[var(--md-sys-color-on-surface-variant)] leading-tight mt-0.5">{b.desc}</p>
-                </div>
-              </div>
-            </Card>
-          ))}
+              </Card>
+            );
+          })}
         </div>
       )}
 
@@ -709,7 +744,7 @@ export default function YouthLeague() {
             <div className="flex items-center justify-between">
               <div className="flex items-center gap-2.5">
                 <div className="w-10 h-10 rounded-2xl bg-red-500/12 text-red-600 flex items-center justify-center font-bold">
-                  🇹🇷
+                  <Trophy className="w-5 h-5" />
                 </div>
                 <div>
                   <h3 className="text-lg font-black text-[var(--md-sys-color-on-surface)]">Gençlik Ligi'ne Katıl</h3>
@@ -717,10 +752,12 @@ export default function YouthLeague() {
                 </div>
               </div>
               <button
+                type="button"
+                aria-label="Kapat"
                 onClick={() => setShowRegisterModal(false)}
-                className="w-8 h-8 rounded-full flex items-center justify-center text-[var(--md-sys-color-on-surface-variant)] hover:bg-[var(--md-sys-color-surface-container-highest)] text-base font-bold cursor-pointer"
+                className="w-9 h-9 rounded-full lg-btn-ghost flex items-center justify-center cursor-pointer"
               >
-                ✕
+                <X className="w-4 h-4" />
               </button>
             </div>
 

@@ -168,8 +168,9 @@ export function AgeGatekeeperModal() {
               </div>
 
               {calculatedAge !== null && calculatedAge < 18 && (
-                <p className="text-[11px] text-blue-600 dark:text-blue-400 mt-2 font-medium">
-                  🛡️ Hesabınız için güvenli korumalı genç modu ve gizli profil seçenekleri hazırlandı.
+                <p className="text-[11px] text-blue-600 dark:text-blue-400 mt-2 font-medium flex items-center gap-1.5">
+                  <Shield className="w-3.5 h-3.5 shrink-0" />
+                  <span>Hesabınız için güvenli korumalı genç modu ve gizli profil seçenekleri hazırlandı.</span>
                 </p>
               )}
             </div>

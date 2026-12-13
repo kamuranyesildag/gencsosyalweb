@@ -26,6 +26,9 @@ import {
   Music,
   Sparkles,
   Edit3,
+  ThumbsUp,
+  Flame,
+  Rocket,
 } from "lucide-react";
 import { Avatar } from "./ui/Avatar";
 import { fetchApi } from "../lib/api";
@@ -118,7 +121,13 @@ type TransitionMeta = {
 };
 
 const IMAGE_STORY_DURATION_MS = 6000;
-const QUICK_REACTIONS = ["👏", "🔥", "❤️", "🙌", "🚀"];
+const QUICK_REACTIONS = [
+  { id: "clap", label: "Harika", reply: "Harika!", Icon: ThumbsUp, color: "text-amber-300" },
+  { id: "fire", label: "Efsane", reply: "Efsane!", Icon: Flame, color: "text-orange-400" },
+  { id: "heart", label: "Bayıldım", reply: "Bayıldım!", Icon: Heart, color: "text-rose-400" },
+  { id: "wow", label: "Çok iyi", reply: "Çok iyi!", Icon: Sparkles, color: "text-sky-300" },
+  { id: "rocket", label: "Başarılar", reply: "Başarılar!", Icon: Rocket, color: "text-violet-300" },
+] as const;
 
 const storyStageVariants = {
   enter: (meta: TransitionMeta) => {
@@ -2019,16 +2028,20 @@ export function StoryViewer({
                           transition={{ duration: 0.14 }}
                           className="flex items-center justify-center gap-2 py-1"
                         >
-                          {QUICK_REACTIONS.map((emoji) => (
+                          {QUICK_REACTIONS.map(({ id, label, reply, Icon, color }) => (
                             <button
-                              key={emoji}
+                              key={id}
                               type="button"
                               disabled={isSendingReply}
-                              onClick={() => handleSendReply(emoji)}
-                              aria-label={`${emoji} tepkisi gönder`}
-                              className="w-11 h-11 rounded-2xl bg-black/65 hover:bg-black/80 backdrop-blur-md border border-white/15 text-lg flex items-center justify-center active:scale-90 transition-transform cursor-pointer shadow-md"
+                              onClick={() => handleSendReply(reply)}
+                              title={label}
+                              aria-label={`${label} tepkisi gönder`}
+                              className={cn(
+                                "w-11 h-11 rounded-2xl bg-black/65 hover:bg-black/80 backdrop-blur-md border border-white/20 flex items-center justify-center active:scale-90 transition-transform cursor-pointer shadow-md",
+                                color
+                              )}
                             >
-                              {emoji}
+                              <Icon className={cn("w-5 h-5", id === "heart" && "fill-current")} />
                             </button>
                           ))}
                         </motion.div>

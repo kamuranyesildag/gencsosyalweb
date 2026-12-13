@@ -64,7 +64,7 @@ export const ANIMATION_PRESET_OPTIONS: Array<{
   },
   {
     value: "close_friends",
-    label: "Yakın Arkadaşlar (★)",
+    label: "Yakın Arkadaşlar",
     description: "Yeşil yıldız rozeti ve özel kitle seçim animasyonu",
   },
   {
@@ -144,7 +144,7 @@ export const FEATURE_ANNOUNCEMENT_TEMPLATES: FeatureAnnouncementTemplate[] = [
           accentColor: "sky",
           howToSteps: [
             "Ana sayfanın en üstündeki 'Hikayen (+)' butonuna dokun.",
-            "Sağdaki araç çubuğundan Aa (Yazı), 😊 (Çıkartma), 🎵 (Müzik) veya ◯ (Çizim) araçlarını kullan.",
+            "Sağdaki araç çubuğundan Yazı (Aa), Çıkartma, Müzik veya Çizim araçlarını kullan.",
             "Eklediklerini parmağınla sürükleyip boyutunu sol çubuktan ayarla.",
           ],
         },
@@ -154,12 +154,12 @@ export const FEATURE_ANNOUNCEMENT_TEMPLATES: FeatureAnnouncementTemplate[] = [
           title: "Gönderileri Tek Tıkla Hikâyeye Paylaş",
           description:
             "Beğendiğin topluluk gönderilerini etkileşimli kart olarak hikâyene taşı; izleyenler karta dokunup doğrudan gönderiye gidebilsin.",
-          locationPath: "Gönderi Kartı Altı → Paylaş Butonu veya Editördeki 😊 Menüsü",
+          locationPath: "Gönderi Kartı Altı → Paylaş Butonu veya Editördeki Çıkartmalar Menüsü",
           locationRoute: "/",
           animationKey: "story_post_share",
           accentColor: "violet",
           howToSteps: [
-            "Hikâye editöründe 😊 (Çıkartmalar) menüsünden 'Gönderi Paylaş' kartını seç.",
+            "Hikâye editöründe Çıkartmalar menüsünden 'Gönderi Paylaş' kartını seç.",
             "Kartın üzerine dokunarak Liquid Cam, Terminal veya Vitrin temasını değiştir.",
             "Alt kısımdaki 'Bir açıklama ekle...' alanından notunu yaz.",
           ],
@@ -167,10 +167,10 @@ export const FEATURE_ANNOUNCEMENT_TEMPLATES: FeatureAnnouncementTemplate[] = [
         {
           id: "story-step-3",
           badgeText: "3. Adım • Hedef Kitle",
-          title: "Hikayen veya Yakın Arkadaşlar (★) ile Yayınla",
+          title: "Hikayen veya Yakın Arkadaşlar ile Yayınla",
           description:
             "Hikâyeni ister tüm takipçilerine açık olarak, ister sadece yeşil yıldızlı 'Yakın Arkadaşlar' rozetiyle paylaş.",
-          locationPath: "Hikâye Editörü Alt Çubuk → 'Hikayen' veya '★ Yakın Arkadaşlar'",
+          locationPath: "Hikâye Editörü Alt Çubuk → 'Hikayen' veya 'Yakın Arkadaşlar'",
           locationRoute: "/",
           animationKey: "close_friends",
           accentColor: "emerald",

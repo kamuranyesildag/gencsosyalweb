@@ -1115,7 +1115,7 @@ export function AdminAnnouncements() {
                   : 'bg-white dark:bg-white/[0.08] text-slate-700 dark:text-slate-200 border border-slate-200 dark:border-white/[0.12]'
               }`}
             >
-              {enableTour ? 'Tur Aktif ✓' : 'Turu Etkinleştir'}
+              {enableTour ? 'Tur Aktif' : 'Turu Etkinleştir'}
             </button>
           </div>
 

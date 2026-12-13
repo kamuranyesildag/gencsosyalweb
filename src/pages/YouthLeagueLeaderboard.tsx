@@ -11,7 +11,10 @@ import {
   Flame, 
   RefreshCw,
   ChevronLeft,
-  ChevronRight
+  ChevronRight,
+  Crown,
+  Medal,
+  Award,
 } from "lucide-react";
 import { Button } from "../components/ui/Button";
 import { Card } from "../components/ui/Card";
@@ -159,8 +162,16 @@ export default function YouthLeagueLeaderboard() {
                   }`}
                 >
                   <div className="flex items-center gap-4">
-                    <span className="font-mono font-black text-sm w-7 text-center text-[var(--md-sys-color-on-surface-variant)]">
-                      {p.rank === 1 ? "🥇" : p.rank === 2 ? "🥈" : p.rank === 3 ? "🥉" : `#${p.rank}`}
+                    <span className="font-mono font-black text-sm w-7 flex items-center justify-center text-[var(--md-sys-color-on-surface-variant)]">
+                      {p.rank === 1 ? (
+                        <Crown className="w-4 h-4 text-amber-500" />
+                      ) : p.rank === 2 ? (
+                        <Medal className="w-4 h-4 text-slate-400" />
+                      ) : p.rank === 3 ? (
+                        <Award className="w-4 h-4 text-amber-700 dark:text-amber-500" />
+                      ) : (
+                        `#${p.rank}`
+                      )}
                     </span>
 
                     <Avatar url={p.avatarUrl || undefined} name={p.username} size="sm" />

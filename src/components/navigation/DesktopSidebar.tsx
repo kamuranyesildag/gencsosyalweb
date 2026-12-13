@@ -28,6 +28,7 @@ import {
   Gift,
   Palette,
   Plus,
+  BarChart3,
 } from 'lucide-react';
 import { useCreateMenuStore } from '../../context/useCreateMenu';
 import { useThemeStore, THEME_PALETTES } from '../../context/useTheme';
@@ -85,6 +86,7 @@ export function DesktopSidebar() {
   ];
 
   const personalGroup: NavItem[] = [
+    { name: 'Analizler', path: '/analytics', icon: BarChart3, protected: true },
     { name: 'Arkadaşını Davet Et', path: '/invite', icon: Gift, protected: true },
     { name: 'Kaydedilenler', path: '/bookmarks', icon: Bookmark, protected: true },
     { name: 'Ayarlar', path: '/settings', icon: Settings, protected: true },

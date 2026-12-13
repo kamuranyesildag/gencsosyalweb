@@ -40,10 +40,14 @@ export function AppLayout({ children }: { children?: React.ReactNode } = {}) {
   const isExploreRoute = location.pathname.startsWith("/explore");
   const isScrollRoute = location.pathname.startsWith("/scroll");
   const isCreateRoute = location.pathname.startsWith("/create");
+  const isAnalyticsRoute =
+    location.pathname.startsWith("/analytics") ||
+    location.pathname.startsWith("/analizler");
 
   const isWidePage =
     isHomeRoute ||
     isProfilePage ||
+    isAnalyticsRoute ||
     location.pathname.startsWith("/settings") ||
     location.pathname.startsWith("/admin") ||
     isMessagesRoute ||
@@ -52,7 +56,12 @@ export function AppLayout({ children }: { children?: React.ReactNode } = {}) {
     isCreateRoute;
 
   const hideGlobalHeader =
-    isProfilePage || isMessagesRoute || isExploreRoute || isScrollRoute || isCreateRoute;
+    isProfilePage ||
+    isAnalyticsRoute ||
+    isMessagesRoute ||
+    isExploreRoute ||
+    isScrollRoute ||
+    isCreateRoute;
 
   const isMessageThread =
     location.pathname.startsWith("/messages/") && location.pathname !== "/messages";

@@ -19,6 +19,7 @@ import { ProjectDetail } from "./pages/ProjectDetail";
 import { Projects } from "./pages/Projects";
 import { HashtagDetail } from "./pages/HashtagDetail";
 import { Settings } from "./pages/Settings";
+import { Analytics } from "./pages/Analytics";
 import { SupportDetail } from "./pages/SupportDetail";
 import NotFound from "./pages/NotFound";
 import { ServerErrorPage } from "./pages/ServerErrorPage";
@@ -210,6 +211,8 @@ export default function App() {
                 <Route path="/sitemap" element={<HtmlSitemap />} />
                 <Route path="/invite" element={<ProtectedRoute><InviteFriends /></ProtectedRoute>} />
                 <Route path="/davet" element={<Navigate to="/invite" replace />} />
+                <Route path="/analytics" element={<ProtectedRoute><Analytics /></ProtectedRoute>} />
+                <Route path="/analizler" element={<Navigate to="/analytics" replace />} />
                 <Route path="/settings" element={<ProtectedRoute><Settings /></ProtectedRoute>} />
                 <Route path="/support/:id" element={<ProtectedRoute><SupportDetail /></ProtectedRoute>} />
               </Route>

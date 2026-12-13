@@ -120,7 +120,7 @@ export default function YouthLeagueMatch() {
         setTabSwitchWarnings((prev) => {
           const next = prev + 1;
           showToast({
-            title: "⚠️ Uyarı: Sekme değiştirme tespit edildi! Adil yarışma kurallarına uyunuz.",
+            title: "Uyarı: Sekme değiştirme tespit edildi! Adil yarışma kurallarına uyunuz.",
             type: "error",
           });
           // Report to server
@@ -482,10 +482,10 @@ export default function YouthLeagueMatch() {
           <div className="space-y-2">
             <h2 className="text-2xl sm:text-3xl font-black text-[var(--md-sys-color-on-surface)]">
               {match.player1Score > match.player2Score
-                ? "🎉 Zafer! Maçı Kazandın!"
+                ? "Zafer! Maçı Kazandın!"
                 : match.player1Score < match.player2Score
                 ? "Dostluk Kazandı!"
-                : "🤝 Berabere!"}
+                : "Berabere!"}
             </h2>
             <p className="text-sm text-[var(--md-sys-color-on-surface-variant)] max-w-md mx-auto">
               19 Mayıs Gençlik Ligi'nde gösterdiğin gayret puan tablosuna işlendi. Sıralamanı yükseltmek için yeni maçlara devam edebilirsin.

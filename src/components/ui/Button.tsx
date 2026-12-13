@@ -18,18 +18,12 @@ export interface ButtonProps extends React.ButtonHTMLAttributes<HTMLButtonElemen
 }
 
 const variantStyles: Record<ButtonVariant, string> = {
-  primary:
-    'liquid-glass-orb hover:brightness-[1.06] active:brightness-[0.96] border border-white/20',
-  secondary:
-    'liquid-glass-pill text-[var(--md-sys-color-primary)] hover:brightness-95 dark:hover:brightness-110',
-  outline:
-    'bg-[var(--md-sys-color-surface-container-low)] border border-[var(--lg-border)] text-[var(--md-sys-color-primary)] hover:bg-[var(--md-sys-color-surface-container)] active:bg-[var(--md-sys-color-surface-container-high)]',
-  ghost:
-    'bg-transparent text-[var(--md-sys-color-on-surface-variant)] hover:text-[var(--md-sys-color-on-surface)] hover:bg-[var(--glass-tint-hover)] border border-transparent',
-  danger:
-    'bg-[var(--md-sys-color-error)] text-[var(--md-sys-color-on-error)] shadow-[inset_0_1px_0_rgba(255,255,255,0.28)] hover:brightness-[1.06] border border-white/15',
-  success:
-    'bg-emerald-700 hover:bg-emerald-800 dark:bg-emerald-400 dark:text-emerald-950 dark:hover:bg-emerald-300 text-white shadow-[inset_0_1px_0_rgba(255,255,255,0.25)] border border-white/15',
+  primary: 'lg-btn-primary',
+  secondary: 'lg-btn-secondary',
+  outline: 'lg-btn-outline',
+  ghost: 'lg-btn-ghost',
+  danger: 'lg-btn-danger',
+  success: 'lg-btn-success',
 };
 
 const sizeStyles: Record<ButtonSize, string> = {
@@ -67,7 +61,7 @@ export const Button = React.forwardRef<HTMLButtonElement, ButtonProps>(
         disabled={isDisabled}
         aria-busy={isLoading}
         className={cn(
-          'inline-flex items-center justify-center font-medium select-none whitespace-nowrap active:scale-[0.98] transition-[background-color,color,border-color,transform,opacity] duration-150 ease-out cursor-pointer',
+          'inline-flex items-center justify-center font-semibold select-none whitespace-nowrap cursor-pointer',
           isPill ? 'rounded-full' : 'rounded-2xl',
           variant === 'danger' ? tokens.focus.ringDanger : tokens.focus.ring,
           variantStyles[variant],

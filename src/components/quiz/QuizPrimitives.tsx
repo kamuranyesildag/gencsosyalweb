@@ -225,17 +225,17 @@ export function QuizOptionCard({
 
   const cardClass = {
     normal:
-      "bg-white dark:bg-[#111B2E] border-slate-200/90 dark:border-white/[0.09] text-slate-900 dark:text-slate-100 hover:border-[#2563EB]/60 hover:bg-blue-50/40 dark:hover:bg-[#16233B] hover:shadow-sm",
+      "liquid-glass text-[var(--md-sys-color-on-surface)] hover:border-[var(--md-sys-color-primary)]/60 hover:brightness-[1.03]",
     selected:
-      "bg-blue-50/90 dark:bg-blue-950/45 border-[#2563EB] text-slate-900 dark:text-white ring-2 ring-[#2563EB]/15 shadow-sm",
+      "liquid-glass-lens border-[var(--md-sys-color-primary)] text-[var(--md-sys-color-on-surface)] ring-2 ring-[var(--md-sys-color-primary)]/20",
     correct:
-      "bg-emerald-50/90 dark:bg-emerald-950/35 border-[#16A34A] text-emerald-950 dark:text-emerald-50 ring-2 ring-[#16A34A]/15",
+      "bg-emerald-500/15 dark:bg-emerald-500/20 backdrop-blur-md border-emerald-500/70 text-emerald-950 dark:text-emerald-50 ring-2 ring-emerald-500/20",
     wrong:
-      "bg-rose-50/90 dark:bg-rose-950/35 border-[#EF4444] text-rose-950 dark:text-rose-50 ring-2 ring-[#EF4444]/15",
+      "bg-rose-500/15 dark:bg-rose-500/20 backdrop-blur-md border-rose-500/70 text-rose-950 dark:text-rose-50 ring-2 ring-rose-500/20",
     locked:
-      "bg-slate-50/80 dark:bg-[#0E1626]/70 border-slate-200/70 dark:border-white/[0.05] text-slate-400 dark:text-slate-500 opacity-65",
+      "bg-[var(--md-sys-color-surface-container-low)]/70 border-[var(--lg-border)] text-[var(--md-sys-color-on-surface-variant)] opacity-60",
     eliminated:
-      "bg-slate-100/70 dark:bg-[#0D1422]/60 border-slate-200/60 dark:border-white/[0.04] text-slate-400 dark:text-slate-600 opacity-40 line-through",
+      "bg-[var(--md-sys-color-surface-container-low)]/50 border-[var(--lg-border)] text-[var(--md-sys-color-on-surface-variant)] opacity-40 line-through",
   }[state];
 
   const letterBoxClass = {
@@ -639,7 +639,7 @@ export function QuizErrorBanner({
         <button
           type="button"
           onClick={onRetry}
-          className="inline-flex items-center justify-center gap-1.5 px-3.5 py-1.5 rounded-xl bg-white dark:bg-[#111B2E] border border-rose-200 dark:border-rose-500/30 text-xs font-semibold text-rose-700 dark:text-rose-300 hover:bg-rose-50 dark:hover:bg-rose-950/40 transition-colors cursor-pointer whitespace-nowrap shrink-0"
+          className="lg-btn-outline inline-flex items-center justify-center gap-1.5 px-4 py-2 rounded-full text-xs font-semibold text-rose-600 dark:text-rose-300 cursor-pointer whitespace-nowrap shrink-0"
         >
           <RefreshCw className="w-3.5 h-3.5" />
           <span>Tekrar Dene</span>
