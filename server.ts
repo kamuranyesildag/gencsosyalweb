@@ -301,6 +301,9 @@ async function startServer() {
     app.use("/api/v1/emergency-alerts", emergencyAlertsRouter);
     app.use("/api/v1/admin/emergency-alerts", adminEmergencyAlertsRouter);
 
+    const { messageNotesRouter } = await import("./server/routes/messageNotes.js");
+    app.use("/api/v1/messages/notes", messageNotesRouter);
+
     const { messagesRouter } = await import("./server/routes/messages.js");
     app.use("/api/v1/messages", messagesRouter);
 

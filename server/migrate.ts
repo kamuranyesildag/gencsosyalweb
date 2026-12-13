@@ -1107,6 +1107,31 @@ export async function runMigration(isStandalone = false) {
     await execSafe(`CREATE UNIQUE INDEX IF NOT EXISTS "user_referrals_invitee_uidx" ON "user_referrals" ("invitee_id");`);
     await execSafe(`CREATE INDEX IF NOT EXISTS "user_referrals_inviter_created_idx" ON "user_referrals" ("inviter_id", "created_at");`);
 
+    await execSafe(`
+      CREATE TABLE IF NOT EXISTS "message_notes" (
+        "id" serial PRIMARY KEY NOT NULL,
+        "user_id" integer NOT NULL REFERENCES "users"("id") ON DELETE CASCADE,
+        "content" varchar(60) DEFAULT '' NOT NULL,
+        "emoji" varchar(16),
+        "music_meta" jsonb,
+        "audience" varchar(20) DEFAULT 'followers' NOT NULL,
+        "created_at" timestamp DEFAULT now() NOT NULL,
+        "expires_at" timestamp NOT NULL
+      );
+    `);
+    await execSafe(`CREATE UNIQUE INDEX IF NOT EXISTS "message_notes_user_id_uidx" ON "message_notes" ("user_id");`);
+    await execSafe(`CREATE INDEX IF NOT EXISTS "message_notes_expires_at_idx" ON "message_notes" ("expires_at");`);
+
+    await execSafe(`
+      CREATE TABLE IF NOT EXISTS "message_note_likes" (
+        "note_id" integer NOT NULL REFERENCES "message_notes"("id") ON DELETE CASCADE,
+        "user_id" integer NOT NULL REFERENCES "users"("id") ON DELETE CASCADE,
+        "created_at" timestamp DEFAULT now() NOT NULL,
+        CONSTRAINT "message_note_likes_pkey" PRIMARY KEY("note_id", "user_id")
+      );
+    `);
+    await execSafe(`CREATE INDEX IF NOT EXISTS "message_note_likes_note_id_idx" ON "message_note_likes" ("note_id");`);
+
     console.log("✅ Database migrations completed successfully.");
   } catch (error: any) {
     console.error("❌ Database migration failed:", error);

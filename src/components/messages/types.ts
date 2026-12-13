@@ -77,3 +77,30 @@ export interface TypingUserEvent {
   username: string;
   displayName: string;
 }
+
+export interface MessageNoteMusic {
+  id: string;
+  title: string;
+  artist: string;
+  album?: string | null;
+  artworkUrl?: string | null;
+  previewUrl?: string | null;
+  coverColor?: string | null;
+  startSeconds?: number;
+}
+
+export interface MessageNoteItem {
+  id: number;
+  userId: number;
+  content: string;
+  emoji?: string | null;
+  musicMeta?: MessageNoteMusic | null;
+  audience: "followers" | "mutuals";
+  createdAt: string;
+  expiresAt: string;
+  likeCount: number;
+  isLikedByMe: boolean;
+  likedBy?: MessageUserBrief[];
+  user: MessageUserBrief;
+}
+
