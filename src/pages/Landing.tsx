@@ -12,12 +12,19 @@ import {
   Check,
   ShieldCheck,
   Clock,
+  Copy,
+  Terminal,
 } from "lucide-react";
 import { useSEO } from "../hooks/useSEO";
 import { useThemeStore } from "../context/useTheme";
 import { useAuthStore } from "../context/useAuth";
-
-const ANDROID_APK_URL = "https://gencsosyal.com/genc-sosyal.apk";
+import {
+  ANDROID_APK_URL,
+  LINUX_DEB_URL,
+  LINUX_TAR_URL,
+  LINUX_PACKAGES,
+  type LinuxPackageOption,
+} from "../constants/appDownloads";
 
 function AndroidLogo({ className }: { className?: string }) {
   return (
@@ -107,6 +114,25 @@ export function Landing() {
   const [openFaq, setOpenFaq] = useState<number | null>(0);
   const [selectedUpcoming, setSelectedUpcoming] = useState<string | null>(null);
   const [apkDownloadStarted, setApkDownloadStarted] = useState(false);
+  const [selectedLinuxPkg, setSelectedLinuxPkg] =
+    useState<LinuxPackageOption["id"]>("deb");
+  const [linuxDownloadStarted, setLinuxDownloadStarted] = useState<string | null>(
+    null
+  );
+  const [copiedLinuxCmd, setCopiedLinuxCmd] = useState<string | null>(null);
+
+  const activeLinuxPackage =
+    LINUX_PACKAGES.find((p) => p.id === selectedLinuxPkg) || LINUX_PACKAGES[0];
+
+  const handleCopyLinuxCommand = async (pkg: LinuxPackageOption) => {
+    try {
+      await navigator.clipboard.writeText(pkg.installCommand);
+      setCopiedLinuxCmd(pkg.id);
+      window.setTimeout(() => {
+        setCopiedLinuxCmd((prev) => (prev === pkg.id ? null : prev));
+      }, 2200);
+    } catch {}
+  };
 
   const faqs = [
     {
@@ -118,8 +144,8 @@ export function Landing() {
       a: "Sayfadaki 'Android APK İndir' butonuna tıklayarak resmi genc-sosyal.apk paketini cihazına indir. İndirme tamamlandığında dosyayı açıp Android'in 'Bilinmeyen kaynaklardan uygulama yükleme' iznini onaylayarak kurulumu birkaç saniyede tamamlayabilirsin.",
     },
     {
-      q: "App Store, Windows ve Linux sürümleri ne zaman gelecek?",
-      a: "iOS için App Store sürümümüz çok yakında yayına alınacak. Masaüstü deneyimi için Windows ve Linux uygulamalarımız da yakında indirmeye açılacak. O zamana kadar tüm cihazlardan tarayıcı üzerinden kesintisiz kullanabilirsin.",
+      q: "Linux, App Store ve Windows sürümleri nasıl kurulur?",
+      a: "Linux masaüstü uygulamamız yayında: Ubuntu, Debian, Linux Mint, Pop!_OS ve Pardus için .deb (8.7 MB), Arch, Fedora, openSUSE ve diğer tüm dağıtımlar için .tar.gz (11 MB) paketini tek komutla kurabilirsin. iOS App Store ve Windows sürümlerimiz ise çok yakında indirmeye açılacak.",
     },
     {
       q: "Platform tamamen ücretsiz ve güvenli mi?",
@@ -145,13 +171,6 @@ export function Landing() {
       status: "Yakında",
       detail: "Windows 10 ve 11 için yerel masaüstü kurulum paketi hazırlanıyor.",
       icon: WindowsLogo,
-    },
-    {
-      id: "linux",
-      name: "Linux",
-      status: "Yakında",
-      detail: "AppImage ve .deb paketleri yakında yayınlanacak.",
-      icon: LinuxLogo,
     },
   ];
 
@@ -428,18 +447,18 @@ export function Landing() {
                     src="/images/landing/app-studio.jpg"
                     alt="Genç Sosyal mobil ve masaüstü deneyimini temsil eden çalışma masası"
                     fallbackTitle="Her Cihazda Genç Sosyal"
-                    fallbackCaption="Android APK yayında · App Store, Windows ve Linux hazırlanıyor"
+                    fallbackCaption="Android APK ve Linux (.deb / .tar.gz) yayında · App Store ve Windows hazırlanıyor"
                   />
                 </div>
               </div>
 
               {/* Right Download Matrix */}
-              <div className="lg:col-span-7 flex flex-col justify-center space-y-6">
+              <div className="lg:col-span-7 flex flex-col justify-center space-y-5">
                 <div className="space-y-3">
                   <p className="text-xs sm:text-[13px] font-medium text-[var(--md-sys-color-on-surface-variant)]">
                     Uygulama Merkezi
                     <span className="mx-2" aria-hidden="true">·</span>
-                    Resmi İndirme Bağlantısı
+                    Android ve Linux İndirme Paketleri
                   </p>
                   <h2
                     id="download-heading"
@@ -448,9 +467,9 @@ export function Landing() {
                     Genç Sosyal&apos;i cihazına indir.
                   </h2>
                   <p className="text-[15px] sm:text-base leading-relaxed text-[var(--md-sys-color-on-surface-variant)] max-w-2xl">
-                    Android cihazlar için resmi kurulum paketini doğrudan indirip kullanmaya
-                    başlayabilirsin. iOS, Windows ve Linux uygulamalarımız için geliştirme
-                    sürecimiz hızla devam ediyor.
+                    Android mobil uygulaması ve Linux masaüstü (.deb ve .tar.gz) kurulum
+                    paketlerini resmi sunucumuzdan doğrudan indirebilirsin. iOS ve Windows
+                    sürümleri için çalışmalarımız hızla sürüyor.
                   </p>
                 </div>
 
@@ -506,8 +525,115 @@ export function Landing() {
                   </div>
                 </div>
 
-                {/* Upcoming Platforms: App Store (Çok Yakında), Windows (Yakında), Linux (Yakında) */}
-                <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+                {/* Active Download: Linux Desktop (.deb & .tar.gz) */}
+                <div className="rounded-2xl border border-[var(--md-sys-color-outline-variant)] bg-[var(--md-sys-color-surface)] p-5 sm:p-6 space-y-4">
+                  <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                    <div className="flex items-start gap-4 min-w-0">
+                      <div className="w-12 h-12 rounded-xl bg-sky-500/12 text-sky-700 dark:text-sky-400 flex items-center justify-center shrink-0">
+                        <LinuxLogo className="w-6 h-6" />
+                      </div>
+                      <div className="min-w-0">
+                        <div className="flex flex-wrap items-center gap-x-2.5 gap-y-0.5">
+                          <h3 className="text-lg font-bold text-[var(--md-sys-color-on-surface)]">
+                            Linux Masaüstü Uygulaması
+                          </h3>
+                          <span className="text-xs font-semibold text-emerald-700 dark:text-emerald-400">
+                            İndirmeye Hazır
+                          </span>
+                        </div>
+                        <p className="text-xs sm:text-[13px] text-[var(--md-sys-color-on-surface-variant)] mt-1">
+                          {activeLinuxPackage.distros}
+                          <span className="mx-1.5" aria-hidden="true">·</span>
+                          <span className="tabular-nums font-medium">
+                            {activeLinuxPackage.sizeLabel}
+                          </span>
+                        </p>
+                      </div>
+                    </div>
+
+                    <a
+                      href={activeLinuxPackage.url}
+                      download={activeLinuxPackage.filename}
+                      onClick={() =>
+                        setLinuxDownloadStarted(activeLinuxPackage.filename)
+                      }
+                      className="lg-btn-primary inline-flex items-center justify-center gap-2 px-5 py-3 rounded-xl text-sm font-semibold whitespace-nowrap shrink-0 cursor-pointer"
+                    >
+                      <Download className="w-4 h-4" />
+                      <span>{activeLinuxPackage.shortLabel} İndir</span>
+                    </a>
+                  </div>
+
+                  {/* Distro Package Switcher */}
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 p-1 rounded-xl bg-[var(--md-sys-color-surface-container-low)] border border-[var(--md-sys-color-outline-variant)]">
+                    {LINUX_PACKAGES.map((pkg) => {
+                      const isActive = pkg.id === selectedLinuxPkg;
+                      return (
+                        <button
+                          key={pkg.id}
+                          type="button"
+                          data-plain-btn="true"
+                          onClick={() => setSelectedLinuxPkg(pkg.id)}
+                          className={`text-left px-3.5 py-2.5 rounded-lg transition-all cursor-pointer ${
+                            isActive
+                              ? "bg-[var(--md-sys-color-surface)] text-[var(--md-sys-color-on-surface)] shadow-xs border border-[var(--md-sys-color-outline-variant)]"
+                              : "text-[var(--md-sys-color-on-surface-variant)] hover:text-[var(--md-sys-color-on-surface)]"
+                          }`}
+                        >
+                          <div className="flex items-center justify-between gap-2 text-xs font-bold">
+                            <span>{pkg.label}</span>
+                            <span className="font-mono text-[11px] tabular-nums opacity-80">
+                              {pkg.id === "deb" ? ".deb" : ".tar.gz"} · {pkg.sizeLabel}
+                            </span>
+                          </div>
+                          <div className="text-[11px] opacity-75 truncate mt-0.5">
+                            {pkg.distros}
+                          </div>
+                        </button>
+                      );
+                    })}
+                  </div>
+
+                  {/* One-Line Terminal Install Command */}
+                  <div className="space-y-1.5">
+                    <div className="flex items-center justify-between gap-2 text-xs text-[var(--md-sys-color-on-surface-variant)]">
+                      <span className="inline-flex items-center gap-1.5 font-medium">
+                        <Terminal className="w-3.5 h-3.5 text-[var(--md-sys-color-primary)]" />
+                        <span>Terminal ile hızlı kurulum</span>
+                      </span>
+                      {linuxDownloadStarted === activeLinuxPackage.filename && (
+                        <span className="text-emerald-700 dark:text-emerald-400 font-medium">
+                          {activeLinuxPackage.filename} indiriliyor...
+                        </span>
+                      )}
+                    </div>
+                    <div className="flex items-center gap-2 rounded-xl bg-[var(--md-sys-color-surface-container-low)] border border-[var(--md-sys-color-outline-variant)] px-3.5 py-2.5">
+                      <code className="flex-1 min-w-0 font-mono text-[11.5px] sm:text-xs text-[var(--md-sys-color-on-surface)] overflow-x-auto whitespace-nowrap no-scrollbar">
+                        {activeLinuxPackage.installCommand}
+                      </code>
+                      <button
+                        type="button"
+                        onClick={() => handleCopyLinuxCommand(activeLinuxPackage)}
+                        className="lg-btn-outline h-8 px-3 rounded-lg inline-flex items-center gap-1.5 text-xs font-semibold shrink-0 cursor-pointer whitespace-nowrap"
+                      >
+                        {copiedLinuxCmd === activeLinuxPackage.id ? (
+                          <>
+                            <Check className="w-3.5 h-3.5 text-emerald-500" />
+                            <span>Kopyalandı</span>
+                          </>
+                        ) : (
+                          <>
+                            <Copy className="w-3.5 h-3.5" />
+                            <span>Kopyala</span>
+                          </>
+                        )}
+                      </button>
+                    </div>
+                  </div>
+                </div>
+
+                {/* Upcoming Platforms: App Store (Çok Yakında) & Windows (Yakında) */}
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                   {upcomingPlatforms.map((platform) => {
                     const Icon = platform.icon;
                     const isSelected = selectedUpcoming === platform.id;
@@ -554,9 +680,7 @@ export function Landing() {
                       <span>
                         {selectedUpcoming === "ios"
                           ? "App Store sürümü çok yakında yayında olacak. Şimdilik Safari üzerinden ana ekrana ekleyerek uygulama gibi kullanabilirsin."
-                          : selectedUpcoming === "windows"
-                          ? "Windows uygulaması yakında yayınlanacak. Şimdilik tarayıcıdan tam ekran web sürümüne erişebilirsin."
-                          : "Linux sürümü yakında yayınlanacak. Şimdilik tüm masaüstü tarayıcılardan eksiksiz kullanabilirsin."}
+                          : "Windows uygulaması yakında yayınlanacak. Şimdilik tarayıcıdan tam ekran web sürümüne erişebilirsin."}
                       </span>
                     </span>
                     <Link
@@ -917,9 +1041,26 @@ export function Landing() {
                     Android (APK İndir)
                   </a>
                 </li>
+                <li>
+                  <a
+                    href={LINUX_DEB_URL}
+                    download="genc-sosyal-linux-x64.deb"
+                    className="text-[var(--md-sys-color-primary)] font-medium hover:underline"
+                  >
+                    Linux (.deb · 8.7 MB)
+                  </a>
+                </li>
+                <li>
+                  <a
+                    href={LINUX_TAR_URL}
+                    download="genc-sosyal-linux-x64.tar.gz"
+                    className="text-[var(--md-sys-color-primary)] font-medium hover:underline"
+                  >
+                    Linux (.tar.gz · 11 MB)
+                  </a>
+                </li>
                 <li>App Store · Çok yakında</li>
                 <li>Windows · Yakında</li>
-                <li>Linux · Yakında</li>
               </ul>
             </div>
 

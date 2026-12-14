@@ -1,4 +1,5 @@
 import EventEmitter from "events";
+import os from "os";
 
 type TranscodeTask = {
   id: string;
@@ -6,17 +7,24 @@ type TranscodeTask = {
   cancel: () => void;
 };
 
-class TranscodeQueue extends EventEmitter {
+class MediaTaskQueue extends EventEmitter {
+  private readonly label: string;
   private maxConcurrency: number;
   private runningCount: number = 0;
   private queue: TranscodeTask[] = [];
 
-  constructor(maxConcurrency = 2) {
+  constructor(label: string, maxConcurrency = 2) {
     super();
-    this.maxConcurrency = maxConcurrency;
+    this.label = label;
+    this.maxConcurrency = Math.max(1, maxConcurrency);
+    this.setMaxListeners(100);
   }
 
-  public enqueue(id: string, run: () => Promise<void>, cancel: () => void): Promise<void> {
+  public enqueue(
+    id: string,
+    run: () => Promise<void>,
+    cancel: () => void
+  ): Promise<void> {
     return new Promise((resolve, reject) => {
       const task: TranscodeTask = {
         id,
@@ -37,14 +45,12 @@ class TranscodeQueue extends EventEmitter {
   }
 
   public cancel(id: string) {
-    // If it's waiting in the queue, remove it
-    const index = this.queue.findIndex(t => t.id === id);
+    const index = this.queue.findIndex((t) => t.id === id);
     if (index !== -1) {
       const [removed] = this.queue.splice(index, 1);
       removed.cancel();
       return;
     }
-    // If it's already running, invoke cancel
     this.emit(`cancel_${id}`);
   }
 
@@ -57,7 +63,9 @@ class TranscodeQueue extends EventEmitter {
     if (!task) return;
 
     this.runningCount++;
-    console.log(`[video-queue] Starting task ${task.id}. Active: ${this.runningCount}, Queued: ${this.queue.length}`);
+    console.log(
+      `[${this.label}] Starting task ${task.id}. Active: ${this.runningCount}/${this.maxConcurrency}, Queued: ${this.queue.length}`
+    );
 
     const onCancel = () => {
       task.cancel();
@@ -69,10 +77,19 @@ class TranscodeQueue extends EventEmitter {
     } finally {
       this.removeListener(`cancel_${task.id}`, onCancel);
       this.runningCount--;
-      console.log(`[video-queue] Finished task ${task.id}. Active: ${this.runningCount}, Queued: ${this.queue.length}`);
       this.processNext();
     }
   }
 }
 
-export const videoTranscodeQueue = new TranscodeQueue(2);
+const cpuCount = Math.max(1, os.cpus()?.length || 2);
+const transcodeConcurrency = Math.max(2, Math.min(4, cpuCount - 1));
+
+// Heavy CPU-bound transcoding lane
+export const videoTranscodeQueue = new MediaTaskQueue(
+  "video-transcode",
+  transcodeConcurrency
+);
+
+// Fast I/O-bound stream-copy remuxing lane (never waits behind heavy transcodes)
+export const videoRemuxQueue = new MediaTaskQueue("video-remux", 4);

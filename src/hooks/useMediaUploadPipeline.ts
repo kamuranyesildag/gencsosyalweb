@@ -43,49 +43,52 @@ export function useMediaUploadPipeline(maxFiles = 4) {
 
     const filesToAdd = files.slice(0, remainingSlots);
 
-    for (const file of filesToAdd) {
-      const isVideo = file.type.startsWith("video/") || file.name.match(/\.(mp4|mov|webm|mkv|3gp|avi)$/i) !== null;
-      const previewUrl = URL.createObjectURL(file);
-      const id = `${Date.now()}_${Math.random().toString(36).substring(2, 9)}`;
+    await Promise.all(
+      filesToAdd.map(async (file) => {
+        const isVideo =
+          file.type.startsWith("video/") ||
+          file.name.match(/\.(mp4|mov|webm|mkv|3gp|avi)$/i) !== null;
+        const previewUrl = URL.createObjectURL(file);
+        const id = `${Date.now()}_${Math.random().toString(36).substring(2, 9)}`;
 
-      // Initial item
-      let duration = 0;
-      let width = 1280;
-      let height = 720;
+        let duration = 0;
+        let width = 1280;
+        let height = 720;
 
-      if (isVideo) {
-        try {
-          const meta = await inspectVideoMetadata(file);
-          duration = meta.duration;
-          width = meta.width;
-          height = meta.height;
+        if (isVideo) {
+          try {
+            const meta = await inspectVideoMetadata(file);
+            duration = meta.duration;
+            width = meta.width;
+            height = meta.height;
 
-          if (duration > 600) {
-            URL.revokeObjectURL(previewUrl);
-            toast.error("Video süresi 10 dakikadan uzun olamaz.");
-            continue;
-          }
-        } catch (e) {}
-      }
+            if (duration > 600) {
+              URL.revokeObjectURL(previewUrl);
+              toast.error("Video süresi 10 dakikadan uzun olamaz.");
+              return;
+            }
+          } catch {}
+        }
 
-      const newItem: MediaUploadItem = {
-        id,
-        file,
-        previewUrl,
-        isVideo,
-        phase: "idle",
-        progress: 0,
-        loadedBytes: 0,
-        totalBytes: file.size,
-        statusMessage: "Hazırlanıyor...",
-        duration,
-        width,
-        height,
-      };
+        const newItem: MediaUploadItem = {
+          id,
+          file,
+          previewUrl,
+          isVideo,
+          phase: "idle",
+          progress: 0,
+          loadedBytes: 0,
+          totalBytes: file.size,
+          statusMessage: "Hazırlanıyor...",
+          duration,
+          width,
+          height,
+        };
 
-      setItems((prev) => [...prev, newItem]);
-      startUpload(newItem);
-    }
+        setItems((prev) => [...prev, newItem]);
+        startUpload(newItem);
+      })
+    );
   }, [items.length, maxFiles, startUpload]);
 
   const cancelItem = useCallback((id: string) => {
