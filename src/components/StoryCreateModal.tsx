@@ -42,6 +42,10 @@ import {
   Pause,
 } from "lucide-react";
 import { fetchApi, requestTokenRefresh } from "../lib/api";
+import {
+  supportsCanvasWebpExport,
+  optimizeImageForUpload,
+} from "../lib/fastMediaEngine";
 import { useAuthStore, sanitizeToken, isJwtExpired } from "../context/useAuth";
 import {
   useStoryCreateModalStore,
@@ -403,12 +407,28 @@ function sendStoryMediaXhr(
   fileOrBlob: File | Blob,
   filename: string,
   headers: Record<string, string>,
-  onProgress: (percent: number) => void
+  onProgress: (percent: number) => void,
+  signal?: AbortSignal
 ): Promise<{ status: number; url?: string; errorMessage?: string }> {
   return new Promise((resolve, reject) => {
+    if (signal?.aborted) {
+      return reject(new Error("ABORTED"));
+    }
+
     const xhr = new XMLHttpRequest();
     xhr.open("POST", "/api/v1/media/upload?context=story", true);
     xhr.withCredentials = true;
+
+    const handleAbort = () => {
+      try {
+        xhr.abort();
+      } catch {}
+    };
+    signal?.addEventListener("abort", handleAbort, { once: true });
+
+    const cleanup = () => {
+      signal?.removeEventListener("abort", handleAbort);
+    };
 
     for (const [k, v] of Object.entries(headers)) {
       xhr.setRequestHeader(k, v);
@@ -422,6 +442,7 @@ function sendStoryMediaXhr(
     };
 
     xhr.onload = () => {
+      cleanup();
       try {
         const parsed = JSON.parse(xhr.responseText || "{}");
         if (xhr.status >= 200 && xhr.status < 300 && parsed?.data?.url) {
@@ -445,11 +466,18 @@ function sendStoryMediaXhr(
     };
 
     xhr.onerror = () => {
+      cleanup();
       reject(new Error("Ağ bağlantısı kesildi. Lütfen bağlantınızı kontrol edin."));
     };
 
     xhr.ontimeout = () => {
+      cleanup();
       reject(new Error("Yükleme zaman aşımına uğradı. Bağlantınızı kontrol edip tekrar deneyin."));
+    };
+
+    xhr.onabort = () => {
+      cleanup();
+      reject(new Error("ABORTED"));
     };
 
     xhr.timeout = 240_000;
@@ -462,19 +490,32 @@ function sendStoryMediaXhr(
 async function uploadStoryMediaWithProgress(
   fileOrBlob: File | Blob,
   filename: string,
-  onProgress: (percent: number) => void
+  onProgress: (percent: number) => void,
+  signal?: AbortSignal
 ): Promise<string> {
   const initialHeaders = await resolveStoryUploadHeaders();
-  let attempt = await sendStoryMediaXhr(fileOrBlob, filename, initialHeaders, onProgress);
+  let attempt = await sendStoryMediaXhr(
+    fileOrBlob,
+    filename,
+    initialHeaders,
+    onProgress,
+    signal
+  );
 
-  if (attempt.status === 401) {
+  if (attempt.status === 401 && !signal?.aborted) {
     const refreshed = await requestTokenRefresh();
     if (refreshed.success) {
       const retryHeaders: Record<string, string> = {
         Authorization: `Bearer ${refreshed.accessToken}`,
         ...(refreshed.refreshToken ? { "x-refresh-token": refreshed.refreshToken } : {}),
       };
-      attempt = await sendStoryMediaXhr(fileOrBlob, filename, retryHeaders, onProgress);
+      attempt = await sendStoryMediaXhr(
+        fileOrBlob,
+        filename,
+        retryHeaders,
+        onProgress,
+        signal
+      );
     }
   }
 
@@ -702,7 +743,88 @@ export function StoryCreateModal({ onClose, onSuccess }: StoryCreateModalProps =
     }
   }, [initialSharedPost]);
 
+  // Speculative background pre-upload for story videos so publishing feels instant
+  const videoPreuploadRef = useRef<{
+    file: File;
+    abortController: AbortController;
+    promise: Promise<string>;
+    status: "uploading" | "ready" | "error";
+    progress: number;
+    url?: string;
+    listeners: Set<(pct: number) => void>;
+  } | null>(null);
+
+  const abortVideoPreupload = useCallback(() => {
+    const current = videoPreuploadRef.current;
+    if (current) {
+      try {
+        current.abortController.abort();
+      } catch {}
+      current.listeners.clear();
+      videoPreuploadRef.current = null;
+    }
+  }, []);
+
+  useEffect(() => {
+    return () => {
+      abortVideoPreupload();
+    };
+  }, [abortVideoPreupload]);
+
+  const startBackgroundVideoPreupload = useCallback(
+    (selectedVideo: File) => {
+      abortVideoPreupload();
+      const abortController = new AbortController();
+      const listeners = new Set<(pct: number) => void>();
+
+      const entry: {
+        file: File;
+        abortController: AbortController;
+        promise: Promise<string>;
+        status: "uploading" | "ready" | "error";
+        progress: number;
+        url?: string;
+        listeners: Set<(pct: number) => void>;
+      } = {
+        file: selectedVideo,
+        abortController,
+        promise: Promise.resolve(""),
+        status: "uploading",
+        progress: 5,
+        listeners,
+      };
+
+      entry.promise = uploadStoryMediaWithProgress(
+        selectedVideo,
+        selectedVideo.name || `story-${Date.now()}.mp4`,
+        (pct) => {
+          entry.progress = pct;
+          entry.listeners.forEach((fn) => fn(pct));
+        },
+        abortController.signal
+      )
+        .then((url) => {
+          entry.status = "ready";
+          entry.url = url;
+          entry.progress = 98;
+          entry.listeners.forEach((fn) => fn(98));
+          return url;
+        })
+        .catch((err) => {
+          entry.status = "error";
+          throw err;
+        });
+
+      // Prevent unhandled rejection noise when user hasn't clicked Paylaş yet
+      entry.promise.catch(() => {});
+
+      videoPreuploadRef.current = entry;
+    },
+    [abortVideoPreupload]
+  );
+
   const closeAndResetModal = useCallback(() => {
+    abortVideoPreupload();
     const studioAudio = studioMusicAudioRef.current;
     if (studioAudio) {
       try {
@@ -729,7 +851,7 @@ export function StoryCreateModal({ onClose, onSuccess }: StoryCreateModalProps =
     setIsDrawingMode(false);
     closeStoryCreate();
     onClose?.();
-  }, [closeStoryCreate, onClose]);
+  }, [abortVideoPreupload, closeStoryCreate, onClose]);
 
   // Media state
   const [file, setFile] = useState<File | null>(null);
@@ -1097,6 +1219,13 @@ export function StoryCreateModal({ onClose, onSuccess }: StoryCreateModalProps =
     setMediaType(detectedType);
     setPreviewUrl(nextObjectUrl);
     setActiveTool(null);
+
+    if (detectedType === "video") {
+      // Begin background upload + FFmpeg optimization immediately while user edits
+      startBackgroundVideoPreupload(selected);
+    } else {
+      abortVideoPreupload();
+    }
   };
 
   const handleFileInputChange = (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -1779,13 +1908,20 @@ export function StoryCreateModal({ onClose, onSuccess }: StoryCreateModalProps =
         ctx.restore();
       }
 
-      const exportMime = punchVideoHole && computedVideoBox ? "image/png" : "image/jpeg";
+      const isAlphaOverlay = Boolean(punchVideoHole && computedVideoBox);
+      const exportMime = isAlphaOverlay
+        ? "image/png"
+        : supportsCanvasWebpExport()
+        ? "image/webp"
+        : "image/jpeg";
+      const exportQuality =
+        exportMime === "image/webp"
+          ? 0.88
+          : exportMime === "image/jpeg"
+          ? 0.9
+          : undefined;
       const blob = await new Promise<Blob | null>((resolve) => {
-        canvas.toBlob(
-          (result) => resolve(result),
-          exportMime,
-          exportMime === "image/jpeg" ? 0.92 : undefined
-        );
+        canvas.toBlob((result) => resolve(result), exportMime, exportQuality);
       });
       return { blob, videoBox: computedVideoBox };
     } catch (err) {
@@ -1897,7 +2033,38 @@ export function StoryCreateModal({ onClose, onSuccess }: StoryCreateModalProps =
         const compositeBlob = await generateCompositeStoryBlob();
         if (compositeBlob) {
           uploadTarget = compositeBlob;
-          uploadFilename = `story-${Date.now()}.jpg`;
+          const ext = compositeBlob.type === "image/webp" ? "webp" : "jpg";
+          uploadFilename = `story-${Date.now()}.${ext}`;
+        } else if (uploadTarget instanceof File) {
+          const optimized = await optimizeImageForUpload(uploadTarget, {
+            maxWidth: 1440,
+            maxHeight: 2560,
+            quality: 0.86,
+          });
+          uploadTarget = optimized.file;
+          uploadFilename = optimized.file.name;
+        }
+      } else if (finalMediaType === "video" && file) {
+        const preupload = videoPreuploadRef.current;
+        if (preupload && preupload.file === file) {
+          if (preupload.status === "ready" && preupload.url) {
+            // Already uploaded and optimized in the background — instant publish!
+            setUploadProgress(96);
+            uploadedMediaUrl = preupload.url;
+          } else if (preupload.status === "uploading") {
+            setStatusMessage("Video hazırlanıyor...");
+            setUploadProgress(Math.max(12, preupload.progress));
+            const progressListener = (pct: number) => setUploadProgress(pct);
+            preupload.listeners.add(progressListener);
+            try {
+              uploadedMediaUrl = await preupload.promise;
+            } catch {
+              // Background pre-upload failed; cleanly fall back to fresh foreground upload below
+              uploadedMediaUrl = null;
+            } finally {
+              preupload.listeners.delete(progressListener);
+            }
+          }
         }
       }
 
@@ -3502,6 +3669,7 @@ export function StoryCreateModal({ onClose, onSuccess }: StoryCreateModalProps =
                   <button
                     type="button"
                     onClick={() => {
+                      abortVideoPreupload();
                       if (previewUrl) URL.revokeObjectURL(previewUrl);
                       setFile(null);
                       setPreviewUrl(null);

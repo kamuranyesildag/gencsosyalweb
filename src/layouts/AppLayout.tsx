@@ -15,6 +15,7 @@ import { EmergencyAlertBanner } from "../components/emergency/EmergencyAlertBann
 import { GencOneCenterSheet } from "../components/settings/GencOneCenterSheet";
 import { AccountSwitcherSheet } from "../components/auth/AccountSwitcherSheet";
 import { WelcomeIntroSheet } from "../components/ui/WelcomeIntroSheet";
+import { MobileAppPromptModal } from "../components/ui/MobileAppPromptModal";
 import { ThemeStudioModal } from "../components/ui/ThemeStudioModal";
 import { CreateMenu } from "../components/navigation/CreateMenu";
 
@@ -137,6 +138,7 @@ export function AppLayout({ children }: { children?: React.ReactNode } = {}) {
       <GencOneCenterSheet />
       <AccountSwitcherSheet />
       <WelcomeIntroSheet />
+      <MobileAppPromptModal />
       <ThemeStudioModal />
       <CreateMenu />
     </div>

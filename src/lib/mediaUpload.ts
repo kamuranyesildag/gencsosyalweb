@@ -1,13 +1,17 @@
 import { useAuthStore, sanitizeToken, isJwtExpired } from "../context/useAuth";
 import { requestTokenRefresh } from "./api";
+import {
+  optimizeImageForUpload,
+  formatTransferSpeed,
+} from "./fastMediaEngine";
 
-export type UploadPhase = 
-  | "idle" 
-  | "validating" 
-  | "uploading" 
-  | "processing" 
-  | "completed" 
-  | "error" 
+export type UploadPhase =
+  | "idle"
+  | "validating"
+  | "uploading"
+  | "processing"
+  | "completed"
+  | "error"
   | "cancelled";
 
 export interface MediaUploadItem {
@@ -20,6 +24,9 @@ export interface MediaUploadItem {
   loadedBytes: number;
   totalBytes: number;
   statusMessage: string;
+  speedLabel?: string;
+  savedPercent?: number;
+  processingMs?: number;
   error?: string;
   duration?: number; // in seconds for video
   width?: number;
@@ -32,6 +39,8 @@ export interface MediaUploadItem {
     height?: number;
     duration?: number;
     size?: number;
+    processingMs?: number;
+    fastPath?: boolean;
   };
   xhr?: XMLHttpRequest;
 }
@@ -49,7 +58,9 @@ export function formatDuration(seconds?: number): string {
   return `${m.toString().padStart(2, "0")}:${s.toString().padStart(2, "0")}`;
 }
 
-export async function inspectVideoMetadata(file: File): Promise<{ duration: number; width: number; height: number }> {
+export async function inspectVideoMetadata(
+  file: File
+): Promise<{ duration: number; width: number; height: number }> {
   return new Promise((resolve) => {
     const video = document.createElement("video");
     video.preload = "metadata";
@@ -59,7 +70,10 @@ export async function inspectVideoMetadata(file: File): Promise<{ duration: numb
     const objectUrl = URL.createObjectURL(file);
     video.src = objectUrl;
 
+    let settled = false;
     const cleanup = () => {
+      if (settled) return;
+      settled = true;
       URL.revokeObjectURL(objectUrl);
       video.remove();
     };
@@ -74,15 +88,13 @@ export async function inspectVideoMetadata(file: File): Promise<{ duration: numb
 
     video.onerror = () => {
       cleanup();
-      // Non-fatal fallback for containers that HTML5 video tag can't parse directly on client
       resolve({ duration: 0, width: 1280, height: 720 });
     };
 
-    // Safety timeout in case browser gets stuck on metadata
     setTimeout(() => {
       cleanup();
       resolve({ duration: 0, width: 1280, height: 720 });
-    }, 4000);
+    }, 3000);
   });
 }
 
@@ -90,11 +102,12 @@ export function uploadMediaFile(
   item: MediaUploadItem,
   onUpdate: (updated: MediaUploadItem) => void
 ): () => void {
-  const isVideo = item.file.type.startsWith("video/") || item.file.name.match(/\.(mp4|mov|webm|mkv|3gp|avi)$/i) !== null;
+  const isVideo =
+    item.file.type.startsWith("video/") ||
+    item.file.name.match(/\.(mp4|mov|webm|mkv|3gp|avi)$/i) !== null;
   const maxVideoSize = 100 * 1024 * 1024; // 100MB
-  const maxImageSize = 10 * 1024 * 1024;  // 10MB
+  const maxImageSize = 15 * 1024 * 1024; // 15MB (matches server limit)
 
-  // Client validation
   if (isVideo && item.file.size > maxVideoSize) {
     onUpdate({
       ...item,
@@ -110,7 +123,7 @@ export function uploadMediaFile(
       ...item,
       phase: "error",
       statusMessage: "Dosya boyutu çok büyük.",
-      error: "Görseller en fazla 10MB olabilir.",
+      error: "Görseller en fazla 15MB olabilir.",
     });
     return () => {};
   }
@@ -118,8 +131,36 @@ export function uploadMediaFile(
   let activeXhr: XMLHttpRequest | null = null;
   let cancelled = false;
   let retried = false;
+  let preparedFile: File | null = null;
+  let preparedWidth = item.width;
+  let preparedHeight = item.height;
+  let preparedSavedPercent = 0;
 
   const startUpload = async () => {
+    // 1. Run instant client-side WebP pre-compression for images (once)
+    if (!preparedFile) {
+      if (!isVideo) {
+        onUpdate({
+          ...item,
+          phase: "validating",
+          progress: 0,
+          statusMessage: "Görsel hızlandırılıyor...",
+        });
+        const optimized = await optimizeImageForUpload(item.file, {
+          maxWidth: 2048,
+          maxHeight: 2048,
+          quality: 0.84,
+        });
+        if (cancelled) return;
+        preparedFile = optimized.file;
+        preparedWidth = optimized.width ?? item.width;
+        preparedHeight = optimized.height ?? item.height;
+        preparedSavedPercent = optimized.savedPercent;
+      } else {
+        preparedFile = item.file;
+      }
+    }
+
     let accessToken =
       sanitizeToken(useAuthStore.getState().accessToken) ||
       sanitizeToken(localStorage.getItem("gencsosyal_token"));
@@ -136,40 +177,61 @@ export function uploadMediaFile(
 
     if (cancelled) return;
 
+    const uploadTarget = preparedFile;
+    const uploadStartedAt = performance.now();
     const xhr = new XMLHttpRequest();
     activeXhr = xhr;
     const formData = new FormData();
-    formData.append("file", item.file);
+    formData.append("file", uploadTarget, uploadTarget.name);
+
+    let lastProgressEmit = 0;
 
     xhr.upload.onprogress = (e) => {
-      if (e.lengthComputable) {
-        const percent = Math.min(99, Math.round((e.loaded / e.total) * 100));
-        const loadedStr = formatFileSize(e.loaded);
-        const totalStr = formatFileSize(e.total);
+      if (!e.lengthComputable) return;
+      const now = performance.now();
+      const isDone = e.loaded >= e.total;
+      // Throttle UI repaints to ~20fps except on completion
+      if (!isDone && now - lastProgressEmit < 50) return;
+      lastProgressEmit = now;
 
-        if (e.loaded >= e.total) {
-          onUpdate({
-            ...item,
-            xhr,
-            phase: "processing",
-            progress: 100,
-            loadedBytes: e.loaded,
-            totalBytes: e.total,
-            statusMessage: isVideo 
-              ? "Yükleme tamamlandı. Video işleniyor ve optimize ediliyor..." 
-              : "Görsel işleniyor...",
-          });
-        } else {
-          onUpdate({
-            ...item,
-            xhr,
-            phase: "uploading",
-            progress: percent,
-            loadedBytes: e.loaded,
-            totalBytes: e.total,
-            statusMessage: `${isVideo ? "Video" : "Görsel"} yükleniyor... %${percent} (${loadedStr} / ${totalStr})`,
-          });
-        }
+      const percent = Math.min(99, Math.round((e.loaded / e.total) * 100));
+      const elapsedSec = Math.max(0.05, (now - uploadStartedAt) / 1000);
+      const speedLabel = formatTransferSpeed(e.loaded / elapsedSec);
+      const loadedStr = formatFileSize(e.loaded);
+      const totalStr = formatFileSize(e.total);
+
+      if (isDone) {
+        onUpdate({
+          ...item,
+          xhr,
+          phase: "processing",
+          progress: 100,
+          loadedBytes: e.loaded,
+          totalBytes: e.total,
+          width: preparedWidth,
+          height: preparedHeight,
+          savedPercent: preparedSavedPercent,
+          speedLabel,
+          statusMessage: isVideo
+            ? "Video hızlı işleniyor..."
+            : "Görsel sonlandırılıyor...",
+        });
+      } else {
+        onUpdate({
+          ...item,
+          xhr,
+          phase: "uploading",
+          progress: percent,
+          loadedBytes: e.loaded,
+          totalBytes: e.total,
+          width: preparedWidth,
+          height: preparedHeight,
+          savedPercent: preparedSavedPercent,
+          speedLabel,
+          statusMessage: `${isVideo ? "Video" : "Görsel"} yükleniyor · ${loadedStr} / ${totalStr}${
+            speedLabel ? ` · ${speedLabel}` : ""
+          }`,
+        });
       }
     };
 
@@ -197,11 +259,15 @@ export function uploadMediaFile(
               xhr: undefined,
               phase: "completed",
               progress: 100,
+              totalBytes: uploadTarget.size,
+              loadedBytes: uploadTarget.size,
+              savedPercent: preparedSavedPercent,
+              processingMs: json.data.processingMs,
               statusMessage: "Tamamlandı",
               result: json.data,
               duration: json.data.duration || item.duration,
-              width: json.data.width || item.width,
-              height: json.data.height || item.height,
+              width: json.data.width || preparedWidth,
+              height: json.data.height || preparedHeight,
             });
             return;
           } else {
@@ -267,7 +333,8 @@ export function uploadMediaFile(
         xhr: undefined,
         phase: "error",
         statusMessage: "Zaman aşımı",
-        error: "Yükleme zaman aşımına uğradı. İnternet bağlantınızı kontrol edip tekrar deneyin.",
+        error:
+          "Yükleme zaman aşımına uğradı. İnternet bağlantınızı kontrol edip tekrar deneyin.",
       });
     };
 
@@ -296,7 +363,14 @@ export function uploadMediaFile(
       xhr,
       phase: "uploading",
       progress: 0,
-      statusMessage: "Yükleme başlatılıyor...",
+      totalBytes: uploadTarget.size,
+      width: preparedWidth,
+      height: preparedHeight,
+      savedPercent: preparedSavedPercent,
+      statusMessage:
+        preparedSavedPercent >= 15
+          ? `Optimize edildi (%${preparedSavedPercent} küçültüldü) · Yükleniyor...`
+          : "Yükleme başlatılıyor...",
     });
 
     xhr.send(formData);
@@ -304,7 +378,6 @@ export function uploadMediaFile(
 
   startUpload();
 
-  // Return cancel function
   return () => {
     cancelled = true;
     try {

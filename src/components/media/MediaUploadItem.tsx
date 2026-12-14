@@ -148,15 +148,22 @@ export function MediaUploadItem({
 
       {/* Progress & State Section */}
       <div className="space-y-1.5" aria-live="polite">
-        
+        {/* Phase 0: Pre-compression / Validating */}
+        {item.phase === "validating" && (
+          <div className="flex items-center gap-1.5 text-xs font-medium text-slate-600 dark:text-slate-300">
+            <Loader2 className="w-3.5 h-3.5 animate-spin text-blue-600 dark:text-blue-400 shrink-0" />
+            <span>{item.statusMessage}</span>
+          </div>
+        )}
+
         {/* Phase 1: Uploading (Real Byte Progress) */}
         {item.phase === "uploading" && (
           <div className="space-y-1">
-            <div className="flex items-center justify-between text-xs">
-              <span className="font-medium text-slate-700 dark:text-slate-300">
+            <div className="flex items-center justify-between gap-2 text-xs">
+              <span className="font-medium text-slate-700 dark:text-slate-300 truncate">
                 {item.statusMessage}
               </span>
-              <span className="font-bold text-blue-600 dark:text-blue-400">
+              <span className="font-bold tabular-nums text-blue-600 dark:text-blue-400 shrink-0">
                 %{item.progress}
               </span>
             </div>
@@ -199,9 +206,20 @@ export function MediaUploadItem({
 
         {/* Phase 3: Completed */}
         {item.phase === "completed" && (
-          <div className="flex items-center gap-1.5 text-xs font-semibold text-emerald-600 dark:text-emerald-400">
-            <CheckCircle2 className="w-3.5 h-3.5 shrink-0" />
-            <span>{item.isVideo ? "Video hazır ve optimize edildi" : "Görsel hazır"}</span>
+          <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs font-semibold text-emerald-600 dark:text-emerald-400">
+            <span className="inline-flex items-center gap-1.5">
+              <CheckCircle2 className="w-3.5 h-3.5 shrink-0" />
+              <span>{item.isVideo ? "Video hazır" : "Görsel hazır"}</span>
+            </span>
+            {item.savedPercent && item.savedPercent >= 15 ? (
+              <span className="text-[11px] font-medium text-slate-500 dark:text-slate-400 tabular-nums">
+                · %{item.savedPercent} daha hafif
+              </span>
+            ) : item.result?.size ? (
+              <span className="text-[11px] font-medium text-slate-500 dark:text-slate-400 tabular-nums">
+                · {formatFileSize(item.result.size)}
+              </span>
+            ) : null}
           </div>
         )}
 
