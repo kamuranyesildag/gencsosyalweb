@@ -17,6 +17,7 @@ import {
 } from "lucide-react";
 import { Avatar } from "../ui/Avatar";
 import { triggerHaptic } from "../../utils/haptics";
+import { triggerPullToRefresh } from "../ui/PullToRefresh";
 import { cn } from "../../lib/utils";
 import { motion, useReducedMotion } from "motion/react";
 import { springSnappy } from "../../lib/motion";
@@ -67,7 +68,12 @@ export function MobileBottomNav() {
       return;
     }
     if (isActive(path)) {
-      window.scrollTo({ top: 0, behavior: "smooth" });
+      if (path === "/" && window.scrollY <= 8) {
+        e?.preventDefault();
+        triggerPullToRefresh();
+      } else {
+        window.scrollTo({ top: 0, behavior: "smooth" });
+      }
     }
   };
 
@@ -87,9 +93,57 @@ export function MobileBottomNav() {
     location.pathname.startsWith("/admin") ||
     location.pathname.startsWith("/settings");
 
+  const navItems = [
+    {
+      key: "home",
+      label: "Akış",
+      path: "/",
+      icon: Home,
+      active: homeActive,
+      requiresAuth: false,
+      badge: 0,
+    },
+    {
+      key: "explore",
+      label: "Keşfet",
+      path: "/explore",
+      icon: Search,
+      active: exploreActive,
+      requiresAuth: false,
+      badge: 0,
+    },
+    {
+      key: "scroll",
+      label: "Scroll",
+      path: "/scroll",
+      icon: Clapperboard,
+      active: scrollActive,
+      requiresAuth: false,
+      badge: 0,
+    },
+    {
+      key: "communities",
+      label: "Topluluk",
+      path: "/communities",
+      icon: Users,
+      active: communitiesActive,
+      requiresAuth: false,
+      badge: 0,
+    },
+    {
+      key: "messages",
+      label: "Mesaj",
+      path: "/messages",
+      icon: MessageCircle,
+      active: messagesActive,
+      requiresAuth: true,
+      badge: unreadMessages,
+    },
+  ];
+
   return (
     <>
-      {/* Mint-Emerald Floating Create (+) FAB Positioned Cleanly Above Capsule Dock */}
+      {/* Colorful Prismatic Floating Create (+) FAB Positioned Cleanly Above Capsule Dock */}
       {!hideFloatingOrb && (
         <motion.button
           type="button"
@@ -100,189 +154,76 @@ export function MobileBottomNav() {
           }}
           aria-label="Oluştur menüsünü aç"
           aria-expanded={isCreateMenuOpen}
-          className="md:hidden fixed bottom-[calc(88px+env(safe-area-inset-bottom,0px))] right-4 z-40 w-[52px] h-[52px] rounded-full gs-fab flex items-center justify-center cursor-pointer"
+          className="md:hidden fixed bottom-[calc(92px+env(safe-area-inset-bottom,0px))] right-4 z-40 w-[52px] h-[52px] rounded-2xl gs-rainbow-plus-btn flex items-center justify-center cursor-pointer"
         >
           <Plus
             className={cn(
-              "w-6 h-6 stroke-[2.5] transition-transform duration-200 ease-out",
+              "w-6 h-6 stroke-[2.7] transition-transform duration-200 ease-out drop-shadow-xs",
               isCreateMenuOpen && "rotate-45"
             )}
           />
         </motion.button>
       )}
 
-      {/* AgroSosyal Frosted Glass Floating 6-Icon Capsule Dock */}
+      {/* Modern Liquid Frosted Glass Floating Bottom Navigation Dock */}
       <nav
         aria-label="Mobil Alt Gezinme Çubuğu"
-        className="md:hidden fixed bottom-[calc(14px+env(safe-area-inset-bottom,0px))] inset-x-3 z-40 max-w-[440px] mx-auto select-none pointer-events-none"
+        className="md:hidden fixed bottom-[calc(12px+env(safe-area-inset-bottom,0px))] inset-x-2.5 z-40 max-w-[460px] mx-auto select-none pointer-events-none"
       >
-        <div className="pointer-events-auto gs-dock rounded-full px-1.5 h-[60px] grid grid-cols-6 items-center">
-          {/* 1. Ana Sayfa */}
-          <Link
-            to="/"
-            onClick={(e) => handleNavClick("/", false, e)}
-            aria-label="Ana Sayfa"
-            aria-current={homeActive ? "page" : undefined}
-            className="flex items-center justify-center h-full active:scale-90 transition-transform"
-          >
-            <span
-              className={cn(
-                "relative w-11 h-10 rounded-full flex items-center justify-center transition-colors duration-150",
-                homeActive
-                  ? "text-[var(--md-sys-color-primary)]"
-                  : "text-[var(--md-sys-color-on-surface-variant)] hover:text-[var(--md-sys-color-on-surface)]"
-              )}
-            >
-              {homeActive && (
-                <motion.span
-                  layoutId={shouldReduceMotion ? undefined : "mobile-dock-active-pill"}
-                  transition={springSnappy}
-                  className="absolute inset-0 rounded-full bg-[var(--lg-pill-active-bg)] ring-1 ring-[var(--lg-pill-active-border)]"
-                />
-              )}
-              <Home
-                className={cn(
-                  "relative z-10 w-[20px] h-[20px] transition-transform duration-150",
-                  homeActive ? "stroke-[2.3] scale-105" : "stroke-[1.85]"
-                )}
-              />
-            </span>
-          </Link>
-
-          {/* 2. Ara / Keşfet */}
-          <Link
-            to="/explore"
-            onClick={(e) => handleNavClick("/explore", false, e)}
-            aria-label="Ara"
-            aria-current={exploreActive ? "page" : undefined}
-            className="flex items-center justify-center h-full active:scale-90 transition-transform"
-          >
-            <span
-              className={cn(
-                "relative w-11 h-10 rounded-full flex items-center justify-center transition-colors duration-150",
-                exploreActive
-                  ? "text-[var(--md-sys-color-primary)]"
-                  : "text-[var(--md-sys-color-on-surface-variant)] hover:text-[var(--md-sys-color-on-surface)]"
-              )}
-            >
-              {exploreActive && (
-                <motion.span
-                  layoutId={shouldReduceMotion ? undefined : "mobile-dock-active-pill"}
-                  transition={springSnappy}
-                  className="absolute inset-0 rounded-full bg-[var(--lg-pill-active-bg)] ring-1 ring-[var(--lg-pill-active-border)]"
-                />
-              )}
-              <Search
-                className={cn(
-                  "relative z-10 w-[20px] h-[20px] transition-transform duration-150",
-                  exploreActive ? "stroke-[2.3] scale-105" : "stroke-[1.85]"
-                )}
-              />
-            </span>
-          </Link>
-
-          {/* 3. Reels / Scroll */}
-          <Link
-            to="/scroll"
-            onClick={(e) => handleNavClick("/scroll", false, e)}
-            aria-label="Scroll"
-            aria-current={scrollActive ? "page" : undefined}
-            className="flex items-center justify-center h-full active:scale-90 transition-transform"
-          >
-            <span
-              className={cn(
-                "relative w-11 h-10 rounded-full flex items-center justify-center transition-colors duration-150",
-                scrollActive
-                  ? "text-[var(--md-sys-color-primary)]"
-                  : "text-[var(--md-sys-color-on-surface-variant)] hover:text-[var(--md-sys-color-on-surface)]"
-              )}
-            >
-              {scrollActive && (
-                <motion.span
-                  layoutId={shouldReduceMotion ? undefined : "mobile-dock-active-pill"}
-                  transition={springSnappy}
-                  className="absolute inset-0 rounded-full bg-[var(--lg-pill-active-bg)] ring-1 ring-[var(--lg-pill-active-border)]"
-                />
-              )}
-              <Clapperboard
-                className={cn(
-                  "relative z-10 w-[20px] h-[20px] transition-transform duration-150",
-                  scrollActive ? "stroke-[2.3] scale-105" : "stroke-[1.85]"
-                )}
-              />
-            </span>
-          </Link>
-
-          {/* 4. Topluluklar */}
-          <Link
-            to="/communities"
-            onClick={(e) => handleNavClick("/communities", false, e)}
-            aria-label="Topluluklar"
-            aria-current={communitiesActive ? "page" : undefined}
-            className="flex items-center justify-center h-full active:scale-90 transition-transform"
-          >
-            <span
-              className={cn(
-                "relative w-11 h-10 rounded-full flex items-center justify-center transition-colors duration-150",
-                communitiesActive
-                  ? "text-[var(--md-sys-color-primary)]"
-                  : "text-[var(--md-sys-color-on-surface-variant)] hover:text-[var(--md-sys-color-on-surface)]"
-              )}
-            >
-              {communitiesActive && (
-                <motion.span
-                  layoutId={shouldReduceMotion ? undefined : "mobile-dock-active-pill"}
-                  transition={springSnappy}
-                  className="absolute inset-0 rounded-full bg-[var(--lg-pill-active-bg)] ring-1 ring-[var(--lg-pill-active-border)]"
-                />
-              )}
-              <Users
-                className={cn(
-                  "relative z-10 w-[20px] h-[20px] transition-transform duration-150",
-                  communitiesActive ? "stroke-[2.3] scale-105" : "stroke-[1.85]"
-                )}
-              />
-            </span>
-          </Link>
-
-          {/* 5. Mesajlar */}
-          <Link
-            to="/messages"
-            onClick={(e) => handleNavClick("/messages", true, e)}
-            aria-label="Mesajlar"
-            aria-current={messagesActive ? "page" : undefined}
-            className="flex items-center justify-center h-full active:scale-90 transition-transform"
-          >
-            <span
-              className={cn(
-                "relative w-11 h-10 rounded-full flex items-center justify-center transition-colors duration-150",
-                messagesActive
-                  ? "text-[var(--md-sys-color-primary)]"
-                  : "text-[var(--md-sys-color-on-surface-variant)] hover:text-[var(--md-sys-color-on-surface)]"
-              )}
-            >
-              {messagesActive && (
-                <motion.span
-                  layoutId={shouldReduceMotion ? undefined : "mobile-dock-active-pill"}
-                  transition={springSnappy}
-                  className="absolute inset-0 rounded-full bg-[var(--lg-pill-active-bg)] ring-1 ring-[var(--lg-pill-active-border)]"
-                />
-              )}
-              <MessageCircle
-                className={cn(
-                  "relative z-10 w-[20px] h-[20px] transition-transform duration-150",
-                  messagesActive ? "stroke-[2.3] scale-105" : "stroke-[1.85]"
-                )}
-              />
-              {unreadMessages > 0 && (
-                <span className="absolute z-20 top-1 right-1.5 min-w-[15px] h-[15px] px-1 rounded-full bg-[var(--md-sys-color-error)] text-[9px] font-bold text-white flex items-center justify-center tabular-nums ring-2 ring-[var(--md-sys-color-surface-container-low)] icon-anim-pop">
-                  {unreadMessages > 99 ? "99+" : unreadMessages}
+        <div className="pointer-events-auto gs-dock rounded-[26px] px-1.5 h-[66px] grid grid-cols-6 items-center">
+          {navItems.map((item) => {
+            const Icon = item.icon;
+            return (
+              <Link
+                key={item.key}
+                to={item.path}
+                onClick={(e) => handleNavClick(item.path, item.requiresAuth, e)}
+                aria-label={item.label}
+                aria-current={item.active ? "page" : undefined}
+                className="flex flex-col items-center justify-center h-full active:scale-92 transition-transform"
+              >
+                <span
+                  className={cn(
+                    "relative w-full max-w-[60px] h-[52px] rounded-[20px] flex flex-col items-center justify-center gap-0.5 transition-colors duration-150",
+                    item.active
+                      ? "text-[var(--md-sys-color-primary)]"
+                      : "text-[var(--md-sys-color-on-surface-variant)] hover:text-[var(--md-sys-color-on-surface)]"
+                  )}
+                >
+                  {item.active && (
+                    <motion.span
+                      layoutId={shouldReduceMotion ? undefined : "mobile-dock-active-pill"}
+                      transition={springSnappy}
+                      className="absolute inset-0 rounded-[20px] bg-[var(--lg-pill-active-bg)] ring-1 ring-[var(--lg-pill-active-border)]"
+                    />
+                  )}
+                  <span className="relative z-10 flex items-center justify-center">
+                    <Icon
+                      className={cn(
+                        "w-[19px] h-[19px] transition-transform duration-150",
+                        item.active ? "stroke-[2.35] scale-105" : "stroke-[1.85]"
+                      )}
+                    />
+                    {item.badge > 0 && (
+                      <span className="absolute -top-1.5 -right-2.5 min-w-[15px] h-[15px] px-1 rounded-full bg-[var(--md-sys-color-error)] text-[9px] font-bold text-white flex items-center justify-center tabular-nums ring-2 ring-[var(--md-sys-color-surface-container-low)] icon-anim-pop">
+                        {item.badge > 99 ? "99+" : item.badge}
+                      </span>
+                    )}
+                  </span>
+                  <span
+                    className={cn(
+                      "relative z-10 text-[9.5px] leading-none tracking-tight transition-opacity",
+                      item.active ? "font-bold opacity-100" : "font-medium opacity-80"
+                    )}
+                  >
+                    {item.label}
+                  </span>
                 </span>
-              )}
-            </span>
-          </Link>
+              </Link>
+            );
+          })}
 
-          {/* 6. Profil Avatarı */}
+          {/* 6. Profil */}
           <Link
             to={profilePath}
             {...profileLongPressHandlers}
@@ -293,14 +234,21 @@ export function MobileBottomNav() {
             }}
             aria-label="Profil (Hesap değiştirmek için basılı tut)"
             aria-current={profileActive ? "page" : undefined}
-            className="flex items-center justify-center h-full select-none active:scale-90 transition-transform"
+            className="flex flex-col items-center justify-center h-full select-none active:scale-92 transition-transform"
           >
-            <span className="relative w-11 h-10 rounded-full flex items-center justify-center">
+            <span
+              className={cn(
+                "relative w-full max-w-[60px] h-[52px] rounded-[20px] flex flex-col items-center justify-center gap-0.5 transition-colors duration-150",
+                profileActive
+                  ? "text-[var(--md-sys-color-primary)]"
+                  : "text-[var(--md-sys-color-on-surface-variant)] hover:text-[var(--md-sys-color-on-surface)]"
+              )}
+            >
               {profileActive && (
                 <motion.span
                   layoutId={shouldReduceMotion ? undefined : "mobile-dock-active-pill"}
                   transition={springSnappy}
-                  className="absolute inset-0 rounded-full bg-[var(--lg-pill-active-bg)] ring-1 ring-[var(--lg-pill-active-border)]"
+                  className="absolute inset-0 rounded-[20px] bg-[var(--lg-pill-active-bg)] ring-1 ring-[var(--lg-pill-active-border)]"
                 />
               )}
               {isAuthenticated && user ? (
@@ -309,22 +257,30 @@ export function MobileBottomNav() {
                   name={user.displayName || user.username}
                   size="xs"
                   className={cn(
-                    "relative z-10 w-[26px] h-[26px] rounded-full ring-2 transition-all",
+                    "relative z-10 w-[22px] h-[22px] rounded-full ring-[1.5px] transition-all",
                     profileActive
                       ? "ring-[var(--md-sys-color-primary)] scale-105"
-                      : "ring-white/15"
+                      : "ring-[var(--lg-border-outer)]"
                   )}
                 />
               ) : (
                 <User
                   className={cn(
-                    "relative z-10 w-[20px] h-[20px]",
+                    "relative z-10 w-[19px] h-[19px]",
                     profileActive
-                      ? "text-[var(--md-sys-color-primary)] stroke-[2.3] scale-105"
+                      ? "text-[var(--md-sys-color-primary)] stroke-[2.35] scale-105"
                       : "text-[var(--md-sys-color-on-surface-variant)] stroke-[1.85]"
                   )}
                 />
               )}
+              <span
+                className={cn(
+                  "relative z-10 text-[9.5px] leading-none tracking-tight transition-opacity",
+                  profileActive ? "font-bold opacity-100" : "font-medium opacity-80"
+                )}
+              >
+                Profil
+              </span>
             </span>
           </Link>
         </div>

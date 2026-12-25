@@ -12,7 +12,7 @@ import { GencAiStandaloneLayout, isGenAiSubdomain } from "./layouts/GencAiStanda
 import { ToastContainer } from "./components/ui/Toast";
 import { ConfirmDialogContainer } from "./components/ui/ConfirmDialog";
 import { SplashScreen } from "./components/ui/SplashScreen";
-import { BrandGLogoLoader } from "./components/ui/BrandGLogoAnimation";
+import { BrandGLogoAnimation, BrandGLogoLoader } from "./components/ui/BrandGLogoAnimation";
 import { RouteLoadingBar } from "./components/ui/RouteLoadingBar";
 import { OfflineGlassOverlay } from "./components/ui/OfflineGlassOverlay";
 import { FeatureTourProvider } from "./components/feature-tour/FeatureTourProvider";
@@ -70,7 +70,7 @@ const InviteFriends = lazy(() => import("./pages/InviteFriends").then((m) => ({ 
 function RouteFallback() {
   return (
     <div className="min-h-[50vh] flex items-center justify-center p-8">
-      <div className="w-7 h-7 rounded-full border-2 border-[var(--md-sys-color-primary)] border-t-transparent animate-spin" />
+      <BrandGLogoAnimation size={48} mode="loop" showWordmark={false} />
     </div>
   );
 }

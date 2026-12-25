@@ -36,6 +36,11 @@ import {
 import { Avatar } from "../components/ui/Avatar";
 import { VerifiedBadge } from "../components/VerifiedBadge";
 import { Skeleton } from "../components/ui/Skeleton";
+import {
+  PULL_REFRESH_EVENT,
+  triggerPullToRefresh,
+  type PullRefreshEventDetail,
+} from "../components/ui/PullToRefresh";
 import { motion, AnimatePresence } from "motion/react";
 import { cn } from "../lib/utils";
 
@@ -278,12 +283,19 @@ export function Feed() {
   }, []);
 
   const loadPosts = useCallback(
-    async (currentPage: number, type: "for_you" | "following", reset = false) => {
+    async (
+      currentPage: number,
+      type: "for_you" | "following",
+      reset = false,
+      silent = false
+    ) => {
       if (isFetchingRef.current) return;
       isFetchingRef.current = true;
 
       if (reset) {
-        setLoading(true);
+        if (!silent) {
+          setLoading(true);
+        }
         setError(null);
       } else {
         setLoadingMore(true);
@@ -477,8 +489,22 @@ export function Feed() {
 
   const handleRefreshFeed = useCallback(() => {
     triggerHaptic("medium");
-    setPage(1);
-    loadPosts(1, feedType, true);
+    triggerPullToRefresh();
+  }, []);
+
+  useEffect(() => {
+    const onPullRefresh = (e: Event) => {
+      const custom = e as CustomEvent<PullRefreshEventDetail>;
+      setNewPostsAvailable(false);
+      setPage(1);
+      const promise = loadPosts(1, feedType, true, true);
+      custom.detail?.registerPromise?.(promise);
+    };
+
+    window.addEventListener(PULL_REFRESH_EVENT, onPullRefresh);
+    return () => {
+      window.removeEventListener(PULL_REFRESH_EVENT, onPullRefresh);
+    };
   }, [feedType, loadPosts]);
 
   useKeyboardShortcuts({
@@ -521,7 +547,7 @@ export function Feed() {
             initial={{ opacity: 0, y: -16, scale: 0.94 }}
             animate={{ opacity: 1, y: 0, scale: 1 }}
             exit={{ opacity: 0, y: -16, scale: 0.94 }}
-            className="sticky top-[60px] md:top-[74px] z-30 flex justify-center pointer-events-none py-1.5"
+            className="sticky top-[62px] md:top-[74px] z-30 flex justify-center pointer-events-none py-1.5"
           >
             <button
               type="button"
@@ -535,10 +561,10 @@ export function Feed() {
         )}
       </AnimatePresence>
 
-      {/* MAIN FOCUSED 640PX EDITORIAL STREAM (Threads / Bluesky / Linear Hairline Layout) */}
+      {/* MAIN FOCUSED 640PX EDITORIAL STREAM */}
       <div className="w-full flex flex-col">
-        {/* 1. STICKY UNDERLINE TAB BAR AT VERY TOP + RIGHT (+) QUICK CREATE */}
-        <div className="sticky top-[56px] z-20 gs-underline-tabs px-2 sm:px-4 flex items-center justify-between gap-2">
+        {/* 1. STICKY MODERN SUB-MENU TAB BAR + QUICK COLORFUL (+) */}
+        <div className="sticky top-[58px] z-20 gs-underline-tabs px-2.5 sm:px-4 flex items-center justify-between gap-2">
           <div
             role="tablist"
             aria-label="Akış Kategorileri"
@@ -577,20 +603,20 @@ export function Feed() {
             }}
             aria-label="Hızlı içerik oluştur"
             title="Hızlı Oluştur"
-            className="w-8 h-8 rounded-full bg-[var(--md-sys-color-surface-container)] hover:bg-[var(--md-sys-color-surface-container-high)] border border-[var(--lg-border)] text-[var(--md-sys-color-primary)] flex items-center justify-center shrink-0 transition-colors active:scale-95 cursor-pointer"
+            className="gs-rainbow-plus-btn w-8 h-8 rounded-[10px] flex items-center justify-center shrink-0 cursor-pointer"
           >
-            <Plus className="w-4 h-4 stroke-[2.4]" />
+            <Plus className="w-4 h-4 stroke-[2.6] drop-shadow-xs" />
           </button>
         </div>
 
-        {/* 2. HORIZONTALLY SCROLLABLE STORIES + SUGGESTED USERS CARD + VIEW SWITCHER */}
+        {/* 2. HORIZONTALLY SCROLLABLE STORIES + QUICK COMPOSER + SUGGESTED USERS + MODULE SUB-BAR */}
         {(activePrimaryTab === "for_you" || activePrimaryTab === "following") && (
           <>
             <div className="border-b border-[var(--lg-border)]">
               <StoriesBar />
             </div>
 
-            {/* Direct One-Tap Quick Post Composer Bar (Zero-Hunt "Paylaş" CTA) */}
+            {/* Direct One-Tap Quick Post Composer Bar */}
             <div className="px-3.5 sm:px-4 pt-3 pb-1">
               <button
                 type="button"
@@ -602,30 +628,30 @@ export function Feed() {
                   }
                   navigate("/create");
                 }}
-                className="w-full rounded-[20px] px-3.5 py-2.5 bg-[var(--md-sys-color-surface-container-low)] hover:bg-[var(--md-sys-color-surface-container)] border border-[var(--lg-border)] flex items-center gap-3 text-left transition-colors active:scale-[0.99] cursor-pointer"
+                className="group w-full rounded-[22px] px-3.5 py-2.5 liquid-glass hover:border-[var(--md-sys-color-primary)]/35 flex items-center gap-3 text-left transition-all active:scale-[0.99] cursor-pointer"
               >
                 <Avatar
                   url={user?.avatarUrl}
                   name={user?.displayName || user?.username || "Sen"}
                   size="sm"
-                  className="w-9 h-9 shrink-0"
+                  className="w-9 h-9 shrink-0 ring-1 ring-[var(--lg-border-outer)]"
                 />
-                <span className="flex-1 text-[13.5px] text-[var(--md-sys-color-on-surface-variant)] truncate">
+                <span className="flex-1 text-[13.5px] text-[var(--md-sys-color-on-surface-variant)] group-hover:text-[var(--md-sys-color-on-surface)] transition-colors truncate">
                   Ne paylaşmak istersin?
                 </span>
                 <span className="inline-flex items-center gap-1.5 h-8 px-3.5 rounded-full lg-btn-primary text-xs font-bold shrink-0">
                   <Plus className="w-3.5 h-3.5 stroke-[2.5]" />
-                  <span>Gönderi Paylaş</span>
+                  <span>Paylaş</span>
                 </span>
               </button>
             </div>
 
-            {/* AgroSosyal "İlk 10 kişiyi takip et / Akışını canlandır" Rounded Dark Card */}
-            <div className="px-3.5 sm:px-4 pt-3.5 pb-2 empty:hidden">
+            {/* Suggested Creators Carousel */}
+            <div className="px-3.5 sm:px-4 pt-3 pb-2 empty:hidden">
               <FeedSuggestedUsers />
             </div>
 
-            {/* Quick Category / Module Strip + Right "Sırayla" / Grid View Switcher */}
+            {/* Quick Category / Module Sub-Menu Strip + View Mode Switcher */}
             <div className="flex items-center justify-between gap-2 px-3.5 sm:px-4 py-2.5 border-b border-[var(--lg-border)]">
               <nav
                 aria-label="Platform Modülleri"
@@ -658,9 +684,9 @@ export function Feed() {
                   aria-label="Sırayla görünümü"
                   aria-pressed={viewMode === "list"}
                   className={cn(
-                    "inline-flex items-center gap-1.5 h-7 px-2.5 rounded-full text-[11.5px] font-semibold transition-colors cursor-pointer",
+                    "inline-flex items-center gap-1.5 h-7 px-2.5 rounded-full text-[11.5px] font-semibold transition-all cursor-pointer",
                     viewMode === "list"
-                      ? "bg-[var(--lg-pill-active-bg)] text-[var(--md-sys-color-primary)]"
+                      ? "bg-[var(--lg-pill-active-bg)] text-[var(--md-sys-color-primary)] ring-1 ring-[var(--lg-pill-active-border)]"
                       : "text-[var(--md-sys-color-on-surface-variant)] hover:text-[var(--md-sys-color-on-surface)]"
                   )}
                 >
@@ -674,9 +700,9 @@ export function Feed() {
                   aria-pressed={viewMode === "grid"}
                   title="Izgara Görünümü"
                   className={cn(
-                    "w-7 h-7 rounded-full flex items-center justify-center transition-colors cursor-pointer",
+                    "w-7 h-7 rounded-full flex items-center justify-center transition-all cursor-pointer",
                     viewMode === "grid"
-                      ? "bg-[var(--lg-pill-active-bg)] text-[var(--md-sys-color-primary)]"
+                      ? "bg-[var(--lg-pill-active-bg)] text-[var(--md-sys-color-primary)] ring-1 ring-[var(--lg-pill-active-border)]"
                       : "text-[var(--md-sys-color-on-surface-variant)] hover:text-[var(--md-sys-color-on-surface)]"
                   )}
                 >
@@ -1331,7 +1357,7 @@ export function Feed() {
             }}
             aria-label="Başa dön"
             title="Başa dön"
-            className="m3-fab fixed bottom-[calc(140px+env(safe-area-inset-bottom,0px))] md:bottom-6 right-4 md:right-6 z-30 w-10 h-10 md:w-11 md:h-11 flex items-center justify-center active:scale-95 cursor-pointer"
+            className="m3-fab fixed bottom-[calc(154px+env(safe-area-inset-bottom,0px))] md:bottom-6 right-4 md:right-6 z-30 w-10 h-10 md:w-11 md:h-11 rounded-full flex items-center justify-center active:scale-95 cursor-pointer"
           >
             <ArrowUp className="w-5 h-5" />
           </motion.button>

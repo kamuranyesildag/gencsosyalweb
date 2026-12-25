@@ -134,7 +134,7 @@ export function DesktopSidebar() {
           <motion.span
             layoutId={shouldReduceMotion ? undefined : 'desktop-nav-active-pill'}
             transition={springSnappy}
-            className="absolute inset-0 rounded-xl bg-[var(--lg-pill-active-bg)] ring-1 ring-[var(--lg-pill-active-border)]"
+            className="absolute inset-0 rounded-2xl bg-[var(--lg-pill-active-bg)] ring-1 ring-[var(--lg-pill-active-border)]"
           />
         )}
         <div className="relative z-10 flex items-center justify-center shrink-0 w-5 h-5">
@@ -142,7 +142,7 @@ export function DesktopSidebar() {
             className={cn(
               'w-[19px] h-[19px] icon-hover-lift',
               isActive
-                ? 'stroke-[2.15] text-[var(--md-sys-color-primary)]'
+                ? 'stroke-[2.25] text-[var(--md-sys-color-primary)]'
                 : 'stroke-[1.75]'
             )}
           />
@@ -184,7 +184,7 @@ export function DesktopSidebar() {
       aria-label="Masaüstü Gezinme Menüsü"
     >
       <div className="flex flex-col gap-4 w-full">
-        {/* PRIMARY COMPOSE CTA */}
+        {/* COLORFUL PRISMATIC PRIMARY COMPOSE CTA */}
         <div className="w-full pt-0.5 pb-1">
           <div className="xl:hidden w-full flex justify-center">
             <Tooltip content="Oluştur" placement="right">
@@ -192,10 +192,10 @@ export function DesktopSidebar() {
                 type="button"
                 data-tour="sidebar-create"
                 onClick={handleCreateClick}
-                className="lg-btn-primary flex items-center justify-center w-10 h-10 rounded-lg cursor-pointer active:scale-95 transition-transform"
+                className="gs-rainbow-plus-btn flex items-center justify-center w-10 h-10 rounded-xl cursor-pointer"
                 aria-label="Oluştur menüsünü aç"
               >
-                <Plus className="w-[19px] h-[19px] stroke-[2.25]" />
+                <Plus className="w-[19px] h-[19px] stroke-[2.7] drop-shadow-xs" />
               </button>
             </Tooltip>
           </div>
@@ -204,10 +204,10 @@ export function DesktopSidebar() {
               type="button"
               data-tour="sidebar-create"
               onClick={handleCreateClick}
-              className="lg-btn-primary flex items-center justify-center gap-2 h-10 px-4 rounded-lg w-full cursor-pointer active:scale-[0.98] transition-transform text-[13.5px] font-semibold tracking-tight"
+              className="gs-rainbow-plus-btn flex items-center justify-center gap-2 h-11 px-4 rounded-2xl w-full cursor-pointer text-[13.5px] font-bold tracking-tight"
             >
-              <Plus className="w-4 h-4 stroke-[2.25]" />
-              <span>Oluştur</span>
+              <Plus className="w-4.5 h-4.5 stroke-[2.7] drop-shadow-xs" />
+              <span className="drop-shadow-xs">Yeni Oluştur</span>
             </button>
           </div>
         </div>
@@ -218,16 +218,16 @@ export function DesktopSidebar() {
         </div>
 
         {/* GROUP 2: ÜRETİM & TOPLULUK */}
-        <div className="w-full pt-3 border-t border-[var(--md-sys-color-outline-variant)]/40">
-          <div className="hidden xl:block px-4 pb-1.5 text-[11px] font-semibold text-[var(--md-sys-color-on-surface-variant)] tracking-wide">
+        <div className="w-full pt-3 border-t border-[var(--lg-border)]">
+          <div className="hidden xl:block px-3.5 pb-1.5 text-[10.5px] font-bold uppercase tracking-[0.08em] text-[var(--md-sys-color-on-surface-variant)]/80">
             Keşfet & Üret
           </div>
           <div className="flex flex-col gap-1 w-full">{produceGroup.map(renderNavLink)}</div>
         </div>
 
         {/* GROUP 3: KİŞİSEL */}
-        <div className="w-full pt-3 border-t border-[var(--md-sys-color-outline-variant)]/40">
-          <div className="hidden xl:block px-4 pb-1.5 text-[11px] font-semibold text-[var(--md-sys-color-on-surface-variant)] tracking-wide">
+        <div className="w-full pt-3 border-t border-[var(--lg-border)]">
+          <div className="hidden xl:block px-3.5 pb-1.5 text-[10.5px] font-bold uppercase tracking-[0.08em] text-[var(--md-sys-color-on-surface-variant)]/80">
             Kişisel
           </div>
           <div className="flex flex-col gap-1 w-full">

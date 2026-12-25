@@ -18,6 +18,7 @@ import { WelcomeIntroSheet } from "../components/ui/WelcomeIntroSheet";
 import { MobileAppPromptModal } from "../components/ui/MobileAppPromptModal";
 import { ThemeStudioModal } from "../components/ui/ThemeStudioModal";
 import { CreateMenu } from "../components/navigation/CreateMenu";
+import { PullToRefresh } from "../components/ui/PullToRefresh";
 
 export function AppLayout({ children }: { children?: React.ReactNode } = {}) {
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
@@ -65,6 +66,8 @@ export function AppLayout({ children }: { children?: React.ReactNode } = {}) {
     p.startsWith("/settings");
 
   const isMessageThread = p.startsWith("/messages/") && p !== "/messages";
+  const disablePullToRefresh =
+    isMessagesRoute || isScrollRoute || isCreateRoute || p.startsWith("/admin");
 
   return (
     <div className="min-h-screen bg-[var(--md-sys-color-surface)] text-[var(--md-sys-color-on-surface)] font-sans flex flex-col relative">
@@ -88,7 +91,7 @@ export function AppLayout({ children }: { children?: React.ReactNode } = {}) {
         <aside
           aria-label="Sol Gezinme Menüsü"
           className={`hidden md:flex flex-col w-[72px] xl:w-[240px] sticky ${
-            hideGlobalHeader ? "top-0 h-screen" : "top-[56px] h-[calc(100vh-56px)]"
+            hideGlobalHeader ? "top-0 h-screen" : "top-[58px] h-[calc(100vh-58px)]"
           } gs-rail z-20 shrink-0`}
         >
           <div className="h-full overflow-hidden flex flex-col">
@@ -106,16 +109,18 @@ export function AppLayout({ children }: { children?: React.ReactNode } = {}) {
           } bg-[var(--md-sys-color-surface)] ${
             isMessageThread || isCreateRoute || isScrollRoute
               ? "pb-0"
-              : "pb-[calc(110px+env(safe-area-inset-bottom,0px))]"
+              : "pb-[calc(114px+env(safe-area-inset-bottom,0px))]"
           } ${isMessagesRoute || isCreateRoute || isScrollRoute ? "md:pb-0" : "md:pb-12"} ${
             hideGlobalHeader
               ? "min-h-screen"
-              : "min-h-[calc(100vh-56px)]"
+              : "min-h-[calc(100vh-58px)]"
           }`}
         >
-          <PageTransition>
-            {children ?? <Outlet />}
-          </PageTransition>
+          <PullToRefresh disabled={disablePullToRefresh}>
+            <PageTransition>
+              {children ?? <Outlet />}
+            </PageTransition>
+          </PullToRefresh>
         </main>
 
         {/* Right Discovery Column (320px fixed width on lg+) */}
@@ -123,14 +128,14 @@ export function AppLayout({ children }: { children?: React.ReactNode } = {}) {
           <aside
             aria-label="Sağ Bilgi ve Keşif Paneli"
             className={`hidden lg:block w-[320px] sticky ${
-              hideGlobalHeader ? "top-0 h-screen" : "top-[56px] h-[calc(100vh-56px)]"
+              hideGlobalHeader ? "top-0 h-screen" : "top-[58px] h-[calc(100vh-58px)]"
             } px-5 py-4 shrink-0 bg-[var(--md-sys-color-surface)] overflow-y-auto no-scrollbar`}
           >
             <RightSidebar />
           </aside>
         )}
 
-        {/* Crisp Edge-to-Edge Mobile Bottom Navigation Bar */}
+        {/* Crisp Floating Frosted Mobile Bottom Navigation Dock */}
         <MobileBottomNav />
       </div>
 

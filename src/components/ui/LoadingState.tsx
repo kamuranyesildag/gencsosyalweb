@@ -1,6 +1,7 @@
 import React from 'react';
 import { Loader2 } from 'lucide-react';
 import { cn } from '../../lib/utils';
+import { BrandGLogoAnimation } from './BrandGLogoAnimation';
 
 export interface LoadingStateProps {
   text?: string;
@@ -21,7 +22,12 @@ export function Spinner({
     md: 'w-6 h-6',
     lg: 'w-8 h-8',
   };
-  return <Loader2 className={cn('animate-spin text-blue-600 dark:text-blue-400', sizes[size], className)} aria-hidden="true" />;
+  return (
+    <Loader2
+      className={cn('animate-spin text-[var(--md-sys-color-primary)]', sizes[size], className)}
+      aria-hidden="true"
+    />
+  );
 }
 
 export function LoadingState({
@@ -31,20 +37,18 @@ export function LoadingState({
   className,
 }: LoadingStateProps) {
   const sizeConfig = {
-    sm: { spinner: 'w-5 h-5', text: 'text-xs' },
-    md: { spinner: 'w-8 h-8', text: 'text-sm' },
-    lg: { spinner: 'w-12 h-12', text: 'text-base' },
+    sm: { logo: 34, text: 'text-xs' },
+    md: { logo: 52, text: 'text-sm' },
+    lg: { logo: 72, text: 'text-base' },
   };
 
   const config = sizeConfig[size];
 
   const content = (
     <div className={cn('flex flex-col items-center justify-center gap-3 p-6 select-none', className)}>
-      <div className="relative flex items-center justify-center">
-        <Loader2 className={cn('animate-spin text-blue-600 dark:text-blue-400', config.spinner)} aria-hidden="true" />
-      </div>
+      <BrandGLogoAnimation size={config.logo} mode="loop" showWordmark={false} />
       {text && (
-        <p className={cn('font-medium text-slate-500 dark:text-slate-400 tracking-wide', config.text)}>
+        <p className={cn('font-semibold text-[var(--md-sys-color-on-surface-variant)] tracking-tight', config.text)}>
           {text}
         </p>
       )}
@@ -72,7 +76,7 @@ export function LoadingOverlay({
   return (
     <div
       className={cn(
-        'absolute inset-0 bg-white dark:bg-slate-950/80  flex items-center justify-center z-30 rounded-inherit',
+        'absolute inset-0 bg-[var(--lg-bg-strong)] backdrop-blur-md flex items-center justify-center z-30 rounded-inherit',
         className
       )}
     >

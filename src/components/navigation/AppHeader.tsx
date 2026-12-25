@@ -24,6 +24,41 @@ import { VerifiedBadge } from "../VerifiedBadge";
 import { UserMenu } from "./UserMenu";
 import { motion, AnimatePresence } from "motion/react";
 import { cn } from "../../lib/utils";
+import { triggerHaptic } from "../../utils/haptics";
+import { triggerPullToRefresh } from "../ui/PullToRefresh";
+
+const HEADER_G_PATH = "M 78 28 A 36 36 0 1 0 85 52 L 52 52";
+
+function MiniBrandGMark({ size = 20 }: { size?: number }) {
+  return (
+    <svg
+      width={size}
+      height={size}
+      viewBox="0 0 100 100"
+      fill="none"
+      xmlns="http://www.w3.org/2000/svg"
+      aria-hidden="true"
+      className="shrink-0 overflow-visible"
+    >
+      <defs>
+        <linearGradient id="gs-header-g-grad" x1="0%" y1="0%" x2="100%" y2="100%">
+          <stop offset="0%" stopColor="#EA4335" />
+          <stop offset="34%" stopColor="#FBBC05" />
+          <stop offset="66%" stopColor="#34A853" />
+          <stop offset="100%" stopColor="#4285F4" />
+        </linearGradient>
+      </defs>
+      <path
+        d={HEADER_G_PATH}
+        fill="none"
+        stroke="url(#gs-header-g-grad)"
+        strokeWidth="15"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+    </svg>
+  );
+}
 
 interface AppHeaderProps {
   onMenuClick?: () => void;
@@ -33,7 +68,7 @@ interface AppHeaderProps {
 export function AppHeader({ onMenuClick }: AppHeaderProps) {
   const { isAuthenticated } = useAuthStore();
   const { actualTheme, toggleTheme, openThemeStudio } = useThemeStore();
-  const { toggleCreateMenu } = useCreateMenuStore();
+  const { isOpen: isCreateMenuOpen, toggleCreateMenu } = useCreateMenuStore();
   const {
     unreadNotifications,
     unreadMessages,
@@ -244,14 +279,30 @@ export function AppHeader({ onMenuClick }: AppHeaderProps) {
     </AnimatePresence>
   );
 
+  const isHomeRoute =
+    location.pathname === "/" ||
+    location.pathname === "/home" ||
+    location.pathname === "/feed";
+
+  const handleBrandClick = (e: React.MouseEvent<HTMLAnchorElement>) => {
+    if (isHomeRoute) {
+      e.preventDefault();
+      triggerHaptic("selection");
+      triggerPullToRefresh();
+    }
+  };
+
   return (
     <header
       role="banner"
-      className="sticky top-0 left-0 right-0 z-40 h-[56px] flex items-center justify-center liquid-glass-header"
+      className={cn(
+        "sticky top-0 left-0 right-0 z-40 h-[58px] flex items-center justify-center liquid-glass-header",
+        scrolled && "is-scrolled"
+      )}
     >
       <div className="w-full max-w-[1200px] px-3.5 sm:px-5 flex items-center justify-between h-full">
         {/* ============================================================
-            MOBILE HEADER (Zero-Overlap Flex Layout)
+            MOBILE HEADER (Zero-Overlap Modern Frosted Flex Layout)
            ============================================================ */}
         <div
           ref={mobileHeaderWrapperRef}
@@ -278,7 +329,7 @@ export function AppHeader({ onMenuClick }: AppHeaderProps) {
                     onChange={(e) => setQuery(e.target.value)}
                     placeholder="Genç Sosyal'de ara..."
                     aria-label="Genç Sosyal içinde ara"
-                    className="w-full h-10 pl-9 pr-9 rounded-xl liquid-glass-input text-sm text-[var(--md-sys-color-on-surface)] placeholder:text-[var(--md-sys-color-on-surface-variant)] focus:outline-none focus:border-[var(--md-sys-color-primary)] focus:ring-[3px] focus:ring-[var(--md-sys-color-primary)]/15"
+                    className="w-full h-10 pl-9 pr-9 rounded-full liquid-glass-input text-sm text-[var(--md-sys-color-on-surface)] placeholder:text-[var(--md-sys-color-on-surface-variant)] focus:outline-none focus:border-[var(--md-sys-color-primary)] focus:ring-[3px] focus:ring-[var(--md-sys-color-primary)]/15"
                   />
                   {query && (
                     <button
@@ -312,36 +363,53 @@ export function AppHeader({ onMenuClick }: AppHeaderProps) {
                 transition={{ duration: 0.14 }}
                 className="relative flex items-center justify-between gap-2 w-full h-full min-w-0"
               >
-                {/* Left: Rounded-Square (+) Create Button + Compact Menu Trigger */}
+                {/* Left: Colorful Prismatic (+) Create Button + Modern Menu Trigger */}
                 <div className="flex items-center gap-1.5 shrink-0 z-10">
                   <button
                     type="button"
-                    onClick={toggleCreateMenu}
+                    onClick={() => {
+                      triggerHaptic("medium");
+                      toggleCreateMenu();
+                    }}
                     aria-label="Yeni içerik oluştur"
+                    aria-expanded={isCreateMenuOpen}
                     title="Oluştur"
-                    className="flex items-center justify-center w-9 h-9 rounded-[11px] bg-[var(--md-sys-color-surface-container)] hover:bg-[var(--md-sys-color-surface-container-high)] border border-[var(--lg-border)] text-[var(--md-sys-color-on-surface)] transition-colors active:scale-95 cursor-pointer"
+                    className="gs-rainbow-plus-btn flex items-center justify-center w-9 h-9 rounded-[12px] cursor-pointer"
                   >
-                    <Plus className="w-[18px] h-[18px] stroke-[2.3]" />
+                    <Plus
+                      className={cn(
+                        "w-[19px] h-[19px] stroke-[2.7] transition-transform duration-200 ease-out drop-shadow-xs",
+                        isCreateMenuOpen && "rotate-45"
+                      )}
+                    />
                   </button>
                   <button
                     type="button"
-                    onClick={onMenuClick}
+                    onClick={() => {
+                      triggerHaptic("selection");
+                      onMenuClick?.();
+                    }}
                     aria-label="Gezinme menüsünü aç"
-                    className="flex items-center justify-center w-8 h-9 rounded-[10px] text-[var(--md-sys-color-on-surface-variant)] hover:text-[var(--md-sys-color-on-surface)] hover:bg-[var(--md-sys-color-surface-container)] transition-colors active:scale-95 cursor-pointer"
+                    className="flex items-center justify-center w-9 h-9 rounded-[12px] bg-[var(--md-sys-color-surface-container)]/70 border border-[var(--lg-border)] text-[var(--md-sys-color-on-surface-variant)] hover:text-[var(--md-sys-color-on-surface)] hover:bg-[var(--md-sys-color-surface-container)] transition-all active:scale-92 cursor-pointer"
                   >
                     <Menu className="w-[17px] h-[17px] stroke-[2.1]" />
                   </button>
                 </div>
 
-                {/* Center: Two-Tone Genç Sosyal Brand Mark */}
+                {/* Center: Genç Sosyal Brand Mark (Tap on Home triggers logo refresh animation) */}
                 <Link
                   to="/"
+                  onClick={handleBrandClick}
                   aria-label="Genç Sosyal Ana Sayfa"
-                  className="absolute left-1/2 -translate-x-1/2 flex flex-col items-center justify-center select-none active:opacity-80 transition-opacity max-w-[46%]"
+                  title={isHomeRoute ? "Akışı yenile" : "Ana Sayfa"}
+                  className="absolute left-1/2 -translate-x-1/2 flex flex-col items-center justify-center select-none active:scale-95 transition-transform max-w-[48%]"
                 >
-                  <span className="text-[18px] font-black tracking-[-0.035em] leading-none flex items-center gap-0.5 truncate">
-                    <span className="text-[var(--md-sys-color-on-surface)]">Genç</span>
-                    <span className="text-[var(--md-sys-color-primary)]">Sosyal</span>
+                  <span className="text-[17.5px] font-black tracking-[-0.035em] leading-none flex items-center gap-1.5 truncate">
+                    <MiniBrandGMark size={18} />
+                    <span className="flex items-center gap-0.5 truncate">
+                      <span className="text-[var(--md-sys-color-on-surface)]">Genç</span>
+                      <span className="text-[var(--md-sys-color-primary)]">Sosyal</span>
+                    </span>
                   </span>
                   {sectionSubtitle && (
                     <span className="text-[10px] font-semibold text-[var(--md-sys-color-on-surface-variant)] leading-tight mt-0.5 truncate">
@@ -350,17 +418,20 @@ export function AppHeader({ onMenuClick }: AppHeaderProps) {
                   )}
                 </Link>
 
-                {/* Right: Theme Switcher + Red-Badged Notification Bell */}
+                {/* Right: Theme Switcher + Notification Bell */}
                 <div className="flex items-center gap-1.5 shrink-0 z-10">
                   <button
                     type="button"
-                    onClick={toggleTheme}
+                    onClick={() => {
+                      triggerHaptic("selection");
+                      toggleTheme();
+                    }}
                     aria-label={actualTheme === "dark" ? "Açık temaya geç" : "Koyu temaya geç"}
                     title={actualTheme === "dark" ? "Açık Tema" : "Koyu Tema"}
-                    className="flex items-center justify-center w-9 h-9 rounded-full bg-[var(--md-sys-color-surface-container)] hover:bg-[var(--md-sys-color-surface-container-high)] border border-[var(--lg-border)] text-[var(--md-sys-color-on-surface)] transition-colors active:scale-92 cursor-pointer"
+                    className="flex items-center justify-center w-9 h-9 rounded-[12px] bg-[var(--md-sys-color-surface-container)]/80 hover:bg-[var(--md-sys-color-surface-container-high)] border border-[var(--lg-border)] text-[var(--md-sys-color-on-surface)] transition-all active:scale-92 cursor-pointer"
                   >
                     {actualTheme === "dark" ? (
-                      <Sun className="w-[17px] h-[17px] stroke-[2] text-[var(--md-sys-color-primary)]" />
+                      <Sun className="w-[17px] h-[17px] stroke-[2] text-amber-400" />
                     ) : (
                       <Moon className="w-[17px] h-[17px] stroke-[2]" />
                     )}
@@ -373,17 +444,17 @@ export function AppHeader({ onMenuClick }: AppHeaderProps) {
                       onClick={() => navigate("/notifications")}
                       aria-label="Bildirimler"
                       className={cn(
-                        "relative flex items-center justify-center w-9 h-9 rounded-full border transition-colors active:scale-92 cursor-pointer",
+                        "relative flex items-center justify-center w-9 h-9 rounded-[12px] border transition-all active:scale-92 cursor-pointer",
                         isNotificationsActive
                           ? "bg-[var(--md-sys-color-primary)] border-transparent text-[var(--md-sys-color-on-primary)]"
-                          : "bg-[var(--md-sys-color-surface-container)] border-[var(--lg-border)] text-[var(--md-sys-color-on-surface)] hover:bg-[var(--md-sys-color-surface-container-high)]"
+                          : "bg-[var(--md-sys-color-surface-container)]/80 border-[var(--lg-border)] text-[var(--md-sys-color-on-surface)] hover:bg-[var(--md-sys-color-surface-container-high)]"
                       )}
                     >
                       <Bell className="w-[17px] h-[17px] stroke-[2]" />
                       {unreadNotifications > 0 && (
                         <span
                           key={unreadNotifications}
-                          className="absolute -top-0.5 -right-0.5 min-w-[16px] h-[16px] px-1 rounded-full bg-[var(--md-sys-color-error)] text-[9.5px] font-bold text-white flex items-center justify-center ring-2 ring-[var(--md-sys-color-surface)] tabular-nums"
+                          className="absolute -top-1 -right-1 min-w-[17px] h-[17px] px-1 rounded-full bg-[var(--md-sys-color-error)] text-[9.5px] font-bold text-white flex items-center justify-center ring-2 ring-[var(--md-sys-color-surface)] tabular-nums"
                         >
                           {unreadNotifications > 9 ? "9+" : unreadNotifications}
                         </span>
@@ -406,31 +477,55 @@ export function AppHeader({ onMenuClick }: AppHeaderProps) {
         </div>
 
         {/* ============================================================
-            DESKTOP HEADER (Left Brand + Center Search + Right Capsule)
+            DESKTOP HEADER (Colorful + & Brand + Command Search + Utility Capsule)
            ============================================================ */}
         <div className="hidden md:flex items-center justify-between w-full h-full gap-5">
-          {/* Left: Brand Lockup + Editorial Section Divider */}
-          <div className="flex items-center gap-3 shrink-0 min-w-0">
+          {/* Left: Colorful (+) Quick Create + Brand Lockup + Section Subtitle */}
+          <div className="flex items-center gap-2.5 shrink-0 min-w-0">
+            <button
+              type="button"
+              onClick={() => {
+                triggerHaptic("medium");
+                toggleCreateMenu();
+              }}
+              aria-label="Yeni içerik oluştur"
+              aria-expanded={isCreateMenuOpen}
+              title="Hızlı Oluştur"
+              className="gs-rainbow-plus-btn flex items-center justify-center w-9 h-9 rounded-[12px] shrink-0 cursor-pointer"
+            >
+              <Plus
+                className={cn(
+                  "w-[18px] h-[18px] stroke-[2.7] transition-transform duration-200 ease-out drop-shadow-xs",
+                  isCreateMenuOpen && "rotate-45"
+                )}
+              />
+            </button>
+
             <Link
               to="/"
+              onClick={handleBrandClick}
               aria-label="Genç Sosyal Ana Sayfa"
-              className="group flex items-center gap-1 select-none py-1 active:scale-[0.98] transition-transform"
+              title={isHomeRoute ? "Akışı yenile" : "Ana Sayfa"}
+              className="group flex items-center gap-2 select-none py-1 active:scale-[0.98] transition-transform"
             >
-              <span className="text-[21px] font-black tracking-[-0.035em] text-[var(--md-sys-color-on-surface)] leading-none">
-                Genç
-              </span>
-              <span className="text-[21px] font-black tracking-[-0.035em] text-[var(--md-sys-color-primary)] leading-none">
-                Sosyal
+              <MiniBrandGMark size={21} />
+              <span className="flex items-center gap-1">
+                <span className="text-[20px] font-black tracking-[-0.035em] text-[var(--md-sys-color-on-surface)] leading-none">
+                  Genç
+                </span>
+                <span className="text-[20px] font-black tracking-[-0.035em] text-[var(--md-sys-color-primary)] leading-none">
+                  Sosyal
+                </span>
               </span>
             </Link>
 
             {sectionSubtitle && (
               <>
                 <span
-                  className="h-4 w-px bg-[var(--lg-border)] shrink-0"
+                  className="h-4 w-px bg-[var(--lg-border-outer)] shrink-0"
                   aria-hidden="true"
                 />
-                <span className="text-[13px] font-semibold text-[var(--md-sys-color-on-surface-variant)] tracking-tight truncate max-w-[140px]">
+                <span className="px-2.5 py-0.5 rounded-full bg-[var(--md-sys-color-surface-container)] border border-[var(--lg-border)] text-[11.5px] font-semibold text-[var(--md-sys-color-on-surface-variant)] tracking-tight truncate max-w-[140px]">
                   {sectionSubtitle}
                 </span>
               </>
@@ -457,7 +552,7 @@ export function AppHeader({ onMenuClick }: AppHeaderProps) {
                   onFocus={() => setSearchFocused(true)}
                   placeholder="Kişi, proje veya konu ara..."
                   aria-label="Arama Yap"
-                  className="w-full pl-10 pr-12 h-10 liquid-glass-input focus:border-[var(--md-sys-color-primary)] focus:ring-[3px] focus:ring-[var(--md-sys-color-primary)]/15 rounded-xl text-[13.5px] font-normal text-[var(--md-sys-color-on-surface)] placeholder:text-[var(--md-sys-color-on-surface-variant)] focus:outline-none transition-all"
+                  className="w-full pl-10 pr-12 h-10 liquid-glass-input focus:border-[var(--md-sys-color-primary)] focus:ring-[3px] focus:ring-[var(--md-sys-color-primary)]/15 rounded-full text-[13.5px] font-normal text-[var(--md-sys-color-on-surface)] placeholder:text-[var(--md-sys-color-on-surface-variant)] focus:outline-none transition-all"
                 />
                 {query ? (
                   <button

@@ -168,13 +168,13 @@ export function FeedSuggestedUsers() {
   return (
     <section
       aria-label="Takip Önerileri"
-      className="w-full rounded-[22px] bg-[var(--md-sys-color-surface-container-low)] border border-[var(--lg-border)] px-3.5 py-3.5 sm:px-4 relative transition-colors"
+      className="w-full liquid-glass rounded-[24px] px-4 py-4 relative transition-colors"
     >
       {/* Clean Header Row */}
       <div className="flex items-start justify-between gap-3 mb-3.5">
         <div className="flex items-center gap-3 min-w-0">
-          <div className="w-10 h-10 rounded-2xl bg-[var(--md-sys-color-primary-container)] text-[var(--md-sys-color-primary)] ring-1 ring-[var(--lg-pill-active-border)] flex items-center justify-center shrink-0">
-            <UserPlus className="w-[19px] h-[19px] stroke-[2.1]" />
+          <div className="w-10 h-10 rounded-[14px] bg-[var(--md-sys-color-primary-container)] text-[var(--md-sys-color-primary)] ring-1 ring-[var(--lg-pill-active-border)] flex items-center justify-center shrink-0">
+            <UserPlus className="w-[19px] h-[19px] stroke-[2.15]" />
           </div>
           <div className="min-w-0">
             <h2 className="text-[14.5px] sm:text-[15px] font-bold text-[var(--md-sys-color-on-surface)] tracking-tight truncate">
@@ -198,10 +198,13 @@ export function FeedSuggestedUsers() {
 
       {/* Loading Skeleton */}
       {loading && (
-        <div className="flex gap-3.5 overflow-x-auto pb-1 no-scrollbar">
+        <div className="flex gap-2.5 overflow-x-auto pb-1 no-scrollbar">
           {[1, 2, 3, 4, 5].map((i) => (
-            <div key={i} className="w-[82px] shrink-0 flex flex-col items-center">
-              <Skeleton className="w-15 h-15 rounded-full mb-2" />
+            <div
+              key={i}
+              className="w-[104px] shrink-0 rounded-[18px] p-3 bg-[var(--md-sys-color-surface-container)]/50 flex flex-col items-center"
+            >
+              <Skeleton className="w-13 h-13 rounded-full mb-2" />
               <Skeleton className="h-3 w-14 rounded-md mb-2" />
               <Skeleton className="h-7 w-full rounded-full" />
             </div>
@@ -209,10 +212,10 @@ export function FeedSuggestedUsers() {
         </div>
       )}
 
-      {/* Compact Circular Avatar Carousel (overflow-x-auto prevents right-edge clipping) */}
+      {/* Modern Creator Cards Carousel */}
       {!loading && users.length > 0 && (
-        <div className="w-full overflow-x-auto px-0.5 py-1 no-scrollbar overscroll-x-contain touch-pan-x snap-x">
-          <div className="flex gap-3 min-w-max pr-4">
+        <div className="w-full overflow-x-auto px-0.5 py-0.5 no-scrollbar overscroll-x-contain touch-pan-x snap-x">
+          <div className="flex gap-2.5 min-w-max pr-3">
             <AnimatePresence mode="popLayout">
               {users.map((u) => {
                 const isFollowing =
@@ -230,7 +233,7 @@ export function FeedSuggestedUsers() {
                     animate={{ opacity: 1, scale: 1 }}
                     exit={{ opacity: 0, scale: 0.9 }}
                     transition={{ duration: 0.15 }}
-                    className="w-[86px] sm:w-[92px] shrink-0 snap-start flex flex-col items-center text-center"
+                    className="w-[106px] sm:w-[112px] shrink-0 snap-start rounded-[18px] p-2.5 bg-[var(--md-sys-color-surface-container-lowest)]/75 border border-[var(--lg-border)] hover:border-[var(--md-sys-color-primary)]/30 transition-colors flex flex-col items-center text-center"
                   >
                     <Link
                       to={`/profile/${u.username}`}
@@ -242,7 +245,7 @@ export function FeedSuggestedUsers() {
                             url={u.avatarUrl || u.avatar}
                             name={u.displayName || u.username}
                             size="md"
-                            className="w-[54px] h-[54px]"
+                            className="w-[50px] h-[50px]"
                           />
                         </div>
                       </div>
@@ -265,10 +268,8 @@ export function FeedSuggestedUsers() {
                       disabled={isPending}
                       onClick={() => handleFollow(u.id)}
                       className={cn(
-                        "w-full h-8 px-2.5 rounded-full text-[11.5px] font-semibold inline-flex items-center justify-center gap-1 cursor-pointer disabled:opacity-60 whitespace-nowrap",
-                        isFollowing
-                          ? "lg-btn-outline"
-                          : "lg-btn-primary"
+                        "w-full h-7.5 px-2.5 rounded-full text-[11px] font-bold inline-flex items-center justify-center gap-1 cursor-pointer disabled:opacity-60 whitespace-nowrap",
+                        isFollowing ? "lg-btn-outline" : "lg-btn-primary"
                       )}
                     >
                       {isFollowing && <Check className="w-3 h-3 stroke-[2.5]" />}

@@ -169,7 +169,7 @@ export function BrandGLogoLoader({ fullPage = true }: { fullPage?: boolean }) {
     <div
       className={`${
         fullPage ? 'min-h-screen' : 'min-h-[50vh]'
-      } w-full flex flex-col items-center justify-center bg-white dark:bg-[#0f0f13] transition-colors px-6`}
+      } w-full flex flex-col items-center justify-center bg-[var(--md-sys-color-surface)] transition-colors px-6`}
     >
       <BrandGLogoAnimation size={124} mode="loop" showWordmark />
     </div>

@@ -100,7 +100,7 @@ export function MobileSidebar({ onItemClick }: { onItemClick?: () => void }) {
 
   const renderGroup = (title: string, items: MobileNavItem[]) => (
     <div className="space-y-1">
-      <div className="px-4 pt-1 pb-1 text-xs font-semibold tracking-wide text-[var(--md-sys-color-on-surface-variant)]">
+      <div className="px-3.5 pt-1 pb-1 text-[10.5px] font-bold uppercase tracking-[0.08em] text-[var(--md-sys-color-on-surface-variant)]/80">
         {title}
       </div>
       <div className="space-y-0.5">
@@ -118,16 +118,16 @@ export function MobileSidebar({ onItemClick }: { onItemClick?: () => void }) {
               onClick={() => handleAuthAction(item.path, item.protected)}
               aria-current={isActive ? 'page' : undefined}
               className={cn(
-                'relative flex items-center gap-3.5 px-4 h-12 rounded-full transition-colors duration-150 w-full cursor-pointer text-left active:scale-[0.99]',
+                'relative flex items-center gap-3 px-3.5 h-11 rounded-2xl transition-all duration-150 w-full cursor-pointer text-left active:scale-[0.985]',
                 isActive
                   ? 'liquid-glass-pill text-[var(--md-sys-color-primary)] font-semibold'
                   : 'text-[var(--md-sys-color-on-surface-variant)] hover:bg-[var(--glass-tint-hover)] hover:text-[var(--md-sys-color-on-surface)] font-medium'
               )}
             >
-              <Icon className={cn('w-5 h-5 shrink-0', isActive ? 'stroke-[2.2]' : 'stroke-[1.8]')} />
-              <span className="text-[14px] tracking-tight truncate flex-1">{item.name}</span>
+              <Icon className={cn('w-[19px] h-[19px] shrink-0', isActive ? 'stroke-[2.25]' : 'stroke-[1.8]')} />
+              <span className="text-[13.5px] tracking-tight truncate flex-1">{item.name}</span>
               {item.badge && item.badge > 0 ? (
-                <span className="inline-flex items-center justify-center min-w-[22px] h-[22px] px-1.5 rounded-full text-[11px] font-bold tabular-nums bg-[var(--md-sys-color-error)] text-[var(--md-sys-color-on-error)]">
+                <span className="inline-flex items-center justify-center min-w-[20px] h-[20px] px-1.5 rounded-full text-[10.5px] font-bold tabular-nums bg-[var(--md-sys-color-error)] text-[var(--md-sys-color-on-error)]">
                   {item.badge > 99 ? '99+' : item.badge}
                 </span>
               ) : null}
@@ -150,7 +150,7 @@ export function MobileSidebar({ onItemClick }: { onItemClick?: () => void }) {
             <button
               type="button"
               onClick={() => handleAuthAction(`/profile/${user.username}`, true)}
-              className="w-full flex items-center gap-3 p-3 rounded-[22px] liquid-glass hover:bg-[var(--glass-tint-hover)] transition-colors cursor-pointer text-left"
+              className="w-full flex items-center gap-3 p-3 rounded-[20px] liquid-glass hover:bg-[var(--glass-tint-hover)] transition-colors cursor-pointer text-left"
             >
               <Avatar
                 url={user.avatarUrl}
@@ -159,7 +159,7 @@ export function MobileSidebar({ onItemClick }: { onItemClick?: () => void }) {
                 className="w-11 h-11 shrink-0"
               />
               <div className="min-w-0 flex-1">
-                <div className="text-sm font-semibold text-[var(--md-sys-color-on-surface)] truncate leading-tight">
+                <div className="text-sm font-bold text-[var(--md-sys-color-on-surface)] truncate leading-tight">
                   {user.displayName || user.username}
                 </div>
                 <div className="text-xs text-[var(--md-sys-color-on-surface-variant)] truncate mt-0.5">
@@ -172,10 +172,10 @@ export function MobileSidebar({ onItemClick }: { onItemClick?: () => void }) {
             <button
               type="button"
               onClick={() => handleAuthAction('/create', true)}
-              className="lg-btn-primary rounded-full w-full h-12 px-5 flex items-center justify-center gap-2.5 font-semibold text-sm cursor-pointer"
+              className="gs-rainbow-plus-btn rounded-2xl w-full h-11 px-5 flex items-center justify-center gap-2 font-bold text-sm cursor-pointer"
             >
-              <PenSquare className="w-4 h-4 stroke-[2.2]" />
-              <span>Gönderi Oluştur</span>
+              <PenSquare className="w-4 h-4 stroke-[2.3] drop-shadow-xs" />
+              <span className="drop-shadow-xs">Gönderi Oluştur</span>
             </button>
           </>
         ) : (

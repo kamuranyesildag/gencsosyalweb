@@ -61,7 +61,7 @@ export function BottomSheet({
             animate="visible"
             exit="exit"
             onClick={onClose}
-            className="fixed inset-0 bg-black/45 dark:bg-black/65 z-[9999]"
+            className="fixed inset-0 bg-black/50 dark:bg-black/72 backdrop-blur-[4px] z-[9999]"
           />
 
           {/* Liquid Glass Bottom Sheet Card */}
@@ -74,14 +74,14 @@ export function BottomSheet({
             aria-modal="true"
             aria-labelledby={title ? 'bottom-sheet-title' : undefined}
             className={cn(
-              'relative w-full sm:max-w-lg liquid-glass-strong will-change-transform text-[var(--md-sys-color-on-surface)] rounded-t-2xl sm:rounded-2xl overflow-hidden flex flex-col z-[10000]',
+              'relative w-full sm:max-w-lg liquid-glass-strong will-change-transform text-[var(--md-sys-color-on-surface)] rounded-t-[28px] sm:rounded-[28px] overflow-hidden flex flex-col z-[10000]',
               maxHeight,
               className
             )}
           >
             {/* Grab Handle */}
-            <div className="pt-3.5 pb-1 flex justify-center items-center shrink-0">
-              <div className="w-12 h-1.5 bg-[var(--md-sys-color-on-surface-variant)]/35 hover:bg-[var(--md-sys-color-on-surface-variant)]/55 transition-colors rounded-full cursor-grab active:cursor-grabbing" />
+            <div className="pt-3 pb-1 flex justify-center items-center shrink-0">
+              <div className="w-11 h-1.5 bg-[var(--md-sys-color-on-surface-variant)]/30 hover:bg-[var(--md-sys-color-on-surface-variant)]/50 transition-colors rounded-full cursor-grab active:cursor-grabbing" />
             </div>
 
             {/* Header */}
@@ -89,7 +89,7 @@ export function BottomSheet({
               <div className="flex items-start justify-between px-6 pt-2 pb-3.5 border-b border-[var(--lg-border)] shrink-0">
                 <div className="flex flex-col space-y-0.5 pr-4">
                   {title && (
-                    <h3 id="bottom-sheet-title" className="text-lg sm:text-xl font-bold text-[var(--md-sys-color-on-surface)] tracking-tight">
+                    <h3 id="bottom-sheet-title" className="text-lg sm:text-xl font-extrabold text-[var(--md-sys-color-on-surface)] tracking-tight">
                       {title}
                     </h3>
                   )}
@@ -105,9 +105,9 @@ export function BottomSheet({
                     type="button"
                     onClick={onClose}
                     aria-label="Kapat"
-                    className="p-2 -mr-2 -mt-1 rounded-full text-[var(--md-sys-color-on-surface-variant)] hover:text-[var(--md-sys-color-on-surface)] hover:bg-white/45 dark:hover:bg-white/[0.08] active:scale-90 transition-all shrink-0 cursor-pointer"
+                    className="w-9 h-9 -mr-1 -mt-0.5 rounded-full bg-[var(--md-sys-color-surface-container)] flex items-center justify-center text-[var(--md-sys-color-on-surface-variant)] hover:text-[var(--md-sys-color-on-surface)] hover:bg-[var(--md-sys-color-surface-container-high)] active:scale-90 transition-all shrink-0 cursor-pointer"
                   >
-                    <X className="w-5 h-5" />
+                    <X className="w-4.5 h-4.5" />
                   </button>
                 )}
               </div>
@@ -120,7 +120,7 @@ export function BottomSheet({
 
             {/* Footer */}
             {footer && (
-              <div className="px-6 py-3.5 bg-white/25 dark:bg-white/[0.04] border-t border-[var(--lg-border)] flex items-center justify-end gap-3 shrink-0">
+              <div className="px-6 py-3.5 bg-[var(--md-sys-color-surface-container-low)]/60 border-t border-[var(--lg-border)] flex items-center justify-end gap-3 shrink-0">
                 {footer}
               </div>
             )}

@@ -139,7 +139,7 @@ export function UserMenu() {
             className="absolute right-0 mt-2 w-72 liquid-glass-strong will-change-transform rounded-[24px] overflow-hidden z-50 origin-top-right focus:outline-none"
           >
             {/* User Info Header */}
-            <div className="p-3.5 border-b border-[var(--lg-border)] bg-white/25 dark:bg-white/[0.04]">
+            <div className="p-3.5 border-b border-[var(--lg-border)] bg-[var(--md-sys-color-surface-container-low)]/65">
               <Link
                 to={`/profile/${user.username}`}
                 onClick={() => setIsOpen(false)}
@@ -150,19 +150,19 @@ export function UserMenu() {
                   name={user.displayName || user.username}
                   size="md"
                   status="online"
-                  className="ring-2 ring-white/60 dark:ring-white/15"
+                  className="ring-2 ring-[var(--lg-border-outer)]"
                 />
                 <div className="flex-1 min-w-0">
                   <div className="flex items-center gap-1.5">
-                    <p className="text-sm font-semibold text-[var(--md-sys-color-on-surface)] truncate group-hover:text-[var(--md-sys-color-primary)] transition-colors">
+                    <p className="text-sm font-bold text-[var(--md-sys-color-on-surface)] truncate group-hover:text-[var(--md-sys-color-primary)] transition-colors">
                       {user.displayName || user.username}
                     </p>
-                    {user.isVerified && <VerifiedBadge iconClassName="w-3.5 h-3.5" withModal={false} />}
+                    {user.isVerified && <VerifiedBadge iconClassName="w-3.5 h-3.5 text-[var(--md-sys-color-primary)]" withModal={false} />}
                   </div>
                   <p className="text-xs text-[var(--md-sys-color-on-surface-variant)] truncate">@{user.username}</p>
                 </div>
               </Link>
-              {user.role === 'ADMIN' && (
+              {(user.role === 'ADMIN' || user.role === 'SUPERADMIN') && (
                 <div className="mt-2 flex items-center gap-1.5">
                   <Badge variant="warning" size="sm" dot>
                     Yönetici
@@ -181,10 +181,10 @@ export function UserMenu() {
                     to={item.path}
                     role="menuitem"
                     onClick={() => setIsOpen(false)}
-                    className={`flex items-center justify-between px-3 py-2.5 rounded-2xl text-sm font-medium transition-colors group ${
+                    className={`flex items-center justify-between px-3 py-2.5 rounded-2xl text-[13.5px] font-medium transition-colors group ${
                       item.isAdmin
-                        ? 'text-amber-700 dark:text-amber-400 hover:bg-amber-500/10'
-                        : 'text-[var(--md-sys-color-on-surface)] hover:bg-white/45 dark:hover:bg-white/[0.08]'
+                        ? 'text-amber-600 dark:text-amber-400 hover:bg-amber-500/12'
+                        : 'text-[var(--md-sys-color-on-surface)] hover:bg-[var(--glass-tint-hover)]'
                     }`}
                   >
                     <div className="flex items-center gap-3 min-w-0">
@@ -214,7 +214,7 @@ export function UserMenu() {
                   setIsOpen(false);
                   openSwitcher();
                 }}
-                className="flex items-center gap-3 w-full px-3 py-2.5 rounded-2xl text-sm font-medium text-[var(--md-sys-color-on-surface)] hover:bg-white/45 dark:hover:bg-white/[0.08] transition-colors cursor-pointer"
+                className="flex items-center gap-3 w-full px-3 py-2.5 rounded-2xl text-[13.5px] font-medium text-[var(--md-sys-color-on-surface)] hover:bg-[var(--glass-tint-hover)] transition-colors cursor-pointer"
               >
                 <Repeat className="w-4 h-4 text-[var(--md-sys-color-primary)] shrink-0" />
                 <span>Hesap Değiştir</span>
@@ -227,7 +227,7 @@ export function UserMenu() {
                   setIsOpen(false);
                   openGencOneSheet('hub');
                 }}
-                className="flex items-center gap-3 w-full px-3 py-2.5 rounded-2xl text-sm font-medium text-[var(--md-sys-color-on-surface)] hover:bg-white/45 dark:hover:bg-white/[0.08] transition-colors cursor-pointer"
+                className="flex items-center gap-3 w-full px-3 py-2.5 rounded-2xl text-[13.5px] font-medium text-[var(--md-sys-color-on-surface)] hover:bg-[var(--glass-tint-hover)] transition-colors cursor-pointer"
               >
                 <Layers className="w-4 h-4 text-[var(--md-sys-color-primary)] shrink-0" />
                 <span>Hesaplar Merkezi</span>
@@ -241,7 +241,7 @@ export function UserMenu() {
                   setIsOpen(false);
                   openThemeStudio();
                 }}
-                className="flex items-center justify-between w-full px-3 py-2.5 rounded-2xl text-sm font-medium text-[var(--md-sys-color-on-surface)] hover:bg-[var(--glass-tint-hover)] transition-colors cursor-pointer"
+                className="flex items-center justify-between w-full px-3 py-2.5 rounded-2xl text-[13.5px] font-medium text-[var(--md-sys-color-on-surface)] hover:bg-[var(--glass-tint-hover)] transition-colors cursor-pointer"
               >
                 <div className="flex items-center gap-3 min-w-0">
                   <Palette className="w-4 h-4 text-[var(--md-sys-color-primary)] shrink-0" />
@@ -256,7 +256,7 @@ export function UserMenu() {
               <button
                 type="button"
                 onClick={() => toggleTheme()}
-                className="flex items-center justify-between w-full px-3 py-2.5 rounded-2xl text-sm font-medium text-[var(--md-sys-color-on-surface)] hover:bg-[var(--glass-tint-hover)] transition-colors cursor-pointer"
+                className="flex items-center justify-between w-full px-3 py-2.5 rounded-2xl text-[13.5px] font-medium text-[var(--md-sys-color-on-surface)] hover:bg-[var(--glass-tint-hover)] transition-colors cursor-pointer"
               >
                 <div className="flex items-center gap-3">
                   {actualTheme === 'dark' ? (
@@ -273,14 +273,14 @@ export function UserMenu() {
             </div>
 
             {/* Logout Footer */}
-            <div className="p-1.5 border-t border-[var(--lg-border)] bg-white/20 dark:bg-white/[0.03]">
+            <div className="p-1.5 border-t border-[var(--lg-border)] bg-[var(--md-sys-color-surface-container-low)]/55">
               <button
                 type="button"
                 role="menuitem"
                 onClick={handleLogout}
-                className="flex items-center gap-2.5 w-full px-3 py-2 text-sm font-semibold text-rose-600 dark:text-rose-400 hover:bg-rose-500/12 rounded-2xl transition-colors cursor-pointer min-h-[40px]"
+                className="flex items-center gap-2.5 w-full px-3 py-2 text-[13.5px] font-semibold text-[var(--md-sys-color-on-error-container)] hover:bg-[var(--md-sys-color-error-container)] rounded-2xl transition-colors cursor-pointer min-h-[40px]"
               >
-                <LogOut className="w-4 h-4 shrink-0 text-rose-500 dark:text-rose-400" />
+                <LogOut className="w-4 h-4 shrink-0 text-[var(--md-sys-color-error)]" />
                 <span>Çıkış Yap</span>
               </button>
             </div>

@@ -21,3 +21,4 @@ export * from './ErrorState';
 export * from './Divider';
 export * from './ConfirmDialog';
 export * from './InfoModal';
+export * from './PullToRefresh';

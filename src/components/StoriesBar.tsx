@@ -173,13 +173,13 @@ export function StoriesBar() {
                 }}
                 aria-label="Hikaye oluştur"
                 title="Hikaye oluştur"
-                className="absolute bottom-0 right-0 w-[22px] h-[22px] rounded-full gs-fab flex items-center justify-center ring-2 ring-[var(--md-sys-color-surface)] active:scale-90 transition-all cursor-pointer z-10"
+                className="absolute -bottom-0.5 -right-0.5 w-[23px] h-[23px] rounded-full gs-rainbow-plus-btn flex items-center justify-center ring-2 ring-[var(--md-sys-color-surface)] active:scale-90 transition-all cursor-pointer z-10"
               >
-                <Plus className="w-3.5 h-3.5 stroke-[2.75]" />
+                <Plus className="w-3.5 h-3.5 stroke-[2.8]" />
               </button>
             </div>
 
-            <span className="text-[11.5px] font-medium text-[var(--md-sys-color-on-surface-variant)] truncate w-[62px] text-center leading-tight">
+            <span className="text-[11.5px] font-semibold text-[var(--md-sys-color-on-surface)] truncate w-[64px] text-center leading-tight">
               Hikayen
             </span>
           </div>
@@ -188,6 +188,7 @@ export function StoriesBar() {
           {otherStories.map((u) => {
             const idx = usersWithStories.findIndex((us) => us.userId === u.userId);
             const firstName = (u.user.displayName || u.user.username).split(" ")[0];
+            const hasUnviewed = u.stories.some((s) => !s.isViewed);
 
             return (
               <button
@@ -216,7 +217,12 @@ export function StoriesBar() {
               >
                 <div
                   data-story-ring="true"
-                  className="rounded-full p-[2.5px] bg-gradient-to-tr from-[var(--gs-accent-from)] to-[var(--gs-accent-to)] transition-transform duration-150 group-hover:scale-[1.04] active:scale-95"
+                  className={cn(
+                    "rounded-full p-[2.5px] transition-transform duration-150 group-hover:scale-[1.05] active:scale-95",
+                    hasUnviewed
+                      ? "bg-gradient-to-tr from-[#ff3d71] via-[#ffb703] to-[#22c55e] shadow-sm shadow-rose-500/15"
+                      : "bg-[var(--lg-border-outer)]"
+                  )}
                 >
                   <div className="rounded-full p-[2px] bg-[var(--md-sys-color-surface)]">
                     <Avatar
@@ -227,7 +233,14 @@ export function StoriesBar() {
                     />
                   </div>
                 </div>
-                <span className="text-[11.5px] font-medium text-[var(--md-sys-color-on-surface-variant)] group-hover:text-[var(--md-sys-color-primary)] truncate w-[62px] text-center leading-tight transition-colors">
+                <span
+                  className={cn(
+                    "text-[11.5px] truncate w-[64px] text-center leading-tight transition-colors",
+                    hasUnviewed
+                      ? "font-semibold text-[var(--md-sys-color-on-surface)] group-hover:text-[var(--md-sys-color-primary)]"
+                      : "font-medium text-[var(--md-sys-color-on-surface-variant)]"
+                  )}
+                >
                   {firstName}
                 </span>
               </button>

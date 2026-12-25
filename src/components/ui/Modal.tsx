@@ -68,14 +68,14 @@ export function Modal({
     <AnimatePresence>
       {isOpen && (
         <div className="fixed inset-0 z-[9999] flex items-end justify-center sm:items-center p-0 sm:p-4 overflow-hidden">
-          {/* M3 Scrim */}
+          {/* Frosted Scrim */}
           <motion.div
             variants={backdropVariants}
             initial="hidden"
             animate="visible"
             exit="exit"
             onClick={closeOnBackdropClick ? onClose : undefined}
-            className="fixed inset-0 bg-black/45 dark:bg-black/65 z-[9999]"
+            className="fixed inset-0 bg-black/50 dark:bg-black/72 backdrop-blur-[4px] z-[9999]"
           />
 
           {/* Liquid Glass Dialog / Bottom Sheet Container */}
@@ -89,14 +89,14 @@ export function Modal({
             aria-modal="true"
             aria-labelledby={title ? 'modal-title' : undefined}
             className={cn(
-              'relative w-full liquid-glass-strong will-change-transform text-[var(--md-sys-color-on-surface)] rounded-t-2xl sm:rounded-2xl overflow-hidden flex flex-col z-[10000] max-h-[88vh] sm:max-h-[85vh]',
+              'relative w-full liquid-glass-strong will-change-transform text-[var(--md-sys-color-on-surface)] rounded-t-[28px] sm:rounded-[28px] overflow-hidden flex flex-col z-[10000] max-h-[88vh] sm:max-h-[85vh]',
               sizeStyles[size],
               className
             )}
           >
-            {/* M3 Sheet Drag Handle (Mobile) */}
+            {/* Mobile Sheet Drag Handle */}
             <div className="pt-3 pb-1 flex justify-center items-center sm:hidden shrink-0">
-              <div className="w-9 h-1 bg-[var(--md-sys-color-on-surface-variant)]/40 rounded-full" />
+              <div className="w-11 h-1.5 bg-[var(--md-sys-color-on-surface-variant)]/30 rounded-full" />
             </div>
 
             {/* Header */}
