@@ -703,29 +703,24 @@ export function Notifications() {
   };
 
   return (
-    <div className="flex flex-col h-full w-full max-w-[660px] mx-auto px-3 sm:px-2 pt-3 sm:pt-4 pb-24 gap-4">
-      {/* 1. LIQUID GLASS HEADER CARD */}
-      <header className="m3-card rounded-[24px] px-4 sm:px-5 py-4 space-y-3.5">
-        <div className="flex items-center justify-between gap-3">
-          <div className="flex items-center gap-3 min-w-0">
-            <div className="w-10 h-10 rounded-2xl bg-[var(--md-sys-color-primary-container)] text-[var(--md-sys-color-on-primary-container)] flex items-center justify-center shrink-0">
-              <Bell className="w-5 h-5" />
-            </div>
-            <div className="min-w-0">
-              <h1 className="text-[19px] font-bold text-[var(--md-sys-color-on-surface)] tracking-tight leading-tight">
-                Bildirimler &amp; Hesap İstekleri
-              </h1>
-              <p className="text-[12px] text-[var(--md-sys-color-on-surface-variant)] mt-0.5">
-                {unreadCount > 0 || pendingRequestsCount > 0
-                  ? [
-                      unreadCount > 0 ? `${unreadCount} okunmamış bildirim` : null,
-                      pendingRequestsCount > 0 ? `${pendingRequestsCount} bekleyen hesap isteği` : null,
-                    ]
-                      .filter(Boolean)
-                      .join(" · ")
-                  : "Tüm bildirimlerin ve hesap isteklerin güncel"}
-              </p>
-            </div>
+    <div className="flex flex-col h-full w-full gs-scroll-clearance">
+      {/* 1. CRISP STICKY HEADER & UNDERLINE FILTER BAR */}
+      <header className="sticky top-[56px] z-20 liquid-glass-header border-b border-[var(--lg-border)]">
+        <div className="flex items-center justify-between gap-3 px-4 pt-3.5 pb-2">
+          <div className="min-w-0">
+            <h1 className="text-[18px] font-semibold text-[var(--md-sys-color-on-surface)] tracking-tight leading-tight">
+              Bildirimler
+            </h1>
+            <p className="text-[12px] text-[var(--md-sys-color-on-surface-variant)] mt-0.5">
+              {unreadCount > 0 || pendingRequestsCount > 0
+                ? [
+                    unreadCount > 0 ? `${unreadCount} okunmamış` : null,
+                    pendingRequestsCount > 0 ? `${pendingRequestsCount} takip isteği` : null,
+                  ]
+                    .filter(Boolean)
+                    .join(" · ")
+                : "Tüm bildirimlerin güncel"}
+            </p>
           </div>
 
           <div className="flex items-center gap-1.5 shrink-0">
@@ -735,9 +730,9 @@ export function Notifications() {
               disabled={isMarkingRead || unreadCount === 0}
               title="Tümünü Okundu İşaretle"
               aria-label="Tümünü okundu işaretle"
-              className="w-9 h-9 rounded-full hover:bg-[var(--glass-tint-hover)] text-[var(--md-sys-color-primary)] disabled:opacity-35 flex items-center justify-center transition-colors cursor-pointer disabled:cursor-not-allowed"
+              className="lg-btn-outline w-8 h-8 rounded-lg text-[var(--md-sys-color-on-surface)] disabled:opacity-35 flex items-center justify-center cursor-pointer disabled:cursor-not-allowed"
             >
-              <CheckCheck className="w-[19px] h-[19px]" />
+              <CheckCheck className="w-4 h-4" />
             </button>
 
             <button
@@ -745,9 +740,9 @@ export function Notifications() {
               onClick={() => navigate("/settings?tab=notifications")}
               title="Bildirim ve Web Push Ayarları"
               aria-label="Bildirim ve Web Push ayarları"
-              className="w-9 h-9 rounded-full hover:bg-[var(--glass-tint-hover)] text-[var(--md-sys-color-on-surface)] flex items-center justify-center transition-colors cursor-pointer"
+              className="lg-btn-outline w-8 h-8 rounded-lg text-[var(--md-sys-color-on-surface)] flex items-center justify-center cursor-pointer"
             >
-              <Settings className="w-[19px] h-[19px]" />
+              <Settings className="w-4 h-4" />
             </button>
           </div>
         </div>
@@ -758,9 +753,9 @@ export function Notifications() {
           webPush.supported &&
           !webPush.isSubscribed &&
           webPush.permission !== "denied" && (
-            <div className="rounded-2xl border border-[var(--md-sys-color-primary)]/25 bg-[var(--md-sys-color-primary-container)]/40 px-3.5 py-3 flex flex-wrap items-center justify-between gap-2.5">
+            <div className="rounded-2xl border border-[var(--lg-pill-active-border)] bg-[var(--md-sys-color-primary-container)]/45 px-3.5 py-3 flex flex-wrap items-center justify-between gap-2.5">
               <div className="flex items-center gap-2.5 min-w-0 flex-1">
-                <div className="w-9 h-9 rounded-xl bg-[var(--md-sys-color-primary)]/15 text-[var(--md-sys-color-primary)] flex items-center justify-center shrink-0">
+                <div className="w-9 h-9 rounded-xl bg-[var(--md-sys-color-primary)]/18 text-[var(--md-sys-color-primary)] flex items-center justify-center shrink-0">
                   <BellRing className="w-4 h-4" />
                 </div>
                 <div className="min-w-0">
@@ -777,7 +772,7 @@ export function Notifications() {
                   type="button"
                   disabled={webPush.isMutating}
                   onClick={handleEnablePushFromBanner}
-                  className="inline-flex items-center justify-center gap-1.5 min-h-[38px] px-3.5 rounded-xl bg-[var(--md-sys-color-primary)] hover:opacity-95 text-[var(--md-sys-color-on-primary)] text-xs font-semibold transition-all disabled:opacity-50 cursor-pointer whitespace-nowrap"
+                  className="lg-btn-primary inline-flex items-center justify-center gap-1.5 min-h-[36px] px-4 rounded-full text-xs font-semibold disabled:opacity-50 cursor-pointer whitespace-nowrap"
                 >
                   {webPush.isMutating ? (
                     <Loader2 className="w-3.5 h-3.5 animate-spin" />
@@ -790,7 +785,7 @@ export function Notifications() {
                   type="button"
                   onClick={handleDismissPushBanner}
                   aria-label="Kapat"
-                  className="w-8 h-8 rounded-xl hover:bg-[var(--glass-tint-hover)] text-[var(--md-sys-color-on-surface-variant)] flex items-center justify-center cursor-pointer"
+                  className="lg-btn-ghost w-8 h-8 rounded-full flex items-center justify-center cursor-pointer"
                 >
                   <X className="w-4 h-4" />
                 </button>
@@ -798,24 +793,20 @@ export function Notifications() {
             </div>
           )}
 
-        {/* Pill Filter Chips */}
+        {/* Primary Underline Tabs */}
         <div
-          className="flex items-center gap-1.5 overflow-x-auto no-scrollbar"
+          className="flex items-stretch overflow-x-auto no-scrollbar px-2"
           role="tablist"
           aria-label="Bildirim Filtresi"
         >
           {[
             { id: "all" as NotifFilter, label: "Tümü", count: unreadCount },
-            {
-              id: "requests" as NotifFilter,
-              label: "Hesap İstekleri",
-              count: pendingRequestsCount,
-            },
-            { id: "security" as NotifFilter, label: "Duyuru & Güvenlik" },
-            { id: "follow" as NotifFilter, label: "Takip" },
-            { id: "like" as NotifFilter, label: "Beğeni" },
-            { id: "comment" as NotifFilter, label: "Yorum" },
-            { id: "mention" as NotifFilter, label: "Bahsetme" },
+            { id: "mention" as NotifFilter, label: "Bahsetmeler" },
+            { id: "like" as NotifFilter, label: "Beğeniler" },
+            { id: "follow" as NotifFilter, label: "Takipler" },
+            { id: "requests" as NotifFilter, label: "İstekler", count: pendingRequestsCount },
+            { id: "comment" as NotifFilter, label: "Yorumlar" },
+            { id: "security" as NotifFilter, label: "Güvenlik" },
           ].map((tab) => {
             const isSelected = filter === tab.id;
             return (
@@ -825,23 +816,11 @@ export function Notifications() {
                 role="tab"
                 aria-selected={isSelected}
                 onClick={() => handleSelectTab(tab.id)}
-                className={cn(
-                  "inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full text-[12.5px] font-semibold whitespace-nowrap transition-all cursor-pointer",
-                  isSelected
-                    ? "liquid-glass-pill text-[var(--md-sys-color-primary)]"
-                    : "bg-[var(--md-sys-color-surface-container)] text-[var(--md-sys-color-on-surface-variant)] hover:text-[var(--md-sys-color-on-surface)]"
-                )}
+                className="gs-underline-tab"
               >
                 <span>{tab.label}</span>
                 {tab.count !== undefined && tab.count > 0 && (
-                  <span
-                    className={cn(
-                      "px-1.5 py-0.5 rounded-full text-[10px] font-bold leading-none tabular-nums",
-                      isSelected
-                        ? "bg-[var(--md-sys-color-primary)] text-white"
-                        : "bg-[var(--md-sys-color-error)] text-white"
-                    )}
-                  >
+                  <span className="px-1.5 py-0.5 rounded-full text-[10px] font-bold leading-none tabular-nums bg-[var(--md-sys-color-primary)] text-[var(--md-sys-color-on-primary)]">
                     {tab.count}
                   </span>
                 )}
@@ -856,7 +835,7 @@ export function Notifications() {
         ((filter === "all" || filter === "follow") && followRequests.length > 0)) && (
         <section
           aria-label="Gelen Hesap ve Takip İstekleri"
-          className="m3-card rounded-[24px] overflow-hidden"
+          className="border-b border-[var(--lg-border)]"
         >
           <div className="px-4 sm:px-5 py-3.5 border-b border-[var(--lg-border)] flex items-center justify-between gap-3">
             <div className="flex items-center gap-2.5 min-w-0">
@@ -945,7 +924,7 @@ export function Notifications() {
                         type="button"
                         disabled={isBusy}
                         onClick={(e) => handleAcceptRequest(e, req.id)}
-                        className="h-9 px-3.5 rounded-full bg-[var(--md-sys-color-primary)] text-[var(--md-sys-color-on-primary)] hover:brightness-110 text-xs font-semibold inline-flex items-center gap-1.5 transition-all active:scale-95 cursor-pointer disabled:opacity-50"
+                        className="lg-btn-primary h-9 px-3.5 rounded-full text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
                       >
                         <Check className="w-3.5 h-3.5" />
                         <span>Onayla</span>
@@ -954,7 +933,7 @@ export function Notifications() {
                         type="button"
                         disabled={isBusy}
                         onClick={(e) => handleRejectRequest(e, req.id)}
-                        className="h-9 px-3.5 rounded-full bg-[var(--md-sys-color-surface-container-high)] hover:bg-rose-500/15 text-[var(--md-sys-color-on-surface-variant)] hover:text-rose-600 dark:hover:text-rose-400 text-xs font-semibold inline-flex items-center gap-1.5 transition-all active:scale-95 cursor-pointer disabled:opacity-50"
+                        className="lg-btn-outline h-9 px-3.5 rounded-full hover:text-rose-500 text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
                       >
                         <X className="w-3.5 h-3.5" />
                         <span>Reddet</span>
@@ -977,11 +956,11 @@ export function Notifications() {
                   Gizli hesap modunuz aktif olduğunda size gönderilen tüm takip istekleri bu alanda listelenir ve onayınıza sunulur.
                 </p>
               </div>
-              <div className="pt-1 flex items-center justify-center gap-2">
+              <div className="pt-1 flex items-center justify-center gap-2 flex-wrap">
                 <button
                   type="button"
                   onClick={() => navigate("/settings?tab=privacy")}
-                  className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-full bg-[var(--md-sys-color-surface-container)] hover:bg-[var(--md-sys-color-surface-container-high)] text-xs font-semibold text-[var(--md-sys-color-on-surface)] transition-colors cursor-pointer"
+                  className="lg-btn-outline inline-flex items-center gap-1.5 px-3.5 py-2 rounded-full text-xs font-semibold cursor-pointer"
                 >
                   <Lock className="w-3.5 h-3.5 text-[var(--md-sys-color-primary)]" />
                   <span>Gizli Hesap Ayarları</span>
@@ -989,7 +968,7 @@ export function Notifications() {
                 <button
                   type="button"
                   onClick={() => navigate("/settings?tab=invites")}
-                  className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-full bg-[var(--md-sys-color-surface-container)] hover:bg-[var(--md-sys-color-surface-container-high)] text-xs font-semibold text-[var(--md-sys-color-on-surface)] transition-colors cursor-pointer"
+                  className="lg-btn-outline inline-flex items-center gap-1.5 px-3.5 py-2 rounded-full text-xs font-semibold cursor-pointer"
                 >
                   <Users className="w-3.5 h-3.5 text-[var(--md-sys-color-primary)]" />
                   <span>İş Birliği Davetleri</span>
@@ -1000,10 +979,10 @@ export function Notifications() {
         </section>
       )}
 
-      {/* 2. LIQUID GLASS ACTIVITY LIST */}
+      {/* 2. HAIRLINE-DIVIDED ACTIVITY STREAM */}
       <div className="flex flex-col flex-1">
         {loading ? (
-          <div className="m3-card rounded-[24px] overflow-hidden divide-y divide-[var(--lg-border)]">
+          <div className="divide-y divide-[var(--lg-border)]">
             {[1, 2, 3, 4, 5].map((i) => (
               <div key={i} className="flex gap-3 px-4 py-3.5 items-center">
                 <SkeletonCircle size="md" />
@@ -1015,13 +994,13 @@ export function Notifications() {
             ))}
           </div>
         ) : filteredNotifications.length > 0 ? (
-          <div className="m3-card rounded-[24px] overflow-hidden divide-y divide-[var(--lg-border)]">
+          <div className="w-full">
             <InfiniteScroll
               items={filteredNotifications}
               hasMore={hasMore && filter === "all"}
               isLoading={loadingMore}
               onLoadMore={loadMore}
-              renderItem={(notif) => {
+              renderItem={(notif, idx) => {
                 const details = getNotificationDetails(notif);
                 const isUnread = !notif.isRead;
                 const isFollowedBack = followedBackIds.has(Number(notif.actor?.id));
@@ -1031,16 +1010,17 @@ export function Notifications() {
                   const isCritical = emergency.severity === "CRITICAL";
                   const isHigh = emergency.severity === "HIGH";
                   return (
-                    <div
-                      key={notif.id}
-                      onClick={() => handleNotificationClick(notif)}
-                      className={cn(
-                        "p-4 transition-colors cursor-pointer",
-                        isUnread
-                          ? "bg-rose-50/55 dark:bg-rose-950/20 hover:bg-rose-50/80 dark:hover:bg-rose-950/30"
-                          : "hover:bg-[var(--glass-tint-hover)]"
-                      )}
-                    >
+                    <React.Fragment key={notif.id}>
+                      {idx > 0 && <hr className="gs-divider" />}
+                      <div
+                        onClick={() => handleNotificationClick(notif)}
+                        className={cn(
+                          "p-4 transition-colors cursor-pointer",
+                          isUnread
+                            ? "bg-rose-500/12 shadow-[inset_3px_0_0_#f43f5e] hover:bg-rose-500/18"
+                            : "hover:bg-[var(--glass-tint-hover)]"
+                        )}
+                      >
                       <div className="flex items-start gap-3.5">
                         <div
                           className={cn(
@@ -1121,6 +1101,7 @@ export function Notifications() {
                         )}
                       </div>
                     </div>
+                    </React.Fragment>
                   );
                 }
 
@@ -1128,16 +1109,17 @@ export function Notifications() {
                   notif.actor?.displayName || notif.actor?.username || "Genç Sosyal";
 
                 return (
-                  <div
-                    key={notif.id}
-                    onClick={() => handleNotificationClick(notif)}
-                    className={cn(
-                      "flex items-start justify-between gap-3 p-4 transition-colors cursor-pointer group",
-                      isUnread
-                        ? "bg-[var(--md-sys-color-primary-container)]/30 hover:bg-[var(--md-sys-color-primary-container)]/45"
-                        : "hover:bg-[var(--glass-tint-hover)]"
-                    )}
-                  >
+                  <React.Fragment key={notif.id}>
+                    {idx > 0 && <hr className="gs-divider" />}
+                    <div
+                      onClick={() => handleNotificationClick(notif)}
+                      className={cn(
+                        "flex items-start justify-between gap-3 p-4 transition-all cursor-pointer group",
+                        isUnread
+                          ? "bg-[var(--lg-pill-active-bg)]/65 shadow-[inset_3px_0_0_var(--md-sys-color-primary)] hover:bg-[var(--lg-pill-active-bg)]/85"
+                          : "bg-transparent opacity-90 hover:opacity-100 hover:bg-[var(--glass-tint-hover)]"
+                      )}
+                    >
                     <div className="flex items-start gap-3.5 min-w-0 flex-1">
                       {/* Avatar with Type Badge Overlay */}
                       <div className="relative shrink-0">
@@ -1170,7 +1152,7 @@ export function Notifications() {
                         </p>
 
                         {details.preview && (
-                          <p className="mt-1.5 text-xs sm:text-[13px] text-[var(--md-sys-color-on-surface)] bg-[var(--md-sys-color-surface-container-low)] border border-[var(--lg-border)] rounded-2xl px-3.5 py-2 leading-relaxed break-words">
+                          <p className="mt-1.5 text-xs sm:text-[13px] text-[var(--md-sys-color-on-surface)] bg-[var(--lg-bg)] border border-[var(--lg-border)] rounded-2xl px-3.5 py-2 leading-relaxed break-words">
                             {details.preview}
                           </p>
                         )}
@@ -1206,7 +1188,7 @@ export function Notifications() {
                                   type="button"
                                   disabled={processingRequestIds.has(Number(notif.actor.id))}
                                   onClick={(e) => handleAcceptRequest(e, Number(notif.actor.id))}
-                                  className="px-3.5 py-1.5 rounded-full text-xs font-semibold bg-[var(--md-sys-color-primary)] text-[var(--md-sys-color-on-primary)] hover:brightness-110 transition-all active:scale-95 cursor-pointer disabled:opacity-50"
+                                  className="lg-btn-primary px-3.5 py-1.5 rounded-full text-xs font-semibold cursor-pointer disabled:opacity-50"
                                 >
                                   Onayla
                                 </button>
@@ -1214,7 +1196,7 @@ export function Notifications() {
                                   type="button"
                                   disabled={processingRequestIds.has(Number(notif.actor.id))}
                                   onClick={(e) => handleRejectRequest(e, Number(notif.actor.id))}
-                                  className="px-3 py-1.5 rounded-full text-xs font-semibold bg-[var(--md-sys-color-surface-container-high)] text-[var(--md-sys-color-on-surface-variant)] hover:bg-rose-500/15 hover:text-rose-600 dark:hover:text-rose-400 transition-all active:scale-95 cursor-pointer disabled:opacity-50"
+                                  className="lg-btn-outline px-3 py-1.5 rounded-full text-xs font-semibold hover:text-rose-500 cursor-pointer disabled:opacity-50"
                                 >
                                   Reddet
                                 </button>
@@ -1228,10 +1210,8 @@ export function Notifications() {
                           type="button"
                           onClick={(e) => handleFollowBack(e, Number(notif.actor.id))}
                           className={cn(
-                            "px-4 py-1.5 rounded-full text-xs font-semibold transition-all active:scale-95 cursor-pointer",
-                            isFollowedBack
-                              ? "bg-[var(--md-sys-color-surface-container-high)] text-[var(--md-sys-color-on-surface-variant)]"
-                              : "bg-[var(--md-sys-color-primary)] text-[var(--md-sys-color-on-primary)] hover:brightness-110"
+                            "px-4 py-1.5 rounded-full text-xs font-semibold cursor-pointer whitespace-nowrap",
+                            isFollowedBack ? "lg-btn-outline" : "lg-btn-primary"
                           )}
                         >
                           {isFollowedBack ? "Takip Ediliyor" : "Geri Takip Et"}
@@ -1239,16 +1219,17 @@ export function Notifications() {
                       )}
 
                       {isUnread && (
-                        <span className="w-2.5 h-2.5 rounded-full bg-[var(--md-sys-color-primary)] shrink-0" />
+                        <span className="w-2.5 h-2.5 rounded-full bg-[var(--md-sys-color-primary)] shadow-[0_0_10px_var(--gs-orb-shadow)] shrink-0" />
                       )}
                     </div>
                   </div>
+                  </React.Fragment>
                 );
               }}
             />
           </div>
         ) : filter === "requests" ? null : (
-          <div className="m3-card rounded-[24px] p-6">
+          <div className="liquid-glass rounded-[26px] p-6">
             <EmptyState
               icon={<Bell className="w-8 h-8" />}
               title="Bildirim Bulunamadı"

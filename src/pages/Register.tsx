@@ -29,7 +29,7 @@ import {
 import { Avatar } from "../components/ui/Avatar";
 
 const INPUT_CLASS =
-  "w-full h-11 rounded-2xl border border-[var(--lg-border)] bg-[var(--md-sys-color-surface-container-low)] hover:border-[var(--md-sys-color-outline)]/60 focus:border-[var(--md-sys-color-primary)] focus:bg-[var(--md-sys-color-surface)] focus:ring-4 focus:ring-[var(--md-sys-color-primary)]/12 text-[var(--md-sys-color-on-surface)] placeholder:text-[var(--md-sys-color-on-surface-variant)]/75 text-sm font-medium focus:outline-none transition-all";
+  "w-full h-11 rounded-lg liquid-glass-input text-[var(--md-sys-color-on-surface)] placeholder:text-[var(--md-sys-color-on-surface-variant)] text-sm focus:outline-none";
 
 export function Register() {
   useSEO({
@@ -553,7 +553,7 @@ export function Register() {
               type="button"
               onClick={() => handleVerifyOtp()}
               disabled={loading || otpDigits.some((d) => !d)}
-              className="group w-full h-12 px-6 rounded-2xl liquid-glass-orb disabled:opacity-45 font-bold text-sm transition-all flex items-center justify-center gap-2 cursor-pointer active:scale-[0.985]"
+              className="lg-btn-primary group w-full h-12 px-6 rounded-2xl disabled:opacity-45 font-bold text-sm flex items-center justify-center gap-2 cursor-pointer"
             >
               {loading ? (
                 <>
@@ -595,15 +595,15 @@ export function Register() {
       ) : (
         /* Primary V90 Registration Surface */
         <div className="space-y-4">
-          {/* Segmented Auth Mode Switcher */}
-          <div className="grid grid-cols-2 p-1 rounded-2xl bg-[var(--md-sys-color-surface-container)] border border-[var(--lg-border)]">
+          {/* Segmented Auth Mode Switcher (gs-tabs) */}
+          <div className="gs-tabs grid grid-cols-2">
             <Link
               to="/login"
               className="py-2.5 text-center rounded-xl text-xs sm:text-sm font-semibold text-[var(--md-sys-color-on-surface-variant)] hover:text-[var(--md-sys-color-on-surface)] transition-colors"
             >
               Giriş Yap
             </Link>
-            <div className="relative py-2.5 text-center rounded-xl text-xs sm:text-sm font-bold text-[var(--md-sys-color-on-surface)] bg-[var(--md-sys-color-surface-container-lowest)] shadow-xs border border-[var(--lg-border)]">
+            <div className="relative py-2.5 text-center rounded-xl text-xs sm:text-sm font-bold text-[var(--md-sys-color-on-surface)] liquid-glass-lens">
               Kayıt Ol
             </div>
           </div>
@@ -1023,7 +1023,7 @@ export function Register() {
                   usernameStatus === "invalid" ||
                   !turnstileToken
                 }
-                className="group w-full h-12 px-6 rounded-2xl liquid-glass-orb disabled:opacity-45 disabled:pointer-events-none font-bold text-sm transition-all flex items-center justify-center gap-2 cursor-pointer active:scale-[0.985]"
+                className="lg-btn-primary group w-full h-12 px-6 rounded-2xl disabled:opacity-45 disabled:pointer-events-none font-bold text-sm flex items-center justify-center gap-2 cursor-pointer"
               >
                 {loading ? (
                   <>

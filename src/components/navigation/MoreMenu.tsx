@@ -94,7 +94,7 @@ export function MoreMenu({ isOpen, onClose }: { isOpen: boolean; onClose: () => 
 
             <div className="px-5 sm:px-6 pb-6 pt-1">
               {/* User Header */}
-              <div className="flex items-center gap-3.5 mb-5 p-3 rounded-2xl bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-800/70">
+              <div className="flex items-center gap-3.5 mb-5 p-3 rounded-2xl liquid-glass">
                 <Avatar
                   url={user?.avatarUrl}
                   name={user?.displayName || user?.username}
@@ -114,7 +114,7 @@ export function MoreMenu({ isOpen, onClose }: { isOpen: boolean; onClose: () => 
                   type="button"
                   onClick={onClose}
                   aria-label="Kapat"
-                  className="flex items-center justify-center min-w-[44px] min-h-[44px] w-11 h-11 rounded-full bg-white dark:bg-slate-950 text-slate-500 hover:text-slate-900 dark:text-slate-100 border border-slate-200 dark:border-slate-800/80 transition-colors"
+                  className="flex items-center justify-center min-w-[44px] min-h-[44px] w-11 h-11 rounded-full liquid-glass text-[var(--md-sys-color-on-surface-variant)] hover:text-[var(--md-sys-color-on-surface)] transition-colors"
                 >
                   <X className="w-5 h-5" />
                 </button>
@@ -142,10 +142,10 @@ export function MoreMenu({ isOpen, onClose }: { isOpen: boolean; onClose: () => 
                           <div
                             className={`w-[52px] h-[52px] rounded-2xl flex items-center justify-center transition-all ${
                               isActive
-                                ? 'bg-slate-900 text-white shadow-md shadow-slate-500/20 scale-105'
+                                ? 'gs-fab scale-105'
                                 : item.isAdmin
                                 ? 'bg-amber-50 text-amber-600 border border-amber-200/70 group-hover:bg-amber-100'
-                                : 'bg-slate-100 dark:bg-slate-900 text-slate-700 group-hover:bg-slate-200/80'
+                                : 'gs-chip text-[var(--md-sys-color-on-surface)]'
                             }`}
                           >
                             <Icon className={`w-5.5 h-5.5 ${isActive ? 'stroke-[2.2]' : 'stroke-[1.8]'}`} />

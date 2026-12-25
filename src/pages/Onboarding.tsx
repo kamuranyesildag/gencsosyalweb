@@ -166,7 +166,7 @@ export function Onboarding() {
 
   return (
     <div className="min-h-screen bg-[var(--md-sys-color-surface)] flex items-center justify-center p-4 transition-colors">
-      <div className="w-full max-w-lg m3-card rounded-[32px] p-6 sm:p-10">
+      <div className="w-full max-w-lg m3-card rounded-2xl p-6 sm:p-10">
         {/* Progress Bar */}
         <div className="mb-10 max-w-xs mx-auto">
           <div className="h-1.5 w-full bg-[var(--md-sys-color-surface-container-highest)] rounded-full overflow-hidden">

@@ -168,20 +168,20 @@ export function FeedSuggestedUsers() {
   return (
     <section
       aria-label="Takip Önerileri"
-      className="w-full liquid-glass rounded-[26px] px-4 py-4 sm:px-5 sm:py-4.5 relative overflow-hidden transition-colors"
+      className="w-full rounded-[22px] bg-[var(--md-sys-color-surface-container-low)] border border-[var(--lg-border)] px-3.5 py-3.5 sm:px-4 relative transition-colors"
     >
       {/* Clean Header Row */}
-      <div className="flex items-start justify-between gap-3 mb-4">
+      <div className="flex items-start justify-between gap-3 mb-3.5">
         <div className="flex items-center gap-3 min-w-0">
-          <div className="w-10 h-10 rounded-2xl bg-[var(--md-sys-color-primary)]/14 text-[var(--md-sys-color-primary)] ring-1 ring-[var(--md-sys-color-primary)]/25 flex items-center justify-center shrink-0">
+          <div className="w-10 h-10 rounded-2xl bg-[var(--md-sys-color-primary-container)] text-[var(--md-sys-color-primary)] ring-1 ring-[var(--lg-pill-active-border)] flex items-center justify-center shrink-0">
             <UserPlus className="w-[19px] h-[19px] stroke-[2.1]" />
           </div>
           <div className="min-w-0">
-            <h2 className="text-[14px] sm:text-[15px] font-bold text-[var(--md-sys-color-on-surface)] tracking-tight truncate">
-              Akışını Canlandır
+            <h2 className="text-[14.5px] sm:text-[15px] font-bold text-[var(--md-sys-color-on-surface)] tracking-tight truncate">
+              İlk 10 kişiyi takip et
             </h2>
             <p className="text-[11.5px] sm:text-xs text-[var(--md-sys-color-on-surface-variant)] mt-0.5 truncate">
-              Yeni üreticileri ve geliştiricileri takip et
+              Akışını canlandır · yeni üreticileri takip et
             </p>
           </div>
         </div>
@@ -189,7 +189,7 @@ export function FeedSuggestedUsers() {
         <button
           type="button"
           onClick={handleDismissSection}
-          className="w-8 h-8 flex items-center justify-center rounded-full text-[var(--md-sys-color-on-surface-variant)] hover:text-[var(--md-sys-color-on-surface)] hover:bg-[var(--md-sys-color-on-surface)]/8 transition-colors shrink-0 cursor-pointer"
+          className="w-8 h-8 flex items-center justify-center rounded-full bg-[var(--md-sys-color-surface-container)] text-[var(--md-sys-color-on-surface-variant)] hover:text-[var(--md-sys-color-on-surface)] hover:bg-[var(--md-sys-color-surface-container-high)] transition-colors shrink-0 cursor-pointer"
           aria-label="Önerileri gizle"
         >
           <X className="w-4 h-4" />
@@ -209,10 +209,10 @@ export function FeedSuggestedUsers() {
         </div>
       )}
 
-      {/* Compact Circular Avatar Carousel */}
+      {/* Compact Circular Avatar Carousel (overflow-x-auto prevents right-edge clipping) */}
       {!loading && users.length > 0 && (
-        <div className="w-full overflow-x-auto pb-0.5 no-scrollbar overscroll-x-contain touch-pan-x snap-x">
-          <div className="flex gap-3.5 min-w-max">
+        <div className="w-full overflow-x-auto px-0.5 py-1 no-scrollbar overscroll-x-contain touch-pan-x snap-x">
+          <div className="flex gap-3 min-w-max pr-4">
             <AnimatePresence mode="popLayout">
               {users.map((u) => {
                 const isFollowing =
@@ -230,14 +230,14 @@ export function FeedSuggestedUsers() {
                     animate={{ opacity: 1, scale: 1 }}
                     exit={{ opacity: 0, scale: 0.9 }}
                     transition={{ duration: 0.15 }}
-                    className="w-[84px] sm:w-[92px] shrink-0 snap-start flex flex-col items-center text-center"
+                    className="w-[86px] sm:w-[92px] shrink-0 snap-start flex flex-col items-center text-center"
                   >
                     <Link
                       to={`/profile/${u.username}`}
                       className="group flex flex-col items-center w-full"
                     >
-                      <div className="rounded-full p-[2.5px] bg-gradient-to-tr from-[var(--md-sys-color-primary)]/75 via-sky-400/65 to-indigo-400/75 group-hover:scale-[1.04] transition-transform duration-150 mb-2">
-                        <div className="rounded-full p-[2px] bg-[var(--md-sys-color-surface)]">
+                      <div className="rounded-full p-[2px] bg-gradient-to-tr from-[var(--gs-accent-from)] to-[var(--gs-accent-to)] group-hover:scale-[1.04] transition-transform duration-150 mb-2">
+                        <div className="rounded-full p-[2px] bg-[var(--md-sys-color-surface-container-low)]">
                           <Avatar
                             url={u.avatarUrl || u.avatar}
                             name={u.displayName || u.username}
@@ -265,10 +265,10 @@ export function FeedSuggestedUsers() {
                       disabled={isPending}
                       onClick={() => handleFollow(u.id)}
                       className={cn(
-                        "w-full h-7 px-2.5 rounded-full text-[11.5px] font-semibold inline-flex items-center justify-center gap-1 transition-all active:scale-95 cursor-pointer disabled:opacity-60",
+                        "w-full h-8 px-2.5 rounded-full text-[11.5px] font-semibold inline-flex items-center justify-center gap-1 cursor-pointer disabled:opacity-60 whitespace-nowrap",
                         isFollowing
-                          ? "liquid-glass-pill text-[var(--md-sys-color-on-surface)]"
-                          : "bg-[var(--md-sys-color-primary)] text-[var(--md-sys-color-on-primary)] hover:brightness-110 shadow-sm"
+                          ? "lg-btn-outline"
+                          : "lg-btn-primary"
                       )}
                     >
                       {isFollowing && <Check className="w-3 h-3 stroke-[2.5]" />}

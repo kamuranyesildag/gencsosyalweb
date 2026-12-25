@@ -51,14 +51,14 @@ export function VerifyEmail() {
   }, [token]);
 
   return (
-    <div className="flex min-h-[calc(100vh-14rem)] items-center justify-center py-8 px-4 sm:px-6 bg-[var(--md-sys-color-surface)]">
+    <div className="flex min-h-[calc(100vh-14rem)] items-center justify-center py-8 px-4 sm:px-6 bg-transparent">
       <motion.div
         initial={{ opacity: 0, y: 16 }}
         animate={{ opacity: 1, y: 0 }}
         transition={{ duration: 0.35, ease: 'easeOut' }}
         className="w-full max-w-md"
       >
-        <Card className="p-7 sm:p-10 m3-card rounded-[28px] text-center">
+        <Card className="p-7 sm:p-10 liquid-glass-strong rounded-[28px] text-center">
           {/* Header Brand */}
           <div className="flex flex-col items-center mb-6">
             <div className="w-14 h-14 rounded-2xl bg-[var(--md-sys-color-primary-container)] text-[var(--md-sys-color-on-primary-container)] flex items-center justify-center mb-4">

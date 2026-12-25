@@ -8,6 +8,7 @@ import { fetchApi } from "../lib/api";
 import { useAuthStore } from "../context/useAuth";
 import { useAuthModalStore } from "../context/useAuthModal";
 import { useFollowStore } from "../context/useFollowStore";
+import { useCreateMenuStore } from "../context/useCreateMenu";
 import { useKeyboardShortcuts } from "../hooks/useKeyboardShortcuts";
 import { triggerHaptic } from "../utils/haptics";
 import {
@@ -191,8 +192,9 @@ export function Feed() {
     }
   });
 
-  const { isAuthenticated } = useAuthStore();
+  const { user, isAuthenticated } = useAuthStore();
   const { openModal } = useAuthModalStore();
+  const { openCreateMenu } = useCreateMenuStore();
 
   const loadMoreRef = useRef<HTMLDivElement | null>(null);
   const isFetchingRef = useRef<boolean>(false);
@@ -533,76 +535,14 @@ export function Feed() {
         )}
       </AnimatePresence>
 
-      {/* MAIN CENTER STREAM (Unified Mobile & Desktop Structure) */}
-      <div className="w-full max-w-[740px] mx-auto px-3 sm:px-5 pt-3 sm:pt-4 pb-10 sm:pb-16 flex flex-col gap-3.5 sm:gap-4">
-        {/* 1. STORIES + SEARCH + SUGGESTED USERS + PLATFORM MODULES */}
-        {(activePrimaryTab === "for_you" || activePrimaryTab === "following") && (
-          <>
-            <StoriesBar />
-
-            {/* Search Input Bar */}
-            <form onSubmit={handleFeedSearchSubmit} role="search" className="relative w-full group">
-              <Search className="w-[17px] h-[17px] text-[var(--md-sys-color-on-surface-variant)] group-focus-within:text-[var(--md-sys-color-primary)] absolute left-4 top-1/2 -translate-y-1/2 pointer-events-none transition-colors" />
-              <input
-                type="search"
-                value={feedSearchQuery}
-                onChange={(e) => setFeedSearchQuery(e.target.value)}
-                placeholder="Üretici, proje veya #etiket ara..."
-                aria-label="Üretici, proje veya etiket ara"
-                className="w-full h-11 pl-11 pr-11 rounded-full liquid-glass-input text-[13.5px] text-[var(--md-sys-color-on-surface)] placeholder:text-[var(--md-sys-color-on-surface-variant)] focus:outline-none focus:ring-2 focus:ring-[var(--md-sys-color-primary)]/60 transition-all"
-              />
-              {feedSearchQuery && (
-                <button
-                  type="button"
-                  onClick={() => setFeedSearchQuery("")}
-                  aria-label="Aramayı temizle"
-                  className="absolute right-2.5 top-1/2 -translate-y-1/2 w-7 h-7 rounded-full flex items-center justify-center text-[var(--md-sys-color-on-surface-variant)] hover:bg-[var(--md-sys-color-on-surface)]/10 transition-colors cursor-pointer"
-                >
-                  <X className="w-3.5 h-3.5" />
-                </button>
-              )}
-            </form>
-
-            {/* Akışını Canlandır — Suggested Users */}
-            <FeedSuggestedUsers />
-
-            {/* Platform Modules Strip (Single-row mobile capsule rhythm across mobile & desktop) */}
-            <nav
-              aria-label="Platform Modülleri"
-              className="flex gap-2 overflow-x-auto no-scrollbar sm:grid sm:grid-cols-4 sm:gap-2.5 py-0.5"
-            >
-              {PLATFORM_MODULES.map((mod) => {
-                const Icon = mod.icon;
-                return (
-                  <Link
-                    key={mod.to}
-                    to={mod.to}
-                    className="group liquid-glass rounded-full flex items-center sm:justify-center gap-2 px-3 py-1.5 sm:px-3.5 sm:py-2 hover:border-[var(--md-sys-color-primary)]/40 active:scale-[0.97] transition-all shrink-0 sm:min-w-0"
-                  >
-                    <span
-                      className={cn(
-                        "w-6 h-6 sm:w-7 sm:h-7 rounded-full flex items-center justify-center shrink-0 icon-hover-tilt",
-                        mod.containerClass
-                      )}
-                    >
-                      <Icon className="w-3.5 h-3.5" />
-                    </span>
-                    <span className="text-[12px] sm:text-[12.5px] font-semibold text-[var(--md-sys-color-on-surface)] group-hover:text-[var(--md-sys-color-primary)] truncate transition-colors">
-                      {mod.label}
-                    </span>
-                  </Link>
-                );
-              })}
-            </nav>
-          </>
-        )}
-
-        {/* 2. STREAM TABS & VIEW CONTROLS */}
-        <div className="flex items-center justify-between gap-2 pt-0.5">
+      {/* MAIN FOCUSED 640PX EDITORIAL STREAM (Threads / Bluesky / Linear Hairline Layout) */}
+      <div className="w-full flex flex-col">
+        {/* 1. STICKY UNDERLINE TAB BAR AT VERY TOP + RIGHT (+) QUICK CREATE */}
+        <div className="sticky top-[56px] z-20 gs-underline-tabs px-2 sm:px-4 flex items-center justify-between gap-2">
           <div
             role="tablist"
             aria-label="Akış Kategorileri"
-            className="flex items-center gap-1.5 overflow-x-auto no-scrollbar py-0.5"
+            className="flex items-stretch overflow-x-auto no-scrollbar min-w-0 flex-1"
           >
             {FEED_TABS.map((tab) => {
               const isActive = activePrimaryTab === tab.id;
@@ -613,64 +553,168 @@ export function Feed() {
                   role="tab"
                   aria-selected={isActive}
                   onClick={() => handleSelectPrimaryTab(tab.id)}
-                  className={cn(
-                    "relative px-3.5 h-8 rounded-full text-[12.5px] font-semibold whitespace-nowrap transition-colors cursor-pointer select-none active:scale-95",
-                    isActive
-                      ? "text-[var(--md-sys-color-on-primary)]"
-                      : "liquid-glass-pill text-[var(--md-sys-color-on-surface-variant)] hover:text-[var(--md-sys-color-on-surface)]"
-                  )}
+                  className="gs-underline-tab after:hidden"
                 >
+                  <span>{tab.label}</span>
                   {isActive && (
                     <motion.span
-                      layoutId="feed-primary-tab-pill"
-                      transition={{ type: "spring", stiffness: 450, damping: 34 }}
-                      className="absolute inset-0 rounded-full bg-[var(--md-sys-color-primary)] shadow-sm z-0"
+                      layoutId="feed-active-tab-line"
+                      transition={{ type: "spring", stiffness: 460, damping: 34 }}
+                      className="absolute left-3 right-3 bottom-0 h-[2.5px] rounded-full"
+                      style={{ background: "var(--gs-accent-gradient)" }}
                     />
                   )}
-                  <span className="relative z-10">{tab.label}</span>
                 </button>
               );
             })}
           </div>
 
-          <div className="flex items-center gap-1.5 shrink-0">
-            <button
-              type="button"
-              onClick={() => handleViewModeChange("list")}
-              aria-label="Liste görünümü"
-              aria-pressed={viewMode === "list"}
-              title="Liste Görünümü"
-              className={cn(
-                "w-9 h-9 rounded-full flex items-center justify-center transition-all active:scale-90 cursor-pointer",
-                viewMode === "list"
-                  ? "bg-[var(--md-sys-color-primary)] text-[var(--md-sys-color-on-primary)] shadow-sm"
-                  : "liquid-glass-pill text-[var(--md-sys-color-on-surface-variant)] hover:text-[var(--md-sys-color-on-surface)]"
-              )}
-            >
-              <List className="w-[17px] h-[17px] stroke-[2.2]" />
-            </button>
-
-            <button
-              type="button"
-              onClick={() => handleViewModeChange("grid")}
-              aria-label="Izgara görünümü"
-              aria-pressed={viewMode === "grid"}
-              title="Izgara Görünümü"
-              className={cn(
-                "w-9 h-9 rounded-full flex items-center justify-center transition-all active:scale-90 cursor-pointer",
-                viewMode === "grid"
-                  ? "bg-[var(--md-sys-color-primary)] text-[var(--md-sys-color-on-primary)] shadow-sm"
-                  : "liquid-glass-pill text-[var(--md-sys-color-on-surface-variant)] hover:text-[var(--md-sys-color-on-surface)]"
-              )}
-            >
-              <LayoutGrid className="w-[17px] h-[17px] stroke-[2.1]" />
-            </button>
-          </div>
+          <button
+            type="button"
+            onClick={() => {
+              triggerHaptic("medium");
+              openCreateMenu();
+            }}
+            aria-label="Hızlı içerik oluştur"
+            title="Hızlı Oluştur"
+            className="w-8 h-8 rounded-full bg-[var(--md-sys-color-surface-container)] hover:bg-[var(--md-sys-color-surface-container-high)] border border-[var(--lg-border)] text-[var(--md-sys-color-primary)] flex items-center justify-center shrink-0 transition-colors active:scale-95 cursor-pointer"
+          >
+            <Plus className="w-4 h-4 stroke-[2.4]" />
+          </button>
         </div>
+
+        {/* 2. HORIZONTALLY SCROLLABLE STORIES + SUGGESTED USERS CARD + VIEW SWITCHER */}
+        {(activePrimaryTab === "for_you" || activePrimaryTab === "following") && (
+          <>
+            <div className="border-b border-[var(--lg-border)]">
+              <StoriesBar />
+            </div>
+
+            {/* Direct One-Tap Quick Post Composer Bar (Zero-Hunt "Paylaş" CTA) */}
+            <div className="px-3.5 sm:px-4 pt-3 pb-1">
+              <button
+                type="button"
+                onClick={() => {
+                  triggerHaptic("selection");
+                  if (!isAuthenticated) {
+                    openModal();
+                    return;
+                  }
+                  navigate("/create");
+                }}
+                className="w-full rounded-[20px] px-3.5 py-2.5 bg-[var(--md-sys-color-surface-container-low)] hover:bg-[var(--md-sys-color-surface-container)] border border-[var(--lg-border)] flex items-center gap-3 text-left transition-colors active:scale-[0.99] cursor-pointer"
+              >
+                <Avatar
+                  url={user?.avatarUrl}
+                  name={user?.displayName || user?.username || "Sen"}
+                  size="sm"
+                  className="w-9 h-9 shrink-0"
+                />
+                <span className="flex-1 text-[13.5px] text-[var(--md-sys-color-on-surface-variant)] truncate">
+                  Ne paylaşmak istersin?
+                </span>
+                <span className="inline-flex items-center gap-1.5 h-8 px-3.5 rounded-full lg-btn-primary text-xs font-bold shrink-0">
+                  <Plus className="w-3.5 h-3.5 stroke-[2.5]" />
+                  <span>Gönderi Paylaş</span>
+                </span>
+              </button>
+            </div>
+
+            {/* AgroSosyal "İlk 10 kişiyi takip et / Akışını canlandır" Rounded Dark Card */}
+            <div className="px-3.5 sm:px-4 pt-3.5 pb-2 empty:hidden">
+              <FeedSuggestedUsers />
+            </div>
+
+            {/* Quick Category / Module Strip + Right "Sırayla" / Grid View Switcher */}
+            <div className="flex items-center justify-between gap-2 px-3.5 sm:px-4 py-2.5 border-b border-[var(--lg-border)]">
+              <nav
+                aria-label="Platform Modülleri"
+                className="flex items-center gap-2 overflow-x-auto no-scrollbar min-w-0 flex-1 pr-1"
+              >
+                {PLATFORM_MODULES.map((mod) => {
+                  const Icon = mod.icon;
+                  return (
+                    <Link
+                      key={mod.to}
+                      to={mod.to}
+                      className="gs-chip shrink-0"
+                    >
+                      <Icon className="w-3.5 h-3.5 text-[var(--md-sys-color-primary)]" />
+                      <span>{mod.label}</span>
+                    </Link>
+                  );
+                })}
+              </nav>
+
+              {/* View Mode Switcher: Sırayla (List) / Izgara (Grid) */}
+              <div
+                role="group"
+                aria-label="Akış görünümü"
+                className="inline-flex items-center gap-0.5 p-0.5 rounded-full bg-[var(--md-sys-color-surface-container)] border border-[var(--lg-border)] shrink-0"
+              >
+                <button
+                  type="button"
+                  onClick={() => handleViewModeChange("list")}
+                  aria-label="Sırayla görünümü"
+                  aria-pressed={viewMode === "list"}
+                  className={cn(
+                    "inline-flex items-center gap-1.5 h-7 px-2.5 rounded-full text-[11.5px] font-semibold transition-colors cursor-pointer",
+                    viewMode === "list"
+                      ? "bg-[var(--lg-pill-active-bg)] text-[var(--md-sys-color-primary)]"
+                      : "text-[var(--md-sys-color-on-surface-variant)] hover:text-[var(--md-sys-color-on-surface)]"
+                  )}
+                >
+                  <List className="w-3.5 h-3.5 stroke-[2.2]" />
+                  <span>Sırayla</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => handleViewModeChange("grid")}
+                  aria-label="Izgara görünümü"
+                  aria-pressed={viewMode === "grid"}
+                  title="Izgara Görünümü"
+                  className={cn(
+                    "w-7 h-7 rounded-full flex items-center justify-center transition-colors cursor-pointer",
+                    viewMode === "grid"
+                      ? "bg-[var(--lg-pill-active-bg)] text-[var(--md-sys-color-primary)]"
+                      : "text-[var(--md-sys-color-on-surface-variant)] hover:text-[var(--md-sys-color-on-surface)]"
+                  )}
+                >
+                  <LayoutGrid className="w-3.5 h-3.5 stroke-[2.2]" />
+                </button>
+              </div>
+            </div>
+
+            {/* Mobile-Only Quick Search */}
+            <div className="lg:hidden px-3.5 sm:px-4 py-2.5 border-b border-[var(--lg-border)]">
+              <form onSubmit={handleFeedSearchSubmit} role="search" className="relative w-full">
+                <Search className="w-4 h-4 text-[var(--md-sys-color-on-surface-variant)] absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+                <input
+                  type="search"
+                  value={feedSearchQuery}
+                  onChange={(e) => setFeedSearchQuery(e.target.value)}
+                  placeholder="Üretici, proje veya #etiket ara..."
+                  aria-label="Üretici, proje veya etiket ara"
+                  className="w-full h-9 pl-10 pr-8 rounded-full liquid-glass-input text-[13.5px] text-[var(--md-sys-color-on-surface)] placeholder:text-[var(--md-sys-color-on-surface-variant)] focus:outline-none"
+                />
+                {feedSearchQuery && (
+                  <button
+                    type="button"
+                    onClick={() => setFeedSearchQuery("")}
+                    aria-label="Aramayı temizle"
+                    className="absolute right-2.5 top-1/2 -translate-y-1/2 p-1 rounded-full text-[var(--md-sys-color-on-surface-variant)] hover:text-[var(--md-sys-color-on-surface)] cursor-pointer"
+                  >
+                    <X className="w-3.5 h-3.5" />
+                  </button>
+                )}
+              </form>
+            </div>
+          </>
+        )}
 
         {/* 3. REAL-DATA PROJECTS SHOWCASE */}
         {activePrimaryTab === "projects" && (
-          <div className="flex flex-col gap-4">
+          <div className="flex flex-col gap-4 px-4 py-4 border-b border-[var(--lg-border)]">
             <div className="flex items-center justify-between gap-3 px-1">
               <div>
                 <h1 className="text-xl font-bold text-[var(--md-sys-color-on-surface)] tracking-tight">
@@ -784,7 +828,7 @@ export function Feed() {
 
         {/* 4. REAL-DATA COMMUNITIES & TEAMS HUB */}
         {activePrimaryTab === "communities" && (
-          <div className="flex flex-col gap-4">
+          <div className="flex flex-col gap-4 px-4 py-4 border-b border-[var(--lg-border)]">
             <div className="flex items-center justify-between gap-3 px-1">
               <div>
                 <h1 className="text-xl font-bold text-[var(--md-sys-color-on-surface)] tracking-tight">
@@ -922,12 +966,12 @@ export function Feed() {
           </div>
         )}
 
-        {/* 5. POSTS STREAM */}
-        <div role="feed" aria-label="Sosyal akış" className="w-full flex flex-col gap-3.5">
+        {/* 5. MODERN ELEVATED POST CARDS STREAM */}
+        <div role="feed" aria-label="Sosyal akış" className="w-full flex flex-col">
           {loading ? (
-            <div className="w-full flex flex-col gap-3.5">
+            <div className="w-full px-2.5 sm:px-3.5 py-3 flex flex-col gap-3">
               {[1, 2, 3].map((i) => (
-                <div key={i} className="w-full m3-card p-5 flex flex-col gap-3">
+                <div key={i} className="w-full gs-post-card p-4 sm:p-5 flex flex-col gap-3">
                   <div className="flex items-center gap-3">
                     <Skeleton className="w-10 h-10 rounded-full shrink-0" />
                     <div className="flex-1 space-y-1.5">
@@ -937,12 +981,12 @@ export function Feed() {
                   </div>
                   <Skeleton className="h-3.5 w-full rounded-md" />
                   <Skeleton className="h-3.5 w-4/5 rounded-md" />
-                  <Skeleton className="h-44 sm:h-52 w-full rounded-2xl mt-1" />
+                  <Skeleton className="h-44 sm:h-52 w-full rounded-[18px] mt-1" />
                 </div>
               ))}
             </div>
           ) : error ? (
-            <div className="w-full m3-card p-7 text-center">
+            <div className="w-full p-8 text-center border-b border-[var(--lg-border)]">
               <div className="w-12 h-12 rounded-2xl bg-[var(--md-sys-color-error-container)] text-[var(--md-sys-color-on-error-container)] flex items-center justify-center mx-auto mb-3">
                 <AlertCircle className="w-6 h-6 stroke-[1.75]" />
               </div>
@@ -955,14 +999,14 @@ export function Feed() {
               <button
                 type="button"
                 onClick={() => loadPosts(1, feedType, true)}
-                className="inline-flex items-center gap-2 px-5 py-2.5 rounded-full text-xs font-semibold bg-[var(--md-sys-color-primary)] text-[var(--md-sys-color-on-primary)] active:scale-95 transition-all cursor-pointer"
+                className="inline-flex items-center gap-2 px-5 py-2.5 rounded-full text-xs font-semibold lg-btn-primary cursor-pointer"
               >
                 <RefreshCw className="w-3.5 h-3.5" />
                 <span>Tekrar Dene</span>
               </button>
             </div>
           ) : filteredPosts.length === 0 ? (
-            <div className="w-full m3-card p-7 text-center">
+            <div className="w-full p-8 text-center border-b border-[var(--lg-border)]">
               <div className="w-12 h-12 rounded-2xl bg-[var(--md-sys-color-primary-container)] text-[var(--md-sys-color-on-primary-container)] flex items-center justify-center mx-auto mb-3">
                 {activePrimaryTab === "following" ? (
                   <Users className="w-6 h-6 stroke-[1.75]" />
@@ -997,7 +1041,7 @@ export function Feed() {
                 <button
                   type="button"
                   onClick={() => handleSelectPrimaryTab("for_you")}
-                  className="px-5 py-2.5 rounded-full font-semibold text-xs bg-[var(--md-sys-color-primary)] text-[var(--md-sys-color-on-primary)] active:scale-95 transition-all cursor-pointer"
+                  className="px-5 py-2.5 rounded-full font-semibold text-xs lg-btn-primary cursor-pointer"
                 >
                   Senin İçin Akışına Dön
                 </button>
@@ -1009,7 +1053,7 @@ export function Feed() {
                       if (!isAuthenticated) openModal();
                       else navigate("/create");
                     }}
-                    className="px-5 py-2.5 rounded-full font-semibold text-xs bg-[var(--md-sys-color-primary)] text-[var(--md-sys-color-on-primary)] active:scale-95 transition-all cursor-pointer"
+                    className="px-5 py-2.5 rounded-full font-semibold text-xs lg-btn-primary cursor-pointer"
                   >
                     Gönderi Paylaş
                   </button>
@@ -1017,7 +1061,7 @@ export function Feed() {
                     <button
                       type="button"
                       onClick={() => handleSelectPrimaryTab("for_you")}
-                      className="px-5 py-2.5 rounded-full font-semibold text-xs bg-[var(--md-sys-color-secondary-container)] text-[var(--md-sys-color-on-secondary-container)] transition-all cursor-pointer"
+                      className="px-5 py-2.5 rounded-full font-semibold text-xs lg-btn-secondary cursor-pointer"
                     >
                       Tüm Akışı Gör
                     </button>
@@ -1033,7 +1077,7 @@ export function Feed() {
             </div>
           ) : viewMode === "grid" ? (
             <>
-              <div className="grid grid-cols-2 gap-2.5 sm:gap-3.5">
+              <div className="grid grid-cols-2 gap-3 p-4">
                 {filteredPosts.map((post) => {
                   const firstMedia = Array.isArray(post.media) && post.media.length > 0 ? post.media[0] : null;
                   const mediaUrl =
@@ -1133,6 +1177,7 @@ export function Feed() {
             </>
           ) : (
             <>
+              <div className="w-full px-2.5 sm:px-3.5 py-3 flex flex-col gap-3">
               {filteredPosts.map((post, idx) => (
                 <React.Fragment key={post.id}>
                   <PostCard
@@ -1144,7 +1189,7 @@ export function Feed() {
 
                   {/* Organic Real-Data Projects Discovery Shelf after 3rd post */}
                   {activePrimaryTab === "for_you" && idx === 2 && featuredProjects.length > 0 && (
-                    <section aria-label="Topluluktan Projeler" className="w-full m3-card p-5">
+                    <section aria-label="Topluluktan Projeler" className="w-full gs-post-card p-4 sm:p-5">
                       <div className="flex items-center justify-between gap-2 mb-3.5">
                         <div>
                           <h2 className="text-sm font-semibold text-[var(--md-sys-color-on-surface)] tracking-tight">
@@ -1197,8 +1242,11 @@ export function Feed() {
                       </div>
                     </section>
                   )}
+
+                  {/* Projects Discovery Shelf preserved above; Suggested Users card sits cleanly at top of stream */}
                 </React.Fragment>
               ))}
+              </div>
 
               {!hasMore && (
                 <div className="pt-2 pb-4 flex flex-col gap-4">
@@ -1224,7 +1272,7 @@ export function Feed() {
           {/* Semantic Internal-Linking Footer for Guests, Users & Search Crawlers */}
           <footer
             aria-label="Genç Sosyal Alt Bağlantıları"
-            className="mt-6 pt-5 pb-4 px-2 border-t border-[var(--md-sys-color-outline-variant)]/35 flex flex-col gap-2.5 text-[12px] text-[var(--md-sys-color-on-surface-variant)]"
+            className="mt-4 pt-5 pb-4 px-4 border-t border-[var(--lg-border)] flex flex-col gap-2.5 text-[12px] text-[var(--md-sys-color-on-surface-variant)]"
           >
             <nav aria-label="Platform Bağlantıları" className="flex flex-wrap items-center gap-x-3.5 gap-y-1.5 font-medium">
               <Link to="/explore" className="hover:text-[var(--md-sys-color-primary)] transition-colors">

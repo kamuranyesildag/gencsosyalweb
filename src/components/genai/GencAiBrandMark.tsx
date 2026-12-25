@@ -3,6 +3,7 @@ import { cn } from "../../lib/utils";
 
 interface GencAiBrandMarkProps {
   size?: "xs" | "sm" | "md" | "lg" | "xl";
+  pulse?: boolean;
   className?: string;
 }
 
@@ -14,11 +15,17 @@ const SIZE_MAP = {
   xl: "w-16 h-16 rounded-[22px]",
 };
 
-export function GencAiBrandMark({ size = "md", className }: GencAiBrandMarkProps) {
+export function GencAiBrandMark({
+  size = "md",
+  pulse = false,
+  className,
+}: GencAiBrandMarkProps) {
   return (
     <div
+      style={{ background: "var(--gs-accent-gradient)" }}
       className={cn(
-        "relative inline-flex items-center justify-center shrink-0 overflow-hidden bg-gradient-to-br from-blue-600 via-indigo-600 to-sky-500 text-white shadow-sm ring-1 ring-white/25 select-none",
+        "relative inline-flex items-center justify-center shrink-0 overflow-hidden text-[var(--md-sys-color-on-primary)] shadow-sm ring-1 ring-white/25 select-none transition-transform",
+        pulse && "ring-2 ring-[var(--md-sys-color-primary)]/50 animate-pulse",
         SIZE_MAP[size],
         className
       )}

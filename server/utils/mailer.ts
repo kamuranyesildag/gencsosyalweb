@@ -135,81 +135,116 @@ const shouldThrottleEmail = (key: string, cooldownMs: number): boolean => {
   return false;
 };
 
-// --- MODERN GENÇ SOSYAL DESIGN SYSTEM FOR EMAILS ---
+// --- ULTRA-MODERN GENÇ SOSYAL AGROSOSYAL EMAIL DESIGN SYSTEM ---
 
 type EmailTone = "brand" | "indigo" | "emerald" | "amber" | "rose" | "slate";
 
 interface TonePalette {
   accent: string;
   accentEnd: string;
+  dot: string;
   badgeBg: string;
   badgeText: string;
   badgeBorder: string;
   btnBg: string;
+  btnGrad: string;
+  btnText: string;
+  btnShadow: string;
   softBg: string;
   softBorder: string;
+  linkColor: string;
 }
 
 const TONE_PALETTES: Record<EmailTone, TonePalette> = {
   brand: {
-    accent: "#2563EB",
-    accentEnd: "#4F46E5",
-    badgeBg: "#EFF6FF",
-    badgeText: "#1D4ED8",
-    badgeBorder: "#BFDBFE",
-    btnBg: "#2563EB",
-    softBg: "#F8FAFC",
-    softBorder: "#E2E8F0",
+    accent: "#10B981",
+    accentEnd: "#4ADE80",
+    dot: "#4ADE80",
+    badgeBg: "#ECFDF5",
+    badgeText: "#047857",
+    badgeBorder: "#A7F3D0",
+    btnBg: "#0C1311",
+    btnGrad: "linear-gradient(135deg, #0C1311 0%, #142620 100%)",
+    btnText: "#FFFFFF",
+    btnShadow: "0 10px 24px -8px rgba(12, 19, 17, 0.45)",
+    softBg: "#F4FAF7",
+    softBorder: "#DCEAE3",
+    linkColor: "#059669",
   },
   indigo: {
     accent: "#4F46E5",
     accentEnd: "#7C3AED",
+    dot: "#818CF8",
     badgeBg: "#EEF2FF",
     badgeText: "#4338CA",
     badgeBorder: "#C7D2FE",
     btnBg: "#4F46E5",
+    btnGrad: "linear-gradient(135deg, #4338CA 0%, #6366F1 100%)",
+    btnText: "#FFFFFF",
+    btnShadow: "0 10px 24px -8px rgba(79, 70, 229, 0.42)",
     softBg: "#F5F3FF",
     softBorder: "#DDD6FE",
+    linkColor: "#4F46E5",
   },
   emerald: {
-    accent: "#16A34A",
-    accentEnd: "#059669",
+    accent: "#059669",
+    accentEnd: "#14B8A6",
+    dot: "#34D399",
     badgeBg: "#ECFDF5",
     badgeText: "#047857",
     badgeBorder: "#A7F3D0",
     btnBg: "#059669",
-    softBg: "#F0FDF4",
+    btnGrad: "linear-gradient(135deg, #059669 0%, #10B981 100%)",
+    btnText: "#FFFFFF",
+    btnShadow: "0 10px 24px -8px rgba(5, 150, 105, 0.38)",
+    softBg: "#F0FDF7",
     softBorder: "#BBF7D0",
+    linkColor: "#059669",
   },
   amber: {
     accent: "#D97706",
-    accentEnd: "#EA580C",
+    accentEnd: "#F59E0B",
+    dot: "#FBBF24",
     badgeBg: "#FFFBEB",
     badgeText: "#B45309",
     badgeBorder: "#FDE68A",
-    btnBg: "#0F2557",
-    softBg: "#FFFBEB",
+    btnBg: "#0C1311",
+    btnGrad: "linear-gradient(135deg, #0C1311 0%, #1B2622 100%)",
+    btnText: "#FFFFFF",
+    btnShadow: "0 10px 24px -8px rgba(12, 19, 17, 0.42)",
+    softBg: "#FFFDF5",
     softBorder: "#FDE68A",
+    linkColor: "#B45309",
   },
   rose: {
     accent: "#E11D48",
-    accentEnd: "#DB2777",
+    accentEnd: "#F43F5E",
+    dot: "#FB7185",
     badgeBg: "#FFF1F2",
     badgeText: "#BE123C",
     badgeBorder: "#FECDD3",
     btnBg: "#E11D48",
-    softBg: "#FFF1F2",
+    btnGrad: "linear-gradient(135deg, #BE123C 0%, #E11D48 100%)",
+    btnText: "#FFFFFF",
+    btnShadow: "0 10px 24px -8px rgba(225, 29, 72, 0.4)",
+    softBg: "#FFF5F6",
     softBorder: "#FECDD3",
+    linkColor: "#BE123C",
   },
   slate: {
-    accent: "#0F2557",
-    accentEnd: "#2563EB",
-    badgeBg: "#F1F5F9",
-    badgeText: "#334155",
-    badgeBorder: "#CBD5E1",
-    btnBg: "#0F2557",
-    softBg: "#F8FAFC",
-    softBorder: "#E2E8F0",
+    accent: "#141D1A",
+    accentEnd: "#10B981",
+    dot: "#4ADE80",
+    badgeBg: "#F1F5F3",
+    badgeText: "#1E2D28",
+    badgeBorder: "#D5E2DC",
+    btnBg: "#0C1311",
+    btnGrad: "linear-gradient(135deg, #0C1311 0%, #1B2622 100%)",
+    btnText: "#FFFFFF",
+    btnShadow: "0 10px 24px -8px rgba(12, 19, 17, 0.36)",
+    softBg: "#F4FAF7",
+    softBorder: "#DCEAE3",
+    linkColor: "#059669",
   },
 };
 
@@ -226,12 +261,14 @@ interface BaseTemplateOptions {
 const renderCtaButton = (label: string, href: string, tone: EmailTone = "brand") => {
   const palette = TONE_PALETTES[tone];
   const targetUrl = escapeHtml(safeUrl(href));
+  const isDarkPinePrimary = tone === "brand" || tone === "amber" || tone === "slate";
+  const arrowTint = isDarkPinePrimary ? "#4ADE80" : "#FFFFFF";
   return `
-    <table role="presentation" cellpadding="0" cellspacing="0" border="0" style="margin: 28px 0 24px 0;">
+    <table role="presentation" cellpadding="0" cellspacing="0" border="0" style="margin: 28px 0 22px 0;">
       <tr>
         <td align="left">
-          <a href="${targetUrl}" target="_blank" rel="noopener noreferrer" class="gs-btn" style="display:inline-block;background-color:${palette.btnBg};background-image:linear-gradient(135deg, ${palette.accent} 0%, ${palette.accentEnd} 100%);color:#ffffff !important;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:15px;font-weight:700;line-height:1;text-decoration:none;padding:15px 28px;border-radius:14px;letter-spacing:-0.01em;box-shadow:0 8px 20px -6px rgba(37,99,235,0.45);">
-            ${escapeHtml(label)} &rarr;
+          <a href="${targetUrl}" target="_blank" rel="noopener noreferrer" class="gs-btn${isDarkPinePrimary ? " gs-btn-primary" : ""}" style="display:inline-block;background-color:${palette.btnBg};background-image:${palette.btnGrad};color:${palette.btnText} !important;font-family:-apple-system,BlinkMacSystemFont,'SF Pro Text','Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:14.5px;font-weight:700;line-height:1;text-decoration:none;padding:15px 28px;border-radius:999px;letter-spacing:-0.01em;border:1px solid rgba(74,222,128,0.22);box-shadow:${palette.btnShadow};">
+            <span>${escapeHtml(label)}</span><span style="color:${arrowTint};margin-left:8px;">&rarr;</span>
           </a>
         </td>
       </tr>
@@ -245,18 +282,18 @@ const renderInfoCard = (rows: { label: string; value: string }[], tone: EmailTon
   const palette = TONE_PALETTES[tone];
 
   return `
-    <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" class="gs-soft-card" style="background-color:${palette.softBg};border:1px solid ${palette.softBorder};border-radius:16px;margin:20px 0;">
+    <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" class="gs-soft-card" style="background-color:${palette.softBg};border:1px solid ${palette.softBorder};border-radius:18px;margin:22px 0;">
       <tr>
-        <td style="padding:18px 20px;">
+        <td style="padding:18px 22px;">
           <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0">
             ${validRows
               .map(
                 (row, idx) => `
               <tr>
-                <td class="gs-muted" style="padding:${idx === 0 ? "0 12px 10px 0" : idx === validRows.length - 1 ? "10px 12px 0 0" : "10px 12px 10px 0"};font-size:13px;font-weight:600;color:#64748B;vertical-align:top;width:36%;${idx < validRows.length - 1 ? "border-bottom:1px solid #E2E8F0;" : ""}">
+                <td class="gs-muted gs-row-border" style="padding:${idx === 0 ? "0 14px 11px 0" : idx === validRows.length - 1 ? "11px 14px 0 0" : "11px 14px 11px 0"};font-size:12.5px;font-weight:600;color:#5A7168;vertical-align:top;width:38%;${idx < validRows.length - 1 ? "border-bottom:1px solid #E2ECE7;" : ""}">
                   ${escapeHtml(row.label)}
                 </td>
-                <td class="gs-strong" style="padding:${idx === 0 ? "0 0 10px 0" : idx === validRows.length - 1 ? "10px 0 0 0" : "10px 0 10px 0"};font-size:13px;font-weight:600;color:#0F172A;vertical-align:top;text-align:right;word-break:break-word;${idx < validRows.length - 1 ? "border-bottom:1px solid #E2E8F0;" : ""}">
+                <td class="gs-strong gs-row-border" style="padding:${idx === 0 ? "0 0 11px 0" : idx === validRows.length - 1 ? "11px 0 0 0" : "11px 0 11px 0"};font-size:13px;font-weight:700;color:#0C1311;vertical-align:top;text-align:right;word-break:break-word;${idx < validRows.length - 1 ? "border-bottom:1px solid #E2ECE7;" : ""}">
                   ${escapeHtml(row.value)}
                 </td>
               </tr>
@@ -284,22 +321,22 @@ const renderActorPreviewCard = (params: {
   const safeSnippet = truncateText(params.snippet, 220);
 
   return `
-    <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" class="gs-soft-card" style="background-color:#F8FAFC;border:1px solid #E2E8F0;border-radius:18px;margin:20px 0;">
+    <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" class="gs-soft-card" style="background-color:#F4FAF7;border:1px solid #DCEAE3;border-radius:20px;margin:22px 0;">
       <tr>
-        <td style="padding:20px;">
+        <td style="padding:22px;">
           <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0">
             <tr>
-              <td width="46" valign="top" style="padding-right:14px;">
-                <div style="width:42px;height:42px;border-radius:13px;background-color:${palette.accent};background-image:linear-gradient(135deg, ${palette.accent} 0%, ${palette.accentEnd} 100%);color:#FFFFFF;font-size:15px;font-weight:800;line-height:42px;text-align:center;letter-spacing:-0.02em;">
+              <td width="50" valign="top" style="padding-right:14px;">
+                <div style="width:44px;height:44px;border-radius:999px;background-color:#0C1311;background-image:linear-gradient(135deg, #0C1311 0%, ${palette.accent} 100%);border:2px solid rgba(74,222,128,0.35);color:#FFFFFF;font-size:15px;font-weight:800;line-height:40px;text-align:center;letter-spacing:-0.02em;box-sizing:border-box;">
                   ${initials}
                 </div>
               </td>
               <td valign="middle">
-                <div class="gs-strong" style="font-size:15px;font-weight:700;color:#0F172A;line-height:1.3;">
+                <div class="gs-strong" style="font-size:15.5px;font-weight:800;color:#0C1311;line-height:1.3;letter-spacing:-0.015em;">
                   ${escapeHtml(params.actorName)}
-                  ${handleText ? `<span class="gs-muted" style="font-weight:500;color:#64748B;font-size:13px;margin-left:4px;">${escapeHtml(handleText)}</span>` : ""}
+                  ${handleText ? `<span class="gs-muted" style="font-weight:600;color:#5A7168;font-size:13px;margin-left:5px;">${escapeHtml(handleText)}</span>` : ""}
                 </div>
-                <div class="gs-text" style="font-size:14px;color:#475569;margin-top:3px;line-height:1.45;">
+                <div class="gs-text" style="font-size:14px;color:#3E524B;margin-top:3px;line-height:1.45;">
                   ${escapeHtml(params.actionSummary)}
                 </div>
               </td>
@@ -308,7 +345,7 @@ const renderActorPreviewCard = (params: {
           ${
             safeSnippet
               ? `
-            <div class="gs-quote" style="margin-top:16px;padding:14px 16px;background-color:#FFFFFF;border-left:3px solid ${palette.accent};border-radius:0 12px 12px 0;font-size:14px;line-height:1.6;color:#1E293B;">
+            <div class="gs-quote" style="margin-top:16px;padding:15px 18px;background-color:#FFFFFF;border:1px solid #E2ECE7;border-left:3.5px solid ${palette.accent};border-radius:14px;font-size:14px;line-height:1.65;color:#14221D;">
               &ldquo;${escapeHtml(safeSnippet)}&rdquo;
             </div>
           `
@@ -316,7 +353,7 @@ const renderActorPreviewCard = (params: {
           }
           ${
             params.meta
-              ? `<div class="gs-muted" style="margin-top:12px;font-size:12px;font-weight:600;color:#64748B;">${escapeHtml(params.meta)}</div>`
+              ? `<div class="gs-muted" style="margin-top:12px;font-size:12px;font-weight:600;color:#5A7168;">${escapeHtml(params.meta)}</div>`
               : ""
           }
         </td>
@@ -328,10 +365,16 @@ const renderActorPreviewCard = (params: {
 const renderLinkFallback = (href: string) => {
   const url = safeUrl(href);
   return `
-    <p class="gs-muted" style="margin:20px 0 0 0;font-size:12px;line-height:1.6;color:#64748B;">
-      Buton çalışmıyorsa aşağıdaki bağlantıyı tarayıcınızın adres çubuğuna kopyalayabilirsiniz:<br />
-      <a href="${escapeHtml(url)}" style="color:#2563EB;text-decoration:underline;word-break:break-all;">${escapeHtml(url)}</a>
-    </p>
+    <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="margin:22px 0 0 0;">
+      <tr>
+        <td class="gs-row-border" style="padding-top:16px;border-top:1px solid #E6EFEA;">
+          <p class="gs-muted" style="margin:0;font-size:12px;line-height:1.65;color:#627A71;">
+            Buton çalışmıyorsa bağlantıyı tarayıcına yapıştırabilirsin:<br />
+            <a href="${escapeHtml(url)}" class="gs-link" style="color:#059669;text-decoration:underline;word-break:break-all;font-weight:600;">${escapeHtml(url)}</a>
+          </p>
+        </td>
+      </tr>
+    </table>
   `;
 };
 
@@ -347,91 +390,108 @@ const baseTemplate = ({
   const palette = TONE_PALETTES[tone];
   const appUrl = getAppBaseUrl();
   const settingsUrl = `${appUrl}/settings`;
+  const exploreUrl = `${appUrl}/explore`;
+  const aiUrl = `${appUrl}/ai`;
   const year = new Date().getFullYear();
 
   return `<!DOCTYPE html>
-<html lang="tr" xmlns="http://www.w3.org/1999/xhtml">
+<html lang="tr" xmlns="http://www.w3.org/1999/xhtml" xmlns:v="urn:schemas-microsoft-com:vml" xmlns:o="urn:schemas-microsoft-com:office:office">
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta http-equiv="X-UA-Compatible" content="IE=edge" />
+  <meta name="x-apple-disable-message-reformatting" />
   <meta name="color-scheme" content="light dark" />
   <meta name="supported-color-schemes" content="light dark" />
   <title>${escapeHtml(title)}</title>
   <style>
+    :root { color-scheme: light dark; supported-color-schemes: light dark; }
     body, table, td, a { -webkit-text-size-adjust: 100%; -ms-text-size-adjust: 100%; }
     table, td { mso-table-lspace: 0pt; mso-table-rspace: 0pt; }
     img { -ms-interpolation-mode: bicubic; border: 0; height: auto; line-height: 100%; outline: none; text-decoration: none; }
-    body { margin: 0 !important; padding: 0 !important; width: 100% !important; background-color: #F1F5F9; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif; color: #0F172A; }
-    .gs-btn:hover { opacity: 0.94 !important; }
+    body { margin: 0 !important; padding: 0 !important; width: 100% !important; background-color: #EEF4F1; font-family: -apple-system, BlinkMacSystemFont, 'SF Pro Display', 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif; color: #0C1311; -webkit-font-smoothing: antialiased; }
+    .gs-btn:hover { opacity: 0.92 !important; }
     @media only screen and (max-width: 620px) {
-      .gs-outer { padding: 16px 10px !important; }
-      .gs-card-pad { padding: 26px 20px !important; }
-      .gs-header-pad { padding: 22px 20px 18px 20px !important; }
-      .gs-footer-pad { padding: 20px !important; }
+      .gs-outer { padding: 18px 10px !important; }
+      .gs-card-pad { padding: 28px 22px !important; }
+      .gs-header-pad { padding: 22px 22px 18px 22px !important; }
+      .gs-footer-pad { padding: 22px !important; }
       .gs-h1 { font-size: 22px !important; }
-      .gs-otp { font-size: 28px !important; letter-spacing: 8px !important; padding: 16px 18px !important; }
+      .gs-otp { font-size: 30px !important; letter-spacing: 9px !important; }
     }
     @media (prefers-color-scheme: dark) {
-      body, .gs-canvas { background-color: #070B14 !important; color: #F1F5F9 !important; }
-      .gs-card { background-color: #0F172A !important; border-color: #1E293B !important; }
-      .gs-header-border { border-bottom-color: #1E293B !important; }
-      .gs-brand-name { color: #F8FAFC !important; }
-      .gs-h1, .gs-strong { color: #F8FAFC !important; }
-      .gs-text { color: #CBD5E1 !important; }
-      .gs-muted { color: #94A3B8 !important; }
-      .gs-soft-card { background-color: #162033 !important; border-color: #25324B !important; }
-      .gs-quote { background-color: #0F172A !important; color: #E2E8F0 !important; }
-      .gs-footer { background-color: #0B1220 !important; border-top-color: #1E293B !important; }
-      .gs-divider { border-color: #1E293B !important; }
+      body, .gs-canvas { background-color: #070C0A !important; color: #F2F9F5 !important; }
+      .gs-card { background-color: #0F1815 !important; border-color: #1F2E28 !important; box-shadow: 0 24px 54px -20px rgba(0, 0, 0, 0.72) !important; }
+      .gs-header-border { border-bottom-color: #1C2A24 !important; }
+      .gs-brand-name, .gs-h1, .gs-strong { color: #F4FAF7 !important; }
+      .gs-text { color: #B4C8BF !important; }
+      .gs-muted { color: #7F988E !important; }
+      .gs-soft-card { background-color: #141F1B !important; border-color: #22332C !important; }
+      .gs-row-border { border-color: #21312B !important; }
+      .gs-quote { background-color: #0C1311 !important; border-color: #21312B !important; color: #E2F0E9 !important; }
+      .gs-footer { background-color: #0B1210 !important; border-top-color: #1C2A24 !important; }
+      .gs-btn-primary { background-color: #4ADE80 !important; background-image: linear-gradient(135deg, #4ADE80 0%, #5EEAD4 100%) !important; color: #062118 !important; border-color: transparent !important; }
+      .gs-btn-primary span { color: #062118 !important; }
+      .gs-link { color: #4ADE80 !important; }
+      .gs-badge { background-color: #17241F !important; border-color: #263B33 !important; color: #4ADE80 !important; }
+      .gs-step-num { background-color: #1B2B25 !important; color: #4ADE80 !important; border-color: #284037 !important; }
     }
+    [data-ogsc] .gs-canvas { background-color: #070C0A !important; }
+    [data-ogsc] .gs-card { background-color: #0F1815 !important; border-color: #1F2E28 !important; }
+    [data-ogsc] .gs-brand-name, [data-ogsc] .gs-h1, [data-ogsc] .gs-strong { color: #F4FAF7 !important; }
+    [data-ogsc] .gs-text { color: #B4C8BF !important; }
+    [data-ogsc] .gs-muted { color: #7F988E !important; }
+    [data-ogsc] .gs-soft-card { background-color: #141F1B !important; border-color: #22332C !important; }
+    [data-ogsc] .gs-footer { background-color: #0B1210 !important; border-top-color: #1C2A24 !important; }
   </style>
 </head>
-<body class="gs-canvas" style="margin:0;padding:0;background-color:#F1F5F9;">
+<body class="gs-canvas" style="margin:0;padding:0;background-color:#EEF4F1;">
   <!-- Inbox Preheader -->
-  <div style="display:none;max-height:0;overflow:hidden;opacity:0;mso-hide:all;">
-    ${escapeHtml(preheader)}&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;
+  <div style="display:none;max-height:0;overflow:hidden;opacity:0;mso-hide:all;font-size:1px;line-height:1px;color:#EEF4F1;">
+    ${escapeHtml(preheader)}&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;
   </div>
 
-  <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" class="gs-canvas" style="background-color:#F1F5F9;">
+  <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" class="gs-canvas" style="background-color:#EEF4F1;">
     <tr>
-      <td align="center" class="gs-outer" style="padding:36px 16px;">
+      <td align="center" class="gs-outer" style="padding:40px 16px;">
         <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="max-width:600px;margin:0 auto;">
-          <!-- Main Email Card -->
+
+          <!-- Main Elevated AgroSosyal Email Card -->
           <tr>
-            <td class="gs-card" style="background-color:#FFFFFF;border:1px solid #E2E8F0;border-radius:24px;overflow:hidden;box-shadow:0 20px 45px -24px rgba(15,37,87,0.18);">
-              <!-- Top Brand Gradient Accent Bar -->
+            <td class="gs-card" style="background-color:#FFFFFF;border:1px solid #DCE7E2;border-radius:26px;overflow:hidden;box-shadow:0 24px 48px -28px rgba(12,19,17,0.22);">
+              <!-- Hairline Mint-Emerald Brand Strip -->
               <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0">
                 <tr>
-                  <td height="5" style="height:5px;line-height:5px;font-size:0;background-color:${palette.accent};background-image:linear-gradient(90deg, #0F2557 0%, ${palette.accent} 52%, ${palette.accentEnd} 100%);">&nbsp;</td>
+                  <td height="4" style="height:4px;line-height:4px;font-size:0;background-color:${palette.accent};background-image:linear-gradient(90deg, #0C1311 0%, ${palette.accent} 48%, ${palette.accentEnd} 100%);">&nbsp;</td>
                 </tr>
               </table>
 
-              <!-- Card Header -->
+              <!-- Card Header: Editorial Brand Lockup + Status Pill -->
               <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0">
                 <tr>
-                  <td class="gs-header-pad gs-header-border" style="padding:26px 34px 20px 34px;border-bottom:1px solid #F1F5F9;">
+                  <td class="gs-header-pad gs-header-border" style="padding:26px 34px 20px 34px;border-bottom:1px solid #EDF3F0;">
                     <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0">
                       <tr>
                         <td align="left" valign="middle">
                           <a href="${escapeHtml(appUrl)}" target="_blank" rel="noopener noreferrer" style="text-decoration:none;display:inline-block;">
                             <table role="presentation" cellpadding="0" cellspacing="0" border="0">
                               <tr>
-                                <td valign="middle" style="padding-right:11px;">
-                                  <div style="width:36px;height:36px;border-radius:11px;background-color:#0F2557;background-image:linear-gradient(135deg, #0F2557 0%, #2563EB 60%, #6366F1 100%);color:#FFFFFF;font-size:14px;font-weight:900;line-height:36px;text-align:center;letter-spacing:-0.04em;">
-                                    GS
+                                <td valign="middle" style="padding-right:12px;">
+                                  <div style="width:38px;height:38px;border-radius:12px;background-color:#0C1311;background-image:linear-gradient(145deg, #0C1311 0%, #162620 100%);border:1px solid rgba(74,222,128,0.34);color:#4ADE80;font-size:19px;font-weight:900;font-style:italic;line-height:36px;text-align:center;letter-spacing:-0.04em;box-sizing:border-box;">
+                                    G
                                   </div>
                                 </td>
                                 <td valign="middle">
-                                  <div class="gs-brand-name" style="font-size:17px;font-weight:800;color:#0F172A;letter-spacing:-0.03em;line-height:1.1;">Genç Sosyal</div>
-                                  <div class="gs-muted" style="font-size:11px;font-weight:600;color:#64748B;letter-spacing:0.01em;margin-top:2px;">Yeni Nesil Sosyal Platform</div>
+                                  <div class="gs-brand-name" style="font-size:17.5px;font-weight:800;font-style:italic;color:#0C1311;letter-spacing:-0.03em;line-height:1.1;">Genç Sosyal</div>
+                                  <div class="gs-muted" style="font-size:11px;font-weight:600;color:#627A71;letter-spacing:0.01em;margin-top:2px;">gencsosyal.com</div>
                                 </td>
                               </tr>
                             </table>
                           </a>
                         </td>
                         <td align="right" valign="middle">
-                          <span style="display:inline-block;background-color:${palette.badgeBg};color:${palette.badgeText};border:1px solid ${palette.badgeBorder};font-size:11px;font-weight:800;letter-spacing:0.06em;text-transform:uppercase;padding:6px 11px;border-radius:999px;">
-                            ${escapeHtml(eyebrow)}
+                          <span class="gs-badge" style="display:inline-block;background-color:${palette.badgeBg};color:${palette.badgeText};border:1px solid ${palette.badgeBorder};font-size:10.5px;font-weight:800;letter-spacing:0.06em;text-transform:uppercase;padding:6px 12px;border-radius:999px;white-space:nowrap;">
+                            <span style="color:${palette.dot};font-size:9px;vertical-align:middle;margin-right:5px;">&#9679;</span>${escapeHtml(eyebrow)}
                           </span>
                         </td>
                       </tr>
@@ -443,7 +503,7 @@ const baseTemplate = ({
               <!-- Card Body -->
               <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0">
                 <tr>
-                  <td class="gs-card-pad" style="padding:32px 34px 34px 34px;">
+                  <td class="gs-card-pad" style="padding:34px 34px 34px 34px;">
                     ${content}
                   </td>
                 </tr>
@@ -452,22 +512,26 @@ const baseTemplate = ({
               <!-- Card Footer -->
               <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0">
                 <tr>
-                  <td class="gs-footer gs-footer-pad" style="background-color:#F8FAFC;border-top:1px solid #E2E8F0;padding:22px 34px;">
+                  <td class="gs-footer gs-footer-pad" style="background-color:#F6FAF8;border-top:1px solid #E5EFEA;padding:24px 34px;">
                     ${
                       footerNote
-                        ? `<p class="gs-muted" style="margin:0 0 12px 0;font-size:12px;line-height:1.6;color:#64748B;">${escapeHtml(footerNote)}</p>`
+                        ? `<p class="gs-muted" style="margin:0 0 14px 0;font-size:12px;line-height:1.65;color:#5D746B;">${escapeHtml(footerNote)}</p>`
                         : ""
                     }
                     <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0">
                       <tr>
-                        <td align="left" valign="middle" class="gs-muted" style="font-size:12px;color:#64748B;line-height:1.5;">
-                          &copy; ${year} <strong>Genç Sosyal</strong> &middot; Tüm hakları saklıdır.
+                        <td align="left" valign="middle" class="gs-muted" style="font-size:12px;color:#667E75;line-height:1.5;">
+                          &copy; ${year} <strong class="gs-strong" style="color:#0C1311;">Genç Sosyal</strong>
                         </td>
                         <td align="right" valign="middle" style="font-size:12px;line-height:1.5;">
+                          <a href="${escapeHtml(exploreUrl)}" target="_blank" rel="noopener noreferrer" class="gs-link" style="color:#059669;font-weight:600;text-decoration:none;">Keşfet</a>
+                          <span class="gs-muted" style="color:#B0C2BA;margin:0 6px;">&middot;</span>
+                          <a href="${escapeHtml(aiUrl)}" target="_blank" rel="noopener noreferrer" class="gs-link" style="color:#059669;font-weight:600;text-decoration:none;">Genç AI</a>
+                          <span class="gs-muted" style="color:#B0C2BA;margin:0 6px;">&middot;</span>
                           ${
                             showPreferencesLink
-                              ? `<a href="${escapeHtml(settingsUrl)}" target="_blank" rel="noopener noreferrer" style="color:#2563EB;font-weight:600;text-decoration:none;">Bildirim Tercihleri</a>`
-                              : `<a href="${escapeHtml(appUrl)}" target="_blank" rel="noopener noreferrer" style="color:#2563EB;font-weight:600;text-decoration:none;">Platforma Git</a>`
+                              ? `<a href="${escapeHtml(settingsUrl)}" target="_blank" rel="noopener noreferrer" class="gs-link" style="color:#059669;font-weight:600;text-decoration:none;">Tercihler</a>`
+                              : `<a href="${escapeHtml(appUrl)}" target="_blank" rel="noopener noreferrer" class="gs-link" style="color:#059669;font-weight:600;text-decoration:none;">Platforma Git</a>`
                           }
                         </td>
                       </tr>
@@ -478,10 +542,17 @@ const baseTemplate = ({
             </td>
           </tr>
 
-          <!-- Sub-footer Meta -->
+          <!-- Sub-footer Brand Signature: "from Genç One" -->
           <tr>
-            <td align="center" class="gs-muted" style="padding:18px 16px 0 16px;font-size:11px;line-height:1.6;color:#94A3B8;">
-              Bu e-posta Genç Sosyal bildirim servisi tarafından otomatik olarak gönderilmiştir.
+            <td align="center" style="padding:22px 16px 6px 16px;">
+              <div class="gs-muted" style="font-size:11px;font-weight:500;letter-spacing:0.05em;color:#7B9289;line-height:1.25;">from</div>
+              <div style="font-size:14.5px;font-weight:800;letter-spacing:-0.02em;line-height:1.3;margin-top:2px;">
+                <span class="gs-brand-name" style="color:#0C1311;">Genç</span>
+                <span style="color:#10B981;margin-left:3px;">One</span>
+              </div>
+              <div class="gs-muted" style="font-size:11px;line-height:1.6;color:#8BA097;margin-top:8px;">
+                Bu e-posta Genç Sosyal bildirim altyapısı tarafından otomatik olarak gönderilmiştir.
+              </div>
             </td>
           </tr>
         </table>
@@ -557,12 +628,15 @@ const buildOtpEmailHtml = (displayName: string, otpCode: string) =>
       </p>
       <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="margin:24px 0;">
         <tr>
-          <td align="center" style="padding:24px 16px;background-color:#0F2557;background-image:linear-gradient(135deg, #0F2557 0%, #1E3A8A 55%, #2563EB 100%);border-radius:18px;">
-            <div style="font-size:11px;font-weight:700;letter-spacing:0.14em;text-transform:uppercase;color:#BFDBFE;margin-bottom:10px;">
+          <td align="center" style="padding:28px 20px;background-color:#0C1311;background-image:linear-gradient(145deg, #0C1311 0%, #14241E 58%, #103227 100%);border:1px solid rgba(74,222,128,0.28);border-radius:22px;">
+            <div style="font-size:10.5px;font-weight:800;letter-spacing:0.16em;text-transform:uppercase;color:#4ADE80;margin-bottom:12px;">
               TEK KULLANIMLIK GÜVENLİK KODU
             </div>
-            <div class="gs-otp" style="font-family:ui-monospace,SFMono-Regular,Menlo,Monaco,Consolas,monospace;font-size:36px;font-weight:800;letter-spacing:10px;color:#FFFFFF;line-height:1.1;padding-left:10px;">
+            <div class="gs-otp" style="display:inline-block;background-color:rgba(255,255,255,0.06);border:1px solid rgba(74,222,128,0.28);border-radius:16px;padding:14px 26px 14px 36px;font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:36px;font-weight:800;letter-spacing:11px;color:#FFFFFF;line-height:1.15;">
               ${escapeHtml(otpCode)}
+            </div>
+            <div style="font-size:12px;font-weight:500;color:#92ABA1;margin-top:12px;">
+              Kodu seçip tek dokunuşla kopyalayabilirsin &middot; 10 dk geçerli
             </div>
           </td>
         </tr>
@@ -874,26 +948,35 @@ const buildWelcomeEmailHtml = (displayName: string, username: string) =>
         <strong class="gs-strong" style="color:#0F172A;">@${escapeHtml(username)}</strong> hesabın başarıyla oluşturuldu. Fikirlerini paylaşabileceğin, projelerini sergileyebileceğin ve yeni arkadaşlarla bilgi yarışmalarında yarışabileceğin modern topluluğumuza katıldın.
       </p>
 
-      <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="margin:18px 0 22px 0;">
+      <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="margin:20px 0 24px 0;">
         <tr>
-          <td class="gs-soft-card" style="padding:16px 18px;background-color:#F8FAFC;border:1px solid #E2E8F0;border-radius:16px;">
+          <td class="gs-soft-card" style="padding:20px 22px;background-color:#F4FAF7;border:1px solid #DCEAE3;border-radius:20px;">
             <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0">
               <tr>
-                <td style="padding:0 0 12px 0;border-bottom:1px solid #E2E8F0;">
-                  <div class="gs-strong" style="font-size:14px;font-weight:700;color:#0F172A;">1. Profilini Kişiselleştir</div>
-                  <div class="gs-muted" style="font-size:13px;color:#64748B;margin-top:2px;">Özel arka planlar, renk temaları ve kart stilleriyle tarzını yansıt.</div>
+                <td width="38" valign="top" class="gs-row-border" style="padding:0 12px 14px 0;border-bottom:1px solid #E2ECE7;">
+                  <div class="gs-step-num" style="width:28px;height:28px;border-radius:10px;background-color:#E2F7EC;border:1px solid #A7F3D0;color:#047857;font-size:12px;font-weight:800;line-height:26px;text-align:center;">01</div>
+                </td>
+                <td valign="top" class="gs-row-border" style="padding:0 0 14px 0;border-bottom:1px solid #E2ECE7;">
+                  <div class="gs-strong" style="font-size:14.5px;font-weight:800;color:#0C1311;">Profilini Kişiselleştir</div>
+                  <div class="gs-muted" style="font-size:13px;color:#5A7168;margin-top:3px;line-height:1.5;">Tema rengini seç, kapak fotoğrafını ekle ve üretim vitrinini oluştur.</div>
                 </td>
               </tr>
               <tr>
-                <td style="padding:12px 0;border-bottom:1px solid #E2E8F0;">
-                  <div class="gs-strong" style="font-size:14px;font-weight:700;color:#0F172A;">2. Genç Quiz'de Yarış</div>
-                  <div class="gs-muted" style="font-size:13px;color:#64748B;margin-top:2px;">Arkadaşlarınla canlı quiz odaları kur, liderlik tablosunda yüksel.</div>
+                <td width="38" valign="top" class="gs-row-border" style="padding:14px 12px 14px 0;border-bottom:1px solid #E2ECE7;">
+                  <div class="gs-step-num" style="width:28px;height:28px;border-radius:10px;background-color:#E2F7EC;border:1px solid #A7F3D0;color:#047857;font-size:12px;font-weight:800;line-height:26px;text-align:center;">02</div>
+                </td>
+                <td valign="top" class="gs-row-border" style="padding:14px 0;border-bottom:1px solid #E2ECE7;">
+                  <div class="gs-strong" style="font-size:14.5px;font-weight:800;color:#0C1311;">Genç AI &amp; Genç Quiz'i Keşfet</div>
+                  <div class="gs-muted" style="font-size:13px;color:#5A7168;margin-top:3px;line-height:1.5;">Huwen yapay zekâ asistanıyla üret, canlı bilgi odalarında arkadaşlarınla yarış.</div>
                 </td>
               </tr>
               <tr>
-                <td style="padding:12px 0 0 0;">
-                  <div class="gs-strong" style="font-size:14px;font-weight:700;color:#0F172A;">3. Keşfet ve Üret</div>
-                  <div class="gs-muted" style="font-size:13px;color:#64748B;margin-top:2px;">Gönderi paylaş, projelerde iş birliği yap ve topluluklara katıl.</div>
+                <td width="38" valign="top" style="padding:14px 12px 0 0;">
+                  <div class="gs-step-num" style="width:28px;height:28px;border-radius:10px;background-color:#E2F7EC;border:1px solid #A7F3D0;color:#047857;font-size:12px;font-weight:800;line-height:26px;text-align:center;">03</div>
+                </td>
+                <td valign="top" style="padding:14px 0 0 0;">
+                  <div class="gs-strong" style="font-size:14.5px;font-weight:800;color:#0C1311;">Topluluklara &amp; Takımlara Katıl</div>
+                  <div class="gs-muted" style="font-size:13px;color:#5A7168;margin-top:3px;line-height:1.5;">TEKNOFEST projelerinde ekip kur, açık kaynak paylaşımlar yap ve etkileşime geç.</div>
                 </td>
               </tr>
             </table>
@@ -1207,16 +1290,16 @@ const buildQuizInviteEmailHtml = (params: QuizInviteEmailParams) =>
         Merhaba <strong class="gs-strong" style="color:#0F172A;">${escapeHtml(params.recipientName || "Kullanıcı")}</strong>, <strong class="gs-strong" style="color:#0F172A;">${escapeHtml(params.senderName)}</strong> (@${escapeHtml(params.senderUsername)}) seni canlı bilgi yarışmasına davet etti!
       </p>
 
-      <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="margin:22px 0;">
+      <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="margin:24px 0;">
         <tr>
-          <td align="center" style="padding:24px 20px;background-color:#312E81;background-image:linear-gradient(135deg, #0F2557 0%, #2563EB 50%, #6366F1 100%);border-radius:18px;">
-            <div style="font-size:11px;font-weight:700;letter-spacing:0.14em;text-transform:uppercase;color:#C7D2FE;margin-bottom:6px;">
-              ODA ADI
+          <td align="center" style="padding:28px 22px;background-color:#0C1311;background-image:linear-gradient(140deg, #0C1311 0%, #1B1D3B 55%, #312E81 100%);border:1px solid rgba(129,140,248,0.34);border-radius:22px;">
+            <div style="font-size:10.5px;font-weight:800;letter-spacing:0.16em;text-transform:uppercase;color:#A5B4FC;margin-bottom:8px;">
+              CANLI GENÇ QUİZ ODASI
             </div>
-            <div style="font-size:19px;font-weight:800;color:#FFFFFF;margin-bottom:14px;line-height:1.3;">
+            <div style="font-size:20px;font-weight:800;color:#FFFFFF;margin-bottom:16px;line-height:1.3;letter-spacing:-0.02em;">
               ${escapeHtml(params.roomTitle)}
             </div>
-            <div style="display:inline-block;background-color:rgba(255,255,255,0.14);border:1px solid rgba(255,255,255,0.28);border-radius:12px;padding:10px 22px;font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:22px;font-weight:800;letter-spacing:5px;color:#FFFFFF;">
+            <div style="display:inline-block;background-color:rgba(255,255,255,0.08);border:1px solid rgba(74,222,128,0.42);border-radius:14px;padding:11px 24px 11px 29px;font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:23px;font-weight:800;letter-spacing:6px;color:#4ADE80;">
               ${escapeHtml(params.roomCode)}
             </div>
           </td>
@@ -1398,7 +1481,7 @@ const buildSupportTicketEmailHtml = (params: SupportTicketEmailParams) => {
       )}
       ${
         params.messagePreview
-          ? `<div class="gs-quote" style="margin:18px 0;padding:14px 16px;background-color:#F8FAFC;border-left:3px solid ${TONE_PALETTES[tone].accent};border-radius:0 12px 12px 0;font-size:14px;line-height:1.6;color:#1E293B;">${escapeHtml(truncateText(params.messagePreview, 240))}</div>`
+          ? `<div class="gs-quote" style="margin:20px 0;padding:16px 18px;background-color:#F4FAF7;border:1px solid #DCEAE3;border-left:3.5px solid ${TONE_PALETTES[tone].accent};border-radius:14px;font-size:14px;line-height:1.65;color:#14221D;">${escapeHtml(truncateText(params.messagePreview, 240))}</div>`
           : ""
       }
       ${renderCtaButton("Destek Talebini Görüntüle", "/support", tone)}
@@ -1443,7 +1526,7 @@ const buildPlatformAnnouncementHtml = (params: PlatformAnnouncementEmailParams) 
       <p class="gs-text" style="margin:0 0 16px 0;font-size:15px;line-height:1.65;color:#475569;">
         Merhaba <strong class="gs-strong" style="color:#0F172A;">${escapeHtml(params.displayName || "Kullanıcı")}</strong>,
       </p>
-      <div class="gs-soft-card" style="padding:20px 22px;background-color:#F8FAFC;border:1px solid #E2E8F0;border-radius:18px;font-size:15px;line-height:1.7;color:#1E293B;white-space:pre-line;">
+      <div class="gs-soft-card" style="padding:22px 24px;background-color:#F4FAF7;border:1px solid #DCEAE3;border-radius:20px;font-size:15px;line-height:1.72;color:#14221D;white-space:pre-line;">
         ${escapeHtml(params.message)}
       </div>
       ${renderCtaButton("Genç Sosyal'de Keşfet", "/", "brand")}
@@ -1540,10 +1623,10 @@ export const buildEmergencyAlertEmailHtml = (params: EmergencySecurityAlertEmail
   const stepsHtml =
     actionSteps.length > 0
       ? `
-        <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" class="gs-soft-card" style="background-color:${palette.softBg};border:1px solid ${palette.softBorder};border-radius:16px;margin:20px 0;">
+        <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" class="gs-soft-card" style="background-color:${palette.softBg};border:1px solid ${palette.softBorder};border-radius:18px;margin:20px 0;">
           <tr>
-            <td style="padding:18px 20px;">
-              <div style="font-size:13px;font-weight:800;letter-spacing:0.02em;color:${palette.badgeText};margin:0 0 10px 0;">
+            <td style="padding:20px 22px;">
+              <div style="font-size:12px;font-weight:800;letter-spacing:0.08em;text-transform:uppercase;color:${palette.badgeText};margin:0 0 14px 0;">
                 Önerilen Güvenlik Adımları
               </div>
               <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0">
@@ -1551,10 +1634,10 @@ export const buildEmergencyAlertEmailHtml = (params: EmergencySecurityAlertEmail
                   .map(
                     (step, i) => `
                   <tr>
-                    <td style="padding:${i === 0 ? "0 10px 8px 0" : i === actionSteps.length - 1 ? "0 10px 0 0" : "0 10px 8px 0"};font-size:13px;font-weight:800;color:${palette.accent};vertical-align:top;width:22px;">
-                      ${i + 1}.
+                    <td style="padding:${i === 0 ? "0 12px 10px 0" : i === actionSteps.length - 1 ? "0 12px 0 0" : "0 12px 10px 0"};vertical-align:top;width:32px;">
+                      <div style="width:24px;height:24px;border-radius:8px;background-color:${palette.badgeBg};border:1px solid ${palette.badgeBorder};color:${palette.badgeText};font-size:11px;font-weight:800;line-height:22px;text-align:center;">${String(i + 1).padStart(2, "0")}</div>
                     </td>
-                    <td class="gs-strong" style="padding:${i === 0 ? "0 0 8px 0" : i === actionSteps.length - 1 ? "0" : "0 0 8px 0"};font-size:14px;line-height:1.55;color:#1E293B;vertical-align:top;">
+                    <td class="gs-strong" style="padding:${i === 0 ? "1px 0 10px 0" : i === actionSteps.length - 1 ? "1px 0 0 0" : "1px 0 10px 0"};font-size:14px;line-height:1.58;color:#0C1311;vertical-align:top;">
                       ${escapeHtml(step)}
                     </td>
                   </tr>
@@ -1594,7 +1677,7 @@ export const buildEmergencyAlertEmailHtml = (params: EmergencySecurityAlertEmail
         ],
         sevMeta.tone
       )}
-      <div class="gs-soft-card" style="padding:20px 22px;background-color:#FFFFFF;border:1px solid #E2E8F0;border-radius:16px;font-size:15px;line-height:1.7;color:#1E293B;white-space:pre-line;margin:18px 0;">
+      <div class="gs-soft-card" style="padding:22px 24px;background-color:#FFFFFF;border:1px solid #DCEAE3;border-radius:18px;font-size:15px;line-height:1.72;color:#14221D;white-space:pre-line;margin:18px 0;">
         ${escapeHtml(params.message)}
       </div>
       ${stepsHtml}

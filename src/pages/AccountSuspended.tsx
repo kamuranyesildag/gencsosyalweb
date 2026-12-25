@@ -162,7 +162,7 @@ export function AccountSuspended() {
     : null;
 
   return (
-    <div className="min-h-screen bg-[var(--md-sys-color-surface)] flex items-center justify-center p-4 sm:p-6 text-[var(--md-sys-color-on-surface)] font-sans transition-colors">
+    <div className="min-h-screen bg-transparent flex items-center justify-center p-4 sm:p-6 text-[var(--md-sys-color-on-surface)] font-sans transition-colors">
       <motion.div
         initial={{ opacity: 0, y: 12 }}
         animate={{ opacity: 1, y: 0 }}

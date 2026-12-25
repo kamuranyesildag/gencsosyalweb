@@ -47,6 +47,10 @@ import {
 } from "../context/useFeedMusicPlayer";
 import { useSEO } from "../hooks/useSEO";
 import { triggerHaptic } from "../utils/haptics";
+import {
+  FloatingLikersOverlay,
+  type PostLiker,
+} from "../components/media/FloatingLikersOverlay";
 
 type ScrollFilter = "all" | "videos" | "music";
 
@@ -96,6 +100,7 @@ interface ScrollPost {
   likeCount: number;
   isLiked: boolean;
   myReaction?: string | null;
+  recentLikers?: PostLiker[];
   commentCount: number;
   repostCount?: number;
   isReposted?: boolean;
@@ -186,6 +191,7 @@ function ScrollSlide({
   const [isSaving, setIsSaving] = useState(false);
   const [isFollowLoading, setIsFollowLoading] = useState(false);
   const [localFollowOverride, setLocalFollowOverride] = useState<boolean | null>(null);
+  const [videoProgress, setVideoProgress] = useState(0);
 
   const mediaList = useMemo(() => post.media || [], [post.media]);
   const videoItem = useMemo(() => mediaList.find(isVideoMedia) || null, [mediaList]);
@@ -235,6 +241,7 @@ function ScrollSlide({
       setIsPaused(false);
       setVideoNeedsTap(false);
       setCaptionExpanded(false);
+      setVideoProgress(0);
     }
   }, [isActive]);
 
@@ -337,11 +344,31 @@ function ScrollSlide({
       const nextLiked = forceLikeOnly ? true : !post.isLiked;
       const prevLiked = post.isLiked;
       const prevCount = post.likeCount;
+      const prevLikers = Array.isArray(post.recentLikers) ? post.recentLikers : [];
+
+      let nextLikers = prevLikers;
+      if (currentUser?.id && currentUser?.username) {
+        const filtered = prevLikers.filter((u) => Number(u.id) !== Number(currentUser.id));
+        nextLikers = nextLiked
+          ? [
+              {
+                id: Number(currentUser.id),
+                username: currentUser.username,
+                displayName: currentUser.displayName || currentUser.username,
+                avatarUrl: currentUser.avatarUrl || null,
+                isVerified: Boolean(currentUser.isVerified),
+                type: "like",
+              },
+              ...filtered,
+            ]
+          : filtered;
+      }
 
       onUpdatePost(post.id, {
         isLiked: nextLiked,
         myReaction: nextLiked ? "like" : null,
         likeCount: nextLiked ? prevCount + (prevLiked ? 0 : 1) : Math.max(0, prevCount - 1),
+        recentLikers: nextLikers,
       });
 
       if (nextLiked) {
@@ -359,12 +386,13 @@ function ScrollSlide({
           isLiked: prevLiked,
           myReaction: post.myReaction ?? null,
           likeCount: prevCount,
+          recentLikers: prevLikers,
         });
       } finally {
         setIsLiking(false);
       }
     },
-    [isAuthenticated, isLiking, onUpdatePost, openModal, post.id, post.isLiked, post.likeCount, post.myReaction, postPublicId]
+    [currentUser, isAuthenticated, isLiking, onUpdatePost, openModal, post.id, post.isLiked, post.likeCount, post.myReaction, post.recentLikers, postPublicId]
   );
 
   const handleBookmark = useCallback(async () => {
@@ -547,6 +575,21 @@ function ScrollSlide({
     >
       {/* Card Frame: full-bleed 100% on mobile, sleek 9:16 stage on md+ */}
       <div className="relative w-full h-full md:w-auto md:aspect-[9/16] md:h-[calc(100dvh-32px)] md:max-w-[460px] md:max-h-[880px] overflow-hidden md:rounded-[28px] bg-slate-950 md:border md:border-white/15 md:shadow-[0_24px_80px_rgba(2,6,23,0.65)]">
+        {/* Thin Theme-Reactive Top Playback Progress Line */}
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute top-0 inset-x-0 z-25 h-[2.5px] bg-white/15 overflow-hidden"
+        >
+          <div
+            className="h-full transition-[width] duration-150 ease-linear"
+            style={{
+              width: `${videoItem ? videoProgress : isActive ? 100 : 0}%`,
+              background: "linear-gradient(90deg, var(--gs-orb-from), var(--gs-orb-to))",
+              boxShadow: "0 0 10px var(--gs-orb-shadow)",
+            }}
+          />
+        </div>
+
         {/* Background & Media Layer */}
         <div
           onClick={handleStageTap}
@@ -580,6 +623,14 @@ function ScrollSlide({
                   const vh = e.currentTarget.videoHeight;
                   if (vw > 0 && vh > 0) {
                     setVideoRatio(vw / vh);
+                  }
+                }}
+                onTimeUpdate={(e) => {
+                  const dur = e.currentTarget.duration;
+                  if (dur > 0) {
+                    setVideoProgress(
+                      Math.min(100, (e.currentTarget.currentTime / dur) * 100)
+                    );
                   }
                 }}
                 onError={() => setVideoError(true)}
@@ -757,10 +808,17 @@ function ScrollSlide({
           </button>
         )}
 
-        {/* Bottom Overlay Content: Left Info + Right Action Column */}
-        <div className="absolute inset-x-0 bottom-0 z-10 flex items-end justify-between gap-3 px-4 pb-[calc(86px+env(safe-area-inset-bottom,0px))] md:pb-5 pointer-events-none">
-          {/* Bottom-Left: Author, Caption, Music */}
+        {/* Bottom Overlay Content: Left Info + Right Frosted Glass Action Column (Safely cleared above gs-dock) */}
+        <div className="absolute inset-x-0 bottom-0 z-10 flex items-end justify-between gap-3 px-4 pb-[calc(98px+env(safe-area-inset-bottom,0px))] md:pb-5 pointer-events-none">
+          {/* Bottom-Left: Floating Likers Bubble + Author, Caption, Music */}
           <div className="min-w-0 flex-1 space-y-2.5 pointer-events-auto">
+            <FloatingLikersOverlay
+              variant="scroll"
+              likers={post.recentLikers}
+              likeCount={post.likeCount}
+              postId={postPublicId}
+            />
+
             <div className="flex items-center gap-2.5 flex-wrap">
               <Link
                 to={`/profile/${post.user?.username}`}
@@ -837,8 +895,8 @@ function ScrollSlide({
             )}
           </div>
 
-          {/* Right Vertical Action Rail */}
-          <div className="flex flex-col items-center gap-3.5 shrink-0 pointer-events-auto pb-0.5">
+          {/* Right Clean Frosted Glass Action Rail */}
+          <div className="flex flex-col items-center gap-3 shrink-0 pointer-events-auto pb-0.5 p-1.5 rounded-full bg-white/[0.06] backdrop-blur-xl border border-white/15 shadow-[0_14px_34px_rgba(0,0,0,0.42),inset_0_1px_0_rgba(255,255,255,0.2)]">
             {/* Like */}
             <button
               type="button"
@@ -848,10 +906,10 @@ function ScrollSlide({
             >
               <span
                 className={cn(
-                  "w-11 h-11 rounded-full flex items-center justify-center backdrop-blur-md transition-colors",
+                  "w-10 h-10 rounded-full flex items-center justify-center backdrop-blur-md transition-colors",
                   post.isLiked
-                    ? "bg-rose-500/25 text-rose-400 ring-1 ring-rose-400/45"
-                    : "bg-black/40 text-white hover:bg-black/55 ring-1 ring-white/15"
+                    ? "bg-rose-500/28 text-rose-400 ring-1 ring-rose-400/50"
+                    : "bg-white/10 text-white hover:bg-white/18 ring-1 ring-white/18"
                 )}
               >
                 <span
@@ -860,7 +918,7 @@ function ScrollSlide({
                 >
                   <Heart
                     className={cn(
-                      "w-[22px] h-[22px] icon-hover-lift",
+                      "w-[21px] h-[21px] icon-hover-lift",
                       post.isLiked && "fill-rose-500 text-rose-500"
                     )}
                   />
@@ -878,8 +936,8 @@ function ScrollSlide({
               aria-label="Yorumları aç"
               className="flex flex-col items-center gap-1 min-w-[44px] cursor-pointer group active:scale-90 transition-transform"
             >
-              <span className="w-11 h-11 rounded-full bg-black/40 hover:bg-black/55 text-white flex items-center justify-center backdrop-blur-md ring-1 ring-white/15 transition-colors">
-                <MessageCircle className="w-[22px] h-[22px] icon-hover-lift" />
+              <span className="w-10 h-10 rounded-full bg-white/10 hover:bg-white/18 text-white flex items-center justify-center backdrop-blur-md ring-1 ring-white/18 transition-colors">
+                <MessageCircle className="w-[21px] h-[21px] icon-hover-lift" />
               </span>
               <span className="text-[11px] font-semibold text-white/95 tabular-nums drop-shadow">
                 {formatCompactCount(post.commentCount)}
@@ -895,10 +953,10 @@ function ScrollSlide({
             >
               <span
                 className={cn(
-                  "w-11 h-11 rounded-full flex items-center justify-center backdrop-blur-md transition-colors",
+                  "w-10 h-10 rounded-full flex items-center justify-center backdrop-blur-md transition-colors",
                   post.isSaved
-                    ? "bg-amber-400/25 text-amber-300 ring-1 ring-amber-300/45"
-                    : "bg-black/40 hover:bg-black/55 text-white ring-1 ring-white/15"
+                    ? "bg-[var(--lg-pill-active-bg)] text-[var(--md-sys-color-primary)] ring-1 ring-[var(--lg-pill-active-border)]"
+                    : "bg-white/10 hover:bg-white/18 text-white ring-1 ring-white/18"
                 )}
               >
                 <span
@@ -906,7 +964,7 @@ function ScrollSlide({
                   className={cn("inline-flex items-center justify-center", post.isSaved && "icon-anim-bookmark")}
                 >
                   <Bookmark
-                    className={cn("w-[21px] h-[21px] icon-hover-lift", post.isSaved && "fill-amber-300")}
+                    className={cn("w-[20px] h-[20px] icon-hover-lift", post.isSaved && "fill-current")}
                   />
                 </span>
               </span>
@@ -923,8 +981,8 @@ function ScrollSlide({
                   aria-label="Paylaş"
                   className="group flex flex-col items-center gap-1 min-w-[44px] cursor-pointer active:scale-90 transition-transform"
                 >
-                  <span className="w-11 h-11 rounded-full bg-black/40 hover:bg-black/55 text-white flex items-center justify-center backdrop-blur-md ring-1 ring-white/15 transition-colors">
-                    <Share2 className="w-[21px] h-[21px] icon-hover-tilt" />
+                  <span className="w-10 h-10 rounded-full bg-white/10 hover:bg-white/18 text-white flex items-center justify-center backdrop-blur-md ring-1 ring-white/18 transition-colors">
+                    <Share2 className="w-[20px] h-[20px] icon-hover-tilt" />
                   </span>
                   <span className="text-[10.5px] font-medium text-white/85 drop-shadow">
                     Paylaş
@@ -1423,11 +1481,11 @@ export function ScrollFeed() {
           </span>
         </div>
 
-        {/* Filter Tabs (Clean underlined text tabs — zero cluttered pills) */}
+        {/* Filter Tabs (Frosted glass gs-tabs with theme accent) */}
         <div
           role="tablist"
           aria-label="Scroll akış filtresi"
-          className="pointer-events-auto flex items-center gap-5 px-4 py-1.5 rounded-full bg-black/45 md:bg-slate-900/75 backdrop-blur-md border border-white/15 shadow-lg"
+          className="pointer-events-auto flex items-center gap-1 p-1 rounded-full bg-black/45 backdrop-blur-xl border border-white/18 shadow-lg"
         >
           {(
             [
@@ -1448,17 +1506,17 @@ export function ScrollFeed() {
                   setFilter(tab.id);
                 }}
                 className={cn(
-                  "relative py-1 text-[13px] font-semibold transition-colors cursor-pointer",
-                  active ? "text-white" : "text-white/60 hover:text-white/90"
+                  "relative px-3.5 py-1 rounded-full text-[12.5px] font-semibold transition-colors cursor-pointer",
+                  active ? "text-white" : "text-white/65 hover:text-white"
                 )}
               >
-                {tab.label}
                 {active && (
                   <motion.span
                     layoutId="scroll-filter-underline"
-                    className="absolute inset-x-0 -bottom-0.5 h-0.5 rounded-full bg-sky-400"
+                    className="absolute inset-0 rounded-full bg-white/16 border border-white/25"
                   />
                 )}
+                <span className="relative z-10">{tab.label}</span>
               </button>
             );
           })}
@@ -1603,7 +1661,7 @@ export function ScrollFeed() {
               exit={{ y: "100%", opacity: 0 }}
               transition={{ type: "spring", stiffness: 360, damping: 34 }}
               aria-label="Yorumlar"
-              className="relative z-10 w-full md:w-[400px] h-[72dvh] md:h-full bg-[var(--md-sys-color-surface)] text-[var(--md-sys-color-on-surface)] rounded-t-[28px] md:rounded-none md:border-l border-[var(--lg-border)] flex flex-col shadow-2xl"
+              className="relative z-10 w-full md:w-[400px] h-[72dvh] md:h-full liquid-glass-strong text-[var(--md-sys-color-on-surface)] rounded-t-[28px] md:rounded-none md:border-l border-[var(--lg-border)] flex flex-col"
             >
               <div className="flex items-center justify-between px-5 py-4 border-b border-[var(--lg-border)] shrink-0">
                 <div>
@@ -1682,7 +1740,7 @@ export function ScrollFeed() {
 
               <form
                 onSubmit={submitComment}
-                className="p-3 pb-[calc(12px+env(safe-area-inset-bottom,0px))] border-t border-[var(--lg-border)] flex items-center gap-2 bg-[var(--md-sys-color-surface)] shrink-0"
+                className="p-3 pb-[calc(12px+env(safe-area-inset-bottom,0px))] border-t border-[var(--lg-border)] flex items-center gap-2 liquid-glass-header shrink-0"
               >
                 {isAuthenticated && user && (
                   <Avatar
@@ -1703,13 +1761,13 @@ export function ScrollFeed() {
                     if (!isAuthenticated) openModal();
                   }}
                   maxLength={500}
-                  className="flex-1 min-w-0 h-10 px-3.5 rounded-full bg-black/5 dark:bg-white/10 text-sm outline-none focus:ring-2 focus:ring-[var(--md-sys-color-primary)]"
+                  className="flex-1 min-w-0 h-10 px-3.5 rounded-full liquid-glass-input text-sm outline-none focus:border-[var(--md-sys-color-primary)] focus:ring-2 focus:ring-[var(--md-sys-color-primary)]/20"
                 />
                 <button
                   type="submit"
                   disabled={!commentInput.trim() || submittingComment}
                   aria-label="Yorumu gönder"
-                  className="w-10 h-10 rounded-full bg-[var(--md-sys-color-primary)] text-[var(--md-sys-color-on-primary)] flex items-center justify-center disabled:opacity-40 cursor-pointer shrink-0"
+                  className="lg-btn-primary w-10 h-10 rounded-full flex items-center justify-center disabled:opacity-40 cursor-pointer shrink-0"
                 >
                   {submittingComment ? (
                     <Loader2 className="w-4 h-4 animate-spin" />

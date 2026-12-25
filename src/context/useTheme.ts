@@ -9,6 +9,29 @@ export type ThemePalette =
   | "crimson"
   | "monochrome";
 export type SurfaceStyle = "glass" | "minimal" | "elevated";
+export type BackdropIntensity = "off" | "calm" | "vivid";
+
+export const BACKDROP_INTENSITIES: {
+  id: BackdropIntensity;
+  name: string;
+  description: string;
+}[] = [
+  {
+    id: "off",
+    name: "Saf Çam",
+    description: "Sakin #0C1311 / #F4FAF7 okuma yüzeyi",
+  },
+  {
+    id: "calm",
+    name: "Dengeli Yüzey",
+    description: "Yumuşak #141D1A / #FFFFFF ikincil kart ayrımı (Önerilen)",
+  },
+  {
+    id: "vivid",
+    name: "Net Kontrast",
+    description: "Daha belirgin ince kenarlık kontrastı",
+  },
+];
 
 export interface ThemePaletteMeta {
   id: ThemePalette;
@@ -20,46 +43,46 @@ export interface ThemePaletteMeta {
 
 export const THEME_PALETTES: ThemePaletteMeta[] = [
   {
-    id: "cobalt",
-    name: "Kobalt Stüdyo",
-    tagline: "V90 imza mavisi ve ferah nötr yüzeyler",
-    lightSwatch: { bg: "#f4f6fb", card: "#ffffff", primary: "#1d4ed8", accent: "#0ea5e9" },
-    darkSwatch: { bg: "#080b12", card: "#101624", primary: "#3b82f6", accent: "#38bdf8" },
+    id: "emerald",
+    name: "Nane & Zümrüt",
+    tagline: "Koyu çam-antrasit zemin ve canlı nane-zümrüt vurgu (Varsayılan)",
+    lightSwatch: { bg: "#f4faf7", card: "#ffffff", primary: "#10b981", accent: "#14b8a6" },
+    darkSwatch: { bg: "#0c1311", card: "#141d1a", primary: "#4ade80", accent: "#5eead4" },
   },
   {
-    id: "emerald",
-    name: "Zümrüt Orman",
-    tagline: "Botanik dinginlik ve modern koyu yeşil tonlar",
-    lightSwatch: { bg: "#f3f7f5", card: "#ffffff", primary: "#047857", accent: "#10b981" },
-    darkSwatch: { bg: "#070d0a", card: "#0e1712", primary: "#10b981", accent: "#34d399" },
+    id: "cobalt",
+    name: "Kobalt Mavi",
+    tagline: "Koyu çam-antrasit zemin ve net kobalt vurgu",
+    lightSwatch: { bg: "#f4faf7", card: "#ffffff", primary: "#2563eb", accent: "#38bdf8" },
+    darkSwatch: { bg: "#0c1311", card: "#141d1a", primary: "#60a5fa", accent: "#38bdf8" },
   },
   {
     id: "indigo",
-    name: "Gece İndigo",
-    tagline: "Yaratıcı stüdyo kontrastı ve derin morumsu lacivert",
-    lightSwatch: { bg: "#f5f5fb", card: "#ffffff", primary: "#4338ca", accent: "#7c3aed" },
-    darkSwatch: { bg: "#090914", card: "#121326", primary: "#818cf8", accent: "#a78bfa" },
+    name: "Derin İndigo",
+    tagline: "Koyu çam-antrasit zemin ve rafine indigo vurgu",
+    lightSwatch: { bg: "#f4faf7", card: "#ffffff", primary: "#4f46e5", accent: "#818cf8" },
+    darkSwatch: { bg: "#0c1311", card: "#141d1a", primary: "#818cf8", accent: "#a78bfa" },
   },
   {
     id: "amber",
-    name: "Sıcak Kehribar",
-    tagline: "Editoryal taş yüzeyi ve sıcak altın vurgular",
-    lightSwatch: { bg: "#f8f6f1", card: "#fffefb", primary: "#b45309", accent: "#d97706" },
-    darkSwatch: { bg: "#0d0b09", card: "#181410", primary: "#f59e0b", accent: "#fbbf24" },
+    name: "Kehribar",
+    tagline: "Koyu çam-antrasit zemin ve sıcak kehribar vurgu",
+    lightSwatch: { bg: "#f4faf7", card: "#ffffff", primary: "#d97706", accent: "#fbbf24" },
+    darkSwatch: { bg: "#0c1311", card: "#141d1a", primary: "#fbbf24", accent: "#fde047" },
   },
   {
     id: "crimson",
-    name: "Yakut Editoryal",
-    tagline: "Güçlü yakut kırmızısı ve rafine kadife kontrast",
-    lightSwatch: { bg: "#f9f5f6", card: "#ffffff", primary: "#be123c", accent: "#f43f5e" },
-    darkSwatch: { bg: "#0e080a", card: "#1a1014", primary: "#fb7185", accent: "#f43f5e" },
+    name: "Mercan & Yakut",
+    tagline: "Koyu çam-antrasit zemin ve keskin yakut vurgu",
+    lightSwatch: { bg: "#f4faf7", card: "#ffffff", primary: "#e11d48", accent: "#fb7185" },
+    darkSwatch: { bg: "#0c1311", card: "#141d1a", primary: "#fb7185", accent: "#f43f5e" },
   },
   {
     id: "monochrome",
-    name: "Grafit Monokrom",
-    tagline: "Saf siyah-beyaz tipografi odaklı mimari tasarım",
-    lightSwatch: { bg: "#f5f5f5", card: "#ffffff", primary: "#111111", accent: "#525252" },
-    darkSwatch: { bg: "#080808", card: "#131313", primary: "#f5f5f5", accent: "#a3a3a3" },
+    name: "Saf Monokrom",
+    tagline: "Yüksek kontrastlı yalın siyah-beyaz vurgu",
+    lightSwatch: { bg: "#f4faf7", card: "#ffffff", primary: "#0c1915", accent: "#4c665d" },
+    darkSwatch: { bg: "#0c1311", card: "#141d1a", primary: "#eef5f2", accent: "#93aba2" },
   },
 ];
 
@@ -70,54 +93,57 @@ export const SURFACE_STYLES: {
 }[] = [
   {
     id: "glass",
-    name: "V90 Cam",
-    description: "Yarı saydam buzlu derinlik ve ince ışık kenarlığı",
+    name: "Modern Çam & Cam",
+    description: "Yumuşak #141D1A / #FFFFFF yüzeyler ve yüzen kapsül dock (Önerilen)",
   },
   {
     id: "minimal",
-    name: "Düz Minimal",
-    description: "Net 1px çerçeveler ve saf, sıfır gölgeli yüzeyler",
+    name: "Saf Çizgisel",
+    description: "Sıfır dolgu, yalnızca ince ayraçlarla ayrılmış akış",
   },
   {
     id: "elevated",
-    name: "Katmanlı",
-    description: "Yumuşak yükseklik gölgeleriyle belirgin kart ayrımı",
+    name: "Katmanlı Kart",
+    description: "#1B2622 / #E8F3ED belirgin kart ve hap ayrımı",
   },
 ];
 
 const VALID_PALETTES = new Set<ThemePalette>(THEME_PALETTES.map((p) => p.id));
 const VALID_SURFACES = new Set<SurfaceStyle>(["glass", "minimal", "elevated"]);
+const VALID_BACKDROPS = new Set<BackdropIntensity>(["off", "calm", "vivid"]);
 
 interface ThemeState {
   theme: ThemeMode;
   actualTheme: "light" | "dark";
   palette: ThemePalette;
   surface: SurfaceStyle;
+  backdropIntensity: BackdropIntensity;
   reducedMotion: boolean;
   isStudioOpen: boolean;
   setTheme: (theme: ThemeMode) => void;
   toggleTheme: () => void;
   setPalette: (palette: ThemePalette) => void;
   setSurface: (surface: SurfaceStyle) => void;
+  setBackdropIntensity: (intensity: BackdropIntensity) => void;
   setReducedMotion: (reduced: boolean) => void;
   openThemeStudio: () => void;
   closeThemeStudio: () => void;
 }
 
 const getInitialTheme = (): ThemeMode => {
-  if (typeof window === "undefined") return "light";
+  if (typeof window === "undefined") return "dark";
   const saved = localStorage.getItem("gencsosyal_theme") || localStorage.getItem("theme");
   if (saved === "light" || saved === "dark" || saved === "system") {
     return saved;
   }
-  return "light";
+  return "dark";
 };
 
 const getInitialPalette = (): ThemePalette => {
-  if (typeof window === "undefined") return "cobalt";
+  if (typeof window === "undefined") return "emerald";
   const saved = localStorage.getItem("gencsosyal_palette") as ThemePalette | null;
   if (saved && VALID_PALETTES.has(saved)) return saved;
-  return "cobalt";
+  return "emerald";
 };
 
 const getInitialSurface = (): SurfaceStyle => {
@@ -130,6 +156,19 @@ const getInitialSurface = (): SurfaceStyle => {
 const getInitialReducedMotion = (): boolean => {
   if (typeof window === "undefined") return false;
   return localStorage.getItem("gencsosyal_reduced_motion") === "true";
+};
+
+const getInitialBackdropIntensity = (): BackdropIntensity => {
+  if (typeof window === "undefined") return "calm";
+  const saved = localStorage.getItem("gencsosyal_backdrop_intensity") as BackdropIntensity | null;
+  if (saved && VALID_BACKDROPS.has(saved)) return saved;
+  return "calm";
+};
+
+const isSaveDataEnabled = (): boolean => {
+  if (typeof navigator === "undefined") return false;
+  const conn = (navigator as Navigator & { connection?: { saveData?: boolean } }).connection;
+  return Boolean(conn?.saveData);
 };
 
 const resolveActualTheme = (theme: ThemeMode): "light" | "dark" => {
@@ -150,7 +189,8 @@ const applyThemeToDOM = (
   actual: "light" | "dark",
   palette: ThemePalette,
   surface: SurfaceStyle,
-  reducedMotion: boolean
+  reducedMotion: boolean,
+  backdropIntensity: BackdropIntensity = "calm"
 ) => {
   if (typeof document === "undefined") return;
   const root = document.documentElement;
@@ -165,6 +205,9 @@ const applyThemeToDOM = (
   }
   root.setAttribute("data-palette", palette);
   root.setAttribute("data-surface", surface);
+  const effectiveBackdrop: BackdropIntensity =
+    reducedMotion || isSaveDataEnabled() ? "off" : backdropIntensity;
+  root.setAttribute("data-backdrop", effectiveBackdrop);
   if (reducedMotion) {
     root.setAttribute("data-motion", "reduced");
   } else {
@@ -190,8 +233,15 @@ export const useThemeStore = create<ThemeState>((set, get) => {
   const initialPalette = getInitialPalette();
   const initialSurface = getInitialSurface();
   const initialReducedMotion = getInitialReducedMotion();
+  const initialBackdropIntensity = getInitialBackdropIntensity();
 
-  applyThemeToDOM(initialActual, initialPalette, initialSurface, initialReducedMotion);
+  applyThemeToDOM(
+    initialActual,
+    initialPalette,
+    initialSurface,
+    initialReducedMotion,
+    initialBackdropIntensity
+  );
 
   if (typeof window !== "undefined" && window.matchMedia) {
     const mediaQuery = window.matchMedia("(prefers-color-scheme: dark)");
@@ -200,7 +250,13 @@ export const useThemeStore = create<ThemeState>((set, get) => {
       if (state.theme === "system") {
         const newActual = e.matches ? "dark" : "light";
         set({ actualTheme: newActual });
-        applyThemeToDOM(newActual, state.palette, state.surface, state.reducedMotion);
+        applyThemeToDOM(
+          newActual,
+          state.palette,
+          state.surface,
+          state.reducedMotion,
+          state.backdropIntensity
+        );
       }
     });
   }
@@ -210,6 +266,7 @@ export const useThemeStore = create<ThemeState>((set, get) => {
     actualTheme: initialActual,
     palette: initialPalette,
     surface: initialSurface,
+    backdropIntensity: initialBackdropIntensity,
     reducedMotion: initialReducedMotion,
     isStudioOpen: false,
     setTheme: (newTheme: ThemeMode) => {
@@ -221,7 +278,13 @@ export const useThemeStore = create<ThemeState>((set, get) => {
       } catch {
         // ignore
       }
-      applyThemeToDOM(newActual, state.palette, state.surface, state.reducedMotion);
+      applyThemeToDOM(
+        newActual,
+        state.palette,
+        state.surface,
+        state.reducedMotion,
+        state.backdropIntensity
+      );
       set({ theme: newTheme, actualTheme: newActual });
     },
     toggleTheme: () => {
@@ -237,7 +300,13 @@ export const useThemeStore = create<ThemeState>((set, get) => {
       } catch {
         // ignore
       }
-      applyThemeToDOM(state.actualTheme, newPalette, state.surface, state.reducedMotion);
+      applyThemeToDOM(
+        state.actualTheme,
+        newPalette,
+        state.surface,
+        state.reducedMotion,
+        state.backdropIntensity
+      );
       set({ palette: newPalette });
     },
     setSurface: (newSurface: SurfaceStyle) => {
@@ -248,8 +317,31 @@ export const useThemeStore = create<ThemeState>((set, get) => {
       } catch {
         // ignore
       }
-      applyThemeToDOM(state.actualTheme, state.palette, newSurface, state.reducedMotion);
+      applyThemeToDOM(
+        state.actualTheme,
+        state.palette,
+        newSurface,
+        state.reducedMotion,
+        state.backdropIntensity
+      );
       set({ surface: newSurface });
+    },
+    setBackdropIntensity: (intensity: BackdropIntensity) => {
+      if (!VALID_BACKDROPS.has(intensity)) return;
+      const state = get();
+      try {
+        localStorage.setItem("gencsosyal_backdrop_intensity", intensity);
+      } catch {
+        // ignore
+      }
+      applyThemeToDOM(
+        state.actualTheme,
+        state.palette,
+        state.surface,
+        state.reducedMotion,
+        intensity
+      );
+      set({ backdropIntensity: intensity });
     },
     setReducedMotion: (reduced: boolean) => {
       const state = get();
@@ -258,7 +350,13 @@ export const useThemeStore = create<ThemeState>((set, get) => {
       } catch {
         // ignore
       }
-      applyThemeToDOM(state.actualTheme, state.palette, state.surface, reduced);
+      applyThemeToDOM(
+        state.actualTheme,
+        state.palette,
+        state.surface,
+        reduced,
+        state.backdropIntensity
+      );
       set({ reducedMotion: reduced });
     },
     openThemeStudio: () => set({ isStudioOpen: true }),

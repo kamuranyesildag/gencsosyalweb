@@ -12,9 +12,11 @@ import {
   useThemeStore,
   THEME_PALETTES,
   SURFACE_STYLES,
+  BACKDROP_INTENSITIES,
   type ThemeMode,
   type ThemePalette,
   type SurfaceStyle,
+  type BackdropIntensity,
 } from "../../context/useTheme";
 import { Modal } from "./Modal";
 import { cn } from "../../lib/utils";
@@ -56,10 +58,12 @@ export function ThemeStudioContent({ compact = false, onNotify }: ThemeStudioCon
     actualTheme,
     palette,
     surface,
+    backdropIntensity,
     reducedMotion,
     setTheme,
     setPalette,
     setSurface,
+    setBackdropIntensity,
     setReducedMotion,
   } = useThemeStore();
 
@@ -77,6 +81,11 @@ export function ThemeStudioContent({ compact = false, onNotify }: ThemeStudioCon
   const handleSurface = (next: SurfaceStyle, name: string) => {
     setSurface(next);
     onNotify?.(`${name} yüzey stili seçildi.`);
+  };
+
+  const handleBackdropIntensity = (next: BackdropIntensity, name: string) => {
+    setBackdropIntensity(next);
+    onNotify?.(`Arka plan hareket şiddeti: ${name}`);
   };
 
   return (
@@ -267,6 +276,55 @@ export function ThemeStudioContent({ compact = false, onNotify }: ThemeStudioCon
                 )}
               >
                 <div className="flex items-center justify-between gap-2">
+                  <span className="text-[13px] font-bold text-[var(--md-sys-color-on-surface)]">
+                    {item.name}
+                  </span>
+                  {isSelected && (
+                    <span className="w-4 h-4 rounded-full bg-[var(--md-sys-color-primary)] text-[var(--md-sys-color-on-primary)] flex items-center justify-center shrink-0">
+                      <Check className="w-2.5 h-2.5 stroke-[3]" />
+                    </span>
+                  )}
+                </div>
+                <p className="text-[11px] text-[var(--md-sys-color-on-surface-variant)] mt-1 leading-snug">
+                  {item.description}
+                </p>
+              </button>
+            );
+          })}
+        </div>
+      </div>
+
+      {/* 3.5 Background Aurora Motion Intensity */}
+      <div className="space-y-2.5">
+        <div className="flex items-center justify-between">
+          <h4 className="text-xs font-bold uppercase tracking-[0.08em] text-[var(--md-sys-color-on-surface-variant)] flex items-center gap-1.5">
+            <Sparkles className="w-3.5 h-3.5 text-[var(--md-sys-color-primary)]" />
+            <span>Arka Plan Hareket Şiddeti</span>
+          </h4>
+          {reducedMotion && (
+            <span className="text-[11px] font-medium text-[var(--md-sys-color-on-surface-variant)]">
+              Azaltılmış harekette statik
+            </span>
+          )}
+        </div>
+
+        <div className="grid grid-cols-3 gap-2.5">
+          {BACKDROP_INTENSITIES.map((item) => {
+            const isSelected = backdropIntensity === item.id;
+            return (
+              <button
+                key={item.id}
+                type="button"
+                onClick={() => handleBackdropIntensity(item.id, item.name)}
+                aria-pressed={isSelected}
+                className={cn(
+                  "p-3 rounded-2xl border text-left transition-all cursor-pointer active:scale-[0.985]",
+                  isSelected
+                    ? "bg-[var(--md-sys-color-primary-container)] border-[var(--md-sys-color-primary)]"
+                    : "bg-[var(--md-sys-color-surface-container)] border-[var(--lg-border)] hover:bg-[var(--md-sys-color-surface-container-high)]"
+                )}
+              >
+                <div className="flex items-center justify-between gap-1.5">
                   <span className="text-[13px] font-bold text-[var(--md-sys-color-on-surface)]">
                     {item.name}
                   </span>

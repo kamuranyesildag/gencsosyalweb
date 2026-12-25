@@ -1,40 +1,42 @@
 /**
  * Genç Sosyal Motion Primitives
- * Powered by Framer Motion / Motion for React.
- * Supports prefers-reduced-motion natively via Framer Motion.
- * Optimized for performance: NO layout-triggering properties, minimal springs, strict duration buckets.
+ * Powered by Motion for React.
+ * Strictly GPU-composited (transform & opacity only) 60-120 FPS fluid animations
+ * with native prefers-reduced-motion support.
  */
 import { type Variants, type Transition } from 'motion/react';
 
 // ==========================================
-// EASINGS
+// EASINGS & SPRINGS (Fluid 60-120 FPS curves)
 // ==========================================
-const easeOut = [0.16, 1, 0.3, 1] as any; // Clean, fast entrance
-const easeIn = [0.32, 0, 0.67, 0] as any; // Fast exit
-const easeInOut = [0.65, 0, 0.35, 1] as any;
+export const easeFluid = [0.22, 1, 0.36, 1] as const;
+export const easeExit = [0.4, 0, 1, 1] as const;
 
-// ==========================================
-// DURATION BUCKETS (Strictly enforced)
-// ==========================================
-// MICRO: 100-180ms (Buttons, icons, toggles, likes, bookmarks)
-const durationMicro = 0.15; 
-// STANDARD: 150-220ms (Menus, popovers, toast, dialogs)
-const durationStandard = 0.2;
-// PAGE: 180-250ms (Page enter, bottom sheets)
-const durationPage = 0.25;
+export const springSnappy: Transition = {
+  type: 'spring',
+  stiffness: 460,
+  damping: 32,
+  mass: 0.72,
+};
+
+export const springGentle: Transition = {
+  type: 'spring',
+  stiffness: 340,
+  damping: 30,
+  mass: 0.85,
+};
 
 // ==========================================
 // TRANSITIONS
 // ==========================================
-export const microTransition: Transition = { duration: durationMicro, ease: easeOut };
-export const standardTransition: Transition = { duration: durationStandard, ease: easeOut };
-export const standardExitTransition: Transition = { duration: 0.15, ease: easeIn };
-export const pageTransition: Transition = { duration: durationPage, ease: easeOut };
+export const microTransition: Transition = { duration: 0.16, ease: easeFluid };
+export const standardTransition: Transition = { duration: 0.22, ease: easeFluid };
+export const standardExitTransition: Transition = { duration: 0.14, ease: easeExit };
+export const pageTransition: Transition = { duration: 0.22, ease: easeFluid };
 
 // ==========================================
 // VARIANTS
 // ==========================================
-
 export const fadeInVariants: Variants = {
   hidden: { opacity: 0 },
   visible: { opacity: 1, transition: standardTransition },
@@ -42,96 +44,107 @@ export const fadeInVariants: Variants = {
 };
 
 export const pageInVariants: Variants = {
-  hidden: { opacity: 0, y: 8 },
-  visible: { opacity: 1, y: 0, transition: pageTransition },
+  hidden: { opacity: 0, y: 8, scale: 0.996 },
+  visible: { opacity: 1, y: 0, scale: 1, transition: pageTransition },
   exit: { opacity: 0, transition: standardExitTransition },
 };
 
-// Modals & Dialogs (Crisp hardware-accelerated entrance without long spring tail)
-export const modalVariants: Variants = {
-  hidden: { opacity: 0, y: 14, scale: 0.98 },
-  visible: { 
-    opacity: 1, 
-    scale: 1, 
-    y: 0, 
-    transition: { duration: 0.18, ease: easeOut } 
+export const cardVariants: Variants = {
+  hidden: { opacity: 0, y: 12, scale: 0.99 },
+  visible: {
+    opacity: 1,
+    y: 0,
+    scale: 1,
+    transition: { duration: 0.26, ease: easeFluid },
   },
-  exit: { 
-    opacity: 0, 
+  exit: {
+    opacity: 0,
+    scale: 0.985,
+    transition: standardExitTransition,
+  },
+};
+
+export const modalVariants: Variants = {
+  hidden: { opacity: 0, y: 14, scale: 0.965 },
+  visible: {
+    opacity: 1,
+    scale: 1,
+    y: 0,
+    transition: springSnappy,
+  },
+  exit: {
+    opacity: 0,
     y: 10,
-    scale: 0.98, 
-    transition: { duration: 0.13, ease: easeIn } 
+    scale: 0.97,
+    transition: { duration: 0.14, ease: easeExit },
   },
 };
 
 export const backdropVariants: Variants = {
   hidden: { opacity: 0 },
-  visible: { opacity: 1, transition: { duration: 0.15, ease: 'easeOut' } },
+  visible: { opacity: 1, transition: { duration: 0.18, ease: 'easeOut' } },
   exit: { opacity: 0, transition: { duration: 0.12, ease: 'easeIn' } },
 };
 
-// Dropdowns & Popovers
 export const popoverVariants: Variants = {
-  hidden: { opacity: 0, scale: 0.98, y: -4 },
-  visible: { 
-    opacity: 1, 
-    scale: 1, 
-    y: 0, 
-    transition: { duration: 0.15, ease: easeOut } 
-  },
-  exit: { 
-    opacity: 0, 
-    scale: 0.98, 
-    y: -3, 
-    transition: { duration: 0.11, ease: easeIn } 
-  },
-};
-
-// Bottom Sheet & Slide-up Drawers
-export const sheetVariants: Variants = {
-  hidden: { y: '100%', opacity: 0.92 },
-  visible: { 
-    y: 0, 
+  hidden: { opacity: 0, scale: 0.94, y: -6 },
+  visible: {
     opacity: 1,
-    transition: { duration: 0.22, ease: easeOut } 
+    scale: 1,
+    y: 0,
+    transition: springSnappy,
   },
-  exit: { 
-    y: '100%', 
-    opacity: 0.92,
-    transition: { duration: 0.16, ease: easeIn } 
+  exit: {
+    opacity: 0,
+    scale: 0.95,
+    y: -4,
+    transition: { duration: 0.12, ease: easeExit },
   },
 };
 
-// Toast
+export const sheetVariants: Variants = {
+  hidden: { y: 36, opacity: 0, scale: 0.985 },
+  visible: {
+    y: 0,
+    opacity: 1,
+    scale: 1,
+    transition: springGentle,
+  },
+  exit: {
+    y: 28,
+    opacity: 0,
+    scale: 0.99,
+    transition: { duration: 0.15, ease: easeExit },
+  },
+};
+
 export const toastVariants: Variants = {
-  hidden: { opacity: 0, y: 16, scale: 0.95 },
-  visible: { 
-    opacity: 1, 
-    y: 0, 
-    scale: 1, 
-    transition: standardTransition 
+  hidden: { opacity: 0, y: 16, scale: 0.94 },
+  visible: {
+    opacity: 1,
+    y: 0,
+    scale: 1,
+    transition: springSnappy,
   },
-  exit: { 
-    opacity: 0, 
-    scale: 0.95, 
-    transition: standardExitTransition 
+  exit: {
+    opacity: 0,
+    y: 8,
+    scale: 0.95,
+    transition: standardExitTransition,
   },
 };
 
-// Small micro-interactions
 export const scaleInVariants: Variants = {
-  hidden: { opacity: 0, scale: 0.95 },
-  visible: { opacity: 1, scale: 1, transition: microTransition },
-  exit: { opacity: 0, scale: 0.95, transition: { duration: 0.1, ease: easeIn } },
+  hidden: { opacity: 0, scale: 0.94 },
+  visible: { opacity: 1, scale: 1, transition: springSnappy },
+  exit: { opacity: 0, scale: 0.94, transition: { duration: 0.11, ease: easeExit } },
 };
 
-// Interactions (whileHover, whileTap)
 export const interactiveTap = {
   scale: 0.97,
 };
 
-// Subtle hover for buttons (Avoid large shifts)
 export const interactiveHover = {
-  // We strictly avoid heavy scales like 1.05 or large translations.
   scale: 1.01,
+  y: -1.5,
 };

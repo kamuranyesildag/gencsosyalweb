@@ -9,8 +9,8 @@ export const CURRENT_GENAI_TOUR_VERSION = 1;
 export const GENAI_ADMIN_CONFIG_KEY = "genai_admin_config";
 
 export const DEFAULT_NVIDIA_BASE_URL = "https://integrate.api.nvidia.com/v1";
-export const DEFAULT_NVIDIA_FAST_MODEL_ID = "meta/llama-4-scout-17b-16e-instruct";
-export const DEFAULT_NVIDIA_ADVANCED_MODEL_ID = "meta/llama-4-maverick-17b-128e-instruct";
+export const DEFAULT_NVIDIA_FAST_MODEL_ID = "nvidia/nemotron-3.5-lightning-30b-a3b";
+export const DEFAULT_NVIDIA_ADVANCED_MODEL_ID = "nvidia/nemotron-3.5-super-vl-120b-a12b";
 
 /**
  * Internal server-only alias registry.
@@ -187,14 +187,12 @@ export function getVisionModelCandidates(
   if (envVisionOverride && isVisionCapableNvidiaModel(envVisionOverride)) {
     pushUnique(envVisionOverride);
   }
+  pushUnique(DEFAULT_NVIDIA_ADVANCED_MODEL_ID);
+  pushUnique("nvidia/nemotron-3.5-super-vl-120b-a12b");
   pushUnique(preferredDefault);
   pushUnique(secondaryDefault);
-  pushUnique("google/gemma-3-27b-it");
-  pushUnique("nvidia/llama-3.1-nemotron-nano-vl-8b-v1");
-  pushUnique("qwen/qwen2.5-vl-7b-instruct");
-  pushUnique("microsoft/phi-3.5-vision-instruct");
-  pushUnique("meta/llama-3.2-11b-vision-instruct");
-  pushUnique("meta/llama-3.2-90b-vision-instruct");
+  pushUnique("nvidia/nemotron-3-nano-omni-30b-a3b-reasoning");
+  pushUnique("google/gemma-3-12b-it");
 
   return candidates;
 }
@@ -228,9 +226,8 @@ export function getTextModelCandidates(
   pushUnique(configuredModelId);
   pushUnique(preferredDefault);
   pushUnique(secondaryDefault);
-  pushUnique("google/gemma-3-27b-it");
-  pushUnique("meta/llama-3.3-70b-instruct");
-  pushUnique("meta/llama-3.1-8b-instruct");
+  pushUnique("nvidia/nemotron-3.5-lightning-30b-a3b");
+  pushUnique("nvidia/nemotron-3.5-super-vl-120b-a12b");
 
   return candidates;
 }

@@ -452,11 +452,19 @@ export async function generateChatCompletion(params: {
     ? getVisionModelCandidates(params.profile, modelId)
     : getTextModelCandidates(params.profile, modelId);
 
-  const liveCatalog = isHostedNvidiaApi
-    ? await fetchLiveNvidiaCatalog(baseUrl, apiKey, params.signal)
-    : null;
+  // Never block first token waiting on GET /models; use warm cache if available and refresh in background
+  const cleanBase = baseUrl.replace(/\/+$/, "");
+  const cachedCatalogEntry = isHostedNvidiaApi ? liveNvidiaCatalogCache.get(cleanBase) : undefined;
+  const liveCatalog =
+    cachedCatalogEntry && Date.now() - cachedCatalogEntry.fetchedAt < LIVE_CATALOG_TTL_MS
+      ? cachedCatalogEntry.ids
+      : null;
 
-  const candidateModels = isHostedNvidiaApi
+  if (isHostedNvidiaApi && !liveCatalog) {
+    void fetchLiveNvidiaCatalog(baseUrl, apiKey).catch(() => {});
+  }
+
+  const candidateModels = isHostedNvidiaApi && liveCatalog
     ? prioritizeCandidatesWithLiveCatalog(staticCandidates, liveCatalog, hasImageInHistory)
     : staticCandidates.length > 0
     ? staticCandidates
@@ -512,12 +520,18 @@ export async function generateChatCompletion(params: {
         { allowVision, foldSystemIntoUser }
       );
 
-      const payload = {
+      // Disable hidden thinking/reasoning preambles on Nemotron 3.5 / Qwen / GLM models
+      // so tokens stream immediately (<0.5s TTFT) instead of silently burning seconds in reasoning_content.
+      const supportsThinkingToggle = /(?:nemotron-3\.5|nemotron-3|qwen|glm)/i.test(candidateModelId);
+      const payload: Record<string, unknown> = {
         model: candidateModelId,
         messages,
         max_tokens: maxTokens,
         temperature,
         stream: params.stream,
+        ...(supportsThinkingToggle
+          ? { chat_template_kwargs: { enable_thinking: false } }
+          : {}),
       };
 
       let response: Response | null = null;

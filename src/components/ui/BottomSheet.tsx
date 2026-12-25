@@ -74,7 +74,7 @@ export function BottomSheet({
             aria-modal="true"
             aria-labelledby={title ? 'bottom-sheet-title' : undefined}
             className={cn(
-              'relative w-full sm:max-w-lg liquid-glass-strong will-change-transform text-[var(--md-sys-color-on-surface)] rounded-t-[32px] sm:rounded-[32px] overflow-hidden flex flex-col z-[10000]',
+              'relative w-full sm:max-w-lg liquid-glass-strong will-change-transform text-[var(--md-sys-color-on-surface)] rounded-t-2xl sm:rounded-2xl overflow-hidden flex flex-col z-[10000]',
               maxHeight,
               className
             )}

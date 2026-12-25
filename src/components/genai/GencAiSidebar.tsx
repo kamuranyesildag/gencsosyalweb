@@ -18,7 +18,8 @@ import {
   Trash2,
   X,
 } from "lucide-react";
-import type { GenAiChat } from "../../lib/genaiApi";
+import type { GenAiChat, GenAiUsageSummary } from "../../lib/genaiApi";
+import { getSocialHomeHref } from "../../layouts/GencAiStandaloneLayout";
 import { GencAiBrandMark } from "./GencAiBrandMark";
 import { Avatar } from "../ui/Avatar";
 import { cn } from "../../lib/utils";
@@ -34,6 +35,7 @@ interface GencAiSidebarProps {
   userDisplayName: string;
   userAvatarUrl?: string | null;
   userHandle?: string;
+  usage?: GenAiUsageSummary | null;
   isMobileDrawer?: boolean;
   onSearchChange: (q: string) => void;
   onToggleArchived: (archived: boolean) => void;
@@ -91,6 +93,7 @@ export function GencAiSidebar({
   userDisplayName,
   userAvatarUrl,
   userHandle,
+  usage,
   isMobileDrawer = false,
   onSearchChange,
   onToggleArchived,
@@ -198,21 +201,26 @@ export function GencAiSidebar({
         <button
           type="button"
           onClick={onNewChat}
-          className="w-full h-10 px-3.5 rounded-xl bg-[var(--md-sys-color-primary)] text-[var(--md-sys-color-on-primary)] font-semibold text-xs sm:text-[13px] flex items-center justify-center gap-2 hover:opacity-95 active:scale-[0.99] transition-all shadow-xs cursor-pointer"
+          className="lg-btn-primary w-full h-10 px-3.5 rounded-full font-bold text-xs sm:text-[13px] flex items-center justify-between gap-2 active:scale-[0.98] transition-all cursor-pointer"
         >
-          <MessageSquarePlus className="w-4 h-4" />
-          <span>Yeni Sohbet</span>
+          <span className="inline-flex items-center gap-2">
+            <MessageSquarePlus className="w-4 h-4 stroke-[2.2]" />
+            <span>Yeni Sohbet</span>
+          </span>
+          <kbd className="hidden lg:inline-flex items-center px-1.5 py-0.5 rounded-md bg-black/15 text-[10px] font-mono font-semibold opacity-80">
+            ⇧⌘O
+          </kbd>
         </button>
 
         <div className="relative">
-          <Search className="w-3.5 h-3.5 text-[var(--md-sys-color-on-surface-variant)] absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+          <Search className="w-3.5 h-3.5 text-[var(--md-sys-color-on-surface-variant)] absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
           <input
             type="text"
             value={searchQuery}
             onChange={(e) => onSearchChange(e.target.value)}
             placeholder="Sohbetlerde ara..."
             aria-label="Sohbet geçmişinde ara"
-            className="w-full h-9 pl-8 pr-8 rounded-xl bg-[var(--md-sys-color-surface)] border border-[var(--lg-border)] text-xs text-[var(--md-sys-color-on-surface)] placeholder:text-[var(--md-sys-color-on-surface-variant)] focus:outline-none focus:ring-2 focus:ring-[var(--md-sys-color-primary)]/40"
+            className="w-full h-9 pl-9 pr-8 rounded-full bg-[var(--md-sys-color-surface)] border border-[var(--lg-border)] text-xs text-[var(--md-sys-color-on-surface)] placeholder:text-[var(--md-sys-color-on-surface-variant)] focus:outline-none focus:border-[var(--md-sys-color-primary)]/60 focus:ring-2 focus:ring-[var(--md-sys-color-primary)]/20 transition-all"
           />
           {searchQuery && (
             <button
@@ -226,14 +234,14 @@ export function GencAiSidebar({
           )}
         </div>
 
-        <div className="grid grid-cols-2 gap-1 p-1 rounded-xl bg-[var(--md-sys-color-surface-container)] border border-[var(--lg-border)]/70">
+        <div className="grid grid-cols-2 gap-1 p-1 rounded-full bg-[var(--md-sys-color-surface-container)] border border-[var(--lg-border)]/80">
           <button
             type="button"
             onClick={() => onToggleArchived(false)}
             className={cn(
-              "h-7 rounded-lg text-[11.5px] font-semibold transition-colors cursor-pointer",
+              "h-7 rounded-full text-[11.5px] font-semibold transition-all cursor-pointer",
               !showArchived
-                ? "bg-[var(--md-sys-color-surface)] text-[var(--md-sys-color-on-surface)] shadow-2xs"
+                ? "bg-[var(--lg-pill-active-bg)] text-[var(--md-sys-color-primary)] ring-1 ring-[var(--lg-pill-active-border)]"
                 : "text-[var(--md-sys-color-on-surface-variant)] hover:text-[var(--md-sys-color-on-surface)]"
             )}
           >
@@ -243,9 +251,9 @@ export function GencAiSidebar({
             type="button"
             onClick={() => onToggleArchived(true)}
             className={cn(
-              "h-7 rounded-lg text-[11.5px] font-semibold transition-colors cursor-pointer",
+              "h-7 rounded-full text-[11.5px] font-semibold transition-all cursor-pointer",
               showArchived
-                ? "bg-[var(--md-sys-color-surface)] text-[var(--md-sys-color-on-surface)] shadow-2xs"
+                ? "bg-[var(--lg-pill-active-bg)] text-[var(--md-sys-color-primary)] ring-1 ring-[var(--lg-pill-active-border)]"
                 : "text-[var(--md-sys-color-on-surface-variant)] hover:text-[var(--md-sys-color-on-surface)]"
             )}
           >
@@ -487,8 +495,33 @@ export function GencAiSidebar({
         )}
       </div>
 
-      {/* Bottom Utilities & Back to Genç Sosyal */}
-      <div className="p-3 border-t border-[var(--lg-border)] space-y-1.5 shrink-0">
+      {/* Bottom Daily Quota + Utilities + Back to Genç Sosyal */}
+      <div className="p-3 border-t border-[var(--lg-border)] space-y-2 shrink-0">
+        {usage && usage.dailyLimit > 0 && (
+          <div className="px-3 py-2.5 rounded-2xl bg-[var(--md-sys-color-surface)] border border-[var(--lg-border)] space-y-1.5">
+            <div className="flex items-center justify-between text-[11px]">
+              <span className="font-semibold text-[var(--md-sys-color-on-surface-variant)]">
+                Günlük Huwen Hakkı
+              </span>
+              <span className="font-bold tabular-nums text-[var(--md-sys-color-primary)]">
+                {usage.remainingUnits} / {usage.dailyLimit}
+              </span>
+            </div>
+            <div className="h-1.5 w-full rounded-full bg-[var(--md-sys-color-surface-container)] overflow-hidden">
+              <div
+                className="h-full rounded-full transition-all duration-300"
+                style={{
+                  width: `${Math.min(
+                    100,
+                    Math.max(0, Math.round((usage.remainingUnits / usage.dailyLimit) * 100))
+                  )}%`,
+                  background: "var(--gs-accent-gradient)",
+                }}
+              />
+            </div>
+          </div>
+        )}
+
         <div className="grid grid-cols-2 gap-1.5">
           <button
             type="button"
@@ -507,15 +540,28 @@ export function GencAiSidebar({
           </Link>
         </div>
 
-        <Link
-          to="/"
-          className="w-full h-9 px-3 rounded-xl hover:bg-[var(--md-sys-color-surface-container)] text-xs font-semibold text-[var(--md-sys-color-on-surface-variant)] hover:text-[var(--md-sys-color-on-surface)] flex items-center gap-2 transition-colors"
-        >
-          <ArrowLeft className="w-3.5 h-3.5" />
-          <span>Genç Sosyal&apos;e Dön</span>
-        </Link>
+        {(() => {
+          const socialHome = getSocialHomeHref();
+          return socialHome.external ? (
+            <a
+              href={socialHome.href}
+              className="w-full h-9 px-3 rounded-xl hover:bg-[var(--md-sys-color-surface-container)] text-xs font-semibold text-[var(--md-sys-color-on-surface-variant)] hover:text-[var(--md-sys-color-on-surface)] flex items-center gap-2 transition-colors"
+            >
+              <ArrowLeft className="w-3.5 h-3.5" />
+              <span>Genç Sosyal&apos;e Dön</span>
+            </a>
+          ) : (
+            <Link
+              to={socialHome.href}
+              className="w-full h-9 px-3 rounded-xl hover:bg-[var(--md-sys-color-surface-container)] text-xs font-semibold text-[var(--md-sys-color-on-surface-variant)] hover:text-[var(--md-sys-color-on-surface)] flex items-center gap-2 transition-colors"
+            >
+              <ArrowLeft className="w-3.5 h-3.5" />
+              <span>Genç Sosyal&apos;e Dön</span>
+            </Link>
+          );
+        })()}
 
-        <div className="flex items-center gap-2.5 px-2 pt-1">
+        <div className="flex items-center gap-2.5 px-2 pt-0.5">
           <Avatar
             url={userAvatarUrl || undefined}
             name={userDisplayName}

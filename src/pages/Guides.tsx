@@ -16,7 +16,7 @@ export function Guides() {
   });
 
   return (
-    <div className="min-h-screen bg-[var(--md-sys-color-surface)] text-[var(--md-sys-color-on-surface)] transition-colors">
+    <div className="min-h-screen bg-transparent text-[var(--md-sys-color-on-surface)] transition-colors">
       <div className="max-w-4xl mx-auto px-4 sm:px-6 py-8 sm:py-12">
         {/* Breadcrumb */}
         <nav aria-label="Sayfa yolu" className="flex items-center gap-2 text-xs font-medium text-[var(--md-sys-color-on-surface-variant)] mb-6">

@@ -165,9 +165,42 @@ async function startServer() {
   
   // --- API Routes Start ---
 
+  // Android Digital Asset Links — MUST be served directly (HTTP 200, NO 301/302 redirect)
+  // on ALL hosts (gencsosyal.com, www.gencsosyal.com, ai.gencsosyal.com) per Google App Links spec.
+  app.get("/.well-known/assetlinks.json", (_req, res) => {
+    const packageName = (process.env.ANDROID_APP_PACKAGE_NAME || "com.gencsosyal.app").trim();
+    const defaultUploadSha256 =
+      "7A:0E:B4:F8:98:74:54:31:E7:2B:E8:51:6D:E6:6C:F0:46:F8:C8:2E:97:3E:8C:DE:FB:90:C0:51:DC:49:FA:B6";
+    const envFingerprints = (process.env.ANDROID_APP_SHA256_FINGERPRINTS || "")
+      .split(/[\s,;]+/)
+      .map((fp) => fp.trim().toUpperCase())
+      .filter((fp) => /^[0-9A-F]{2}(:[0-9A-F]{2}){31}$/.test(fp));
+    const fingerprints = Array.from(new Set([...envFingerprints, defaultUploadSha256]));
+
+    const statements = [
+      {
+        relation: ["delegate_permission/common.handle_all_urls"],
+        target: {
+          namespace: "android_app",
+          package_name: packageName,
+          sha256_cert_fingerprints: fingerprints,
+        },
+      },
+    ];
+
+    res.setHeader("Content-Type", "application/json; charset=utf-8");
+    res.setHeader("Cache-Control", "public, max-age=300");
+    res.setHeader("Access-Control-Allow-Origin", "*");
+    res.setHeader("Cross-Origin-Resource-Policy", "cross-origin");
+    return res.status(200).json(statements);
+  });
+
   // SEO Canonical Host & URL Normalization
   app.use((req, res, next) => {
     if (req.method !== "GET" && req.method !== "HEAD") return next();
+
+    // Never redirect /.well-known/* paths (Android App Links, Apple AASA, ACME verification)
+    if (req.path.startsWith("/.well-known/")) return next();
 
     // Consolidate www.gencsosyal.com -> https://gencsosyal.com (301)
     if (req.hostname && req.hostname.toLowerCase() === "www.gencsosyal.com") {
@@ -222,30 +255,6 @@ async function startServer() {
     const { sitemapRouter } = await import("./server/routes/sitemap.js");
     app.use("/", sitemapRouter);
 
-    // Android Digital Asset Links (registered before Vite & express.static dotfiles:'deny')
-    app.get("/.well-known/assetlinks.json", (_req, res) => {
-      const packageName = (process.env.ANDROID_APP_PACKAGE_NAME || "com.gencsosyal.app").trim();
-      const fingerprints = (process.env.ANDROID_APP_SHA256_FINGERPRINTS || "")
-        .split(",")
-        .map((fp) => fp.trim())
-        .filter(Boolean);
-
-      const statements = [
-        {
-          relation: ["delegate_permission/common.handle_all_urls"],
-          target: {
-            namespace: "android_app",
-            package_name: packageName,
-            sha256_cert_fingerprints: fingerprints,
-          },
-        },
-      ];
-
-      res.setHeader("Content-Type", "application/json; charset=utf-8");
-      res.setHeader("Cache-Control", "public, max-age=3600");
-      return res.status(200).json(statements);
-    });
-
     const { projectsRouter } = await import("./server/routes/projects.js");
     app.use("/api/v1/projects", projectsRouter);
     
@@ -253,6 +262,8 @@ async function startServer() {
     app.use("/api/v1/auth", authRouter);
     const { usersRouter } = await import("./server/routes/users.js");
     app.use("/api/v1/users", usersRouter);
+    // Compatibility alias for mobile Google Play Billing support-badge hook (`/api/users/support-badge`)
+    app.use("/api/users", usersRouter);
 
     const { postsRouter } = await import("./server/routes/posts.js");
     app.use("/api/v1/posts", postsRouter);

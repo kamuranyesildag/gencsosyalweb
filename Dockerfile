@@ -13,6 +13,10 @@ RUN npm ci
 # Copy the rest of the application code
 COPY . .
 
+# Pass Vite build-time environment variables
+ARG VITE_TURNSTILE_SITE_KEY
+ENV VITE_TURNSTILE_SITE_KEY=$VITE_TURNSTILE_SITE_KEY
+
 # Run the build script defined in package.json
 RUN npm run build
 

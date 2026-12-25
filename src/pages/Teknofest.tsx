@@ -1128,7 +1128,7 @@ export function Teknofest() {
                 <figure
                   key={item.id}
                   onClick={() => setSelectedMedia(item)}
-                  className="group relative break-inside-avoid rounded-2xl overflow-hidden bg-slate-100 dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800/80 cursor-pointer"
+                  className="group relative break-inside-avoid rounded-2xl overflow-hidden liquid-glass cursor-pointer"
                 >
                   {item.mediaType === "VIDEO" ? (
                     <div className="relative aspect-video bg-slate-950">

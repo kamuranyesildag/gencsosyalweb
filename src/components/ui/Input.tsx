@@ -79,14 +79,14 @@ export const Input = React.forwardRef<HTMLInputElement, InputProps>(
               error ? errorId : isSuccess && successMessage ? successId : helperText ? helperId : undefined
             }
             className={cn(
-              'w-full min-h-[46px] px-4 py-2.5 bg-[var(--md-sys-color-surface-container-low)] border rounded-2xl text-sm text-[var(--md-sys-color-on-surface)] font-normal placeholder:text-[var(--md-sys-color-outline)] transition-colors duration-150 ease-out focus:outline-none',
-              leftIcon ? 'pl-11' : 'pl-4',
-              rightIcon || (clearable && hasValue) || isSuccess ? 'pr-11' : 'pr-4',
+              'w-full min-h-[42px] px-3.5 py-2.5 bg-[var(--md-sys-color-surface-container-lowest)] dark:bg-zinc-900/60 border rounded-xl text-sm text-[var(--md-sys-color-on-surface)] font-normal placeholder:text-[var(--md-sys-color-outline)] transition-all duration-200 ease-out focus:outline-none',
+              leftIcon ? 'pl-10' : 'pl-3.5',
+              rightIcon || (clearable && hasValue) || isSuccess ? 'pr-10' : 'pr-3.5',
               error
-                ? 'border-[var(--md-sys-color-error)] bg-[var(--md-sys-color-error-container)]/35 focus:ring-2 focus:ring-[var(--md-sys-color-error)]/25'
+                ? 'border-[var(--md-sys-color-error)] bg-[var(--md-sys-color-error-container)]/30 focus:ring-2 focus:ring-[var(--md-sys-color-error)]/25'
                 : isSuccess
-                ? 'border-emerald-500 bg-emerald-50/30 dark:bg-emerald-950/20 focus:ring-2 focus:ring-emerald-500/25'
-                : 'border-[var(--lg-border)] hover:border-[var(--md-sys-color-outline)] focus:border-[var(--md-sys-color-primary)] focus:ring-2 focus:ring-[var(--md-sys-color-primary)]/25',
+                ? 'border-emerald-500 bg-emerald-500/5 focus:ring-2 focus:ring-emerald-500/25'
+                : 'border-[var(--lg-border)] hover:border-[var(--md-sys-color-outline)]/50 focus:border-[var(--md-sys-color-primary)] focus:ring-2 focus:ring-[var(--md-sys-color-primary)]/30',
               disabled && 'opacity-50 cursor-not-allowed select-none',
               className
             )}

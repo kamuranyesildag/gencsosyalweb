@@ -27,10 +27,10 @@ const variantStyles: Record<ButtonVariant, string> = {
 };
 
 const sizeStyles: Record<ButtonSize, string> = {
-  sm: 'text-xs font-semibold px-4 py-1.5 min-h-[36px] gap-1.5',
+  sm: 'text-[13px] font-semibold px-4 py-1.5 min-h-[38px] gap-1.5',
   md: 'text-sm font-semibold px-5 py-2.5 min-h-[42px] gap-2',
   lg: 'text-[15px] font-semibold px-6 py-3 min-h-[48px] gap-2.5',
-  icon: 'w-11 h-11 min-h-[44px] min-w-[44px] p-0 justify-center',
+  icon: 'w-10 h-10 min-h-[40px] min-w-[40px] p-0 justify-center',
 };
 
 export const Button = React.forwardRef<HTMLButtonElement, ButtonProps>(
@@ -43,7 +43,7 @@ export const Button = React.forwardRef<HTMLButtonElement, ButtonProps>(
       leftIcon,
       rightIcon,
       fullWidth = false,
-      isPill = true,
+      isPill = false,
       className,
       disabled,
       children,
@@ -62,7 +62,7 @@ export const Button = React.forwardRef<HTMLButtonElement, ButtonProps>(
         aria-busy={isLoading}
         className={cn(
           'inline-flex items-center justify-center font-semibold select-none whitespace-nowrap cursor-pointer',
-          isPill ? 'rounded-full' : 'rounded-2xl',
+          isPill ? 'rounded-full' : 'rounded-xl',
           variant === 'danger' ? tokens.focus.ringDanger : tokens.focus.ring,
           variantStyles[variant],
           sizeStyles[size],

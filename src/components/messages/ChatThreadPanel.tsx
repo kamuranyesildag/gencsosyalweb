@@ -405,9 +405,9 @@ export function ChatThreadPanel({
       : null;
 
   return (
-    <div className="flex flex-col h-full w-full bg-[var(--md-sys-color-surface)] relative overflow-hidden">
-      {/* STICKY M3 HEADER */}
-      <header className="h-16 px-3 sm:px-5 bg-[var(--md-sys-color-surface-container-low)]/95 backdrop-blur-xl border-b border-[var(--md-sys-color-outline-variant)] flex items-center justify-between gap-3 shrink-0 z-10">
+    <div className="flex flex-col h-full w-full bg-transparent relative overflow-hidden">
+      {/* FROSTED GLASS THREAD HEADER */}
+      <header className="h-16 px-3 sm:px-5 liquid-glass-header flex items-center justify-between gap-3 shrink-0 z-10">
         <div className="flex items-center gap-2.5 sm:gap-3 min-w-0 flex-1">
           {showBackButton && onBack && (
             <button
@@ -512,7 +512,7 @@ export function ChatThreadPanel({
                 onClick={() => setShowGroupInfo(true)}
                 aria-label="Grup bilgileri ve üyeler"
                 title="Grup bilgileri ve üyeler"
-                className="inline-flex items-center gap-1.5 min-h-[40px] px-4 rounded-full text-xs font-semibold text-[var(--md-sys-color-on-secondary-container)] bg-[var(--md-sys-color-secondary-container)] hover:brightness-95 dark:hover:brightness-110 transition-all cursor-pointer"
+                className="lg-btn-outline inline-flex items-center gap-1.5 min-h-[38px] px-4 rounded-full text-xs font-semibold cursor-pointer"
               >
                 <Users className="w-4 h-4" />
                 <span className="hidden sm:inline">Grup Bilgisi</span>
@@ -579,13 +579,13 @@ export function ChatThreadPanel({
               if (msg.messageType === "SYSTEM") {
                 return (
                   <React.Fragment key={msg.id}>
-                    {showDateDivider && (
-                      <div className="flex justify-center py-3">
-                        <span className="px-3 py-1 rounded-full bg-[var(--md-sys-color-surface-container)] text-[11px] font-semibold text-[var(--md-sys-color-on-surface-variant)] tracking-wide">
-                          {formatDateDivider(msg.createdAt)}
-                        </span>
-                      </div>
-                    )}
+                      {showDateDivider && (
+                        <div className="flex justify-center py-3">
+                          <span className="gs-chip text-[11px] pointer-events-none">
+                            {formatDateDivider(msg.createdAt)}
+                          </span>
+                        </div>
+                      )}
                     <div className="flex justify-center py-1.5">
                       <p className="text-xs text-[var(--md-sys-color-on-surface-variant)] text-center max-w-md px-3">
                         {msg.content}
@@ -619,7 +619,7 @@ export function ChatThreadPanel({
                 <React.Fragment key={msg.id}>
                   {showDateDivider && (
                     <div className="flex justify-center py-3">
-                      <span className="px-3 py-1 rounded-full bg-[var(--md-sys-color-surface-container)] text-[11px] font-semibold text-[var(--md-sys-color-on-surface-variant)] tracking-wide">
+                      <span className="gs-chip text-[11px] pointer-events-none">
                         {formatDateDivider(msg.createdAt)}
                       </span>
                     </div>
@@ -672,11 +672,11 @@ export function ChatThreadPanel({
                           msg.mediaUrl && !msg.content ? "p-1.5" : "px-4 py-2.5",
                           isMe
                             ? cn(
-                                "bg-[var(--md-sys-color-primary)] text-[var(--md-sys-color-on-primary)]",
+                                "bg-[linear-gradient(135deg,var(--gs-orb-from),var(--gs-orb-to))] text-[var(--gs-orb-text,#ffffff)] border border-white/20 shadow-[0_10px_24px_-10px_var(--gs-orb-shadow),inset_0_1px_0_rgba(255,255,255,0.28)]",
                                 !sameSenderAsNext && "rounded-br-md"
                               )
                             : cn(
-                                "bg-[var(--md-sys-color-surface-container-high)] text-[var(--md-sys-color-on-surface)]",
+                                "liquid-glass text-[var(--md-sys-color-on-surface)]",
                                 !sameSenderAsNext && "rounded-bl-md"
                               )
                         )}
@@ -740,7 +740,7 @@ export function ChatThreadPanel({
             {/* Live Typing Indicator Row */}
             {typingLabel && (
               <div className="flex items-center gap-2 pt-2 pl-1">
-                <div className="inline-flex items-center gap-2 px-3.5 py-2 rounded-full bg-[var(--md-sys-color-surface-container-high)] text-xs text-[var(--md-sys-color-on-surface-variant)]">
+                <div className="inline-flex items-center gap-2 px-3.5 py-2 rounded-full liquid-glass text-xs text-[var(--md-sys-color-on-surface-variant)]">
                   <span className="flex items-center gap-1">
                     <span className="w-1.5 h-1.5 rounded-full bg-[var(--md-sys-color-primary)] animate-bounce [animation-delay:0ms]" />
                     <span className="w-1.5 h-1.5 rounded-full bg-[var(--md-sys-color-primary)] animate-bounce [animation-delay:150ms]" />
@@ -756,12 +756,12 @@ export function ChatThreadPanel({
         )}
       </div>
 
-      {/* M3 COMPOSER BAR */}
+      {/* FROSTED GLASS COMPOSER BAR */}
       {!errorMsg && (
-        <div className="px-3 sm:px-5 pt-2.5 pb-[calc(0.75rem+env(safe-area-inset-bottom,0px))] sm:py-3.5 bg-[var(--md-sys-color-surface-container-low)]/95 backdrop-blur-xl border-t border-[var(--md-sys-color-outline-variant)] shrink-0">
+        <div className="px-3 sm:px-5 pt-2.5 pb-[calc(0.85rem+env(safe-area-inset-bottom,0px))] sm:py-3.5 liquid-glass-header border-t border-[var(--lg-border)] shrink-0">
           {/* Pending Media Preview */}
           {pendingMediaUrl && (
-            <div className="mb-2.5 flex items-center gap-3 p-2 rounded-2xl bg-[var(--md-sys-color-surface-container-high)] border border-[var(--md-sys-color-outline-variant)] w-fit">
+            <div className="mb-2.5 flex items-center gap-3 p-2 rounded-2xl liquid-glass w-fit">
               <img
                 src={pendingMediaUrl}
                 alt="Gönderilecek görsel"
@@ -771,7 +771,7 @@ export function ChatThreadPanel({
                 type="button"
                 onClick={() => setPendingMediaUrl(null)}
                 aria-label="Görseli kaldır"
-                className="w-8 h-8 rounded-full flex items-center justify-center text-[var(--md-sys-color-on-surface-variant)] hover:text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/40 cursor-pointer"
+                className="w-8 h-8 rounded-full flex items-center justify-center text-[var(--md-sys-color-on-surface-variant)] hover:text-rose-500 hover:bg-rose-500/15 cursor-pointer"
               >
                 <X className="w-4 h-4" />
               </button>
@@ -792,7 +792,7 @@ export function ChatThreadPanel({
               disabled={uploadingMedia || sending}
               aria-label="Görsel ekle"
               title="Görsel ekle"
-              className="w-11 h-11 rounded-full flex items-center justify-center bg-[var(--md-sys-color-surface-container-high)] text-[var(--md-sys-color-on-surface-variant)] hover:text-[var(--md-sys-color-primary)] hover:bg-[var(--md-sys-color-surface-container-highest)] transition-colors shrink-0 cursor-pointer disabled:opacity-50"
+              className="lg-btn-outline w-11 h-11 rounded-full flex items-center justify-center text-[var(--md-sys-color-on-surface-variant)] hover:text-[var(--md-sys-color-primary)] shrink-0 cursor-pointer disabled:opacity-50"
             >
               {uploadingMedia ? (
                 <Loader2 className="w-5 h-5 animate-spin text-[var(--md-sys-color-primary)]" />
@@ -801,7 +801,7 @@ export function ChatThreadPanel({
               )}
             </button>
 
-            <div className="flex-1 flex items-end bg-[var(--md-sys-color-surface-container-high)] focus-within:bg-[var(--md-sys-color-surface-container-highest)] rounded-[24px] border border-transparent focus-within:border-[var(--md-sys-color-primary)] transition-all px-4 py-1.5">
+            <div className="flex-1 flex items-end liquid-glass-input rounded-[24px] focus-within:border-[var(--md-sys-color-primary)] focus-within:ring-[3px] focus-within:ring-[var(--md-sys-color-primary)]/15 transition-all px-4 py-1.5">
               <textarea
                 ref={textareaRef}
                 rows={1}
@@ -823,7 +823,7 @@ export function ChatThreadPanel({
               onClick={handleSend}
               disabled={(!content.trim() && !pendingMediaUrl) || sending || uploadingMedia}
               aria-label="Mesaj Gönder"
-              className="w-11 h-11 rounded-full bg-[var(--md-sys-color-primary)] hover:brightness-110 active:scale-95 disabled:opacity-40 text-[var(--md-sys-color-on-primary)] flex items-center justify-center transition-all shrink-0 cursor-pointer disabled:cursor-not-allowed"
+              className="lg-btn-primary w-11 h-11 rounded-full disabled:opacity-40 flex items-center justify-center shrink-0 cursor-pointer disabled:cursor-not-allowed"
             >
               {sending ? (
                 <Loader2 className="w-4.5 h-4.5 animate-spin" />

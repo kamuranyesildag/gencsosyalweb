@@ -3,6 +3,7 @@ import { Link } from "react-router";
 import {
   AlertCircle,
   AlertTriangle,
+  ArrowDown,
   ArrowLeft,
   ArrowUp,
   BookOpen,
@@ -11,13 +12,16 @@ import {
   ChevronLeft,
   ChevronRight,
   Code2,
-  Compass,
   Copy,
+  Download,
   ImagePlus,
+  Keyboard,
   Layers,
   Loader2,
   Menu,
   MessageSquarePlus,
+  Mic,
+  MicOff,
   Moon,
   PanelLeftOpen,
   PenTool,
@@ -29,6 +33,8 @@ import {
   Sun,
   ThumbsDown,
   ThumbsUp,
+  Volume2,
+  VolumeX,
   WifiOff,
   X,
   Zap,
@@ -106,27 +112,105 @@ const CHAT_MODE_OPTIONS: Array<{
   },
 ];
 
-const EMPTY_SUGGESTIONS = [
-  {
-    title: "Proje Fikri",
-    text: "Bir proje fikrini birlikte geliştirelim.",
-  },
-  {
-    title: "Konu Anlatımı",
-    text: "Anlamadığım konuyu basitçe açıkla.",
-  },
-  {
-    title: "Metin Düzenleme",
-    text: "Bu metni daha anlaşılır hâle getir.",
-  },
-  {
-    title: "Kod İnceleme",
-    text: "Kodumda nerede hata olduğunu anlamama yardım et.",
-  },
-  {
-    title: "Sunum Taslağı",
-    text: "Bir sunum taslağı oluşturalım.",
-  },
+const MODE_SUGGESTIONS: Record<
+  GenAiChatMode,
+  Array<{ title: string; tag: string; text: string }>
+> = {
+  general: [
+    {
+      title: "Proje Fikri Geliştir",
+      tag: "Üretim",
+      text: "TEKNOFEST veya üniversite yarışmaları için özgün bir proje fikrini birlikte geliştirelim.",
+    },
+    {
+      title: "Konuyu Sadeleştir",
+      tag: "Öğrenme",
+      text: "Karmaşık bir konuyu sıfırdan, günlük hayattan somut örneklerle açıkla.",
+    },
+    {
+      title: "Sunum Taslağı",
+      tag: "Planlama",
+      text: "5 dakikalık etkili bir jüri sunumu için slayt slayt akış taslağı çıkar.",
+    },
+    {
+      title: "Haftalık Plan Kur",
+      tag: "Verimlilik",
+      text: "Derslerim ve yazılım çalışmalarım için dengeli bir haftalık çalışma planı hazırla.",
+    },
+  ],
+  creative: [
+    {
+      title: "Gönderi Taslağı",
+      tag: "Sosyal",
+      text: "Genç Sosyal'de dikkat çekecek, samimi ve akıcı bir proje duyuru gönderisi yaz.",
+    },
+    {
+      title: "İsim & Slogan",
+      tag: "Marka",
+      text: "Yeni teknoloji kulübümüz için akılda kalıcı 10 isim ve slogan önerisi üret.",
+    },
+    {
+      title: "Metni Güçlendir",
+      tag: "Editör",
+      text: "Aşağıdaki metni daha akıcı, ikna edici ve profesyonel bir dille yeniden yaz:\n\n",
+    },
+    {
+      title: "Kısa Video Senaryosu",
+      tag: "Reels / Scroll",
+      text: "45 saniyelik teknoloji/yazılım temalı Scroll videosu için giriş-gelişme-kapanış senaryosu yaz.",
+    },
+  ],
+  code: [
+    {
+      title: "Hata Ayıkla",
+      tag: "Debug",
+      text: "Aşağıdaki kod parçasındaki hatayı bul, nedenini açıkla ve temiz çözümünü yaz:\n\n",
+    },
+    {
+      title: "Mimari Tasarla",
+      tag: "Sistem",
+      text: "Ölçeklenebilir bir web/mobil uygulama için veritabanı şeması ve API mimarisi tasarla.",
+    },
+    {
+      title: "Kod İncele & Hızlandır",
+      tag: "Performans",
+      text: "Bu fonksiyonun zaman karmaşıklığını analiz et ve daha hızlı çalışacak şekilde refactor et:\n\n",
+    },
+    {
+      title: "Algoritma Öğren",
+      tag: "CS",
+      text: "Dinamik programlama mantığını adım adım örnek Python ve TypeScript koduyla anlat.",
+    },
+  ],
+  study: [
+    {
+      title: "Konu Özeti Çıkar",
+      tag: "Özet",
+      text: "Aşağıdaki ders notlarını sınav öncesi hızlı tekrar edilecek maddelere dönüştür:\n\n",
+    },
+    {
+      title: "5 Soruluk Mini Test",
+      tag: "Pratik",
+      text: "Bana seçtiğim konuda zorluk derecesi artan 5 çoktan seçmeli soru sor ve cevaplarımı değerlendir. Konum: ",
+    },
+    {
+      title: "Feynman Tekniği",
+      tag: "Derin Anlama",
+      text: "Bir konuyu önce 12 yaşındaki birine, sonra üniversite düzeyinde iki farklı seviyede anlat. Konum: ",
+    },
+    {
+      title: "Hafıza Kartları",
+      tag: "Ezber",
+      text: "Bu başlık için soru-cevap formatında 10 adet flashcard (çalışma kartı) hazırla: ",
+    },
+  ],
+};
+
+const FOLLOW_UP_CHIPS = [
+  "Daha kısa özetle",
+  "Somut örneklerle açıkla",
+  "Adım adım plana çevir",
+  "Alternatif bir yaklaşım öner",
 ];
 
 function formatResetTime(iso: string): string {
@@ -309,13 +393,177 @@ export function GencAiPage() {
     resetAt?: string;
   } | null>(null);
   const [copiedMessageId, setCopiedMessageId] = useState<number | null>(null);
+  const [speakingMessageId, setSpeakingMessageId] = useState<number | null>(null);
+  const [isListeningVoice, setIsListeningVoice] = useState(false);
+  const [showScrollDown, setShowScrollDown] = useState(false);
+  const [shortcutsOpen, setShortcutsOpen] = useState(false);
   const [liveStatusAnnouncement, setLiveStatusAnnouncement] = useState("");
 
   const abortRef = useRef<AbortController | null>(null);
   const sendLockRef = useRef(false);
   const textareaRef = useRef<HTMLTextAreaElement>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
+  const scrollContainerRef = useRef<HTMLDivElement>(null);
+  const speechRecRef = useRef<any>(null);
   const messagesEndRef = useRef<HTMLDivElement>(null);
+
+  const hasSpeechRecognition =
+    typeof window !== "undefined" &&
+    Boolean((window as any).SpeechRecognition || (window as any).webkitSpeechRecognition);
+  const hasSpeechSynthesis =
+    typeof window !== "undefined" && "speechSynthesis" in window;
+
+  // Cancel speech synthesis & recognition cleanly on unmount
+  useEffect(() => {
+    return () => {
+      try {
+        speechRecRef.current?.stop();
+      } catch {}
+      try {
+        window.speechSynthesis?.cancel();
+      } catch {}
+    };
+  }, []);
+
+  // Global workspace keyboard shortcuts (⌘⇧O new chat, ⌘B toggle sidebar, Esc close modals)
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      if ((e.metaKey || e.ctrlKey) && e.shiftKey && e.key.toLowerCase() === "o") {
+        e.preventDefault();
+        setActiveChat(null);
+        setMessages([]);
+        setEditingMessageId(null);
+        setActiveErrorBanner(null);
+        textareaRef.current?.focus();
+      } else if ((e.metaKey || e.ctrlKey) && !e.shiftKey && e.key.toLowerCase() === "b") {
+        e.preventDefault();
+        setSidebarOpenDesktop((v) => !v);
+      } else if (e.key === "Escape") {
+        if (previewLightboxUrl) setPreviewLightboxUrl(null);
+        else if (shortcutsOpen) setShortcutsOpen(false);
+        else if (profileMenuOpen) setProfileMenuOpen(false);
+        else if (editingMessageId) {
+          setEditingMessageId(null);
+          setDraft("");
+        }
+      }
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [previewLightboxUrl, shortcutsOpen, profileMenuOpen, editingMessageId]);
+
+  const handleToggleSpeak = useCallback(
+    (msg: GenAiMessage) => {
+      if (!hasSpeechSynthesis) return;
+      try {
+        if (speakingMessageId === msg.id) {
+          window.speechSynthesis.cancel();
+          setSpeakingMessageId(null);
+          return;
+        }
+        window.speechSynthesis.cancel();
+        const plain = msg.content
+          .replace(/```[\s\S]*?```/g, " kod bloğu ")
+          .replace(/[#*_`>~]/g, " ")
+          .replace(/\s+/g, " ")
+          .trim();
+        if (!plain) return;
+        const utter = new SpeechSynthesisUtterance(plain);
+        utter.lang = "tr-TR";
+        utter.rate = 1.02;
+        utter.onend = () => setSpeakingMessageId(null);
+        utter.onerror = () => setSpeakingMessageId(null);
+        setSpeakingMessageId(msg.id);
+        window.speechSynthesis.speak(utter);
+      } catch {
+        setSpeakingMessageId(null);
+      }
+    },
+    [hasSpeechSynthesis, speakingMessageId]
+  );
+
+  const handleToggleVoiceInput = useCallback(() => {
+    if (!hasSpeechRecognition) return;
+    if (isListeningVoice) {
+      try {
+        speechRecRef.current?.stop();
+      } catch {}
+      setIsListeningVoice(false);
+      return;
+    }
+    try {
+      const SpeechRec =
+        (window as any).SpeechRecognition || (window as any).webkitSpeechRecognition;
+      const rec = new SpeechRec();
+      rec.lang = "tr-TR";
+      rec.interimResults = false;
+      rec.continuous = false;
+      rec.onresult = (event: any) => {
+        const transcript = event?.results?.[0]?.[0]?.transcript?.trim();
+        if (transcript) {
+          setDraft((prev) => (prev ? `${prev.trim()} ${transcript}` : transcript));
+          textareaRef.current?.focus();
+        }
+      };
+      rec.onerror = () => {
+        setIsListeningVoice(false);
+      };
+      rec.onend = () => {
+        setIsListeningVoice(false);
+      };
+      speechRecRef.current = rec;
+      setIsListeningVoice(true);
+      rec.start();
+    } catch {
+      setIsListeningVoice(false);
+      toast.error("Mikrofon başlatılamadı.");
+    }
+  }, [hasSpeechRecognition, isListeningVoice]);
+
+  const handleExportMarkdown = useCallback(() => {
+    if (messages.length === 0) return;
+    try {
+      const title = activeChat?.title || "Genç AI Sohbeti";
+      const lines = [
+        `# ${title}`,
+        `> Tarih: ${new Date().toLocaleString("tr-TR")} · Genç AI (Huwen)`,
+        "",
+        ...messages
+          .filter((m) => m.isActiveVersion !== false)
+          .map((m) =>
+            m.role === "user"
+              ? `## Kullanıcı\n\n${m.content}\n`
+              : `## Genç AI (${getHuwenModelMeta(m.profile).name})\n\n${m.content}\n`
+          ),
+      ];
+      const blob = new Blob([lines.join("\n")], { type: "text/markdown;charset=utf-8" });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = `${title
+        .toLowerCase()
+        .replace(/[^a-z0-9çğıöşü]+/gi, "-")
+        .replace(/^-|-$/g, "") || "genc-ai-sohbet"}.md`;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      URL.revokeObjectURL(url);
+      toast.success("Sohbet Markdown (.md) olarak indirildi.");
+    } catch {
+      toast.error("Dışa aktarma başarısız oldu.");
+    }
+  }, [activeChat?.title, messages]);
+
+  const handleMessagesScroll = useCallback(() => {
+    const el = scrollContainerRef.current;
+    if (!el) return;
+    const distanceFromBottom = el.scrollHeight - el.scrollTop - el.clientHeight;
+    setShowScrollDown(distanceFromBottom > 160);
+  }, []);
+
+  const scrollToLatest = useCallback(() => {
+    messagesEndRef.current?.scrollIntoView({ behavior: "smooth" });
+  }, []);
 
   // Track online/offline status honestly
   useEffect(() => {
@@ -724,6 +972,23 @@ export function GencAiPage() {
 
       let resolvedAssistantId = tempAssistantId;
       let streamSucceeded = false;
+      let pendingDelta = "";
+      let pendingDeltaTargetId = tempAssistantId;
+      let deltaRafId: number | null = null;
+
+      const flushPendingDelta = () => {
+        if (deltaRafId !== null) {
+          window.cancelAnimationFrame(deltaRafId);
+          deltaRafId = null;
+        }
+        if (!pendingDelta) return;
+        const chunk = pendingDelta;
+        const targetId = pendingDeltaTargetId;
+        pendingDelta = "";
+        setMessages((prev) =>
+          prev.map((m) => (m.id === targetId ? { ...m, content: m.content + chunk } : m))
+        );
+      };
 
       await streamGenAiMessage(
         targetChat.id,
@@ -737,6 +1002,7 @@ export function GencAiPage() {
         {
           onMeta: (meta) => {
             resolvedAssistantId = meta.assistantMessageId;
+            pendingDeltaTargetId = meta.assistantMessageId;
             setStreamingMessageId(meta.assistantMessageId);
             if (meta.title && targetChat) {
               const updatedTitle = meta.title;
@@ -764,12 +1030,14 @@ export function GencAiPage() {
             );
           },
           onDelta: (delta, msgId) => {
-            const targetId = msgId || resolvedAssistantId;
-            setMessages((prev) =>
-              prev.map((m) => (m.id === targetId ? { ...m, content: m.content + delta } : m))
-            );
+            pendingDeltaTargetId = msgId || resolvedAssistantId;
+            pendingDelta += delta;
+            if (deltaRafId === null) {
+              deltaRafId = window.requestAnimationFrame(flushPendingDelta);
+            }
           },
           onDone: (payload) => {
+            flushPendingDelta();
             streamSucceeded = true;
             setMessages((prev) =>
               prev.map((m) =>
@@ -781,6 +1049,7 @@ export function GencAiPage() {
             refreshUsage();
           },
           onCancelled: (payload) => {
+            flushPendingDelta();
             setMessages((prev) =>
               prev.map((m) =>
                 m.id === payload.messageId || m.id === tempAssistantId
@@ -797,6 +1066,7 @@ export function GencAiPage() {
             refreshUsage();
           },
           onError: (payload) => {
+            flushPendingDelta();
             // Preserve user's input text and attached image on failure so nothing is lost!
             setDraft((currentDraft) => (currentDraft.trim() ? currentDraft : rawTrimmed));
             if (savedAttachedImage) {
@@ -903,6 +1173,23 @@ export function GencAiPage() {
     abortRef.current = controller;
 
     let resolvedId = tempNewId;
+    let regenPendingDelta = "";
+    let regenPendingTargetId = tempNewId;
+    let regenRafId: number | null = null;
+
+    const flushRegenDelta = () => {
+      if (regenRafId !== null) {
+        window.cancelAnimationFrame(regenRafId);
+        regenRafId = null;
+      }
+      if (!regenPendingDelta) return;
+      const chunk = regenPendingDelta;
+      const targetId = regenPendingTargetId;
+      regenPendingDelta = "";
+      setMessages((prev) =>
+        prev.map((m) => (m.id === targetId ? { ...m, content: m.content + chunk } : m))
+      );
+    };
 
     try {
       await streamGenAiRegenerate(
@@ -912,6 +1199,7 @@ export function GencAiPage() {
         {
           onMeta: (meta) => {
             resolvedId = meta.assistantMessageId;
+            regenPendingTargetId = meta.assistantMessageId;
             setStreamingMessageId(meta.assistantMessageId);
             setMessages((prev) =>
               prev.map((m) =>
@@ -928,12 +1216,14 @@ export function GencAiPage() {
             );
           },
           onDelta: (delta, msgId) => {
-            const targetId = msgId || resolvedId;
-            setMessages((prev) =>
-              prev.map((m) => (m.id === targetId ? { ...m, content: m.content + delta } : m))
-            );
+            regenPendingTargetId = msgId || resolvedId;
+            regenPendingDelta += delta;
+            if (regenRafId === null) {
+              regenRafId = window.requestAnimationFrame(flushRegenDelta);
+            }
           },
           onDone: (payload) => {
+            flushRegenDelta();
             setMessages((prev) =>
               prev.map((m) => {
                 if (m.id === payload.message.id || m.id === tempNewId) return payload.message;
@@ -947,6 +1237,7 @@ export function GencAiPage() {
             refreshUsage();
           },
           onCancelled: (payload) => {
+            flushRegenDelta();
             setMessages((prev) =>
               prev.map((m) =>
                 m.id === payload.messageId || m.id === tempNewId
@@ -956,6 +1247,7 @@ export function GencAiPage() {
             );
           },
           onError: (payload) => {
+            flushRegenDelta();
             setMessages((prev) =>
               prev.map((m) =>
                 m.id === payload.messageId || m.id === resolvedId || m.id === tempNewId
@@ -1155,12 +1447,18 @@ export function GencAiPage() {
   // Public SEO-friendly Genç AI showcase when visitor is not logged in
   if (!authLoading && !isAuthenticated) {
     return (
-      <div className="min-h-[100dvh] w-full bg-[var(--md-sys-color-surface)] text-[var(--md-sys-color-on-surface)] flex flex-col">
-        <header className="h-14 px-4 sm:px-6 border-b border-[var(--md-sys-color-outline-variant)]/45 flex items-center justify-between gap-3">
+      <div
+        className="min-h-[100dvh] w-full text-[var(--md-sys-color-on-surface)] flex flex-col"
+        style={{
+          background:
+            "radial-gradient(ellipse 80% 40% at 50% 0%, color-mix(in srgb, var(--md-sys-color-primary) 10%, transparent), transparent 65%), var(--md-sys-color-surface)",
+        }}
+      >
+        <header className="h-14 px-4 sm:px-6 liquid-glass-header flex items-center justify-between gap-3">
           <div className="flex items-center gap-2.5">
             <GencAiBrandMark size="sm" />
             <span className="font-bold text-[15px] tracking-tight">Genç AI</span>
-            <span className="text-[11px] font-semibold px-2 py-0.5 rounded-md bg-[var(--md-sys-color-primary)]/12 text-[var(--md-sys-color-primary)]">
+            <span className="text-[11px] font-semibold px-2.5 py-0.5 rounded-full bg-[var(--md-sys-color-primary)]/12 text-[var(--md-sys-color-primary)] border border-[var(--md-sys-color-primary)]/20">
               Huwen 1.1 &amp; 1.9
             </span>
           </div>
@@ -1168,21 +1466,21 @@ export function GencAiPage() {
             {socialHome.external ? (
               <a
                 href={socialHome.href}
-                className="px-3 py-1.5 rounded-xl text-xs font-semibold border border-[var(--md-sys-color-outline-variant)] hover:bg-[var(--md-sys-color-surface-container-high)] transition-colors"
+                className="px-3.5 py-1.5 rounded-full text-xs font-semibold border border-[var(--lg-border)] hover:bg-[var(--md-sys-color-surface-container-high)] transition-colors"
               >
                 Genç Sosyal&apos;e Dön
               </a>
             ) : (
               <Link
                 to={socialHome.href}
-                className="px-3 py-1.5 rounded-xl text-xs font-semibold border border-[var(--md-sys-color-outline-variant)] hover:bg-[var(--md-sys-color-surface-container-high)] transition-colors"
+                className="px-3.5 py-1.5 rounded-full text-xs font-semibold border border-[var(--lg-border)] hover:bg-[var(--md-sys-color-surface-container-high)] transition-colors"
               >
                 Genç Sosyal&apos;e Dön
               </Link>
             )}
             <Link
               to="/login"
-              className="px-3.5 py-1.5 rounded-xl text-xs font-semibold bg-[var(--md-sys-color-primary)] text-[var(--md-sys-color-on-primary)] hover:brightness-105 transition-all"
+              className="lg-btn-primary px-4 py-1.5 rounded-full text-xs font-bold transition-all"
             >
               Giriş Yap
             </Link>
@@ -1192,7 +1490,7 @@ export function GencAiPage() {
         <main className="flex-1 max-w-4xl w-full mx-auto px-4 sm:px-6 py-12 sm:py-16 flex flex-col justify-center gap-8">
           <div className="space-y-4 max-w-2xl">
             <GencAiBrandMark size="lg" />
-            <h1 className="text-3xl sm:text-4xl font-black tracking-tight">
+            <h1 className="text-3xl sm:text-5xl font-black tracking-tight leading-[1.08]">
               Genç AI (Huwen) — Yapay Zeka Asistanı
             </h1>
             <p className="text-base text-[var(--md-sys-color-on-surface-variant)] leading-relaxed">
@@ -1202,13 +1500,13 @@ export function GencAiPage() {
             <div className="flex flex-wrap items-center gap-3 pt-2">
               <Link
                 to="/login"
-                className="min-h-[44px] px-6 rounded-2xl bg-[var(--md-sys-color-primary)] text-[var(--md-sys-color-on-primary)] font-bold text-sm inline-flex items-center justify-center hover:brightness-105 transition-all"
+                className="lg-btn-primary min-h-[46px] px-6 rounded-full font-bold text-sm inline-flex items-center justify-center"
               >
                 Giriş Yap ve Sohbete Başla
               </Link>
               <Link
                 to="/register"
-                className="min-h-[44px] px-6 rounded-2xl border border-[var(--md-sys-color-outline-variant)] bg-[var(--md-sys-color-surface-container-low)] font-semibold text-sm inline-flex items-center justify-center hover:bg-[var(--md-sys-color-surface-container-high)] transition-colors"
+                className="lg-btn-outline min-h-[46px] px-6 rounded-full font-semibold text-sm inline-flex items-center justify-center"
               >
                 Ücretsiz Hesap Oluştur
               </Link>
@@ -1216,19 +1514,31 @@ export function GencAiPage() {
           </div>
 
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-            <div className="rounded-2xl border border-[var(--md-sys-color-outline-variant)]/55 bg-[var(--md-sys-color-surface-container-low)] p-5 space-y-1.5">
+            <div className="liquid-glass rounded-[22px] p-5 space-y-2 hover:border-[var(--md-sys-color-primary)]/35 transition-colors">
+              <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-[var(--md-sys-color-primary)]/12 text-[var(--md-sys-color-primary)]">
+                <Zap className="w-3 h-3" />
+                Hızlı
+              </span>
               <h2 className="text-sm font-bold">Huwen 1.1 · Hızlı Yanıt</h2>
               <p className="text-xs text-[var(--md-sys-color-on-surface-variant)] leading-relaxed">
                 Günlük sorular, hızlı özetler, hikâye sözleri ve sosyal medya metinleri için saniyeler içinde yanıt.
               </p>
             </div>
-            <div className="rounded-2xl border border-[var(--md-sys-color-outline-variant)]/55 bg-[var(--md-sys-color-surface-container-low)] p-5 space-y-1.5">
+            <div className="liquid-glass rounded-[22px] p-5 space-y-2 hover:border-[var(--md-sys-color-primary)]/35 transition-colors">
+              <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-[var(--md-sys-color-primary)]/12 text-[var(--md-sys-color-primary)]">
+                <Sparkles className="w-3 h-3" />
+                Derin
+              </span>
               <h2 className="text-sm font-bold">Huwen 1.9 · Derin Yanıt</h2>
               <p className="text-xs text-[var(--md-sys-color-on-surface-variant)] leading-relaxed">
                 Algoritma, yazılım geliştirme, TEKNOFEST proje planlama ve kapsamlı ders analizleri için derin muhakeme.
               </p>
             </div>
-            <div className="rounded-2xl border border-[var(--md-sys-color-outline-variant)]/55 bg-[var(--md-sys-color-surface-container-low)] p-5 space-y-1.5">
+            <div className="liquid-glass rounded-[22px] p-5 space-y-2 hover:border-[var(--md-sys-color-primary)]/35 transition-colors">
+              <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-[var(--md-sys-color-primary)]/12 text-[var(--md-sys-color-primary)]">
+                <PenTool className="w-3 h-3" />
+                Entegre
+              </span>
               <h2 className="text-sm font-bold">Platform İçi Yazım Asistanı</h2>
               <p className="text-xs text-[var(--md-sys-color-on-surface-variant)] leading-relaxed">
                 Gönderi oluştururken, hikâye düzenlerken veya biyografini yazarken sohbet geçmişini kirletmeden tek tıkla destek.
@@ -1255,8 +1565,8 @@ export function GencAiPage() {
   // Boot skeleton
   if (bootLoading || authLoading) {
     return (
-      <div className="h-[100dvh] w-full bg-[var(--md-sys-color-surface)] flex items-center justify-center p-6">
-        <div className="flex flex-col items-center gap-3 text-center">
+      <div className="h-[100dvh] w-full bg-transparent flex items-center justify-center p-6">
+        <div className="liquid-glass rounded-3xl px-7 py-6 flex flex-col items-center gap-3 text-center">
           <GencAiBrandMark size="lg" />
           <div className="flex items-center gap-2 text-sm font-semibold text-[var(--md-sys-color-on-surface)]">
             <Loader2 className="w-4 h-4 animate-spin text-[var(--md-sys-color-primary)]" />
@@ -1270,8 +1580,8 @@ export function GencAiPage() {
   // Boot error state
   if (bootError) {
     return (
-      <div className="h-[100dvh] w-full bg-[var(--md-sys-color-surface)] flex items-center justify-center p-6">
-        <div className="max-w-md w-full m3-card rounded-2xl p-6 text-center space-y-4">
+      <div className="h-[100dvh] w-full bg-transparent flex items-center justify-center p-6">
+        <div className="max-w-md w-full liquid-glass-strong rounded-[26px] p-6 text-center space-y-4">
           <div className="w-12 h-12 rounded-2xl bg-rose-500/12 text-rose-600 dark:text-rose-400 flex items-center justify-center mx-auto">
             <AlertCircle className="w-6 h-6" />
           </div>
@@ -1326,7 +1636,13 @@ export function GencAiPage() {
   );
 
   return (
-    <div className="h-[100dvh] w-full flex overflow-hidden bg-[var(--md-sys-color-surface)] text-[var(--md-sys-color-on-surface)]">
+    <div
+      className="h-[100dvh] w-full flex overflow-hidden text-[var(--md-sys-color-on-surface)]"
+      style={{
+        background:
+          "radial-gradient(ellipse 80% 35% at 62% 0%, color-mix(in srgb, var(--md-sys-color-primary) 7%, transparent), transparent 65%), var(--md-sys-color-surface)",
+      }}
+    >
       {/* Screen reader polite status announcements (never token-by-token spam) */}
       <div className="sr-only" role="status" aria-live="polite" aria-atomic="true">
         {liveStatusAnnouncement}
@@ -1334,7 +1650,7 @@ export function GencAiPage() {
 
       {/* Desktop Collapsible Sidebar */}
       {sidebarOpenDesktop && (
-        <div className="hidden lg:block w-[290px] xl:w-[308px] h-full shrink-0">
+        <div className="hidden lg:block w-[292px] xl:w-[308px] h-full shrink-0">
           <GencAiSidebar
             chats={chats}
             activeChatId={activeChat?.id ?? null}
@@ -1346,6 +1662,7 @@ export function GencAiPage() {
             userDisplayName={userDisplayName}
             userAvatarUrl={user?.avatarUrl}
             userHandle={user?.username}
+            usage={usage}
             onSearchChange={setSearchQuery}
             onToggleArchived={setShowArchived}
             onSelectChat={handleSelectChat}
@@ -1370,7 +1687,7 @@ export function GencAiPage() {
           aria-label="Genç AI sohbet menüsü"
         >
           <div
-            className="fixed inset-0 bg-black/50 backdrop-blur-[1px]"
+            className="fixed inset-0 bg-black/55 backdrop-blur-[2px]"
             onClick={() => setMobileDrawerOpen(false)}
           />
           <div className="relative z-10 w-[86vw] max-w-[320px] h-full shadow-2xl">
@@ -1385,6 +1702,7 @@ export function GencAiPage() {
               userDisplayName={userDisplayName}
               userAvatarUrl={user?.avatarUrl}
               userHandle={user?.username}
+              usage={usage}
               isMobileDrawer
               onSearchChange={setSearchQuery}
               onToggleArchived={setShowArchived}
@@ -1403,20 +1721,20 @@ export function GencAiPage() {
       )}
 
       {/* Main Workspace */}
-      <div className="flex-1 min-w-0 flex flex-col h-full">
-        {/* Minimal Standalone Top Workspace Bar */}
-        <header className="border-b border-[var(--lg-border)] bg-[var(--md-sys-color-surface)]/92 backdrop-blur-md shrink-0 z-20">
-          <div className="h-14 sm:h-15 px-3 sm:px-5 flex items-center justify-between gap-2">
-            {/* Left: Sidebar Toggle + Genç AI Logo & Badge */}
+      <div className="flex-1 min-w-0 flex flex-col h-full relative">
+        {/* Minimal Standalone Workspace Header */}
+        <header className="liquid-glass-header shrink-0 z-20">
+          <div className="h-14 sm:h-[58px] px-3 sm:px-5 flex items-center justify-between gap-2">
+            {/* Left: Sidebar Toggle + Brand + Model Selector Pill */}
             <div className="flex items-center gap-2 min-w-0">
               <button
                 type="button"
                 data-tour={!sidebarOpenDesktop ? "genai-history" : undefined}
                 onClick={() => setMobileDrawerOpen(true)}
                 aria-label="Sohbet geçmişini aç"
-                className="lg:hidden min-w-[40px] min-h-[40px] rounded-xl flex items-center justify-center text-[var(--md-sys-color-on-surface-variant)] hover:text-[var(--md-sys-color-on-surface)] hover:bg-[var(--md-sys-color-surface-container)] transition-colors cursor-pointer"
+                className="lg:hidden min-w-[38px] min-h-[38px] rounded-full bg-[var(--md-sys-color-surface-container)] border border-[var(--lg-border)] flex items-center justify-center text-[var(--md-sys-color-on-surface)] transition-colors cursor-pointer"
               >
-                <Menu className="w-5 h-5" />
+                <Menu className="w-4.5 h-4.5" />
               </button>
 
               {!sidebarOpenDesktop && (
@@ -1425,61 +1743,24 @@ export function GencAiPage() {
                   data-tour="genai-history"
                   onClick={() => setSidebarOpenDesktop(true)}
                   aria-label="Sohbet geçmişi panelini aç"
-                  className="hidden lg:inline-flex min-w-[40px] min-h-[40px] items-center justify-center rounded-xl text-[var(--md-sys-color-on-surface-variant)] hover:text-[var(--md-sys-color-on-surface)] hover:bg-[var(--md-sys-color-surface-container)] transition-colors cursor-pointer"
+                  title="Kenar çubuğunu aç (⌘B)"
+                  className="hidden lg:inline-flex min-w-[38px] min-h-[38px] items-center justify-center rounded-full bg-[var(--md-sys-color-surface-container)] hover:bg-[var(--md-sys-color-surface-container-high)] border border-[var(--lg-border)] text-[var(--md-sys-color-on-surface)] transition-colors cursor-pointer"
                 >
-                  <PanelLeftOpen className="w-5 h-5" />
+                  <PanelLeftOpen className="w-4.5 h-4.5" />
                 </button>
               )}
 
               <div
                 data-tour={sidebarOpenDesktop ? undefined : "genai-brand"}
-                className="flex items-center gap-2 min-w-0"
+                className="hidden sm:flex items-center gap-2 min-w-0"
               >
-                <GencAiBrandMark size="xs" />
-                <div className="flex items-center gap-1.5 min-w-0">
-                  <span className="text-sm sm:text-[15px] font-bold tracking-tight truncate">
-                    Genç AI
-                  </span>
-                  <span className="hidden sm:inline-flex items-center px-1.5 py-0.5 rounded-md bg-[var(--md-sys-color-primary)]/12 text-[var(--md-sys-color-primary)] text-[10px] font-bold tracking-wide">
-                    {getHuwenModelMeta(selectedProfile).name}
-                  </span>
-                </div>
+                <GencAiBrandMark size="xs" pulse={isStreaming} />
+                <span className="text-[15px] font-extrabold tracking-tight truncate">
+                  Genç <span className="text-[var(--md-sys-color-primary)]">AI</span>
+                </span>
               </div>
 
-              {/* Desktop Mode Selector */}
-              <div
-                role="tablist"
-                aria-label="Genç AI çalışma modu"
-                className="hidden xl:flex items-center gap-1 ml-3 p-1 rounded-xl bg-[var(--md-sys-color-surface-container-low)] border border-[var(--lg-border)]"
-              >
-                {CHAT_MODE_OPTIONS.map((mode) => {
-                  const Icon = mode.icon;
-                  const active = selectedMode === mode.id;
-                  return (
-                    <button
-                      key={mode.id}
-                      type="button"
-                      role="tab"
-                      aria-selected={active}
-                      onClick={() => setSelectedMode(mode.id)}
-                      className={cn(
-                        "inline-flex items-center gap-1.5 px-2.5 h-7 rounded-lg text-xs font-semibold transition-all cursor-pointer whitespace-nowrap",
-                        active
-                          ? "bg-[var(--md-sys-color-surface)] text-[var(--md-sys-color-primary)] shadow-2xs border border-[var(--lg-border)]"
-                          : "text-[var(--md-sys-color-on-surface-variant)] hover:text-[var(--md-sys-color-on-surface)]"
-                      )}
-                    >
-                      <Icon className="w-3.5 h-3.5" />
-                      <span>{mode.label}</span>
-                    </button>
-                  );
-                })}
-              </div>
-            </div>
-
-            {/* Right Controls: Huwen Model Selector + Return to Genç Sosyal + Theme + Avatar */}
-            <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
-              {/* Huwen 1.1 / Huwen 1.9 Model Selector */}
+              {/* Huwen 1.1 / Huwen 1.9 Model Picker Pill */}
               <div className="relative" data-tour="genai-profile">
                 <button
                   type="button"
@@ -1487,15 +1768,18 @@ export function GencAiPage() {
                   aria-haspopup="listbox"
                   aria-expanded={profileMenuOpen}
                   aria-label="Huwen model profilini seç"
-                  className="h-9 px-2.5 sm:px-3 rounded-xl bg-[var(--md-sys-color-surface-container)] hover:bg-[var(--md-sys-color-surface-container-high)] border border-[var(--lg-border)] flex items-center gap-1.5 text-xs font-semibold text-[var(--md-sys-color-on-surface)] transition-colors cursor-pointer"
+                  className="h-9 px-3 rounded-full bg-[var(--md-sys-color-surface-container)] hover:bg-[var(--md-sys-color-surface-container-high)] border border-[var(--lg-border)] flex items-center gap-1.5 text-xs font-semibold text-[var(--md-sys-color-on-surface)] transition-colors cursor-pointer"
                 >
                   {selectedProfile === "advanced" ? (
-                    <Layers className="w-3.5 h-3.5 text-indigo-500 shrink-0" />
+                    <Layers className="w-3.5 h-3.5 text-[var(--md-sys-color-primary)] shrink-0" />
                   ) : (
                     <Zap className="w-3.5 h-3.5 text-[var(--md-sys-color-primary)] shrink-0" />
                   )}
-                  <span className="truncate max-w-[92px] sm:max-w-none">
+                  <span className="truncate max-w-[100px] sm:max-w-none">
                     {getHuwenModelMeta(selectedProfile).name}
+                  </span>
+                  <span className="hidden md:inline text-[11px] font-medium text-[var(--md-sys-color-on-surface-variant)]">
+                    · {getHuwenModelMeta(selectedProfile).subtitle}
                   </span>
                   <ChevronDown className="w-3.5 h-3.5 text-[var(--md-sys-color-on-surface-variant)] shrink-0" />
                 </button>
@@ -1509,12 +1793,12 @@ export function GencAiPage() {
                     <div
                       role="listbox"
                       aria-label="Genç AI Huwen modelleri"
-                      className="absolute right-0 top-11 z-40 w-[290px] sm:w-[320px] rounded-2xl bg-[var(--md-sys-color-surface)] border border-[var(--lg-border)] shadow-2xl p-2 space-y-1.5"
+                      className="absolute left-0 top-11 z-40 w-[290px] sm:w-[330px] rounded-2xl liquid-glass-strong p-2 space-y-1.5"
                     >
                       <div className="px-2.5 pt-1 pb-0.5 flex items-center justify-between text-[11px] font-semibold text-[var(--md-sys-color-on-surface-variant)]">
                         <span>Huwen Model Serisi</span>
                         {usage && (
-                          <span className="tabular-nums">
+                          <span className="tabular-nums text-[var(--md-sys-color-primary)] font-bold">
                             Kalan: {usage.remainingUnits}/{usage.dailyLimit}
                           </span>
                         )}
@@ -1532,7 +1816,7 @@ export function GencAiPage() {
                             className={cn(
                               "w-full text-left p-3 rounded-xl border transition-all cursor-pointer",
                               isSelected
-                                ? "bg-[var(--md-sys-color-primary-container)]/55 border-[var(--md-sys-color-primary)]/45"
+                                ? "bg-[var(--lg-pill-active-bg)] border-[var(--lg-pill-active-border)]"
                                 : "border-transparent hover:bg-[var(--md-sys-color-surface-container)]",
                               !prof.available && "opacity-70"
                             )}
@@ -1540,7 +1824,7 @@ export function GencAiPage() {
                             <div className="flex items-center justify-between gap-2">
                               <div className="flex items-center gap-2 min-w-0">
                                 {prof.id === "advanced" ? (
-                                  <Layers className="w-4 h-4 text-indigo-500 shrink-0" />
+                                  <Layers className="w-4 h-4 text-[var(--md-sys-color-primary)] shrink-0" />
                                 ) : (
                                   <Zap className="w-4 h-4 text-[var(--md-sys-color-primary)] shrink-0" />
                                 )}
@@ -1553,7 +1837,7 @@ export function GencAiPage() {
                               </div>
                               <div className="flex items-center gap-1.5 shrink-0">
                                 {!prof.available && (
-                                  <span className="text-[10px] font-semibold text-amber-600 dark:text-amber-400">
+                                  <span className="text-[10px] font-semibold text-amber-500">
                                     {!prof.enabledByAdmin ? "Kapalı" : "Yapılandırılmamış"}
                                   </span>
                                 )}
@@ -1573,23 +1857,48 @@ export function GencAiPage() {
                 )}
               </div>
 
+              {/* Active Chat Title Pill on Desktop */}
+              {activeChat && (
+                <div className="hidden xl:flex items-center gap-1.5 ml-1 pl-2.5 border-l border-[var(--lg-border)] min-w-0 max-w-[220px]">
+                  <span className="text-xs font-medium text-[var(--md-sys-color-on-surface-variant)] truncate">
+                    {activeChat.title}
+                  </span>
+                </div>
+              )}
+            </div>
+
+            {/* Right Controls: Export .md + Return to Genç Sosyal + Theme + Shortcuts + Avatar */}
+            <div className="flex items-center gap-1.5 shrink-0">
+              {visibleTimeline.length > 0 && (
+                <button
+                  type="button"
+                  onClick={handleExportMarkdown}
+                  title="Sohbeti Markdown (.md) olarak indir"
+                  aria-label="Sohbeti dışa aktar"
+                  className="hidden sm:inline-flex items-center gap-1.5 h-9 px-3 rounded-full bg-[var(--md-sys-color-surface-container)] hover:bg-[var(--md-sys-color-surface-container-high)] border border-[var(--lg-border)] text-xs font-semibold text-[var(--md-sys-color-on-surface)] transition-colors cursor-pointer"
+                >
+                  <Download className="w-3.5 h-3.5 text-[var(--md-sys-color-primary)]" />
+                  <span className="hidden md:inline">Dışa Aktar</span>
+                </button>
+              )}
+
               {/* Compact Return to Genç Sosyal Button */}
               {socialHome.external ? (
                 <a
                   href={socialHome.href}
-                  className="inline-flex items-center gap-1.5 h-9 px-2.5 sm:px-3 rounded-xl border border-[var(--lg-border)] bg-[var(--md-sys-color-surface-container-low)] hover:bg-[var(--md-sys-color-surface-container)] text-xs font-semibold text-[var(--md-sys-color-on-surface)] transition-colors whitespace-nowrap"
+                  className="inline-flex items-center gap-1.5 h-9 px-3 rounded-full border border-[var(--lg-border)] bg-[var(--md-sys-color-surface-container-low)] hover:bg-[var(--md-sys-color-surface-container)] text-xs font-semibold text-[var(--md-sys-color-on-surface)] transition-colors whitespace-nowrap"
                 >
                   <ArrowLeft className="w-3.5 h-3.5 text-[var(--md-sys-color-primary)]" />
-                  <span className="hidden md:inline">Genç Sosyal&apos;e Dön</span>
+                  <span className="hidden md:inline">Genç Sosyal</span>
                   <span className="md:hidden">Sosyal</span>
                 </a>
               ) : (
                 <Link
                   to={socialHome.href}
-                  className="inline-flex items-center gap-1.5 h-9 px-2.5 sm:px-3 rounded-xl border border-[var(--lg-border)] bg-[var(--md-sys-color-surface-container-low)] hover:bg-[var(--md-sys-color-surface-container)] text-xs font-semibold text-[var(--md-sys-color-on-surface)] transition-colors whitespace-nowrap"
+                  className="inline-flex items-center gap-1.5 h-9 px-3 rounded-full border border-[var(--lg-border)] bg-[var(--md-sys-color-surface-container-low)] hover:bg-[var(--md-sys-color-surface-container)] text-xs font-semibold text-[var(--md-sys-color-on-surface)] transition-colors whitespace-nowrap"
                 >
                   <ArrowLeft className="w-3.5 h-3.5 text-[var(--md-sys-color-primary)]" />
-                  <span className="hidden md:inline">Genç Sosyal&apos;e Dön</span>
+                  <span className="hidden md:inline">Genç Sosyal</span>
                   <span className="md:hidden">Sosyal</span>
                 </Link>
               )}
@@ -1600,24 +1909,24 @@ export function GencAiPage() {
                 onClick={toggleTheme}
                 aria-label={actualTheme === "dark" ? "Açık temaya geç" : "Koyu temaya geç"}
                 title={actualTheme === "dark" ? "Açık Tema" : "Koyu Tema"}
-                className="w-9 h-9 rounded-xl flex items-center justify-center text-[var(--md-sys-color-on-surface-variant)] hover:text-[var(--md-sys-color-on-surface)] hover:bg-[var(--md-sys-color-surface-container)] transition-colors cursor-pointer shrink-0"
+                className="w-9 h-9 rounded-full bg-[var(--md-sys-color-surface-container)] hover:bg-[var(--md-sys-color-surface-container-high)] border border-[var(--lg-border)] flex items-center justify-center text-[var(--md-sys-color-on-surface)] transition-colors cursor-pointer shrink-0"
               >
                 {actualTheme === "dark" ? (
-                  <Sun className="w-4 h-4 text-amber-400" />
+                  <Sun className="w-4 h-4 text-[var(--md-sys-color-primary)]" />
                 ) : (
                   <Moon className="w-4 h-4" />
                 )}
               </button>
 
-              {/* Tour Helper (desktop) */}
+              {/* Keyboard Shortcuts */}
               <button
                 type="button"
-                onClick={handleRestartTour}
-                title="Nasıl çalışır?"
-                aria-label="İlk kullanım rehberini başlat"
-                className="hidden sm:inline-flex w-9 h-9 items-center justify-center rounded-xl text-[var(--md-sys-color-on-surface-variant)] hover:text-[var(--md-sys-color-on-surface)] hover:bg-[var(--md-sys-color-surface-container)] transition-colors cursor-pointer shrink-0"
+                onClick={() => setShortcutsOpen(true)}
+                title="Klavye kısayolları"
+                aria-label="Klavye kısayollarını göster"
+                className="hidden md:inline-flex w-9 h-9 items-center justify-center rounded-full bg-[var(--md-sys-color-surface-container)] hover:bg-[var(--md-sys-color-surface-container-high)] border border-[var(--lg-border)] text-[var(--md-sys-color-on-surface-variant)] hover:text-[var(--md-sys-color-on-surface)] transition-colors cursor-pointer shrink-0"
               >
-                <Compass className="w-4 h-4" />
+                <Keyboard className="w-4 h-4" />
               </button>
 
               {/* Mobile New Chat */}
@@ -1625,7 +1934,7 @@ export function GencAiPage() {
                 type="button"
                 onClick={handleNewChat}
                 aria-label="Yeni sohbet"
-                className="lg:hidden w-9 h-9 rounded-xl flex items-center justify-center text-[var(--md-sys-color-on-surface-variant)] hover:text-[var(--md-sys-color-on-surface)] hover:bg-[var(--md-sys-color-surface-container)] transition-colors cursor-pointer shrink-0"
+                className="lg:hidden w-9 h-9 rounded-full bg-[var(--md-sys-color-surface-container)] border border-[var(--lg-border)] flex items-center justify-center text-[var(--md-sys-color-primary)] transition-colors cursor-pointer shrink-0"
               >
                 <MessageSquarePlus className="w-4 h-4" />
               </button>
@@ -1647,30 +1956,6 @@ export function GencAiPage() {
                 </Link>
               )}
             </div>
-          </div>
-
-          {/* Compact Mode Bar for Tablet & Mobile (< xl) */}
-          <div className="xl:hidden px-3 sm:px-5 pb-2.5 flex items-center gap-1.5 overflow-x-auto no-scrollbar">
-            {CHAT_MODE_OPTIONS.map((mode) => {
-              const Icon = mode.icon;
-              const active = selectedMode === mode.id;
-              return (
-                <button
-                  key={mode.id}
-                  type="button"
-                  onClick={() => setSelectedMode(mode.id)}
-                  className={cn(
-                    "inline-flex items-center gap-1.5 px-3 h-8 rounded-xl text-xs font-semibold border transition-colors cursor-pointer whitespace-nowrap shrink-0",
-                    active
-                      ? "bg-[var(--md-sys-color-primary-container)] text-[var(--md-sys-color-on-primary-container)] border-[var(--md-sys-color-primary)]/40"
-                      : "bg-[var(--md-sys-color-surface-container-low)] text-[var(--md-sys-color-on-surface-variant)] border-[var(--lg-border)] hover:text-[var(--md-sys-color-on-surface)]"
-                  )}
-                >
-                  <Icon className="w-3.5 h-3.5" />
-                  <span>{mode.label}</span>
-                </button>
-              );
-            })}
           </div>
         </header>
 
@@ -1702,9 +1987,13 @@ export function GencAiPage() {
         )}
 
         {/* Messages Scroll Area */}
-        <main className="flex-1 overflow-y-auto px-3 sm:px-6">
+        <main
+          ref={scrollContainerRef}
+          onScroll={handleMessagesScroll}
+          className="flex-1 overflow-y-auto px-3 sm:px-6"
+        >
           {chatLoading ? (
-            <div className="max-w-3xl mx-auto py-8 space-y-5">
+            <div className="max-w-[740px] mx-auto py-8 space-y-5">
               {[1, 2, 3].map((i) => (
                 <div key={i} className="space-y-2.5 animate-pulse">
                   <div className="h-10 w-2/3 ml-auto rounded-2xl bg-[var(--md-sys-color-surface-container)]" />
@@ -1713,23 +2002,62 @@ export function GencAiPage() {
               ))}
             </div>
           ) : visibleTimeline.length === 0 ? (
-            /* Empty Workspace State */
-            <div className="max-w-3xl mx-auto min-h-full py-8 sm:py-12 flex flex-col items-center justify-center">
-              <div className="text-center space-y-3 max-w-xl">
+            /* Modern Claude/ChatGPT-Style Empty Workspace Hero */
+            <div className="max-w-[760px] mx-auto min-h-full py-8 sm:py-12 flex flex-col items-center justify-center">
+              <div className="text-center space-y-3.5 max-w-xl">
                 <div className="flex justify-center">
                   <GencAiBrandMark size="lg" />
                 </div>
-                <h1 className="text-2xl sm:text-3xl font-bold tracking-tight text-[var(--md-sys-color-on-surface)]">
-                  Bugün ne üzerinde çalışıyoruz?
-                </h1>
+                <div className="space-y-1.5">
+                  <p className="text-xs font-bold tracking-wide uppercase text-[var(--md-sys-color-primary)]">
+                    Merhaba, {userDisplayName.split(" ")[0]}
+                  </p>
+                  <h1 className="text-2xl sm:text-[34px] font-extrabold tracking-tight leading-[1.15] text-[var(--md-sys-color-on-surface)]">
+                    Bugün ne üzerinde çalışıyoruz?
+                  </h1>
+                </div>
                 <p className="text-xs sm:text-sm text-[var(--md-sys-color-on-surface-variant)] leading-relaxed">
-                  Fikirlerini geliştir, öğren, üret ve keşfet. Aşağıdan bir başlangıç seçebilir ya da doğrudan sorunu yazabilirsin.
+                  Modunu seç, görsel yapıştır veya doğrudan sor.{" "}
+                  <strong className="text-[var(--md-sys-color-on-surface)]">
+                    {getHuwenModelMeta(selectedProfile).name}
+                  </strong>{" "}
+                  yanıtlamaya hazır.
                 </p>
               </div>
 
-              {/* 5 Prompt Cards — fills composer, never sends without user action */}
-              <div className="w-full grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5 mt-7">
-                {EMPTY_SUGGESTIONS.map((item) => (
+              {/* Interactive Mode Pills (Dynamically Switches Prompt Cards Below) */}
+              <div
+                role="tablist"
+                aria-label="Genç AI çalışma modu"
+                className="flex items-center justify-center flex-wrap gap-2 mt-6"
+              >
+                {CHAT_MODE_OPTIONS.map((mode) => {
+                  const Icon = mode.icon;
+                  const active = selectedMode === mode.id;
+                  return (
+                    <button
+                      key={mode.id}
+                      type="button"
+                      role="tab"
+                      aria-selected={active}
+                      onClick={() => setSelectedMode(mode.id)}
+                      className={cn(
+                        "inline-flex items-center gap-1.5 h-9 px-4 rounded-full text-xs font-semibold border transition-all cursor-pointer",
+                        active
+                          ? "bg-[var(--lg-pill-active-bg)] text-[var(--md-sys-color-primary)] border-[var(--lg-pill-active-border)]"
+                          : "bg-[var(--md-sys-color-surface-container-low)] text-[var(--md-sys-color-on-surface-variant)] border-[var(--lg-border)] hover:text-[var(--md-sys-color-on-surface)] hover:bg-[var(--md-sys-color-surface-container)]"
+                      )}
+                    >
+                      <Icon className="w-3.5 h-3.5" />
+                      <span>{mode.label}</span>
+                    </button>
+                  );
+                })}
+              </div>
+
+              {/* 4 Mode-Tailored Starter Prompt Cards */}
+              <div className="w-full grid grid-cols-1 sm:grid-cols-2 gap-3 mt-6">
+                {(MODE_SUGGESTIONS[selectedMode] || MODE_SUGGESTIONS.general).map((item) => (
                   <button
                     key={item.title}
                     type="button"
@@ -1737,12 +2065,17 @@ export function GencAiPage() {
                       setDraft(item.text);
                       textareaRef.current?.focus();
                     }}
-                    className="text-left p-3.5 rounded-2xl m3-card border border-[var(--lg-border)] hover:border-[var(--md-sys-color-primary)]/45 transition-all cursor-pointer group"
+                    className="text-left p-4 rounded-[20px] bg-[var(--md-sys-color-surface-container-low)] hover:bg-[var(--md-sys-color-surface-container)] border border-[var(--lg-border)] hover:border-[var(--md-sys-color-primary)]/40 transition-all cursor-pointer group flex flex-col justify-between gap-2"
                   >
-                    <div className="text-xs font-bold text-[var(--md-sys-color-primary)]">
-                      {item.title}
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="text-[13px] font-bold text-[var(--md-sys-color-on-surface)] group-hover:text-[var(--md-sys-color-primary)] transition-colors">
+                        {item.title}
+                      </span>
+                      <span className="text-[10.5px] font-semibold px-2 py-0.5 rounded-full bg-[var(--md-sys-color-surface-container)] text-[var(--md-sys-color-on-surface-variant)] border border-[var(--lg-border)] shrink-0">
+                        {item.tag}
+                      </span>
                     </div>
-                    <p className="text-xs sm:text-[13px] text-[var(--md-sys-color-on-surface)] mt-1 leading-snug group-hover:text-[var(--md-sys-color-primary)] transition-colors">
+                    <p className="text-xs sm:text-[13px] text-[var(--md-sys-color-on-surface-variant)] leading-relaxed line-clamp-2">
                       {item.text}
                     </p>
                   </button>
@@ -1751,9 +2084,10 @@ export function GencAiPage() {
             </div>
           ) : (
             /* Conversation Thread */
-            <div className="max-w-3xl mx-auto py-6 space-y-6">
-              {visibleTimeline.map(({ message, versions }) => {
+            <div className="max-w-[740px] mx-auto py-6 sm:py-8 space-y-7">
+              {visibleTimeline.map(({ message, versions }, timelineIdx) => {
                 const isUser = message.role === "user";
+                const isLastMessage = timelineIdx === visibleTimeline.length - 1;
                 const isThisStreaming =
                   isStreaming && (message.id === streamingMessageId || message.status === "streaming");
                 const currentVersionIdx = versions.findIndex((v) => v.id === message.id);
@@ -1761,7 +2095,7 @@ export function GencAiPage() {
                 if (isUser) {
                   return (
                     <div key={message.id} className="flex justify-end group">
-                      <div className="max-w-[88%] sm:max-w-[78%] space-y-1.5">
+                      <div className="max-w-[90%] sm:max-w-[80%] space-y-1.5">
                         {message.imageDataUrl && (
                           <div className="flex justify-end">
                             <button
@@ -1778,10 +2112,27 @@ export function GencAiPage() {
                             </button>
                           </div>
                         )}
-                        <div className="px-4 py-3 rounded-2xl rounded-tr-sm bg-[var(--md-sys-color-primary)] text-[var(--md-sys-color-on-primary)] text-[14.5px] leading-relaxed whitespace-pre-wrap break-words shadow-xs">
+                        <div className="px-4.5 py-3 rounded-[22px] rounded-tr-md bg-[var(--md-sys-color-surface-container)] border border-[var(--lg-border-outer)] text-[var(--md-sys-color-on-surface)] text-[14.5px] leading-relaxed whitespace-pre-wrap break-words">
                           {message.content}
                         </div>
-                        <div className="flex items-center justify-end gap-1.5 opacity-80 sm:opacity-0 sm:group-hover:opacity-100 focus-within:opacity-100 transition-opacity">
+                        <div className="flex items-center justify-end gap-1 opacity-85 sm:opacity-0 sm:group-hover:opacity-100 focus-within:opacity-100 transition-opacity">
+                          <button
+                            type="button"
+                            onClick={() => handleCopyMessage(message)}
+                            className="inline-flex items-center gap-1 px-2 py-1 rounded-lg text-[11px] font-medium text-[var(--md-sys-color-on-surface-variant)] hover:text-[var(--md-sys-color-on-surface)] hover:bg-[var(--md-sys-color-surface-container)] cursor-pointer"
+                          >
+                            {copiedMessageId === message.id ? (
+                              <>
+                                <Check className="w-3 h-3 text-[var(--md-sys-color-primary)]" />
+                                <span>Kopyalandı</span>
+                              </>
+                            ) : (
+                              <>
+                                <Copy className="w-3 h-3" />
+                                <span>Kopyala</span>
+                              </>
+                            )}
+                          </button>
                           {!isStreaming && message.id > 0 && (
                             <button
                               type="button"
@@ -1803,34 +2154,42 @@ export function GencAiPage() {
                 }
 
                 return (
-                  <div key={message.id} className="flex items-start gap-3">
-                    <GencAiBrandMark size="xs" className="mt-0.5" />
-                    <div className="flex-1 min-w-0 space-y-2">
-                      <div className="flex items-center gap-2 text-xs">
+                  <div key={message.id} className="flex items-start gap-3.5">
+                    <GencAiBrandMark
+                      size="xs"
+                      pulse={isThisStreaming}
+                      className="mt-1"
+                    />
+                    <div className="flex-1 min-w-0 space-y-2.5">
+                      <div className="flex items-center gap-2 text-xs flex-wrap">
                         <span className="font-bold text-[var(--md-sys-color-on-surface)]">
                           Genç AI
                         </span>
-                        <span className="text-[11px] text-[var(--md-sys-color-on-surface-variant)]">
-                          {getHuwenModelMeta(message.profile).name} · {getHuwenModelMeta(message.profile).subtitle}
+                        <span className="px-2 py-0.5 rounded-full bg-[var(--md-sys-color-surface-container)] border border-[var(--lg-border)] text-[10.5px] font-semibold text-[var(--md-sys-color-on-surface-variant)]">
+                          {getHuwenModelMeta(message.profile).name}
                         </span>
                         {isThisStreaming && (
-                          <span className="inline-flex items-center gap-1 text-[11px] font-medium text-[var(--md-sys-color-primary)]">
+                          <span className="inline-flex items-center gap-1.5 text-[11px] font-semibold text-[var(--md-sys-color-primary)]">
                             <Loader2 className="w-3 h-3 animate-spin" />
-                            <span>Yanıt akıyor</span>
+                            <span>Yanıt akıyor...</span>
                           </span>
                         )}
                       </div>
 
-                      <div className="text-[14.5px] text-[var(--md-sys-color-on-surface)] break-words">
+                      <div className="text-[15px] leading-[1.72] text-[var(--md-sys-color-on-surface)] break-words">
                         {message.content ? (
                           <SafeMarkdown content={message.content} />
                         ) : isThisStreaming ? (
-                          <div className="flex items-center gap-2 py-2 text-xs text-[var(--md-sys-color-on-surface-variant)]">
-                            <Loader2 className="w-3.5 h-3.5 animate-spin text-[var(--md-sys-color-primary)]" />
-                            <span>Bağlantı kuruldu, yanıt bekleniyor...</span>
+                          <div className="flex items-center gap-2 py-2.5 text-xs text-[var(--md-sys-color-on-surface-variant)]">
+                            <span className="inline-flex items-center gap-1">
+                              <span className="w-1.5 h-1.5 rounded-full bg-[var(--md-sys-color-primary)] animate-bounce [animation-delay:-0.2s]" />
+                              <span className="w-1.5 h-1.5 rounded-full bg-[var(--md-sys-color-primary)] animate-bounce [animation-delay:-0.1s]" />
+                              <span className="w-1.5 h-1.5 rounded-full bg-[var(--md-sys-color-primary)] animate-bounce" />
+                            </span>
+                            <span>Huwen düşünüyor ve yanıtı hazırlıyor...</span>
                           </div>
                         ) : message.status === "failed" ? (
-                          <div className="p-3 rounded-xl bg-rose-500/10 border border-rose-500/25 text-rose-700 dark:text-rose-300 text-xs">
+                          <div className="p-3.5 rounded-2xl bg-rose-500/10 border border-rose-500/25 text-rose-700 dark:text-rose-300 text-xs">
                             Bu yanıt oluşturulamadı. Aşağıdan tekrar deneyebilirsin.
                           </div>
                         ) : message.status === "cancelled" ? (
@@ -1840,101 +2199,153 @@ export function GencAiPage() {
                         ) : null}
                       </div>
 
-                      {/* Assistant Action Row */}
+                      {/* Assistant Action Bar */}
                       {!isThisStreaming && message.id > 0 && (
-                        <div className="flex flex-wrap items-center gap-1 pt-0.5">
-                          {/* Version Switcher when regenerated */}
-                          {versions.length > 1 && activeChat && (
-                            <div className="inline-flex items-center gap-0.5 mr-1 px-1.5 h-7 rounded-lg bg-[var(--md-sys-color-surface-container)] border border-[var(--lg-border)] text-[11px] font-semibold tabular-nums">
-                              <button
-                                type="button"
-                                disabled={currentVersionIdx <= 0}
-                                onClick={() =>
-                                  handleSwitchVersion(activeChat.id, versions[currentVersionIdx - 1])
-                                }
-                                aria-label="Önceki yanıt sürümü"
-                                className="p-0.5 disabled:opacity-35 cursor-pointer"
-                              >
-                                <ChevronLeft className="w-3.5 h-3.5" />
-                              </button>
-                              <span>
-                                {currentVersionIdx + 1} / {versions.length}
-                              </span>
-                              <button
-                                type="button"
-                                disabled={currentVersionIdx >= versions.length - 1}
-                                onClick={() =>
-                                  handleSwitchVersion(activeChat.id, versions[currentVersionIdx + 1])
-                                }
-                                aria-label="Sonraki yanıt sürümü"
-                                className="p-0.5 disabled:opacity-35 cursor-pointer"
-                              >
-                                <ChevronRight className="w-3.5 h-3.5" />
-                              </button>
-                            </div>
-                          )}
+                        <div className="space-y-2.5 pt-0.5">
+                          <div className="flex flex-wrap items-center gap-1">
+                            {versions.length > 1 && activeChat && (
+                              <div className="inline-flex items-center gap-0.5 mr-1 px-1.5 h-7 rounded-full bg-[var(--md-sys-color-surface-container)] border border-[var(--lg-border)] text-[11px] font-semibold tabular-nums">
+                                <button
+                                  type="button"
+                                  disabled={currentVersionIdx <= 0}
+                                  onClick={() =>
+                                    handleSwitchVersion(activeChat.id, versions[currentVersionIdx - 1])
+                                  }
+                                  aria-label="Önceki yanıt sürümü"
+                                  className="p-0.5 disabled:opacity-35 cursor-pointer"
+                                >
+                                  <ChevronLeft className="w-3.5 h-3.5" />
+                                </button>
+                                <span>
+                                  {currentVersionIdx + 1} / {versions.length}
+                                </span>
+                                <button
+                                  type="button"
+                                  disabled={currentVersionIdx >= versions.length - 1}
+                                  onClick={() =>
+                                    handleSwitchVersion(activeChat.id, versions[currentVersionIdx + 1])
+                                  }
+                                  aria-label="Sonraki yanıt sürümü"
+                                  className="p-0.5 disabled:opacity-35 cursor-pointer"
+                                >
+                                  <ChevronRight className="w-3.5 h-3.5" />
+                                </button>
+                              </div>
+                            )}
 
-                          {message.content && (
+                            {message.content && (
+                              <button
+                                type="button"
+                                onClick={() => handleCopyMessage(message)}
+                                aria-label="Yanıtı kopyala"
+                                className="inline-flex items-center gap-1 px-2.5 h-7 rounded-full text-xs text-[var(--md-sys-color-on-surface-variant)] hover:text-[var(--md-sys-color-on-surface)] hover:bg-[var(--md-sys-color-surface-container)] transition-colors cursor-pointer"
+                              >
+                                {copiedMessageId === message.id ? (
+                                  <>
+                                    <Check className="w-3.5 h-3.5 text-[var(--md-sys-color-primary)]" />
+                                    <span className="text-[var(--md-sys-color-primary)] font-semibold">
+                                      Kopyalandı
+                                    </span>
+                                  </>
+                                ) : (
+                                  <>
+                                    <Copy className="w-3.5 h-3.5" />
+                                    <span>Kopyala</span>
+                                  </>
+                                )}
+                              </button>
+                            )}
+
+                            {hasSpeechSynthesis && message.content && (
+                              <button
+                                type="button"
+                                onClick={() => handleToggleSpeak(message)}
+                                aria-label={
+                                  speakingMessageId === message.id
+                                    ? "Sesli okumayı durdur"
+                                    : "Yanıtı sesli dinle"
+                                }
+                                className={cn(
+                                  "inline-flex items-center gap-1 px-2.5 h-7 rounded-full text-xs transition-colors cursor-pointer",
+                                  speakingMessageId === message.id
+                                    ? "bg-[var(--lg-pill-active-bg)] text-[var(--md-sys-color-primary)] font-semibold"
+                                    : "text-[var(--md-sys-color-on-surface-variant)] hover:text-[var(--md-sys-color-on-surface)] hover:bg-[var(--md-sys-color-surface-container)]"
+                                )}
+                              >
+                                {speakingMessageId === message.id ? (
+                                  <>
+                                    <VolumeX className="w-3.5 h-3.5" />
+                                    <span>Durdur</span>
+                                  </>
+                                ) : (
+                                  <>
+                                    <Volume2 className="w-3.5 h-3.5" />
+                                    <span>Dinle</span>
+                                  </>
+                                )}
+                              </button>
+                            )}
+
                             <button
                               type="button"
-                              onClick={() => handleCopyMessage(message)}
-                              aria-label="Yanıtı kopyala"
-                              className="inline-flex items-center gap-1 px-2 h-7 rounded-lg text-xs text-[var(--md-sys-color-on-surface-variant)] hover:text-[var(--md-sys-color-on-surface)] hover:bg-[var(--md-sys-color-surface-container)] transition-colors cursor-pointer"
-                            >
-                              {copiedMessageId === message.id ? (
-                                <>
-                                  <Check className="w-3.5 h-3.5 text-emerald-500" />
-                                  <span>Kopyalandı</span>
-                                </>
-                              ) : (
-                                <>
-                                  <Copy className="w-3.5 h-3.5" />
-                                  <span>Kopyala</span>
-                                </>
+                              onClick={() => handleFeedback(message, "like")}
+                              aria-label="Yanıtı beğen"
+                              aria-pressed={message.feedback === "like"}
+                              className={cn(
+                                "p-1.5 rounded-full transition-colors cursor-pointer",
+                                message.feedback === "like"
+                                  ? "bg-[var(--lg-pill-active-bg)] text-[var(--md-sys-color-primary)]"
+                                  : "text-[var(--md-sys-color-on-surface-variant)] hover:text-[var(--md-sys-color-on-surface)] hover:bg-[var(--md-sys-color-surface-container)]"
                               )}
+                            >
+                              <ThumbsUp className="w-3.5 h-3.5" />
                             </button>
-                          )}
 
-                          <button
-                            type="button"
-                            onClick={() => handleFeedback(message, "like")}
-                            aria-label="Yanıtı beğen"
-                            aria-pressed={message.feedback === "like"}
-                            className={cn(
-                              "p-1.5 rounded-lg transition-colors cursor-pointer",
-                              message.feedback === "like"
-                                ? "bg-emerald-500/15 text-emerald-600 dark:text-emerald-400"
-                                : "text-[var(--md-sys-color-on-surface-variant)] hover:text-[var(--md-sys-color-on-surface)] hover:bg-[var(--md-sys-color-surface-container)]"
+                            <button
+                              type="button"
+                              onClick={() => handleFeedback(message, "dislike")}
+                              aria-label="Yanıtı beğenme"
+                              aria-pressed={message.feedback === "dislike"}
+                              className={cn(
+                                "p-1.5 rounded-full transition-colors cursor-pointer",
+                                message.feedback === "dislike"
+                                  ? "bg-rose-500/15 text-rose-500"
+                                  : "text-[var(--md-sys-color-on-surface-variant)] hover:text-[var(--md-sys-color-on-surface)] hover:bg-[var(--md-sys-color-surface-container)]"
+                              )}
+                            >
+                              <ThumbsDown className="w-3.5 h-3.5" />
+                            </button>
+
+                            <button
+                              type="button"
+                              disabled={isStreaming}
+                              onClick={() => handleRegenerate(message)}
+                              aria-label="Yanıtı yeniden oluştur"
+                              className="inline-flex items-center gap-1 px-2.5 h-7 rounded-full text-xs text-[var(--md-sys-color-on-surface-variant)] hover:text-[var(--md-sys-color-on-surface)] hover:bg-[var(--md-sys-color-surface-container)] transition-colors cursor-pointer disabled:opacity-40"
+                            >
+                              <RefreshCw className="w-3.5 h-3.5" />
+                              <span>Yenile</span>
+                            </button>
+                          </div>
+
+                          {/* One-Tap Quick Follow-Up Suggestions under Latest Assistant Turn */}
+                          {isLastMessage &&
+                            !isStreaming &&
+                            message.status !== "failed" &&
+                            Boolean(message.content) && (
+                              <div className="flex items-center gap-1.5 flex-wrap pt-1">
+                                {FOLLOW_UP_CHIPS.map((chip) => (
+                                  <button
+                                    key={chip}
+                                    type="button"
+                                    onClick={() => executeSend(chip)}
+                                    className="px-3 h-7 rounded-full bg-[var(--md-sys-color-surface-container-low)] hover:bg-[var(--md-sys-color-surface-container)] border border-[var(--lg-border)] hover:border-[var(--md-sys-color-primary)]/40 text-[11.5px] font-medium text-[var(--md-sys-color-on-surface-variant)] hover:text-[var(--md-sys-color-on-surface)] transition-colors cursor-pointer"
+                                  >
+                                    {chip}
+                                  </button>
+                                ))}
+                              </div>
                             )}
-                          >
-                            <ThumbsUp className="w-3.5 h-3.5" />
-                          </button>
-
-                          <button
-                            type="button"
-                            onClick={() => handleFeedback(message, "dislike")}
-                            aria-label="Yanıtı beğenme"
-                            aria-pressed={message.feedback === "dislike"}
-                            className={cn(
-                              "p-1.5 rounded-lg transition-colors cursor-pointer",
-                              message.feedback === "dislike"
-                                ? "bg-rose-500/15 text-rose-600 dark:text-rose-400"
-                                : "text-[var(--md-sys-color-on-surface-variant)] hover:text-[var(--md-sys-color-on-surface)] hover:bg-[var(--md-sys-color-surface-container)]"
-                            )}
-                          >
-                            <ThumbsDown className="w-3.5 h-3.5" />
-                          </button>
-
-                          <button
-                            type="button"
-                            disabled={isStreaming}
-                            onClick={() => handleRegenerate(message)}
-                            aria-label="Yanıtı yeniden oluştur"
-                            className="inline-flex items-center gap-1 px-2 h-7 rounded-lg text-xs text-[var(--md-sys-color-on-surface-variant)] hover:text-[var(--md-sys-color-on-surface)] hover:bg-[var(--md-sys-color-surface-container)] transition-colors cursor-pointer disabled:opacity-40"
-                          >
-                            <RefreshCw className="w-3.5 h-3.5" />
-                            <span>Yeniden Oluştur</span>
-                          </button>
                         </div>
                       )}
                     </div>
@@ -1967,7 +2378,7 @@ export function GencAiPage() {
                             activeErrorBanner.retryImageDataUrl
                           )
                         }
-                        className="px-3 h-8 rounded-xl bg-rose-600 text-white text-xs font-semibold hover:bg-rose-700 inline-flex items-center gap-1.5 cursor-pointer"
+                        className="px-3 h-8 rounded-full bg-rose-600 text-white text-xs font-semibold hover:bg-rose-700 inline-flex items-center gap-1.5 cursor-pointer"
                       >
                         <RefreshCw className="w-3.5 h-3.5" />
                         <span>Tekrar Dene</span>
@@ -1977,7 +2388,7 @@ export function GencAiPage() {
                       type="button"
                       onClick={() => setActiveErrorBanner(null)}
                       aria-label="Hata bildirimini kapat"
-                      className="p-1.5 rounded-lg hover:bg-black/10 cursor-pointer"
+                      className="p-1.5 rounded-full hover:bg-black/10 cursor-pointer"
                     >
                       <X className="w-3.5 h-3.5" />
                     </button>
@@ -1990,12 +2401,27 @@ export function GencAiPage() {
           )}
         </main>
 
-        {/* Bottom Composer Area (Keyboard & Safe-Area Aware) */}
-        <div className="px-3 sm:px-6 pt-2 pb-3 pb-safe bg-[var(--md-sys-color-surface)] border-t border-[var(--lg-border)]/70 shrink-0">
-          <div className="max-w-3xl mx-auto space-y-2">
+        {/* Floating Scroll-to-Bottom Button */}
+        {showScrollDown && visibleTimeline.length > 0 && (
+          <div className="pointer-events-none absolute bottom-[132px] sm:bottom-[138px] inset-x-0 flex justify-center z-20">
+            <button
+              type="button"
+              onClick={scrollToLatest}
+              aria-label="En alta in"
+              className="pointer-events-auto inline-flex items-center gap-1.5 h-8 px-3.5 rounded-full liquid-glass-strong text-xs font-semibold text-[var(--md-sys-color-on-surface)] hover:border-[var(--md-sys-color-primary)]/50 active:scale-95 transition-all cursor-pointer"
+            >
+              <ArrowDown className="w-3.5 h-3.5 text-[var(--md-sys-color-primary)]" />
+              <span>En alta in</span>
+            </button>
+          </div>
+        )}
+
+        {/* Bottom Pro Floating Composer Dock */}
+        <div className="px-3 sm:px-6 pt-2 pb-3 pb-safe bg-[var(--md-sys-color-surface)]/88 backdrop-blur-md border-t border-[var(--lg-border)]/70 shrink-0">
+          <div className="max-w-[740px] mx-auto space-y-2">
             {editingMessageId && (
-              <div className="flex items-center justify-between gap-2 px-3 py-1.5 rounded-xl bg-blue-500/10 border border-blue-500/25 text-xs text-[var(--md-sys-color-primary)]">
-                <span className="font-medium">
+              <div className="flex items-center justify-between gap-2 px-3.5 py-2 rounded-2xl bg-[var(--lg-pill-active-bg)] border border-[var(--lg-pill-active-border)] text-xs text-[var(--md-sys-color-primary)]">
+                <span className="font-semibold">
                   Önceki mesajını düzenliyorsun — gönderdiğinde bu noktadan yeni yanıt üretilir.
                 </span>
                 <button
@@ -2004,7 +2430,7 @@ export function GencAiPage() {
                     setEditingMessageId(null);
                     setDraft("");
                   }}
-                  className="font-semibold hover:underline cursor-pointer shrink-0"
+                  className="font-bold hover:underline cursor-pointer shrink-0"
                 >
                   İptal
                 </button>
@@ -2036,12 +2462,20 @@ export function GencAiPage() {
                 }
               }}
               className={cn(
-                "relative rounded-2xl bg-[var(--md-sys-color-surface-container-low)] border focus-within:border-[var(--md-sys-color-primary)]/60 focus-within:ring-2 focus-within:ring-[var(--md-sys-color-primary)]/15 transition-all p-2 sm:p-2.5",
+                "relative rounded-[26px] bg-[var(--md-sys-color-surface-container-low)] border focus-within:border-[var(--md-sys-color-primary)]/60 focus-within:ring-2 focus-within:ring-[var(--md-sys-color-primary)]/15 transition-all p-2.5 sm:p-3 shadow-sm",
                 isDraggingImage
                   ? "border-[var(--md-sys-color-primary)] ring-2 ring-[var(--md-sys-color-primary)]/25"
-                  : "border-[var(--lg-border)]"
+                  : "border-[var(--lg-border-outer)]"
               )}
             >
+              {/* Drag & Drop Visual Overlay */}
+              {isDraggingImage && (
+                <div className="absolute inset-0 z-20 rounded-[26px] bg-[var(--md-sys-color-surface-container)]/95 border-2 border-dashed border-[var(--md-sys-color-primary)] flex items-center justify-center gap-2 text-sm font-bold text-[var(--md-sys-color-primary)] pointer-events-none">
+                  <ImagePlus className="w-5 h-5" />
+                  <span>Görseli buraya bırak — Huwen analiz etsin</span>
+                </div>
+              )}
+
               {/* Hidden Image Input */}
               <input
                 ref={fileInputRef}
@@ -2053,19 +2487,19 @@ export function GencAiPage() {
 
               {/* Attached Image Thumbnail Preview */}
               {attachedImage && (
-                <div className="mb-2 px-2 pt-1 flex items-center gap-3">
-                  <div className="relative group inline-flex items-center gap-2.5 p-1.5 pr-3 rounded-xl bg-[var(--md-sys-color-surface)] border border-[var(--lg-border)] shadow-2xs">
+                <div className="mb-2 px-1.5 pt-0.5 flex items-center gap-3">
+                  <div className="relative group inline-flex items-center gap-2.5 p-1.5 pr-3 rounded-2xl bg-[var(--md-sys-color-surface)] border border-[var(--lg-border)]">
                     <img
                       src={attachedImage.dataUrl}
                       alt={attachedImage.name}
                       onClick={() => setPreviewLightboxUrl(attachedImage.dataUrl)}
-                      className="w-12 h-12 rounded-lg object-cover cursor-pointer border border-[var(--lg-border)]"
+                      className="w-12 h-12 rounded-xl object-cover cursor-pointer border border-[var(--lg-border)]"
                     />
                     <div className="min-w-0 max-w-[180px] sm:max-w-[240px]">
                       <div className="text-xs font-semibold text-[var(--md-sys-color-on-surface)] truncate">
                         {attachedImage.name}
                       </div>
-                      <div className="text-[11px] text-[var(--md-sys-color-primary)] font-medium">
+                      <div className="text-[11px] text-[var(--md-sys-color-primary)] font-semibold">
                         Görsel analizi için hazır
                       </div>
                     </div>
@@ -2073,7 +2507,7 @@ export function GencAiPage() {
                       type="button"
                       onClick={() => setAttachedImage(null)}
                       aria-label="Görseli kaldır"
-                      className="w-6 h-6 rounded-full bg-[var(--md-sys-color-surface-container-high)] hover:bg-rose-500/15 hover:text-rose-600 flex items-center justify-center transition-colors cursor-pointer"
+                      className="w-6 h-6 rounded-full bg-[var(--md-sys-color-surface-container-high)] hover:bg-rose-500/15 hover:text-rose-500 flex items-center justify-center transition-colors cursor-pointer"
                     >
                       <X className="w-3.5 h-3.5" />
                     </button>
@@ -2103,11 +2537,11 @@ export function GencAiPage() {
                     : activeModeMeta.placeholder
                 }
                 aria-label="Genç AI mesaj yazma alanı"
-                className="w-full resize-none bg-transparent px-2 py-1.5 text-[14.5px] leading-relaxed text-[var(--md-sys-color-on-surface)] placeholder:text-[var(--md-sys-color-on-surface-variant)] focus:outline-none max-h-[180px]"
+                className="w-full resize-none bg-transparent px-2.5 py-1.5 text-[15px] leading-relaxed text-[var(--md-sys-color-on-surface)] placeholder:text-[var(--md-sys-color-on-surface-variant)] focus:outline-none max-h-[180px]"
               />
 
-              <div className="flex items-center justify-between gap-2 pt-1.5 px-1">
-                <div className="flex items-center gap-1.5 relative">
+              <div className="flex items-center justify-between gap-2 pt-2 px-1">
+                <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar min-w-0">
                   {/* Multimodal Image Upload Button */}
                   <button
                     type="button"
@@ -2115,12 +2549,12 @@ export function GencAiPage() {
                     disabled={imageProcessing || isStreaming}
                     onClick={() => fileInputRef.current?.click()}
                     aria-label="Analiz için görsel yükle"
-                    title="PNG, JPG veya WEBP görsel yükle (veya panodan Ctrl+V ile yapıştır)"
+                    title="Görsel yükle veya Ctrl+V ile yapıştır"
                     className={cn(
-                      "inline-flex items-center gap-1.5 px-2.5 h-8 rounded-xl text-xs font-semibold border transition-colors cursor-pointer disabled:opacity-50",
+                      "inline-flex items-center gap-1.5 px-3 h-8 rounded-full text-xs font-semibold border transition-colors cursor-pointer disabled:opacity-50 shrink-0",
                       attachedImage
-                        ? "bg-[var(--md-sys-color-primary)]/12 text-[var(--md-sys-color-primary)] border-[var(--md-sys-color-primary)]/35"
-                        : "bg-transparent text-[var(--md-sys-color-on-surface-variant)] border-transparent hover:text-[var(--md-sys-color-on-surface)] hover:bg-[var(--md-sys-color-surface-container)]"
+                        ? "bg-[var(--lg-pill-active-bg)] text-[var(--md-sys-color-primary)] border-[var(--lg-pill-active-border)]"
+                        : "bg-[var(--md-sys-color-surface-container)] text-[var(--md-sys-color-on-surface-variant)] border-[var(--lg-border)] hover:text-[var(--md-sys-color-on-surface)]"
                     )}
                   >
                     {imageProcessing ? (
@@ -2128,41 +2562,84 @@ export function GencAiPage() {
                     ) : (
                       <ImagePlus className="w-3.5 h-3.5" />
                     )}
-                    <span>Resim Ekle</span>
+                    <span>Görsel</span>
                   </button>
 
+                  {/* Native Browser Voice Dictation (Turkish) */}
+                  {hasSpeechRecognition && (
+                    <button
+                      type="button"
+                      disabled={isStreaming}
+                      onClick={handleToggleVoiceInput}
+                      aria-label={isListeningVoice ? "Sesli dikteyi durdur" : "Sesle yaz"}
+                      title="Mikrofonla Türkçe dikte"
+                      className={cn(
+                        "inline-flex items-center gap-1.5 px-2.5 h-8 rounded-full text-xs font-semibold border transition-all cursor-pointer disabled:opacity-50 shrink-0",
+                        isListeningVoice
+                          ? "bg-rose-500/15 text-rose-500 border-rose-500/40 animate-pulse"
+                          : "bg-[var(--md-sys-color-surface-container)] text-[var(--md-sys-color-on-surface-variant)] border-[var(--lg-border)] hover:text-[var(--md-sys-color-on-surface)]"
+                      )}
+                    >
+                      {isListeningVoice ? (
+                        <MicOff className="w-3.5 h-3.5" />
+                      ) : (
+                        <Mic className="w-3.5 h-3.5" />
+                      )}
+                      <span className="hidden sm:inline">
+                        {isListeningVoice ? "Dinliyor..." : "Ses"}
+                      </span>
+                    </button>
+                  )}
+
+                  {/* Compact Inline Mode Pill inside Composer (Accessible when in conversation) */}
+                  {visibleTimeline.length > 0 && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        const idx = CHAT_MODE_OPTIONS.findIndex((m) => m.id === selectedMode);
+                        const next = CHAT_MODE_OPTIONS[(idx + 1) % CHAT_MODE_OPTIONS.length];
+                        setSelectedMode(next.id);
+                      }}
+                      title="Çalışma modunu değiştir"
+                      className="inline-flex items-center gap-1.5 px-2.5 h-8 rounded-full bg-[var(--md-sys-color-surface-container)] border border-[var(--lg-border)] text-xs font-semibold text-[var(--md-sys-color-on-surface-variant)] hover:text-[var(--md-sys-color-on-surface)] transition-colors cursor-pointer shrink-0"
+                    >
+                      <activeModeMeta.icon className="w-3.5 h-3.5 text-[var(--md-sys-color-primary)]" />
+                      <span className="hidden sm:inline">{activeModeMeta.shortLabel}</span>
+                    </button>
+                  )}
+
                   <span
-                    title="18+ ve Genç Güvenlik Kalkanı Aktif"
-                    className="hidden md:inline-flex items-center gap-1 px-2 h-7 rounded-lg bg-emerald-500/10 text-emerald-700 dark:text-emerald-400 text-[11px] font-semibold"
+                    title="Genç Güvenlik Kalkanı Aktif"
+                    className="hidden md:inline-flex items-center gap-1 px-2.5 h-7 rounded-full bg-[var(--md-sys-color-primary-container)] text-[var(--md-sys-color-primary)] text-[11px] font-semibold shrink-0"
                   >
                     <ShieldCheck className="w-3.5 h-3.5" />
-                    <span>Güvenli Mod</span>
+                    <span>Güvenli</span>
                   </span>
 
                   {draft.length > maxChars * 0.75 && (
                     <span
                       className={cn(
-                        "text-[11px] tabular-nums font-medium",
+                        "text-[11px] tabular-nums font-medium shrink-0",
                         charRemaining < 0
-                          ? "text-rose-600 dark:text-rose-400"
+                          ? "text-rose-500"
                           : "text-[var(--md-sys-color-on-surface-variant)]"
                       )}
                     >
                       {charRemaining < 0
-                        ? `${Math.abs(charRemaining)} karakter fazla`
-                        : `${charRemaining} karakter kaldı`}
+                        ? `${Math.abs(charRemaining)} fazla`
+                        : `${charRemaining} kaldı`}
                     </span>
                   )}
                 </div>
 
-                {/* Send / Stop Control */}
-                <div data-tour="genai-send">
+                {/* Circular / Pill Send & Stop Control */}
+                <div data-tour="genai-send" className="shrink-0">
                   {isStreaming ? (
                     <button
                       type="button"
                       onClick={handleStopStreaming}
                       aria-label="Yanıt üretimini durdur"
-                      className="h-9 px-3.5 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs font-semibold inline-flex items-center gap-1.5 transition-colors cursor-pointer"
+                      className="h-9 px-3.5 rounded-full bg-rose-600 hover:bg-rose-700 text-white text-xs font-bold inline-flex items-center gap-1.5 transition-colors cursor-pointer"
                     >
                       <Square className="w-3.5 h-3.5 fill-current" />
                       <span>Durdur</span>
@@ -2173,10 +2650,10 @@ export function GencAiPage() {
                       disabled={(!draft.trim() && !attachedImage) || charRemaining < 0 || !isOnline}
                       onClick={() => executeSend(draft, editingMessageId ?? undefined)}
                       aria-label="Mesajı gönder"
-                      className="h-9 px-3.5 rounded-xl bg-[var(--md-sys-color-primary)] text-[var(--md-sys-color-on-primary)] text-xs font-semibold inline-flex items-center gap-1.5 hover:opacity-95 disabled:opacity-40 disabled:pointer-events-none transition-all cursor-pointer"
+                      className="lg-btn-primary h-9 px-4 rounded-full text-xs font-bold inline-flex items-center gap-1.5 disabled:opacity-40 disabled:pointer-events-none active:scale-95 transition-all cursor-pointer"
                     >
                       <span className="hidden sm:inline">Gönder</span>
-                      <ArrowUp className="w-4 h-4" />
+                      <ArrowUp className="w-4 h-4 stroke-[2.5]" />
                     </button>
                   )}
                 </div>
@@ -2184,11 +2661,62 @@ export function GencAiPage() {
             </div>
 
             <p className="text-[11px] text-center text-[var(--md-sys-color-on-surface-variant)]">
-              Genç AI hata yapabilir; önemli bilgileri doğrula. Kişisel şifrelerini ve hassas verilerini paylaşma.
+              Genç AI hata yapabilir; önemli bilgileri doğrula. Kişisel şifrelerini paylaşma.
             </p>
           </div>
         </div>
       </div>
+
+      {/* Keyboard Shortcuts Modal */}
+      {shortcutsOpen && (
+        <div
+          className="fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex items-center justify-center p-4"
+          role="dialog"
+          aria-modal="true"
+          aria-label="Klavye kısayolları"
+          onClick={() => setShortcutsOpen(false)}
+        >
+          <div
+            onClick={(e) => e.stopPropagation()}
+            className="w-full max-w-sm rounded-[24px] liquid-glass-strong p-5 space-y-4"
+          >
+            <div className="flex items-center justify-between">
+              <div className="flex items-center gap-2">
+                <Keyboard className="w-4.5 h-4.5 text-[var(--md-sys-color-primary)]" />
+                <h2 className="text-sm font-bold text-[var(--md-sys-color-on-surface)]">
+                  Klavye Kısayolları
+                </h2>
+              </div>
+              <button
+                type="button"
+                onClick={() => setShortcutsOpen(false)}
+                aria-label="Kapat"
+                className="w-8 h-8 rounded-full hover:bg-[var(--md-sys-color-surface-container)] flex items-center justify-center cursor-pointer"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            <div className="divide-y divide-[var(--lg-border)] text-xs">
+              {[
+                ["Mesaj gönder", "Enter"],
+                ["Yeni satıra geç", "Shift + Enter"],
+                ["Yeni sohbet başlat", "Ctrl / ⌘ + Shift + O"],
+                ["Kenar çubuğunu aç/kapat", "Ctrl / ⌘ + B"],
+                ["Ekran görüntüsü yapıştır", "Ctrl / ⌘ + V"],
+                ["Pencereyi kapat / iptal", "Esc"],
+              ].map(([label, keys]) => (
+                <div key={label} className="py-2.5 flex items-center justify-between gap-3">
+                  <span className="text-[var(--md-sys-color-on-surface-variant)]">{label}</span>
+                  <kbd className="px-2 py-0.5 rounded-lg bg-[var(--md-sys-color-surface-container)] border border-[var(--lg-border)] font-mono text-[11px] font-semibold text-[var(--md-sys-color-on-surface)]">
+                    {keys}
+                  </kbd>
+                </div>
+              ))}
+            </div>
+          </div>
+        </div>
+      )}
 
       {/* Image Lightbox Modal */}
       {previewLightboxUrl && (

@@ -267,14 +267,14 @@ export function Explore() {
   const isTypingQuery = query.trim().length >= 2;
 
   return (
-    <div className="min-h-screen w-full bg-[var(--md-sys-color-surface)] text-[var(--md-sys-color-on-surface)] pb-24 transition-colors">
+    <div className="min-h-screen w-full bg-transparent text-[var(--md-sys-color-on-surface)] gs-scroll-clearance transition-colors">
       {/* 1. CLEAN INSTAGRAM-STYLE FIXED TOP SEARCH HEADER (Global AppHeader is hidden on /explore) */}
       <header className="sticky top-0 z-30 liquid-glass-header border-b border-[var(--lg-border)]">
-        <div className="max-w-4xl mx-auto px-3 sm:px-5 py-2.5 space-y-2.5">
+        <div className="w-full px-4 pt-3 pb-0 space-y-2.5">
           {/* Search Input Row */}
-          <div className="flex items-center gap-2.5">
+          <div className="flex items-center gap-2.5 pb-1">
             <div className="relative flex-1 group">
-              <Search className="w-4 h-4 absolute left-3.5 top-1/2 -translate-y-1/2 text-[var(--md-sys-color-on-surface-variant)] group-focus-within:text-[var(--md-sys-color-primary)] transition-colors pointer-events-none" />
+              <Search className="w-4 h-4 absolute left-3.5 top-1/2 -translate-y-1/2 text-[var(--md-sys-color-on-surface-variant)] pointer-events-none" />
               <input
                 ref={searchInputRef}
                 type="text"
@@ -291,14 +291,14 @@ export function Explore() {
                 }}
                 placeholder="Ara: Kişi, #etiket veya gönderi..."
                 aria-label="Keşfet Arama"
-                className="w-full h-10 bg-[var(--md-sys-color-surface-container-high)] focus:bg-[var(--md-sys-color-surface-container-highest)] rounded-xl pl-10 pr-9 text-sm font-medium outline-none ring-1 ring-transparent focus:ring-[var(--md-sys-color-primary)]/40 transition-all placeholder:text-[var(--md-sys-color-on-surface-variant)]"
+                className="w-full h-10 liquid-glass-input rounded-lg pl-10 pr-9 text-sm font-normal outline-none placeholder:text-[var(--md-sys-color-on-surface-variant)]"
               />
               {query.length > 0 && (
                 <button
                   type="button"
                   onClick={() => setQuery("")}
                   aria-label="Metni temizle"
-                  className="absolute right-2 top-1/2 -translate-y-1/2 w-6 h-6 rounded-full bg-slate-400/25 hover:bg-slate-400/40 flex items-center justify-center text-[var(--md-sys-color-on-surface)] cursor-pointer"
+                  className="absolute right-2 top-1/2 -translate-y-1/2 w-6 h-6 rounded-full hover:bg-[var(--glass-tint-hover)] flex items-center justify-center text-[var(--md-sys-color-on-surface-variant)] cursor-pointer"
                 >
                   <X className="w-3.5 h-3.5" />
                 </button>
@@ -316,10 +316,10 @@ export function Explore() {
             )}
           </div>
 
-          {/* Segmented Tabs when in Search Mode, OR Category Filter Bar when in Discovery Mosaic Mode */}
+          {/* Underline Tabs in Search Mode OR Horizontal Category Strip */}
           {isSearchActive ? (
             <div
-              className="grid grid-cols-4 border-t border-[var(--lg-border)] -mx-3 sm:-mx-5 px-3 sm:px-5 pt-1"
+              className="flex items-stretch -mx-4 px-2 overflow-x-auto no-scrollbar"
               role="tablist"
               aria-label="Arama Kategorileri"
             >
@@ -339,12 +339,7 @@ export function Explore() {
                     role="tab"
                     aria-selected={active}
                     onClick={() => setActiveTab(tab.id)}
-                    className={cn(
-                      "py-2 text-xs sm:text-[13px] font-semibold border-b-2 transition-colors cursor-pointer whitespace-nowrap",
-                      active
-                        ? "border-[var(--md-sys-color-primary)] text-[var(--md-sys-color-on-surface)]"
-                        : "border-transparent text-[var(--md-sys-color-on-surface-variant)] hover:text-[var(--md-sys-color-on-surface)]"
-                    )}
+                    className="gs-underline-tab flex-1"
                   >
                     {tab.label}
                   </button>
@@ -352,7 +347,7 @@ export function Explore() {
               })}
             </div>
           ) : (
-            <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-0.5">
+            <div className="flex items-center gap-2 overflow-x-auto no-scrollbar pb-2.5">
               {EXPLORE_CATEGORIES.map((cat) => {
                 const active = selectedCategory === cat.id;
                 return (
@@ -366,12 +361,8 @@ export function Explore() {
                         setSelectedCategory(cat.id);
                       }
                     }}
-                    className={cn(
-                      "px-3.5 py-1.5 rounded-lg text-xs font-semibold transition-colors whitespace-nowrap shrink-0 cursor-pointer",
-                      active
-                        ? "bg-[var(--md-sys-color-on-surface)] text-[var(--md-sys-color-surface)]"
-                        : "bg-[var(--md-sys-color-surface-container)] hover:bg-[var(--md-sys-color-surface-container-high)] text-[var(--md-sys-color-on-surface)]"
-                    )}
+                    aria-pressed={active}
+                    className="gs-chip shrink-0"
                   >
                     {cat.label}
                   </button>
@@ -550,10 +541,8 @@ export function Explore() {
                                   type="button"
                                   onClick={() => handleFollowToggle(u)}
                                   className={cn(
-                                    "px-4 py-1.5 rounded-lg text-xs font-semibold transition-colors shrink-0 cursor-pointer",
-                                    isFollowing
-                                      ? "bg-[var(--md-sys-color-surface-container-high)] text-[var(--md-sys-color-on-surface)]"
-                                      : "bg-[var(--md-sys-color-primary)] hover:brightness-110 text-[var(--md-sys-color-on-primary)]"
+                                    "px-4 py-1.5 rounded-full text-xs font-semibold shrink-0 cursor-pointer whitespace-nowrap",
+                                    isFollowing ? "lg-btn-outline" : "lg-btn-primary"
                                   )}
                                 >
                                   {isFollowing ? "Takipte" : "Takip Et"}
@@ -644,8 +633,54 @@ export function Explore() {
             )}
           </div>
         ) : (
-          /* DISCOVERY MODE: INSTAGRAM 3-COLUMN VISUAL MOSAIC */
-          <div className="space-y-6">
+          /* DISCOVERY MODE: CLEAN HAIRLINE TRENDING + 3-COLUMN MOSAIC */
+          <div className="w-full">
+            {/* Numbered "Gündemdekiler" 1px hairline list */}
+            {trendingTags.length > 0 && (
+              <section
+                aria-label="Gündemdekiler"
+                className="border-b border-[var(--lg-border)]"
+              >
+                <div className="flex items-center gap-2 px-4 pt-3.5 pb-2">
+                  <TrendingUp className="w-4 h-4 text-[var(--md-sys-color-on-surface-variant)]" />
+                  <h2 className="text-xs font-semibold uppercase tracking-wider text-[var(--md-sys-color-on-surface-variant)]">
+                    Gündemdekiler
+                  </h2>
+                </div>
+                <ol className="divide-y divide-[var(--lg-border)]">
+                  {trendingTags.slice(0, 6).map((item, idx) => {
+                    const tagName = item.name || item.tag;
+                    const count = item.postCount ?? item.count ?? 0;
+                    return (
+                      <li key={tagName || idx}>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            saveRecentSearch(`#${tagName}`);
+                            navigate(`/hashtags/${encodeURIComponent(tagName)}`);
+                          }}
+                          className="w-full px-4 py-3 flex items-center gap-3.5 text-left hover:bg-[var(--glass-tint-hover)] transition-colors cursor-pointer"
+                        >
+                          <span className="w-6 text-xs font-mono font-semibold tabular-nums text-[var(--md-sys-color-outline)]">
+                            {idx + 1}
+                          </span>
+                          <span className="min-w-0 flex-1">
+                            <span className="block text-sm font-semibold text-[var(--md-sys-color-on-surface)] truncate">
+                              #{tagName}
+                            </span>
+                            <span className="block text-xs text-[var(--md-sys-color-on-surface-variant)] tabular-nums">
+                              {count} gönderi
+                            </span>
+                          </span>
+                          <ArrowUpRight className="w-4 h-4 text-[var(--md-sys-color-outline)] shrink-0" />
+                        </button>
+                      </li>
+                    );
+                  })}
+                </ol>
+              </section>
+            )}
+
             {loadingMosaic ? (
               <div className="grid grid-cols-3 gap-0.5 sm:gap-1.5 pt-0.5 sm:px-5 sm:pt-3">
                 {Array.from({ length: 12 }).map((_, i) => (
@@ -718,8 +753,8 @@ export function Explore() {
                           />
                         )
                       ) : (
-                        /* Cohesive High-Contrast Typographic Tile for Text/Poll Posts */
-                        <div className="w-full h-full p-2.5 sm:p-4 flex flex-col justify-between bg-gradient-to-br from-slate-100 to-slate-200/80 dark:from-[#121926] dark:to-[#0c111b]">
+                        /* Cohesive Carbon-Neutral Typographic Tile for Text/Poll Posts */
+                        <div className="w-full h-full p-2.5 sm:p-4 flex flex-col justify-between bg-[var(--lg-bg)] border border-[var(--lg-border)]">
                           <div className="flex items-center justify-between gap-1 text-[10px] font-semibold text-slate-500 dark:text-slate-400">
                             <span className="truncate">@{post.user?.username || "uye"}</span>
                             {post.postType === "POLL" && (
@@ -794,7 +829,7 @@ export function Explore() {
                     return (
                       <div
                         key={u.id}
-                        className="min-w-[155px] max-w-[170px] rounded-2xl border border-[var(--lg-border)] bg-[var(--md-sys-color-surface-container-low)] p-4 flex flex-col items-center text-center justify-between shrink-0"
+                        className="min-w-[155px] max-w-[170px] liquid-glass rounded-2xl p-4 flex flex-col items-center text-center justify-between shrink-0"
                       >
                         <Link
                           to={`/profile/${u.username}`}
@@ -823,10 +858,8 @@ export function Explore() {
                           type="button"
                           onClick={() => handleFollowToggle(u)}
                           className={cn(
-                            "w-full mt-3 py-1.5 px-3 rounded-lg text-xs font-semibold transition-colors cursor-pointer",
-                            isFollowing
-                              ? "bg-[var(--md-sys-color-surface-container-high)] text-[var(--md-sys-color-on-surface)]"
-                              : "bg-[var(--md-sys-color-primary)] hover:brightness-110 text-[var(--md-sys-color-on-primary)]"
+                            "w-full mt-3 py-1.5 px-3 rounded-full text-xs font-semibold cursor-pointer whitespace-nowrap",
+                            isFollowing ? "lg-btn-outline" : "lg-btn-primary"
                           )}
                         >
                           {isFollowing ? "Takipte" : "Takip Et"}
@@ -842,7 +875,7 @@ export function Explore() {
             <div className="px-3 sm:px-5 pb-4">
               <Link
                 to="/projects"
-                className="rounded-2xl border border-[var(--lg-border)] bg-[var(--md-sys-color-surface-container-low)] hover:border-[var(--md-sys-color-primary)]/40 px-4 py-3.5 flex items-center justify-between gap-3 transition-colors group"
+                className="liquid-glass rounded-2xl hover:border-[var(--md-sys-color-primary)]/40 px-4 py-3.5 flex items-center justify-between gap-3 transition-colors group"
               >
                 <div className="flex items-center gap-3 min-w-0">
                   <div className="w-10 h-10 rounded-xl bg-[var(--md-sys-color-primary-container)] text-[var(--md-sys-color-primary)] flex items-center justify-center shrink-0">

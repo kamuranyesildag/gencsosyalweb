@@ -14,7 +14,7 @@ import { motion } from "motion/react";
 import { useSEO } from "../hooks/useSEO";
 
 const INPUT_CLASS =
-  "w-full h-12 rounded-2xl border border-[var(--lg-border)] bg-[var(--md-sys-color-surface-container-low)] hover:border-[var(--md-sys-color-outline)]/60 focus:border-[var(--md-sys-color-primary)] focus:bg-[var(--md-sys-color-surface)] focus:ring-4 focus:ring-[var(--md-sys-color-primary)]/12 text-[var(--md-sys-color-on-surface)] placeholder:text-[var(--md-sys-color-on-surface-variant)]/75 text-sm font-medium focus:outline-none transition-all";
+  "w-full h-12 rounded-2xl liquid-glass-input focus:border-[var(--md-sys-color-primary)] focus:ring-4 focus:ring-[var(--md-sys-color-primary)]/15 text-[var(--md-sys-color-on-surface)] placeholder:text-[var(--md-sys-color-on-surface-variant)]/80 text-sm font-medium focus:outline-none transition-all";
 
 export function ForgotPassword() {
   useSEO({
@@ -90,7 +90,7 @@ export function ForgotPassword() {
           <div className="space-y-2.5 pt-1">
             <Link
               to="/login"
-              className="w-full h-12 px-6 rounded-2xl liquid-glass-orb font-bold text-sm transition-all flex items-center justify-center gap-2 cursor-pointer active:scale-[0.985]"
+              className="lg-btn-primary w-full h-12 px-6 rounded-2xl font-bold text-sm flex items-center justify-center gap-2 cursor-pointer"
             >
               <ArrowLeft className="w-4 h-4" />
               <span>Giriş Ekranına Dön</span>
@@ -102,7 +102,7 @@ export function ForgotPassword() {
                 setSuccess(false);
                 setError("");
               }}
-              className="w-full h-11 px-4 rounded-2xl border border-[var(--lg-border)] bg-[var(--md-sys-color-surface-container-low)] hover:bg-[var(--md-sys-color-surface-container-high)] text-xs font-semibold text-[var(--md-sys-color-on-surface-variant)] hover:text-[var(--md-sys-color-on-surface)] transition-colors inline-flex items-center justify-center gap-1.5 cursor-pointer"
+              className="lg-btn-outline w-full h-11 px-4 rounded-2xl text-xs font-semibold text-[var(--md-sys-color-on-surface-variant)] hover:text-[var(--md-sys-color-on-surface)] inline-flex items-center justify-center gap-1.5 cursor-pointer"
             >
               <RotateCw className="w-3.5 h-3.5" />
               <span>Farklı bir e-posta dene</span>
@@ -184,7 +184,7 @@ export function ForgotPassword() {
               <button
                 type="submit"
                 disabled={loading || !email.trim()}
-                className="group w-full h-12 px-6 rounded-2xl liquid-glass-orb disabled:opacity-45 disabled:pointer-events-none font-bold text-sm transition-all flex items-center justify-center gap-2 cursor-pointer active:scale-[0.985]"
+                className="lg-btn-primary group w-full h-12 px-6 rounded-2xl disabled:opacity-45 disabled:pointer-events-none font-bold text-sm flex items-center justify-center gap-2 cursor-pointer"
               >
                 {loading ? (
                   <>

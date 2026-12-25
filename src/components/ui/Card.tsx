@@ -9,17 +9,12 @@ export interface CardProps extends React.HTMLAttributes<HTMLDivElement> {
 }
 
 const variantStyles: Record<CardVariant, string> = {
-  // Frosted Liquid Glass Card
   default: 'liquid-glass',
-  // Outlined Frosted Glass Card
   bordered: 'liquid-glass border border-[var(--lg-border)]',
-  // Subtle Translucent Glass Surface
   flat: 'liquid-glass shadow-none',
-  // High-refraction Elevated Liquid Glass Card
   elevated: 'liquid-glass-strong',
-  // Interactive Frosted Liquid Glass Card
   interactive:
-    'liquid-glass hover:bg-white/75 dark:hover:bg-white/[0.09] hover:-translate-y-[1px] hover:shadow-[var(--lg-dock-shadow)] cursor-pointer transition-all duration-200 ease-out',
+    'liquid-glass hover:border-[var(--md-sys-color-outline)]/45 hover:shadow-[var(--md-elevation-1)] cursor-pointer transition-all duration-150 ease-out',
   glass: 'liquid-glass-strong',
 };
 
@@ -36,7 +31,7 @@ export const Card = React.forwardRef<HTMLDivElement, CardProps>(
       <div
         ref={ref}
         className={cn(
-          'rounded-[24px] overflow-hidden transition-colors',
+          'rounded-2xl overflow-hidden transition-colors',
           variantStyles[variant],
           paddingStyles[padding],
           className

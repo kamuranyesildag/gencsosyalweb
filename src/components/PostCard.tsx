@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useRef } from "react";
 import { Link, useNavigate } from "react-router";
 import { VerifiedBadge } from "./VerifiedBadge";
+import { CoffeeSupportBadge } from "./CoffeeSupportBadge";
 import {
   Image as ImageIcon,
   ShieldAlert,
@@ -41,10 +42,11 @@ import { useAuthStore } from "../context/useAuth";
 import { useAuthModalStore } from "../context/useAuthModal";
 import { useFollowStore } from "../context/useFollowStore";
 import { useStoryCreateModalStore } from "../context/useStoryCreateModal";
-import { motion } from "motion/react";
+import { motion, AnimatePresence } from "motion/react";
 import { toast } from "./ui/Toast";
 import { confirmDialog } from "./ui/ConfirmDialog";
 import { PostMediaGallery } from "./media/PostMediaGallery";
+import { FloatingLikersOverlay, type PostLiker } from "./media/FloatingLikersOverlay";
 import { PostMusicPlayer } from "./posts/PostMusicPlayer";
 import { triggerHaptic } from "../utils/haptics";
 
@@ -72,6 +74,9 @@ export function PostCard({
   const [showReactionPicker, setShowReactionPicker] = useState(false);
   const reactionPickerTimeoutRef = useRef<NodeJS.Timeout | null>(null);
   const [likeCount, setLikeCount] = useState(post.likeCount || 0);
+  const [recentLikers, setRecentLikers] = useState<PostLiker[]>(
+    Array.isArray(post.recentLikers) ? post.recentLikers : []
+  );
   const [saved, setSaved] = useState(post.isSaved || false);
   const [reposted, setReposted] = useState(post.isReposted || false);
   const [repostCount, setRepostCount] = useState(post.repostCount || 0);
@@ -91,6 +96,12 @@ export function PostCard({
     localFollowOverride !== null
       ? localFollowOverride
       : Boolean(post.user?.isFollowing || isFollowedInStore);
+
+  useEffect(() => {
+    if (Array.isArray(post.recentLikers)) {
+      setRecentLikers(post.recentLikers);
+    }
+  }, [post.recentLikers]);
 
   useEffect(() => {
     if (post.user?.id && post.user?.isFollowing) {
@@ -262,12 +273,16 @@ export function PostCard({
     const isRemoving = reactionType === type;
     const oldReaction = reactionType;
     const currentLikeCount = likeCount;
+    const prevLikers = recentLikers;
 
     try {
       if (isRemoving) {
         setReactionType(null);
         setLiked(false);
         setLikeCount(Math.max(0, currentLikeCount - 1));
+        if (currentUser?.id) {
+          setRecentLikers((prev) => prev.filter((u) => Number(u.id) !== Number(currentUser.id)));
+        }
         const res = await fetchApi(`/posts/${postPublicId}/reaction`, { method: "DELETE" });
         if (!res.ok) throw new Error("Failed");
       } else {
@@ -275,6 +290,19 @@ export function PostCard({
         setReactionType(type);
         setLiked(true);
         if (wasEmpty) setLikeCount(currentLikeCount + 1);
+        if (currentUser?.id && currentUser?.username) {
+          setRecentLikers((prev) => [
+            {
+              id: Number(currentUser.id),
+              username: currentUser.username,
+              displayName: currentUser.displayName || currentUser.username,
+              avatarUrl: currentUser.avatarUrl || null,
+              isVerified: Boolean(currentUser.isVerified),
+              type,
+            },
+            ...prev.filter((u) => Number(u.id) !== Number(currentUser.id)),
+          ]);
+        }
         const res = await fetchApi(`/posts/${postPublicId}/reaction`, {
           method: "POST",
           data: { type },
@@ -286,6 +314,7 @@ export function PostCard({
       setReactionType(oldReaction);
       setLiked(!!oldReaction);
       setLikeCount(currentLikeCount);
+      setRecentLikers(prevLikers);
     } finally {
       setIsLiking(false);
     }
@@ -492,70 +521,13 @@ export function PostCard({
     }
   };
 
+  const staggerMs = Math.min(index ?? 0, 6) * 35;
+
   return (
-    <div className="w-full">
-      {post.repostedBy && (
-        <div className="flex items-center gap-2 px-4 sm:px-5 pt-2.5 pb-1 text-[13px] font-semibold text-emerald-600 dark:text-emerald-400">
-          <Repeat2 className="w-3.5 h-3.5" />
-          <Link
-            to={`/profile/${post.repostedBy?.username}`}
-            onClick={(e) => e.stopPropagation()}
-            className="hover:underline"
-          >
-            {post.repostedBy?.displayName || post.repostedBy?.username}
-          </Link>
-          <span className="text-slate-400 dark:text-slate-500 font-normal">
-            yeniden paylaştı
-          </span>
-        </div>
-      )}
-
-      {!post.repostedBy && post.quotedPost && (
-        <div className="flex items-center gap-2 px-4 sm:px-5 pt-2.5 pb-1 text-[13px] font-semibold text-slate-500 dark:text-slate-400">
-          <svg
-            xmlns="http://www.w3.org/2000/svg"
-            width="13"
-            height="13"
-            viewBox="0 0 24 24"
-            fill="none"
-            stroke="currentColor"
-            strokeWidth="2"
-            strokeLinecap="round"
-            strokeLinejoin="round"
-          >
-            <path d="M17 3a2.85 2.83 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5Z" />
-            <path d="m15 5 4 4" />
-          </svg>
-          <span>
-            {post.user?.displayName || post.user?.username} alıntıladı
-          </span>
-        </div>
-      )}
-
-      {!post.repostedBy && hasCollab && firstCollab && (
-        <div className="flex items-center gap-1.5 px-4 sm:px-5 pt-2.5 pb-1 text-[12px] font-medium text-[var(--md-sys-color-primary)]">
-          <Users className="w-3.5 h-3.5 shrink-0" />
-          <span className="font-semibold text-[var(--md-sys-color-on-surface-variant)]">
-            Ortak Yayın:
-          </span>
-          <Link
-            to={`/profile/${post.user?.username}`}
-            onClick={(e) => e.stopPropagation()}
-            className="hover:underline font-semibold"
-          >
-            {post.user?.displayName || post.user?.username}
-          </Link>
-          <span className="text-[var(--md-sys-color-outline)]">ve</span>
-          <Link
-            to={`/profile/${firstCollab.username}`}
-            onClick={(e) => e.stopPropagation()}
-            className="hover:underline font-semibold"
-          >
-            {firstCollab.displayName || firstCollab.username}
-          </Link>
-        </div>
-      )}
-
+    <div
+      className="w-full gs-card-enter"
+      style={{ ["--gs-stagger" as string]: `${staggerMs}ms` }}
+    >
       <article
         ref={articleRef}
         id={index !== undefined ? `post-index-${index}` : `post-${postPublicId}`}
@@ -566,276 +538,323 @@ export function PostCard({
           }
         }}
         className={cn(
-          "group relative flex flex-col sm:flex-row gap-2.5 sm:gap-4 p-3 sm:p-5 w-full",
-          "m3-card transition-all duration-200",
-          "hover:shadow-[var(--md-elevation-2)] dark:hover:bg-[var(--md-sys-color-surface-container-high)]/75",
-          "cursor-pointer",
+          "group relative flex flex-col w-full gs-post-card p-4 sm:p-5 cursor-pointer",
           isKeyboardFocused &&
-            "ring-2 ring-[var(--md-sys-color-primary)] bg-[var(--md-sys-color-primary-container)]/20",
+            "ring-2 ring-[var(--md-sys-color-primary)] border-[var(--md-sys-color-primary)]/50",
           post.postType === "SENSITIVE" && !isRevealed && "opacity-95",
           className
         )}
       >
-        {/* Desktop Avatar */}
-        <div className="hidden sm:block shrink-0 relative">
-          {hasCollab && firstCollab ? (
-            <div className="relative w-11 h-11">
-              <Link
-                to={`/profile/${post.user?.username}`}
-                onClick={(e) => e.stopPropagation()}
-                aria-label={`${post.user?.displayName || post.user?.username} profili`}
-                className="absolute top-0 left-0 z-10 transition-transform duration-150 hover:scale-105"
-                title={post.user?.displayName || post.user?.username}
-              >
-                <Avatar
-                  url={post.user?.avatarUrl}
-                  name={post.user?.displayName || post.user?.username}
-                  size="sm"
-                  className="w-7.5 h-7.5 rounded-full ring-2 ring-white dark:ring-[#0D121D] shadow-xs"
-                />
-              </Link>
-              <Link
-                to={`/profile/${firstCollab.username}`}
-                onClick={(e) => e.stopPropagation()}
-                aria-label={`${firstCollab.displayName || firstCollab.username} profili`}
-                className="absolute bottom-0 right-0 z-20 transition-transform duration-150 hover:scale-105"
-                title={firstCollab.displayName || firstCollab.username}
-              >
-                <Avatar
-                  url={firstCollab.avatarUrl}
-                  name={firstCollab.displayName || firstCollab.username}
-                  size="sm"
-                  className="w-7.5 h-7.5 rounded-full ring-2 ring-white dark:ring-[#0D121D] shadow-xs"
-                />
-              </Link>
-            </div>
-          ) : (
-              <Link
-                to={`/profile/${post.user?.username}`}
-                onClick={(e) => e.stopPropagation()}
-                aria-label={`${post.user?.displayName || post.user?.username} profili`}
-                className="block rounded-full focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-[var(--md-sys-color-primary)] relative z-0 transition-transform duration-150 hover:scale-105"
-              >
-                <Avatar
-                  url={post.user?.avatarUrl}
-                  name={post.user?.displayName || post.user?.username}
-                  size="md"
-                  className="hover:opacity-95 transition-opacity"
-                />
-              </Link>
-          )}
-        </div>
+        {/* Integrated Context Ribbon (Repost / Quote / Collab / Community / Project) */}
+        {(post.repostedBy ||
+          (!post.repostedBy && post.quotedPost) ||
+          (!post.repostedBy && hasCollab && firstCollab) ||
+          post.community ||
+          post.project) && (
+          <div className="flex flex-wrap items-center gap-2 pb-2.5 mb-3 border-b border-[var(--lg-border)]/60 text-[12px]">
+            {post.repostedBy && (
+              <div className="inline-flex items-center gap-1.5 font-semibold text-emerald-600 dark:text-emerald-400">
+                <Repeat2 className="w-3.5 h-3.5 shrink-0" />
+                <Link
+                  to={`/profile/${post.repostedBy?.username}`}
+                  onClick={(e) => e.stopPropagation()}
+                  className="hover:underline"
+                >
+                  {post.repostedBy?.displayName || post.repostedBy?.username}
+                </Link>
+                <span className="text-[var(--md-sys-color-on-surface-variant)] font-normal">
+                  yeniden paylaştı
+                </span>
+              </div>
+            )}
 
-        {/* Main Column */}
-        <div className="flex-1 min-w-0 flex flex-col">
-          {/* Header Row */}
-          <div className="flex items-start justify-between gap-2 mb-2">
-            <div className="flex items-start sm:items-center gap-2.5 min-w-0 flex-1">
-              {/* Mobile Avatar */}
-              <div className="sm:hidden shrink-0 pt-0.5 relative">
-                {hasCollab && firstCollab ? (
-                  <div className="relative w-9 h-9">
-                    <Link
-                      to={`/profile/${post.user?.username}`}
-                      onClick={(e) => e.stopPropagation()}
-                      className="absolute top-0 left-0 z-10"
-                      title={post.user?.displayName || post.user?.username}
-                    >
-                      <Avatar
-                        url={post.user?.avatarUrl}
-                        name={post.user?.displayName || post.user?.username}
-                        size="xs"
-                        className="w-6 h-6 rounded-full ring-1.5 ring-white dark:ring-[#0D121D]"
-                      />
-                    </Link>
-                    <Link
-                      to={`/profile/${firstCollab.username}`}
-                      onClick={(e) => e.stopPropagation()}
-                      className="absolute bottom-0 right-0 z-20"
-                      title={firstCollab.displayName || firstCollab.username}
-                    >
-                      <Avatar
-                        url={firstCollab.avatarUrl}
-                        name={firstCollab.displayName || firstCollab.username}
-                        size="xs"
-                        className="w-6 h-6 rounded-full ring-1.5 ring-white dark:ring-[#0D121D]"
-                      />
-                    </Link>
-                  </div>
-                ) : (
+            {!post.repostedBy && post.quotedPost && (
+              <div className="inline-flex items-center gap-1.5 font-semibold text-[var(--md-sys-color-on-surface-variant)]">
+                <svg
+                  xmlns="http://www.w3.org/2000/svg"
+                  width="13"
+                  height="13"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="2"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                >
+                  <path d="M17 3a2.85 2.83 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5Z" />
+                  <path d="m15 5 4 4" />
+                </svg>
+                <span>
+                  {post.user?.displayName || post.user?.username} alıntıladı
+                </span>
+              </div>
+            )}
+
+            {!post.repostedBy && hasCollab && firstCollab && (
+              <div className="inline-flex items-center gap-1.5 font-medium text-[var(--md-sys-color-primary)]">
+                <Users className="w-3.5 h-3.5 shrink-0" />
+                <span className="font-semibold text-[var(--md-sys-color-on-surface-variant)]">
+                  Ortak Yayın:
+                </span>
+                <Link
+                  to={`/profile/${post.user?.username}`}
+                  onClick={(e) => e.stopPropagation()}
+                  className="hover:underline font-semibold"
+                >
+                  {post.user?.displayName || post.user?.username}
+                </Link>
+                <span className="text-[var(--md-sys-color-on-surface-variant)]">ve</span>
+                <Link
+                  to={`/profile/${firstCollab.username}`}
+                  onClick={(e) => e.stopPropagation()}
+                  className="hover:underline font-semibold"
+                >
+                  {firstCollab.displayName || firstCollab.username}
+                </Link>
+              </div>
+            )}
+
+            {post.community && (
+              <Link
+                to={`/communities/${post.community.slug}`}
+                onClick={(e) => e.stopPropagation()}
+                className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-[var(--md-sys-color-primary)]/12 text-[var(--md-sys-color-primary)] border border-[var(--md-sys-color-primary)]/20 font-semibold text-[11px] hover:bg-[var(--md-sys-color-primary)]/18 transition-colors ml-auto"
+              >
+                <Users className="w-3 h-3" />
+                <span className="truncate max-w-[160px]">{post.community.name}</span>
+              </Link>
+            )}
+
+            {post.project && (
+              <Link
+                to={`/projects/${post.project.id}`}
+                onClick={(e) => e.stopPropagation()}
+                className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-teal-500/12 text-teal-600 dark:text-teal-300 border border-teal-500/20 font-semibold text-[11px] hover:bg-teal-500/18 transition-colors ml-auto"
+              >
+                <Sparkles className="w-3 h-3" />
+                <span className="truncate max-w-[160px]">{post.project.title}</span>
+              </Link>
+            )}
+          </div>
+        )}
+
+        {/* Modern Unified Author Header */}
+        <div className="flex items-start justify-between gap-2.5 mb-3">
+          <div className="flex items-center gap-3 min-w-0 flex-1">
+            {/* Avatar */}
+            <div className="shrink-0 relative">
+              {hasCollab && firstCollab ? (
+                <div className="relative w-11 h-11">
                   <Link
                     to={`/profile/${post.user?.username}`}
                     onClick={(e) => e.stopPropagation()}
                     aria-label={`${post.user?.displayName || post.user?.username} profili`}
-                    className="relative z-0 block focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 rounded-full"
+                    className="absolute top-0 left-0 z-10 transition-transform duration-200 hover:scale-105"
+                    title={post.user?.displayName || post.user?.username}
                   >
                     <Avatar
                       url={post.user?.avatarUrl}
                       name={post.user?.displayName || post.user?.username}
                       size="sm"
-                      className="w-9 h-9"
+                      className="w-7.5 h-7.5 rounded-full ring-2 ring-[var(--md-sys-color-surface-container-low)]"
                     />
                   </Link>
+                  <Link
+                    to={`/profile/${firstCollab.username}`}
+                    onClick={(e) => e.stopPropagation()}
+                    aria-label={`${firstCollab.displayName || firstCollab.username} profili`}
+                    className="absolute bottom-0 right-0 z-20 transition-transform duration-200 hover:scale-105"
+                    title={firstCollab.displayName || firstCollab.username}
+                  >
+                    <Avatar
+                      url={firstCollab.avatarUrl}
+                      name={firstCollab.displayName || firstCollab.username}
+                      size="sm"
+                      className="w-7.5 h-7.5 rounded-full ring-2 ring-[var(--md-sys-color-surface-container-low)]"
+                    />
+                  </Link>
+                </div>
+              ) : (
+                <Link
+                  to={`/profile/${post.user?.username}`}
+                  onClick={(e) => e.stopPropagation()}
+                  aria-label={`${post.user?.displayName || post.user?.username} profili`}
+                  className="block rounded-full ring-2 ring-transparent hover:ring-[var(--md-sys-color-primary)]/45 transition-all duration-200 hover:scale-[1.04] active:scale-95 focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-[var(--md-sys-color-primary)]"
+                >
+                  <Avatar
+                    url={post.user?.avatarUrl}
+                    name={post.user?.displayName || post.user?.username}
+                    size="md"
+                    className="w-10 h-10 sm:w-11 sm:h-11"
+                  />
+                </Link>
+              )}
+            </div>
+
+            {/* Name + Badges + Meta */}
+            <div className="min-w-0 flex-1 flex flex-col">
+              <div className="flex items-center gap-1.5 min-w-0 flex-wrap">
+                <Link
+                  to={`/profile/${post.user?.username}`}
+                  onClick={(e) => e.stopPropagation()}
+                  className="flex items-center gap-1 min-w-0 group/author"
+                >
+                  <span className="font-bold text-[var(--md-sys-color-on-surface)] text-[14.5px] sm:text-[15px] tracking-tight group-hover/author:text-[var(--md-sys-color-primary)] transition-colors truncate leading-snug">
+                    {post.user?.displayName || post.user?.username}
+                  </span>
+                  {post.user?.isVerified && (
+                    <VerifiedBadge
+                      iconClassName="w-3.5 h-3.5 text-[var(--md-sys-color-primary)] shrink-0"
+                      targetUser={{
+                        username: post.user.username,
+                        displayName: post.user.displayName,
+                        avatarUrl: post.user.avatarUrl,
+                        isVerified: !!post.user.isVerified,
+                        verificationCategory: post.user.verificationCategory,
+                      }}
+                    />
+                  )}
+                  {post.user?.supportBadge && (
+                    <CoffeeSupportBadge
+                      badge={post.user.supportBadge}
+                      holderUsername={post.user.username}
+                      compact
+                    />
+                  )}
+                </Link>
+
+                {hasCollab && firstCollab && (
+                  <div className="flex items-center gap-1 min-w-0">
+                    <span className="text-[var(--md-sys-color-on-surface-variant)] text-xs">
+                      &amp;
+                    </span>
+                    <Link
+                      to={`/profile/${firstCollab.username}`}
+                      onClick={(e) => e.stopPropagation()}
+                      className="flex items-center gap-1 min-w-0 group/collab"
+                    >
+                      <span className="font-bold text-[var(--md-sys-color-on-surface)] text-[14px] sm:text-[15px] group-hover/collab:text-[var(--md-sys-color-primary)] transition-colors truncate leading-snug">
+                        {firstCollab.displayName || firstCollab.username}
+                      </span>
+                      {firstCollab.isVerified && (
+                        <VerifiedBadge
+                          iconClassName="w-3.5 h-3.5 text-[var(--md-sys-color-primary)] shrink-0"
+                          targetUser={{
+                            username: firstCollab.username,
+                            displayName: firstCollab.displayName,
+                            avatarUrl: firstCollab.avatarUrl,
+                            isVerified: !!firstCollab.isVerified,
+                            verificationCategory: firstCollab.verificationCategory,
+                          }}
+                        />
+                      )}
+                    </Link>
+                  </div>
                 )}
               </div>
 
-              <div className="min-w-0 flex-1 flex flex-col sm:flex-row sm:items-center sm:gap-2">
-                <div className="flex items-center gap-1.5 min-w-0 flex-wrap">
-                  <Link
-                    to={`/profile/${post.user?.username}`}
-                    onClick={(e) => e.stopPropagation()}
-                    className="flex items-center gap-1 min-w-0 group/author"
+              <div className="flex items-center gap-1.5 text-[var(--md-sys-color-on-surface-variant)] text-[12px] font-medium mt-0.5">
+                <span className="truncate max-w-[130px] sm:max-w-[200px]">
+                  @{post.user?.username}
+                </span>
+                <span className="opacity-45">·</span>
+                <time dateTime={post.createdAt} className="hover:underline shrink-0">
+                  {formatTimeAgo(post.createdAt)}
+                </time>
+                {post.visibility && (
+                  <span
+                    className="inline-flex items-center gap-1 opacity-75 select-none"
+                    title={
+                      post.visibility === "PUBLIC"
+                        ? "Herkese Açık"
+                        : post.visibility === "FOLLOWERS"
+                        ? "Sadece Takipçiler"
+                        : "Yalnızca Ben"
+                    }
                   >
-                    <span className="font-bold text-[var(--md-sys-color-on-surface)] text-[14px] sm:text-[15px] group-hover/author:underline truncate leading-snug">
-                      {post.user?.displayName || post.user?.username}
-                    </span>
-                    {post.user?.isVerified && (
-                      <VerifiedBadge
-                        iconClassName="w-3.5 h-3.5 text-[var(--md-sys-color-primary)] shrink-0"
-                        targetUser={{
-                          username: post.user.username,
-                          displayName: post.user.displayName,
-                          avatarUrl: post.user.avatarUrl,
-                          isVerified: !!post.user.isVerified,
-                          verificationCategory: post.user.verificationCategory,
-                        }}
-                      />
-                    )}
-                  </Link>
-
-                  {hasCollab && firstCollab && (
-                    <div className="flex items-center gap-1 min-w-0">
-                      <span className="text-slate-400 dark:text-slate-500 text-xs font-normal">
-                        ile
-                      </span>
-                      <Link
-                        to={`/profile/${firstCollab.username}`}
-                        onClick={(e) => e.stopPropagation()}
-                        className="flex items-center gap-1 min-w-0 group/collab"
-                      >
-                        <span className="font-bold text-slate-900 dark:text-slate-100 text-[14px] sm:text-[15px] group-hover/collab:underline truncate leading-snug">
-                          {firstCollab.displayName || firstCollab.username}
-                        </span>
-                        {firstCollab.isVerified && (
-                          <VerifiedBadge
-                            iconClassName="w-3.5 h-3.5 text-blue-500 shrink-0"
-                            targetUser={{
-                              username: firstCollab.username,
-                              displayName: firstCollab.displayName,
-                              avatarUrl: firstCollab.avatarUrl,
-                              isVerified: !!firstCollab.isVerified,
-                              verificationCategory: firstCollab.verificationCategory,
-                            }}
-                          />
-                        )}
-                      </Link>
-                      <span className="text-slate-400 dark:text-slate-500 text-xs font-normal">
-                        · ortak
-                      </span>
-                    </div>
-                  )}
-
-                  {currentUser?.id !== post.user?.id && !isFollowingUser && !hasCollab && (
-                    <button
-                      type="button"
-                      onClick={handleFollow}
-                      disabled={isFollowLoading}
-                      className="px-3 py-1 rounded-full bg-[var(--md-sys-color-on-surface)] text-[var(--md-sys-color-surface)] hover:opacity-85 font-semibold text-[11.5px] active:scale-95 transition-all cursor-pointer disabled:opacity-50 shrink-0 ml-1"
-                    >
-                      {post.user?.followsMe ? "Sen de Takip Et" : "Takip Et"}
-                    </button>
-                  )}
-                </div>
-
-                <div className="flex items-center gap-1 text-slate-500 dark:text-slate-400 text-xs font-normal shrink-0">
-                  <span className="truncate max-w-[110px] sm:max-w-none font-medium">
-                    @{post.user?.username}
+                    <span className="opacity-45">·</span>
+                    {post.visibility === "PUBLIC" && <Globe className="w-3 h-3" />}
+                    {post.visibility === "FOLLOWERS" && <Users className="w-3 h-3" />}
+                    {post.visibility === "PRIVATE" && <Lock className="w-3 h-3" />}
                   </span>
-                  <span className="opacity-40">·</span>
-                  <time dateTime={post.createdAt} className="hover:underline shrink-0">
-                    {formatTimeAgo(post.createdAt)}
-                  </time>
-                  {post.visibility && (
-                    <span
-                      className="inline-flex items-center gap-0.5 text-slate-400 dark:text-slate-500 select-none ml-0.5"
-                      title={
-                        post.visibility === "PUBLIC"
-                          ? "Herkese Açık"
-                          : post.visibility === "FOLLOWERS"
-                          ? "Sadece Takipçiler"
-                          : "Yalnızca Ben"
-                      }
-                    >
-                      <span className="opacity-40">·</span>
-                      {post.visibility === "PUBLIC" && <Globe className="w-3 h-3 opacity-70" />}
-                      {post.visibility === "FOLLOWERS" && <Users className="w-3 h-3 opacity-70" />}
-                      {post.visibility === "PRIVATE" && <Lock className="w-3 h-3 opacity-70" />}
-                    </span>
-                  )}
-                </div>
+                )}
               </div>
-            </div>
-
-            {/* Options Menu */}
-            <div className="shrink-0 -mr-1" onClick={(e) => e.stopPropagation()}>
-              <Dropdown>
-                <DropdownTrigger>
-                  <button
-                    type="button"
-                    aria-label="Gönderi seçenekleri"
-                    className="w-8 h-8 flex items-center justify-center rounded-full text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 hover:bg-slate-100 dark:hover:bg-white/[0.08] active:scale-90 transition-all cursor-pointer"
-                  >
-                    <MoreHorizontal className="w-4 h-4" />
-                  </button>
-                </DropdownTrigger>
-                <DropdownContent align="right" className="w-52">
-                  <DropdownItem onClick={handleShareToStory}>
-                    <Sparkles className="w-4 h-4 mr-2 text-[var(--md-sys-color-primary)]" /> Hikâyeye Ekle
-                  </DropdownItem>
-                  <DropdownItem
-                    onClick={() => {
-                      navigator.clipboard.writeText(`${window.location.origin}/post/${postPublicId}`);
-                      toast.success("Bağlantı kopyalandı");
-                    }}
-                  >
-                    <Link2 className="w-4 h-4 mr-2 text-slate-500" /> Bağlantıyı Kopyala
-                  </DropdownItem>
-                  {canManagePost ? (
-                    <>
-                      <DropdownItem onClick={() => setIsEditing(true)}>
-                        <Edit2 className="w-4 h-4 mr-2 text-slate-500" /> Düzenle
-                      </DropdownItem>
-                      <DropdownDivider />
-                      <DropdownItem
-                        onClick={handleDelete}
-                        className="text-rose-600 dark:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/30"
-                      >
-                        <Trash2 className="w-4 h-4 mr-2" /> Sil
-                      </DropdownItem>
-                    </>
-                  ) : (
-                    <DropdownItem
-                      onClick={() => setShowReportDialog(true)}
-                      className="text-rose-600 dark:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/30"
-                    >
-                      <AlertTriangle className="w-4 h-4 mr-2" /> Bildir
-                    </DropdownItem>
-                  )}
-                </DropdownContent>
-              </Dropdown>
             </div>
           </div>
 
+          {/* Right Header Controls: Follow Pill + Options */}
+          <div className="flex items-center gap-1.5 shrink-0" onClick={(e) => e.stopPropagation()}>
+            {currentUser?.id !== post.user?.id && !isFollowingUser && !hasCollab && (
+              <button
+                type="button"
+                onClick={handleFollow}
+                disabled={isFollowLoading}
+                className="lg-btn-primary h-7 px-3 rounded-full text-[11.5px] font-bold cursor-pointer disabled:opacity-50 shrink-0"
+              >
+                {post.user?.followsMe ? "Sen de Takip Et" : "Takip Et"}
+              </button>
+            )}
+
+            <Dropdown>
+              <DropdownTrigger>
+                <button
+                  type="button"
+                  aria-label="Gönderi seçenekleri"
+                  className="w-8 h-8 flex items-center justify-center rounded-full text-[var(--md-sys-color-on-surface-variant)] hover:text-[var(--md-sys-color-on-surface)] hover:bg-[var(--glass-tint-hover)] active:scale-90 transition-all cursor-pointer"
+                >
+                  <MoreHorizontal className="w-4 h-4" />
+                </button>
+              </DropdownTrigger>
+              <DropdownContent align="right" className="w-52">
+                <DropdownItem onClick={handleShareToStory}>
+                  <Sparkles className="w-4 h-4 mr-2 text-[var(--md-sys-color-primary)]" /> Hikâyeye Ekle
+                </DropdownItem>
+                <DropdownItem
+                  onClick={() => {
+                    navigator.clipboard.writeText(`${window.location.origin}/post/${postPublicId}`);
+                    toast.success("Bağlantı kopyalandı");
+                  }}
+                >
+                  <Link2 className="w-4 h-4 mr-2 text-[var(--md-sys-color-on-surface-variant)]" /> Bağlantıyı Kopyala
+                </DropdownItem>
+                {canManagePost ? (
+                  <>
+                    <DropdownItem onClick={() => setIsEditing(true)}>
+                      <Edit2 className="w-4 h-4 mr-2 text-[var(--md-sys-color-on-surface-variant)]" /> Düzenle
+                    </DropdownItem>
+                    <DropdownDivider />
+                    <DropdownItem
+                      onClick={handleDelete}
+                      className="text-rose-600 dark:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/30"
+                    >
+                      <Trash2 className="w-4 h-4 mr-2" /> Sil
+                    </DropdownItem>
+                  </>
+                ) : (
+                  <DropdownItem
+                    onClick={() => setShowReportDialog(true)}
+                    className="text-rose-600 dark:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/30"
+                  >
+                    <AlertTriangle className="w-4 h-4 mr-2" /> Bildir
+                  </DropdownItem>
+                )}
+              </DropdownContent>
+            </Dropdown>
+          </div>
+        </div>
+
+        {/* Main Content Column */}
+        <div className="flex-1 min-w-0 flex flex-col">
           {/* Content Body */}
           {isEditing && canManagePost ? (
-            <div className="mt-2 mb-3" onClick={(e) => e.stopPropagation()}>
+            <div className="mt-1 mb-3" onClick={(e) => e.stopPropagation()}>
               <textarea
                 autoFocus
-                className="w-full bg-[var(--md-sys-color-surface-container)] border border-[var(--lg-border)] rounded-xl p-3 text-[15px] text-[var(--md-sys-color-on-surface)] focus:outline-hidden focus:ring-2 focus:ring-[var(--md-sys-color-primary)]/40 focus:border-[var(--md-sys-color-primary)] transition-all resize-none min-h-[100px] leading-relaxed"
+                className="w-full bg-[var(--md-sys-color-surface-container)] border border-[var(--lg-border)] rounded-2xl p-3.5 text-[15px] text-[var(--md-sys-color-on-surface)] focus:outline-hidden focus:ring-2 focus:ring-[var(--md-sys-color-primary)]/40 focus:border-[var(--md-sys-color-primary)] transition-all resize-none min-h-[100px] leading-relaxed"
                 value={editContent}
                 onChange={(e) => setEditContent(e.target.value)}
               />
-              <div className="flex justify-end gap-2 mt-2">
+              <div className="flex justify-end gap-2 mt-2.5">
                 <Button
                   size="sm"
                   variant="ghost"
@@ -857,9 +876,9 @@ export function PostCard({
               </div>
             </div>
           ) : (
-            <div className="text-[15px] leading-relaxed text-[var(--md-sys-color-on-surface)] break-words">
+            <div className="text-[15px] leading-[1.62] tracking-[-0.005em] text-[var(--md-sys-color-on-surface)] break-words">
               {post.postType === "SENSITIVE" && !isRevealed ? (
-                <div className="p-4 my-2 bg-[var(--md-sys-color-surface-container)] border border-[var(--lg-border)] rounded-xl text-center">
+                <div className="p-5 my-2 bg-[var(--md-sys-color-surface-container)] border border-[var(--lg-border)] rounded-2xl text-center">
                   <ShieldAlert className="w-6 h-6 text-amber-500 mx-auto mb-2" />
                   <p className="text-sm font-semibold text-[var(--md-sys-color-on-surface)] mb-1">
                     {post.contentWarning || "Hassas İçerik"}
@@ -874,7 +893,7 @@ export function PostCard({
                       e.stopPropagation();
                       setIsRevealed(true);
                     }}
-                    className="rounded-lg"
+                    className="rounded-full"
                   >
                     Yine de Göster
                   </Button>
@@ -882,14 +901,14 @@ export function PostCard({
               ) : (
                 <>
                   {currentContent && (
-                    <div className="mb-2.5 text-[14px] sm:text-[15px] text-[var(--md-sys-color-on-surface)] leading-relaxed break-words [overflow-wrap:anywhere] [word-break:break-word] select-text">
+                    <div className="mb-3 text-[14.5px] sm:text-[15px] text-[var(--md-sys-color-on-surface)] leading-[1.62] break-words [overflow-wrap:anywhere] [word-break:break-word] select-text">
                       <RichText text={currentContent} />
                     </div>
                   )}
 
                   {pollData && (
                     <div
-                      className="mt-3 mb-2 border border-slate-200/80 dark:border-white/[0.08] rounded-xl overflow-hidden bg-slate-50/50 dark:bg-slate-900/30"
+                      className="mt-2.5 mb-3 border border-[var(--lg-border)] rounded-2xl overflow-hidden bg-[var(--md-sys-color-surface-container)]/75"
                       onClick={(e) => e.stopPropagation()}
                     >
                       {pollData.options.map((opt: any, i: number) => {
@@ -902,6 +921,9 @@ export function PostCard({
                         const optVotes = opt.votes || opt.voteCount || 0;
                         const percent =
                           totalVotes === 0 ? 0 : Math.round((optVotes / totalVotes) * 100);
+                        const hasVoted =
+                          pollData.userVotedIndex !== undefined ||
+                          !!pollData.userVotedOptionId;
                         const isVotedByMe =
                           pollData.userVotedIndex === i ||
                           pollData.userVotedOptionId === opt.id;
@@ -910,56 +932,43 @@ export function PostCard({
                           <button
                             key={opt.id || i}
                             type="button"
-                            disabled={
-                              isVoting ||
-                              pollData.userVotedIndex !== undefined ||
-                              !!pollData.userVotedOptionId
-                            }
+                            disabled={isVoting || hasVoted}
                             onClick={(e) => handleVote(e, opt.id || i)}
                             className={cn(
-                              "relative w-full flex items-center justify-between p-3 border-b border-slate-100 dark:border-white/[0.06] last:border-0 transition-all active:scale-[0.97] text-left",
-                              pollData.userVotedIndex === undefined &&
-                                !pollData.userVotedOptionId
-                                ? "hover:bg-slate-100/60 dark:hover:bg-slate-800/40 cursor-pointer"
+                              "relative w-full flex items-center justify-between px-3.5 py-3 border-b border-[var(--lg-border)]/60 last:border-0 transition-all active:scale-[0.99] text-left overflow-hidden",
+                              !hasVoted
+                                ? "hover:bg-[var(--glass-tint-hover)] cursor-pointer"
                                 : "cursor-default"
                             )}
                           >
                             <div
                               className={cn(
-                                "absolute inset-y-0 left-0 transition-all duration-500 ease-out",
+                                "absolute inset-0 origin-left transition-transform duration-500 ease-out",
                                 isVotedByMe
-                                  ? "bg-[var(--md-sys-color-primary-container)]"
-                                  : "bg-[var(--md-sys-color-surface-container-high)]"
+                                  ? "bg-[var(--md-sys-color-primary)]/18"
+                                  : "bg-[var(--md-sys-color-on-surface)]/[0.06]"
                               )}
                               style={{
-                                width: `${
-                                  pollData.userVotedIndex !== undefined ||
-                                  pollData.userVotedOptionId
-                                    ? percent
-                                    : 0
-                                }%`,
+                                transform: `scaleX(${hasVoted ? percent / 100 : 0})`,
                               }}
                             />
                             <span
                               className={cn(
-                                "relative z-10 text-sm font-medium",
+                                "relative z-10 text-[13.5px] font-medium",
                                 isVotedByMe
-                                  ? "text-[var(--md-sys-color-primary)] font-semibold"
+                                  ? "text-[var(--md-sys-color-primary)] font-bold"
                                   : "text-[var(--md-sys-color-on-surface)]"
                               )}
                             >
                               {opt.text}
                             </span>
-                            <span className="relative z-10 text-xs font-semibold text-slate-500 dark:text-slate-400 shrink-0 ml-2">
-                              {pollData.userVotedIndex !== undefined ||
-                              pollData.userVotedOptionId
-                                ? `%${percent}`
-                                : ""}
+                            <span className="relative z-10 text-xs font-bold tabular-nums text-[var(--md-sys-color-on-surface-variant)] shrink-0 ml-2">
+                              {hasVoted ? `%${percent}` : ""}
                             </span>
                           </button>
                         );
                       })}
-                      <div className="px-3.5 py-2 text-xs text-slate-500 dark:text-slate-400 border-t border-slate-100 dark:border-white/[0.06] bg-slate-50 dark:bg-slate-900/60 font-medium">
+                      <div className="px-3.5 py-2 text-[11.5px] text-[var(--md-sys-color-on-surface-variant)] border-t border-[var(--lg-border)]/60 bg-[var(--md-sys-color-surface-container-low)]/70 font-semibold">
                         Toplam{" "}
                         {pollData.options.reduce(
                           (acc: number, curr: any) =>
@@ -977,7 +986,7 @@ export function PostCard({
                         e.stopPropagation();
                         navigate(`/post/${post.quotedPost.publicId || post.quotedPost.id}`);
                       }}
-                      className="mt-3 mb-1 border border-slate-200/80 dark:border-white/[0.08] rounded-xl p-3 sm:p-4 bg-slate-50/70 hover:bg-slate-100/70 dark:bg-white/[0.03] dark:hover:bg-white/[0.06] cursor-pointer transition-all active:scale-[0.99]"
+                      className="mt-2.5 mb-2 border border-[var(--lg-border)] rounded-2xl p-3.5 bg-[var(--md-sys-color-surface-container)]/70 hover:bg-[var(--md-sys-color-surface-container)] hover:border-[var(--lg-border-outer)] cursor-pointer transition-all duration-200 active:scale-[0.99]"
                     >
                       <div className="flex items-center gap-2 mb-2">
                         <Avatar
@@ -986,56 +995,153 @@ export function PostCard({
                             post.quotedPost.user?.displayName ||
                             post.quotedPost.user?.username
                           }
-                          size="sm"
+                          size="xs"
+                          className="w-6 h-6"
                         />
-                        <div className="flex items-center gap-1.5 text-[13px] sm:text-sm">
-                          <span className="font-bold text-slate-900 dark:text-slate-100">
+                        <div className="flex items-center gap-1.5 text-[12.5px] min-w-0">
+                          <span className="font-bold text-[var(--md-sys-color-on-surface)] truncate">
                             {post.quotedPost.user?.displayName ||
                               post.quotedPost.user?.username}
                           </span>
-                          <span className="text-slate-500 dark:text-slate-400">
+                          <span className="text-[var(--md-sys-color-on-surface-variant)] truncate">
                             @{post.quotedPost.user?.username}
                           </span>
-                          <span className="text-slate-400">
-                            • {formatTimeAgo(post.quotedPost.createdAt)}
+                          <span className="text-[var(--md-sys-color-on-surface-variant)] opacity-65 shrink-0">
+                            · {formatTimeAgo(post.quotedPost.createdAt)}
                           </span>
                         </div>
                       </div>
-                      <div className="text-[13px] sm:text-[14px] text-slate-800 dark:text-slate-200 line-clamp-3">
+                      <div className="text-[13.5px] text-[var(--md-sys-color-on-surface)]/90 line-clamp-3 leading-relaxed">
                         {post.quotedPost.content}
                       </div>
                       {post.quotedPost.media && post.quotedPost.media.length > 0 && (
                         <div className="mt-2 text-xs font-semibold text-[var(--md-sys-color-primary)] flex items-center gap-1">
-                          <ImageIcon className="w-3.5 h-3.5" /> Media eklentisi
+                          <ImageIcon className="w-3.5 h-3.5" /> Medya eklentisi
                         </div>
                       )}
                     </div>
                   )}
 
                   {post.media && post.media.length > 0 && (
-                    <PostMediaGallery
-                      media={post.media}
-                      user={post.user}
-                      createdAt={post.createdAt}
+                    <div className="mt-1 rounded-[18px] overflow-hidden ring-1 ring-black/5 dark:ring-white/[0.06]">
+                      <PostMediaGallery
+                        media={post.media}
+                        user={post.user}
+                        createdAt={post.createdAt}
+                        recentLikers={recentLikers}
+                        likeCount={likeCount}
+                        postId={postPublicId}
+                      />
+                    </div>
+                  )}
+
+                  {(!post.media || post.media.length === 0) && recentLikers.length > 0 && (
+                    <FloatingLikersOverlay
+                      variant="compact"
+                      likers={recentLikers}
+                      likeCount={likeCount}
+                      postId={postPublicId}
                     />
                   )}
 
                   {post.musicTrack && (
-                    <PostMusicPlayer
-                      postId={Number(post.id)}
-                      musicTrack={post.musicTrack}
-                      musicStartSec={post.musicStartSec}
-                      musicSnippetSec={post.musicSnippetSec}
-                    />
+                    <div className="mt-2.5">
+                      <PostMusicPlayer
+                        postId={Number(post.id)}
+                        musicTrack={post.musicTrack}
+                        musicStartSec={post.musicStartSec}
+                        musicSnippetSec={post.musicSnippetSec}
+                      />
+                    </div>
                   )}
                 </>
               )}
             </div>
           )}
 
-          {/* Action Bar */}
-          <div className="flex items-center justify-between text-[var(--md-sys-color-on-surface-variant)] pt-2.5 mt-1 select-none border-t border-[var(--lg-border)]">
-            <div className="flex items-center gap-2 sm:gap-3">
+          {/* Modern Tactile Pill Action Dock */}
+          <div className="flex items-center justify-between text-[var(--md-sys-color-on-surface-variant)] pt-2.5 mt-3 border-t border-[var(--lg-border)]/65 select-none">
+            <div className="flex items-center gap-1 sm:gap-1.5">
+              {/* Reaction / Like */}
+              <div
+                className="relative"
+                onMouseEnter={handleMouseEnterPicker}
+                onMouseLeave={handleMouseLeavePicker}
+              >
+                <AnimatePresence>
+                  {showReactionPicker && (
+                    <motion.div
+                      initial={{ opacity: 0, y: 10, scale: 0.9 }}
+                      animate={{ opacity: 1, y: 0, scale: 1 }}
+                      exit={{ opacity: 0, y: 8, scale: 0.92 }}
+                      transition={{ type: "spring", stiffness: 460, damping: 28 }}
+                      className="absolute bottom-full left-0 mb-2 flex items-center gap-1 p-1.5 liquid-glass-strong border border-[var(--lg-border-outer)] shadow-xl rounded-full z-50"
+                    >
+                      {[
+                        { type: "like", label: "Beğen", Icon: ThumbsUp, color: "text-sky-500 hover:bg-sky-500/15" },
+                        { type: "love", label: "Sevgi", Icon: Heart, color: "text-rose-500 hover:bg-rose-500/15" },
+                        { type: "haha", label: "Güldürdü", Icon: Laugh, color: "text-amber-500 hover:bg-amber-500/15" },
+                        { type: "wow", label: "Harika", Icon: Sparkles, color: "text-violet-500 hover:bg-violet-500/15" },
+                        { type: "sad", label: "Üzücü", Icon: Frown, color: "text-indigo-400 hover:bg-indigo-500/15" },
+                        { type: "angry", label: "Ateşli", Icon: Flame, color: "text-orange-500 hover:bg-orange-500/15" },
+                      ].map(({ type, label, Icon, color }) => (
+                        <button
+                          key={type}
+                          type="button"
+                          onClick={(e) => handleReaction(e, type)}
+                          className={cn(
+                            "w-8 h-8 rounded-full inline-flex items-center justify-center hover:scale-125 transition-transform duration-150 origin-bottom active:scale-90 cursor-pointer",
+                            color,
+                            reactionType === type && "bg-[var(--md-sys-color-primary-container)] ring-1 ring-[var(--md-sys-color-primary)]/40"
+                          )}
+                          title={label}
+                          aria-label={label}
+                        >
+                          <Icon className={cn("w-4 h-4", type === "love" && "fill-current")} />
+                        </button>
+                      ))}
+                    </motion.div>
+                  )}
+                </AnimatePresence>
+
+                <button
+                  type="button"
+                  onClick={(e) => handleReaction(e, reactionType || "like")}
+                  aria-label={`${likeCount} tepki.`}
+                  className={cn(
+                    "group/btn inline-flex items-center gap-1.5 h-8 px-2.5 sm:px-3 rounded-full transition-all duration-150 active:scale-95 cursor-pointer",
+                    reactionType
+                      ? "text-rose-500 bg-rose-500/12 ring-1 ring-rose-500/20 font-semibold"
+                      : "text-[var(--md-sys-color-on-surface-variant)] hover:text-rose-500 hover:bg-rose-500/10"
+                  )}
+                >
+                  <span
+                    key={`reaction-${reactionType || "none"}`}
+                    className={cn(
+                      "inline-flex items-center justify-center",
+                      reactionType && "icon-anim-heart gs-heart-burst"
+                    )}
+                  >
+                    {reactionType === "love" ? (
+                      <Heart className="w-[16px] h-[16px] fill-rose-500 stroke-rose-500 icon-hover-lift" />
+                    ) : reactionType === "haha" ? (
+                      <Laugh className="w-[16px] h-[16px] text-amber-500 icon-hover-lift" />
+                    ) : reactionType === "wow" ? (
+                      <Sparkles className="w-[16px] h-[16px] text-violet-500 icon-hover-lift" />
+                    ) : reactionType === "sad" ? (
+                      <Frown className="w-[16px] h-[16px] text-indigo-400 icon-hover-lift" />
+                    ) : reactionType === "angry" ? (
+                      <Flame className="w-[16px] h-[16px] text-orange-500 fill-orange-500/30 icon-hover-lift" />
+                    ) : reactionType === "like" ? (
+                      <ThumbsUp className="w-[16px] h-[16px] text-sky-500 fill-sky-500/20 icon-hover-lift" />
+                    ) : (
+                      <Heart className="w-[16px] h-[16px] stroke-[1.9] icon-hover-lift" />
+                    )}
+                  </span>
+                  <span className="text-[12px] font-semibold tabular-nums">{likeCount}</span>
+                </button>
+              </div>
+
               {/* Comment */}
               <button
                 type="button"
@@ -1044,10 +1150,10 @@ export function PostCard({
                   navigate(`/post/${postPublicId}`);
                 }}
                 aria-label={`${post.commentCount || 0} yorum. Yorum yap.`}
-                className="group/btn inline-flex items-center gap-1.5 py-1 px-2 rounded-lg text-[var(--md-sys-color-on-surface-variant)] hover:text-[var(--md-sys-color-primary)] hover:bg-[var(--md-sys-color-primary-container)] transition-colors active:scale-95 cursor-pointer"
+                className="group/btn inline-flex items-center gap-1.5 h-8 px-2.5 sm:px-3 rounded-full text-[var(--md-sys-color-on-surface-variant)] hover:text-[var(--md-sys-color-primary)] hover:bg-[var(--md-sys-color-primary)]/10 transition-all duration-150 active:scale-95 cursor-pointer"
               >
-                <MessageCircle className="w-4 h-4 stroke-[1.8] icon-hover-lift" />
-                <span className="text-xs font-medium tabular-nums">
+                <MessageCircle className="w-[16px] h-[16px] stroke-[1.9] icon-hover-lift" />
+                <span className="text-[12px] font-semibold tabular-nums">
                   {post.commentCount || 0}
                 </span>
               </button>
@@ -1060,10 +1166,10 @@ export function PostCard({
                       type="button"
                       aria-label={`${repostCount} yeniden paylaşım.`}
                       className={cn(
-                        "group/btn inline-flex items-center gap-1.5 py-1 px-2 rounded-lg transition-colors active:scale-95 cursor-pointer",
+                        "group/btn inline-flex items-center gap-1.5 h-8 px-2.5 sm:px-3 rounded-full transition-all duration-150 active:scale-95 cursor-pointer",
                         reposted
-                          ? "text-emerald-600 dark:text-emerald-400 bg-emerald-50/70 dark:bg-emerald-950/30 font-semibold"
-                          : "text-slate-500 dark:text-slate-400 hover:text-emerald-600 dark:hover:text-emerald-400 hover:bg-emerald-50/70 dark:hover:bg-emerald-950/30"
+                          ? "text-emerald-500 bg-emerald-500/12 ring-1 ring-emerald-500/20 font-semibold"
+                          : "text-[var(--md-sys-color-on-surface-variant)] hover:text-emerald-500 hover:bg-emerald-500/10"
                       )}
                     >
                       <span
@@ -1072,17 +1178,17 @@ export function PostCard({
                       >
                         <Repeat2
                           className={cn(
-                            "w-4 h-4 transition-transform duration-200 group-hover/btn:rotate-45",
-                            reposted ? "stroke-[2.2]" : "stroke-[1.8]"
+                            "w-[16px] h-[16px] transition-transform duration-200 group-hover/btn:rotate-45",
+                            reposted ? "stroke-[2.2]" : "stroke-[1.9]"
                           )}
                         />
                       </span>
-                      <span className="text-xs font-medium tabular-nums">
+                      <span className="text-[12px] font-semibold tabular-nums">
                         {repostCount}
                       </span>
                     </button>
                   </DropdownTrigger>
-                  <DropdownContent align="left" className="w-48 rounded-xl p-1">
+                  <DropdownContent align="left" className="w-48 rounded-2xl p-1">
                     <DropdownItem
                       onClick={(e) => {
                         e.stopPropagation();
@@ -1127,88 +1233,14 @@ export function PostCard({
                   </DropdownContent>
                 </Dropdown>
               </div>
-
-              {/* Reaction */}
-              <div
-                className="relative"
-                onMouseEnter={handleMouseEnterPicker}
-                onMouseLeave={handleMouseLeavePicker}
-              >
-                {showReactionPicker && (
-                  <motion.div
-                    initial={{ opacity: 0, y: 10, scale: 0.9 }}
-                    animate={{ opacity: 1, y: 0, scale: 1 }}
-                    exit={{ opacity: 0, y: 10, scale: 0.9 }}
-                    className="absolute bottom-full left-0 mb-2 flex items-center gap-1 p-1.5 liquid-glass-strong border border-[var(--lg-border)] shadow-xl rounded-2xl z-50"
-                  >
-                    {[
-                      { type: "like", label: "Beğen", Icon: ThumbsUp, color: "text-sky-500 hover:bg-sky-500/15" },
-                      { type: "love", label: "Sevgi", Icon: Heart, color: "text-rose-500 hover:bg-rose-500/15" },
-                      { type: "haha", label: "Güldürdü", Icon: Laugh, color: "text-amber-500 hover:bg-amber-500/15" },
-                      { type: "wow", label: "Harika", Icon: Sparkles, color: "text-violet-500 hover:bg-violet-500/15" },
-                      { type: "sad", label: "Üzücü", Icon: Frown, color: "text-indigo-400 hover:bg-indigo-500/15" },
-                      { type: "angry", label: "Ateşli", Icon: Flame, color: "text-orange-500 hover:bg-orange-500/15" },
-                    ].map(({ type, label, Icon, color }) => (
-                      <button
-                        key={type}
-                        type="button"
-                        onClick={(e) => handleReaction(e, type)}
-                        className={cn(
-                          "w-8 h-8 rounded-xl inline-flex items-center justify-center hover:scale-115 transition-all origin-bottom active:scale-95 cursor-pointer",
-                          color,
-                          reactionType === type && "bg-[var(--md-sys-color-primary-container)] ring-1 ring-[var(--md-sys-color-primary)]/40"
-                        )}
-                        title={label}
-                        aria-label={label}
-                      >
-                        <Icon className={cn("w-4 h-4", type === "love" && "fill-current")} />
-                      </button>
-                    ))}
-                  </motion.div>
-                )}
-
-                <button
-                  type="button"
-                  onClick={(e) => handleReaction(e, reactionType || "like")}
-                  aria-label={`${likeCount} tepki.`}
-                  className={cn(
-                    "group/btn inline-flex items-center gap-1.5 py-1 px-2 rounded-lg transition-colors active:scale-95 cursor-pointer",
-                    reactionType
-                      ? "text-rose-600 dark:text-rose-400 bg-rose-50/70 dark:bg-rose-950/30 font-semibold"
-                      : "text-slate-500 dark:text-slate-400 hover:text-rose-600 dark:hover:text-rose-400 hover:bg-rose-50/70 dark:hover:bg-rose-950/30"
-                  )}
-                >
-                  <span
-                    key={`reaction-${reactionType || "none"}`}
-                    className={cn("inline-flex items-center justify-center", reactionType && "icon-anim-heart")}
-                  >
-                    {reactionType === "love" ? (
-                      <Heart className="w-4 h-4 fill-rose-600 stroke-rose-600 dark:fill-rose-500 dark:stroke-rose-500 icon-hover-lift" />
-                    ) : reactionType === "haha" ? (
-                      <Laugh className="w-4 h-4 text-amber-500 icon-hover-lift" />
-                    ) : reactionType === "wow" ? (
-                      <Sparkles className="w-4 h-4 text-violet-500 icon-hover-lift" />
-                    ) : reactionType === "sad" ? (
-                      <Frown className="w-4 h-4 text-indigo-400 icon-hover-lift" />
-                    ) : reactionType === "angry" ? (
-                      <Flame className="w-4 h-4 text-orange-500 fill-orange-500/30 icon-hover-lift" />
-                    ) : reactionType === "like" ? (
-                      <ThumbsUp className="w-4 h-4 text-sky-500 fill-sky-500/20 icon-hover-lift" />
-                    ) : (
-                      <Heart className="w-4 h-4 stroke-[1.8] icon-hover-lift" />
-                    )}
-                  </span>
-                  <span className="text-xs font-medium tabular-nums">{likeCount}</span>
-                </button>
-              </div>
             </div>
 
             <div className="flex items-center gap-1" onClick={(e) => e.stopPropagation()}>
               <div
-                className="hidden sm:inline-flex items-center gap-1 px-1.5 py-0.5 text-slate-400 dark:text-slate-500 text-[11px] font-mono mr-1"
+                className="hidden sm:inline-flex items-center gap-1 px-2 h-7 rounded-full bg-[var(--md-sys-color-surface-container)]/70 text-[var(--md-sys-color-on-surface-variant)] text-[11px] font-semibold tabular-nums mr-0.5"
                 title={`${post.viewCount || 0} görüntülenme`}
               >
-                <Eye className="w-3.5 h-3.5 stroke-[1.75]" />
+                <Eye className="w-3.5 h-3.5 stroke-[1.8]" />
                 <span>{post.viewCount || 0}</span>
               </div>
 
@@ -1217,10 +1249,10 @@ export function PostCard({
                 onClick={handleBookmark}
                 aria-label={saved ? "Kaydedilenlerden kaldır" : "Kaydet"}
                 className={cn(
-                  "group/btn w-8 h-8 rounded-lg transition-colors flex items-center justify-center active:scale-90 cursor-pointer",
+                  "group/btn w-8 h-8 rounded-full transition-all duration-150 active:scale-90 flex items-center justify-center cursor-pointer",
                   saved
-                    ? "text-[var(--md-sys-color-primary)] bg-[var(--md-sys-color-primary-container)]"
-                    : "text-[var(--md-sys-color-on-surface-variant)] hover:text-[var(--md-sys-color-primary)] hover:bg-[var(--md-sys-color-primary-container)]"
+                    ? "text-[var(--md-sys-color-primary)] bg-[var(--md-sys-color-primary)]/14 ring-1 ring-[var(--md-sys-color-primary)]/25"
+                    : "text-[var(--md-sys-color-on-surface-variant)] hover:text-[var(--md-sys-color-primary)] hover:bg-[var(--md-sys-color-primary)]/10"
                 )}
               >
                 <span
@@ -1229,10 +1261,10 @@ export function PostCard({
                 >
                   <Bookmark
                     className={cn(
-                      "w-4 h-4 icon-hover-lift",
+                      "w-[16px] h-[16px] icon-hover-lift",
                       saved
                         ? "fill-[var(--md-sys-color-primary)] stroke-[var(--md-sys-color-primary)]"
-                        : "stroke-[1.8]"
+                        : "stroke-[1.9]"
                     )}
                   />
                 </span>
@@ -1243,12 +1275,12 @@ export function PostCard({
                   <button
                     type="button"
                     aria-label="Paylaş"
-                    className="group/btn w-8 h-8 rounded-lg text-[var(--md-sys-color-on-surface-variant)] hover:text-[var(--md-sys-color-primary)] hover:bg-[var(--md-sys-color-primary-container)] transition-colors flex items-center justify-center active:scale-90 cursor-pointer"
+                    className="group/btn w-8 h-8 rounded-full text-[var(--md-sys-color-on-surface-variant)] hover:text-[var(--md-sys-color-primary)] hover:bg-[var(--md-sys-color-primary)]/10 transition-all duration-150 active:scale-90 flex items-center justify-center cursor-pointer"
                   >
-                    <Share2 className="w-4 h-4 stroke-[1.8] icon-hover-tilt" />
+                    <Share2 className="w-[16px] h-[16px] stroke-[1.9] icon-hover-tilt" />
                   </button>
                 </DropdownTrigger>
-                <DropdownContent align="right" className="w-52 rounded-xl p-1">
+                <DropdownContent align="right" className="w-52 rounded-2xl p-1">
                   <DropdownItem onClick={handleShareToStory}>
                     <div className="flex items-center gap-2 text-[var(--md-sys-color-primary)] font-semibold">
                       <Sparkles className="w-4 h-4" />

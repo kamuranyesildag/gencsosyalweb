@@ -26,35 +26,34 @@ export function AppLayout({ children }: { children?: React.ReactNode } = {}) {
 
   if (isLoading) {
     return (
-      <div className="min-h-screen bg-transparent pt-6">
+      <div className="min-h-screen bg-[var(--md-sys-color-surface)] pt-6">
         <PageSilhouette pathname={location.pathname} />
       </div>
     );
   }
 
-  const isHomeRoute =
-    location.pathname === "/" ||
-    location.pathname === "/home" ||
-    location.pathname === "/feed";
-  const isProfilePage = location.pathname.startsWith("/profile");
-  const isMessagesRoute = location.pathname.startsWith("/messages");
-  const isExploreRoute = location.pathname.startsWith("/explore");
-  const isScrollRoute = location.pathname.startsWith("/scroll");
-  const isCreateRoute = location.pathname.startsWith("/create");
-  const isAnalyticsRoute =
-    location.pathname.startsWith("/analytics") ||
-    location.pathname.startsWith("/analizler");
+  const p = location.pathname;
+  const isProfilePage = p.startsWith("/profile");
+  const isMessagesRoute = p.startsWith("/messages");
+  const isExploreRoute = p.startsWith("/explore");
+  const isScrollRoute = p.startsWith("/scroll");
+  const isCreateRoute = p.startsWith("/create");
+  const isAnalyticsRoute = p.startsWith("/analytics") || p.startsWith("/analizler");
 
-  const isWidePage =
-    isHomeRoute ||
-    isProfilePage ||
+  // Full-width multi-pane workspaces omit the 320px right discovery rail
+  const isFullWorkspace =
     isAnalyticsRoute ||
-    location.pathname.startsWith("/settings") ||
-    location.pathname.startsWith("/admin") ||
+    p.startsWith("/settings") ||
+    p.startsWith("/admin") ||
     isMessagesRoute ||
-    isExploreRoute ||
     isScrollRoute ||
-    isCreateRoute;
+    p.startsWith("/communities") ||
+    p.startsWith("/projects") ||
+    p.startsWith("/teams") ||
+    p.startsWith("/teknofest") ||
+    p.startsWith("/quiz") ||
+    p.startsWith("/youth-league") ||
+    p.startsWith("/rehber");
 
   const hideGlobalHeader =
     isProfilePage ||
@@ -62,14 +61,14 @@ export function AppLayout({ children }: { children?: React.ReactNode } = {}) {
     isMessagesRoute ||
     isExploreRoute ||
     isScrollRoute ||
-    isCreateRoute;
+    isCreateRoute ||
+    p.startsWith("/settings");
 
-  const isMessageThread =
-    location.pathname.startsWith("/messages/") && location.pathname !== "/messages";
+  const isMessageThread = p.startsWith("/messages/") && p !== "/messages";
 
   return (
-    <div className="min-h-screen bg-transparent text-[var(--md-sys-color-on-surface)] font-sans flex flex-col transition-colors relative">
-      {/* 1. Sticky Top Header (Hidden on Profile, Messages, Explore, Scroll, Create) */}
+    <div className="min-h-screen bg-[var(--md-sys-color-surface)] text-[var(--md-sys-color-on-surface)] font-sans flex flex-col relative">
+      {/* 1. Sticky Top Header */}
       {!hideGlobalHeader && (
         <AppHeader onMenuClick={() => setIsMobileMenuOpen(true)} />
       )}
@@ -83,51 +82,55 @@ export function AppLayout({ children }: { children?: React.ReactNode } = {}) {
         onClose={() => setIsMobileMenuOpen(false)}
       />
 
-      {/* 3. Responsive 3-Column Genç Sosyal Shell */}
-      <div className="w-full max-w-[1360px] mx-auto flex flex-1 relative z-10">
-        {/* Left Navigation Rail (84px md-lg) / Sidebar (260px xl+) */}
+      {/* 3. Crisp 3-Column Editorial Desktop Grid (240px Rail + 640px Stream + 320px Right Column) */}
+      <div className="w-full max-w-[1200px] mx-auto flex flex-1 relative z-10">
+        {/* Left Navigation Rail (72px md-lg / 240px xl+) */}
         <aside
           aria-label="Sol Gezinme Menüsü"
-          className={`hidden md:flex flex-col w-[84px] xl:w-[260px] sticky ${
-            hideGlobalHeader ? "top-0 h-screen" : "top-[64px] h-[calc(100vh-64px)]"
-          } border-r border-[var(--lg-border)] bg-transparent z-20 shrink-0 transition-colors`}
+          className={`hidden md:flex flex-col w-[72px] xl:w-[240px] sticky ${
+            hideGlobalHeader ? "top-0 h-screen" : "top-[56px] h-[calc(100vh-56px)]"
+          } gs-rail z-20 shrink-0`}
         >
           <div className="h-full overflow-hidden flex flex-col">
             <DesktopSidebar />
           </div>
         </aside>
 
-        {/* Main Content Pane */}
+        {/* Center Focused Editorial Stream (max-w-[640px] with 1px hairline border-r when paired with RightSidebar) */}
         <main
           id="main-content"
-          className={`flex-1 min-w-0 bg-transparent ${
+          className={`${
+            isFullWorkspace
+              ? "flex-1 min-w-0"
+              : "w-full lg:max-w-[640px] flex-1 min-w-0 lg:border-r lg:border-[var(--lg-border)]"
+          } bg-[var(--md-sys-color-surface)] ${
             isMessageThread || isCreateRoute || isScrollRoute
               ? "pb-0"
-              : "pb-[calc(76px+env(safe-area-inset-bottom,0px))]"
-          } ${isMessagesRoute || isCreateRoute || isScrollRoute ? "md:pb-0" : "md:pb-10"} ${
+              : "pb-[calc(110px+env(safe-area-inset-bottom,0px))]"
+          } ${isMessagesRoute || isCreateRoute || isScrollRoute ? "md:pb-0" : "md:pb-12"} ${
             hideGlobalHeader
               ? "min-h-screen"
-              : "min-h-[calc(100vh-56px)] md:min-h-[calc(100vh-64px)]"
-          } transition-colors`}
+              : "min-h-[calc(100vh-56px)]"
+          }`}
         >
           <PageTransition>
             {children ?? <Outlet />}
           </PageTransition>
         </main>
 
-        {/* Right Discovery Column (Desktop Feed & Standard Views) */}
-        {!isWidePage && (
+        {/* Right Discovery Column (320px fixed width on lg+) */}
+        {!isFullWorkspace && (
           <aside
             aria-label="Sağ Bilgi ve Keşif Paneli"
-            className={`hidden lg:block w-[296px] xl:w-[328px] sticky ${
-              hideGlobalHeader ? "top-0 h-screen" : "top-[64px] h-[calc(100vh-64px)]"
-            } px-4 py-4 xl:px-5 shrink-0 bg-transparent overflow-y-auto no-scrollbar transition-colors`}
+            className={`hidden lg:block w-[320px] sticky ${
+              hideGlobalHeader ? "top-0 h-screen" : "top-[56px] h-[calc(100vh-56px)]"
+            } px-5 py-4 shrink-0 bg-[var(--md-sys-color-surface)] overflow-y-auto no-scrollbar`}
           >
             <RightSidebar />
           </aside>
         )}
 
-        {/* Floating Liquid Glass Mobile Bottom Navigation */}
+        {/* Crisp Edge-to-Edge Mobile Bottom Navigation Bar */}
         <MobileBottomNav />
       </div>
 

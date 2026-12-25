@@ -329,37 +329,27 @@ export const ServerErrorPage: React.FC<ServerErrorPageProps> = ({
     !location.pathname.startsWith("/error/");
 
   return (
-    <div className="min-h-screen flex flex-col justify-between bg-[var(--md-sys-color-surface)] text-[var(--md-sys-color-on-surface)] transition-colors relative overflow-hidden">
-      {/* Subtle architectural dot-grid background */}
-      <div
-        className="pointer-events-none fixed inset-0 opacity-[0.35] dark:opacity-[0.18]"
-        style={{
-          backgroundImage:
-            "radial-gradient(circle, rgba(148, 163, 184, 0.35) 1px, transparent 1px)",
-          backgroundSize: "28px 28px",
-        }}
-      />
-
+    <div className="min-h-screen flex flex-col justify-between bg-transparent text-[var(--md-sys-color-on-surface)] transition-colors relative overflow-hidden">
       {/* Minimal Top Brand Bar */}
       <header className="relative z-10 w-full max-w-5xl mx-auto px-6 py-6 flex items-center justify-between">
         <Link
           to="/"
-          className="text-lg font-extrabold tracking-tight text-slate-900 dark:text-white hover:opacity-80 transition-opacity whitespace-nowrap shrink-0"
+          className="text-lg font-extrabold tracking-tight text-[var(--md-sys-color-on-surface)] hover:opacity-80 transition-opacity whitespace-nowrap shrink-0"
         >
           Genç Sosyal
         </Link>
 
         <Link
           to="/"
-          className="text-sm font-medium text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white transition-colors whitespace-nowrap shrink-0"
+          className="text-sm font-medium text-[var(--md-sys-color-on-surface-variant)] hover:text-[var(--md-sys-color-on-surface)] transition-colors whitespace-nowrap shrink-0"
         >
           Ana Sayfa
         </Link>
       </header>
 
       {/* Main Centered Error Canvas */}
-      <main className="relative z-10 flex-1 flex items-center justify-center px-6 py-10">
-        <div className="w-full max-w-4xl grid grid-cols-1 md:grid-cols-12 gap-10 md:gap-12 items-center">
+      <main className="relative z-10 flex-1 flex items-center justify-center px-4 sm:px-6 py-8">
+        <div className="w-full max-w-4xl liquid-glass-strong rounded-[28px] p-6 sm:p-10 grid grid-cols-1 md:grid-cols-12 gap-8 md:gap-12 items-center">
           {/* Visual Column */}
           <div className="md:col-span-5 order-1 md:order-2">
             <ModernServerIllustration code={config.code} accentHex={config.accentHex} />
@@ -369,7 +359,7 @@ export const ServerErrorPage: React.FC<ServerErrorPageProps> = ({
           <div className="md:col-span-7 order-2 md:order-1 text-center md:text-left space-y-6">
             <div className="space-y-3">
               {/* Clean unboxed metadata kicker */}
-              <div className="flex items-center justify-center md:justify-start gap-2 text-sm font-medium text-slate-500 dark:text-slate-400">
+              <div className="flex items-center justify-center md:justify-start gap-2 text-sm font-medium text-[var(--md-sys-color-on-surface-variant)]">
                 <span className="font-mono tabular-nums font-semibold" style={{ color: config.accentHex }}>
                   Hata {config.code}
                 </span>
@@ -378,37 +368,37 @@ export const ServerErrorPage: React.FC<ServerErrorPageProps> = ({
               </div>
 
               {/* Iconic Big HTTP Number */}
-              <div className="text-6xl sm:text-7xl font-black tracking-tight tabular-nums text-slate-900 dark:text-white leading-none">
+              <div className="text-6xl sm:text-7xl font-black tracking-tight tabular-nums text-[var(--md-sys-color-on-surface)] leading-none">
                 {config.code}
               </div>
 
               {/* Friendly Headline */}
               <h1
-                className="text-2xl sm:text-3xl font-bold tracking-tight text-slate-900 dark:text-white pt-1"
+                className="text-2xl sm:text-3xl font-bold tracking-tight text-[var(--md-sys-color-on-surface)] pt-1"
                 style={{ textWrap: "balance" }}
               >
                 {config.title}
               </h1>
 
               {/* Plain, human description */}
-              <p className="text-base text-slate-600 dark:text-slate-400 leading-relaxed max-w-lg mx-auto md:mx-0">
+              <p className="text-base text-[var(--md-sys-color-on-surface-variant)] leading-relaxed max-w-lg mx-auto md:mx-0">
                 {reason || config.description}
               </p>
 
-              {/* Quiet requested path hint on 404 (just like GitHub / Vercel) */}
+              {/* Quiet requested path hint on 404 */}
               {showRequestedPath && (
-                <p className="text-xs font-mono text-slate-400 dark:text-slate-500 pt-1 break-all">
+                <p className="text-xs font-mono text-[var(--md-sys-color-on-surface-variant)]/80 pt-1 break-all">
                   {location.pathname}
                 </p>
               )}
             </div>
 
-            {/* Clean Action Buttons */}
+            {/* Frosted Glass Action Buttons */}
             <div className="flex flex-wrap items-center justify-center md:justify-start gap-3 pt-2">
               {config.primaryAction === "login" ? (
                 <Link
                   to="/login"
-                  className="inline-flex items-center justify-center gap-2 px-6 py-3 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-sm font-semibold transition-colors whitespace-nowrap shrink-0"
+                  className="lg-btn-primary inline-flex items-center justify-center gap-2 px-6 py-3 rounded-full text-sm font-semibold whitespace-nowrap shrink-0"
                 >
                   <LogIn className="w-4 h-4" />
                   <span>Giriş Yap</span>
@@ -417,7 +407,7 @@ export const ServerErrorPage: React.FC<ServerErrorPageProps> = ({
                 <button
                   type="button"
                   onClick={handleReload}
-                  className="inline-flex items-center justify-center gap-2 px-6 py-3 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-sm font-semibold transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+                  className="lg-btn-primary inline-flex items-center justify-center gap-2 px-6 py-3 rounded-full text-sm font-semibold whitespace-nowrap shrink-0 cursor-pointer"
                 >
                   <RefreshCw className="w-4 h-4" />
                   <span>Tekrar Dene</span>
@@ -425,7 +415,7 @@ export const ServerErrorPage: React.FC<ServerErrorPageProps> = ({
               ) : (
                 <Link
                   to="/"
-                  className="inline-flex items-center justify-center gap-2 px-6 py-3 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-sm font-semibold transition-colors whitespace-nowrap shrink-0"
+                  className="lg-btn-primary inline-flex items-center justify-center gap-2 px-6 py-3 rounded-full text-sm font-semibold whitespace-nowrap shrink-0"
                 >
                   <Home className="w-4 h-4" />
                   <span>Ana Sayfaya Dön</span>
@@ -435,7 +425,7 @@ export const ServerErrorPage: React.FC<ServerErrorPageProps> = ({
               {config.primaryAction !== "home" ? (
                 <Link
                   to="/"
-                  className="inline-flex items-center justify-center gap-2 px-5 py-3 rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/70 hover:bg-slate-50 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-200 text-sm font-semibold transition-colors whitespace-nowrap shrink-0"
+                  className="lg-btn-outline inline-flex items-center justify-center gap-2 px-5 py-3 rounded-full text-sm font-semibold whitespace-nowrap shrink-0"
                 >
                   <Home className="w-4 h-4" />
                   <span>Ana Sayfa</span>
@@ -444,7 +434,7 @@ export const ServerErrorPage: React.FC<ServerErrorPageProps> = ({
                 <button
                   type="button"
                   onClick={handleGoBack}
-                  className="inline-flex items-center justify-center gap-2 px-5 py-3 rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/70 hover:bg-slate-50 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-200 text-sm font-semibold transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+                  className="lg-btn-outline inline-flex items-center justify-center gap-2 px-5 py-3 rounded-full text-sm font-semibold whitespace-nowrap shrink-0 cursor-pointer"
                 >
                   <ArrowLeft className="w-4 h-4" />
                   <span>Geri Dön</span>

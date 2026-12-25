@@ -195,32 +195,32 @@ export function Projects() {
             if (!isAuthenticated) openModal();
             else navigate("/settings?tab=projects");
           }}
-          className="rounded-full self-start sm:self-auto font-semibold"
+          className="rounded-xl self-start sm:self-auto font-semibold"
         >
           Proje Paylaş
         </Button>
       </div>
 
-      {/* M3 Filter and Search Surface */}
-      <div className="m3-card rounded-[28px] p-4 sm:p-5 space-y-3.5">
+      {/* SaaS Filter and Search Surface */}
+      <div className="m3-card rounded-2xl p-4 sm:p-5 space-y-4">
         <div className="flex flex-col sm:flex-row gap-3">
-          {/* M3 Full-Pill Search Input */}
+          {/* Clean Search Input */}
           <div className="relative flex-1">
-            <Search className="absolute left-4 top-1/2 -translate-y-1/2 w-4 h-4 text-[var(--md-sys-color-on-surface-variant)]" />
+            <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-[var(--md-sys-color-on-surface-variant)]" />
             <input
               type="text"
               value={search}
               onChange={(e) => setSearch(e.target.value)}
               placeholder="Proje adı, açıklama veya etiket ara..."
               aria-label="Projelerde ara"
-              className="w-full bg-[var(--md-sys-color-surface-container-high)] focus:bg-[var(--md-sys-color-surface-container-highest)] border border-transparent focus:border-[var(--md-sys-color-primary)] rounded-full pl-11 pr-10 py-2.5 text-xs sm:text-sm text-[var(--md-sys-color-on-surface)] placeholder:text-[var(--md-sys-color-on-surface-variant)] outline-none transition-all"
+              className="w-full h-11 liquid-glass-input focus:border-[var(--md-sys-color-primary)] focus:ring-[3px] focus:ring-[var(--md-sys-color-primary)]/15 rounded-xl pl-10 pr-10 text-sm text-[var(--md-sys-color-on-surface)] placeholder:text-[var(--md-sys-color-on-surface-variant)] outline-none transition-all"
             />
             {search && (
               <button
                 type="button"
                 onClick={() => setSearch("")}
                 aria-label="Aramayı temizle"
-                className="absolute right-3 top-1/2 -translate-y-1/2 text-[var(--md-sys-color-on-surface-variant)] hover:text-[var(--md-sys-color-on-surface)] p-1 rounded-full hover:bg-[var(--md-sys-color-surface-container-highest)] cursor-pointer"
+                className="absolute right-3 top-1/2 -translate-y-1/2 text-[var(--md-sys-color-on-surface-variant)] hover:text-[var(--md-sys-color-on-surface)] p-1 rounded-full hover:bg-[var(--glass-tint-hover)] cursor-pointer"
               >
                 <X className="w-4 h-4" />
               </button>
@@ -229,11 +229,12 @@ export function Projects() {
 
           {/* Toggle Filter Button */}
           <Button
-            variant={showFilters || activeFilterCount > 0 ? "primary" : "secondary"}
+            variant={showFilters || activeFilterCount > 0 ? "primary" : "outline"}
             size="md"
+            isPill={false}
             leftIcon={<SlidersHorizontal className="w-4 h-4" />}
             onClick={() => setShowFilters(!showFilters)}
-            className="rounded-full font-semibold px-5"
+            className="font-semibold px-5"
           >
             <span>Filtreler</span>
             {activeFilterCount > 0 && (
@@ -264,7 +265,7 @@ export function Projects() {
                   id="filter-category"
                   value={category}
                   onChange={(e) => setCategory(e.target.value)}
-                  className="w-full bg-[var(--md-sys-color-surface-container-high)] border border-[var(--md-sys-color-outline-variant)] rounded-2xl px-3.5 py-2.5 text-xs sm:text-sm text-[var(--md-sys-color-on-surface)] font-medium focus:border-[var(--md-sys-color-primary)] outline-none"
+                  className="w-full h-10 bg-[var(--md-sys-color-surface-container-lowest)] border border-[var(--lg-border)] rounded-xl px-3.5 text-sm text-[var(--md-sys-color-on-surface)] font-medium focus:border-[var(--md-sys-color-primary)] focus:ring-[3px] focus:ring-[var(--md-sys-color-primary)]/15 outline-none transition-all"
                 >
                   <option value="">Tüm Kategoriler</option>
                   <option value="Yazılım">Yazılım</option>
@@ -290,7 +291,7 @@ export function Projects() {
                   id="filter-status"
                   value={status}
                   onChange={(e) => setStatus(e.target.value)}
-                  className="w-full bg-[var(--md-sys-color-surface-container-high)] border border-[var(--md-sys-color-outline-variant)] rounded-2xl px-3.5 py-2.5 text-xs sm:text-sm text-[var(--md-sys-color-on-surface)] font-medium focus:border-[var(--md-sys-color-primary)] outline-none"
+                  className="w-full h-10 bg-[var(--md-sys-color-surface-container-lowest)] border border-[var(--lg-border)] rounded-xl px-3.5 text-sm text-[var(--md-sys-color-on-surface)] font-medium focus:border-[var(--md-sys-color-primary)] focus:ring-[3px] focus:ring-[var(--md-sys-color-primary)]/15 outline-none transition-all"
                 >
                   <option value="">Tüm Durumlar</option>
                   <option value="Fikir aşamasında">Fikir Aşamasında</option>
@@ -312,7 +313,7 @@ export function Projects() {
                   id="filter-sort"
                   value={sort}
                   onChange={(e) => setSort(e.target.value)}
-                  className="w-full bg-[var(--md-sys-color-surface-container-high)] border border-[var(--md-sys-color-outline-variant)] rounded-2xl px-3.5 py-2.5 text-xs sm:text-sm text-[var(--md-sys-color-on-surface)] font-medium focus:border-[var(--md-sys-color-primary)] outline-none"
+                  className="w-full h-10 bg-[var(--md-sys-color-surface-container-lowest)] border border-[var(--lg-border)] rounded-xl px-3.5 text-sm text-[var(--md-sys-color-on-surface)] font-medium focus:border-[var(--md-sys-color-primary)] focus:ring-[3px] focus:ring-[var(--md-sys-color-primary)]/15 outline-none transition-all"
                 >
                   <option value="newest">En Yeniler</option>
                   <option value="oldest">En Eskiler</option>

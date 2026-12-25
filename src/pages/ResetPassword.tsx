@@ -16,7 +16,7 @@ import { motion } from "motion/react";
 import { useSEO } from "../hooks/useSEO";
 
 const INPUT_CLASS =
-  "w-full h-12 rounded-2xl border border-[var(--lg-border)] bg-[var(--md-sys-color-surface-container-low)] hover:border-[var(--md-sys-color-outline)]/60 focus:border-[var(--md-sys-color-primary)] focus:bg-[var(--md-sys-color-surface)] focus:ring-4 focus:ring-[var(--md-sys-color-primary)]/12 text-[var(--md-sys-color-on-surface)] placeholder:text-[var(--md-sys-color-on-surface-variant)]/75 text-sm font-medium focus:outline-none transition-all";
+  "w-full h-12 rounded-2xl liquid-glass-input focus:border-[var(--md-sys-color-primary)] focus:ring-4 focus:ring-[var(--md-sys-color-primary)]/15 text-[var(--md-sys-color-on-surface)] placeholder:text-[var(--md-sys-color-on-surface-variant)]/80 text-sm font-medium focus:outline-none transition-all";
 
 export function ResetPassword() {
   useSEO({
@@ -182,7 +182,7 @@ export function ResetPassword() {
           <div className="pt-1">
             <Link
               to="/login"
-              className="group w-full h-12 px-6 rounded-2xl liquid-glass-orb font-bold text-sm transition-all flex items-center justify-center gap-2 cursor-pointer active:scale-[0.985]"
+              className="lg-btn-primary group w-full h-12 px-6 rounded-2xl font-bold text-sm flex items-center justify-center gap-2 cursor-pointer"
             >
               <span>Giriş Yap</span>
               <ArrowRight className="w-4 h-4 transition-transform group-hover:translate-x-0.5" />
@@ -330,7 +330,7 @@ export function ResetPassword() {
               <button
                 type="submit"
                 disabled={loading || !password || !confirmPassword}
-                className="group w-full h-12 px-6 rounded-2xl liquid-glass-orb disabled:opacity-45 disabled:pointer-events-none font-bold text-sm transition-all flex items-center justify-center gap-2 cursor-pointer active:scale-[0.985]"
+                className="lg-btn-primary group w-full h-12 px-6 rounded-2xl disabled:opacity-45 disabled:pointer-events-none font-bold text-sm flex items-center justify-center gap-2 cursor-pointer"
               >
                 {loading ? (
                   <>

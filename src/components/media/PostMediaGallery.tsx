@@ -3,6 +3,7 @@ import { ImageOff, Loader2 } from "lucide-react";
 import { cn } from "../../lib/utils";
 import { PostVideoPlayer } from "./PostVideoPlayer";
 import { MediaLightboxModal, MediaItem } from "./MediaLightboxModal";
+import { FloatingLikersOverlay, type PostLiker } from "./FloatingLikersOverlay";
 
 interface PostMediaGalleryProps {
   media: (string | any)[];
@@ -14,6 +15,9 @@ interface PostMediaGalleryProps {
   };
   createdAt?: string;
   className?: string;
+  recentLikers?: PostLiker[];
+  likeCount?: number;
+  postId?: number | string;
 }
 
 interface ImageTileProps {
@@ -109,6 +113,9 @@ export function PostMediaGallery({
   user,
   createdAt,
   className,
+  recentLikers,
+  likeCount,
+  postId,
 }: PostMediaGalleryProps) {
   const [lightboxIndex, setLightboxIndex] = useState<number | null>(null);
 
@@ -143,6 +150,16 @@ export function PostMediaGallery({
   const videoCount = parsedMedia.filter((m) => m.isVideo).length;
   const imageCount = parsedMedia.length - videoCount;
 
+  const likersOverlayNode =
+    recentLikers && recentLikers.length > 0 ? (
+      <FloatingLikersOverlay
+        variant="media"
+        likers={recentLikers}
+        likeCount={likeCount}
+        postId={postId}
+      />
+    ) : null;
+
   // Case A: Pure video (or single video)
   if (videoCount > 0 && imageCount === 0) {
     return (
@@ -152,6 +169,7 @@ export function PostMediaGallery({
             key={vid.url || idx}
             src={vid.url}
             onOpenLightbox={() => setLightboxIndex(idx)}
+            overlay={idx === 0 ? likersOverlayNode : undefined}
           />
         ))}
 
@@ -172,7 +190,8 @@ export function PostMediaGallery({
     const total = parsedMedia.length;
 
     return (
-      <div className={cn("mt-2.5 mb-1 select-none", className)}>
+      <div className={cn("relative mt-2.5 mb-1 select-none", className)}>
+        {likersOverlayNode}
         {/* 1 PHOTO: Natural aspect ratio, sensible max-height, object-contain if tall */}
         {total === 1 && (
           <div className="w-full rounded-xl overflow-hidden border border-slate-200/80 dark:border-white/[0.08] shadow-xs bg-slate-100 dark:bg-[#0B1329] max-h-[520px] flex items-center justify-center">
@@ -295,6 +314,7 @@ export function PostMediaGallery({
               key={item.url || idx}
               src={item.url}
               onOpenLightbox={() => setLightboxIndex(idx)}
+              overlay={idx === 0 ? likersOverlayNode : undefined}
             />
           );
         }
@@ -302,8 +322,9 @@ export function PostMediaGallery({
         return (
           <div
             key={item.url || idx}
-            className="w-full rounded-3xl overflow-hidden border border-slate-200/80 dark:border-white/[0.08] shadow-xs max-h-[480px] bg-slate-100 dark:bg-[#0B1329] flex items-center justify-center"
+            className="relative w-full rounded-3xl overflow-hidden border border-slate-200/80 dark:border-white/[0.08] shadow-xs max-h-[480px] bg-slate-100 dark:bg-[#0B1329] flex items-center justify-center"
           >
+            {idx === 0 && likersOverlayNode}
             <ImageTile
               src={item.url}
               alt={`Medya ${idx + 1}`}

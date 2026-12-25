@@ -400,22 +400,22 @@ export function MessagingWorkspace({ activeConversationId }: MessagingWorkspaceP
   return (
     <div
       className={cn(
-        "flex w-full bg-[var(--md-sys-color-surface)] transition-colors",
+        "flex w-full bg-transparent transition-colors",
         activeConversationId
           ? "h-[100dvh] md:h-screen"
           : "min-h-[100dvh] md:h-screen"
       )}
     >
-      {/* LEFT INBOX RAIL — Always visible on desktop, hidden on mobile when inside an active thread */}
+      {/* LEFT INBOX RAIL — Frosted glass conversation list over aurora mesh */}
       <section
         aria-label="Sohbet Listesi"
         className={cn(
-          "flex flex-col w-full md:w-[348px] lg:w-[388px] md:shrink-0 md:border-r border-[var(--md-sys-color-outline-variant)] bg-[var(--md-sys-color-surface-container-low)] md:h-full",
+          "flex flex-col w-full md:w-[348px] lg:w-[388px] md:shrink-0 md:gs-rail bg-transparent md:h-full",
           activeConversationId ? "hidden md:flex" : "flex"
         )}
       >
         {/* Inbox Header */}
-        <div className="px-3.5 sm:px-4 pt-3 sm:pt-4 pb-2.5 sm:pb-3 border-b border-[var(--md-sys-color-outline-variant)] space-y-2.5 sm:space-y-3 shrink-0 bg-[var(--md-sys-color-surface-container-low)]/95 backdrop-blur-xl sticky top-0 md:static z-10">
+        <div className="px-3.5 sm:px-4 pt-3 sm:pt-4 pb-2.5 sm:pb-3 liquid-glass-header space-y-2.5 sm:space-y-3 shrink-0 sticky top-0 md:static z-10">
           <div className="flex items-center justify-between gap-2">
             <div>
               <h1 className="text-xl font-extrabold text-[var(--md-sys-color-on-surface)] tracking-tight">
@@ -434,7 +434,7 @@ export function MessagingWorkspace({ activeConversationId }: MessagingWorkspaceP
                 onClick={() => setShowCreateGroup(true)}
                 aria-label="Yeni Grup Oluştur"
                 title="Yeni Grup Oluştur"
-                className="inline-flex items-center gap-1.5 min-h-[40px] px-4 rounded-full bg-[var(--md-sys-color-primary)] hover:brightness-110 text-[var(--md-sys-color-on-primary)] text-xs font-semibold active:scale-95 transition-all cursor-pointer"
+                className="lg-btn-outline inline-flex items-center gap-1.5 h-9 px-3 rounded-lg text-xs font-semibold cursor-pointer"
               >
                 <Users className="w-4 h-4" />
                 <span>Grup</span>
@@ -444,38 +444,38 @@ export function MessagingWorkspace({ activeConversationId }: MessagingWorkspaceP
                 onClick={() => setShowNewMsg(true)}
                 aria-label="Yeni Sohbet Başlat"
                 title="Yeni Sohbet Başlat"
-                className="w-[40px] h-[40px] rounded-full bg-[var(--md-sys-color-primary-container)] text-[var(--md-sys-color-on-primary-container)] hover:brightness-95 dark:hover:brightness-110 flex items-center justify-center active:scale-95 transition-all cursor-pointer"
+                className="lg-btn-primary w-9 h-9 rounded-lg flex items-center justify-center cursor-pointer"
               >
-                <SquarePen className="w-4.5 h-4.5" />
+                <SquarePen className="w-4 h-4" />
               </button>
             </div>
           </div>
 
-          {/* M3 Full-Pill Search Bar */}
+          {/* Crisp Search Bar */}
           <div className="relative group">
-            <Search className="w-4 h-4 absolute left-4 top-1/2 -translate-y-1/2 text-[var(--md-sys-color-on-surface-variant)] group-focus-within:text-[var(--md-sys-color-primary)] transition-colors pointer-events-none" />
+            <Search className="w-4 h-4 absolute left-3.5 top-1/2 -translate-y-1/2 text-[var(--md-sys-color-on-surface-variant)] pointer-events-none" />
             <input
               type="text"
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
               placeholder="Sohbet veya grup ara..."
               aria-label="Sohbet veya grup ara"
-              className="w-full bg-[var(--md-sys-color-surface-container-high)] focus:bg-[var(--md-sys-color-surface-container-highest)] rounded-full pl-10 pr-9 py-2.5 text-sm font-medium text-[var(--md-sys-color-on-surface)] placeholder:text-[var(--md-sys-color-on-surface-variant)] border border-transparent focus:border-[var(--md-sys-color-primary)] outline-none transition-all"
+              className="w-full liquid-glass-input rounded-lg pl-9 pr-9 h-9 text-sm text-[var(--md-sys-color-on-surface)] placeholder:text-[var(--md-sys-color-on-surface-variant)] outline-none"
             />
             {searchQuery && (
               <button
                 type="button"
                 onClick={() => setSearchQuery("")}
                 aria-label="Aramayı temizle"
-                className="absolute right-2.5 top-1/2 -translate-y-1/2 w-7 h-7 rounded-full flex items-center justify-center text-[var(--md-sys-color-on-surface-variant)] hover:bg-[var(--md-sys-color-surface-container-highest)] hover:text-[var(--md-sys-color-on-surface)] cursor-pointer"
+                className="absolute right-2 top-1/2 -translate-y-1/2 w-6 h-6 rounded flex items-center justify-center text-[var(--md-sys-color-on-surface-variant)] hover:text-[var(--md-sys-color-on-surface)] cursor-pointer"
               >
                 <X className="w-3.5 h-3.5" />
               </button>
             )}
           </div>
 
-          {/* M3 Segmented Pill Filter: Tümü | Gruplar | Kişiler */}
-          <div className="grid grid-cols-3 p-1 bg-[var(--md-sys-color-surface-container-high)] rounded-full">
+          {/* Clean Segmented Filter: Tümü | Gruplar | Kişiler */}
+          <div className="gs-tabs grid grid-cols-3 w-full">
             {(
               [
                 { id: "all", label: "Tümü", badge: unreadTotals.all },
@@ -490,9 +490,9 @@ export function MessagingWorkspace({ activeConversationId }: MessagingWorkspaceP
                   type="button"
                   onClick={() => setFilter(tab.id)}
                   className={cn(
-                    "min-h-[36px] px-2 rounded-full text-xs font-semibold transition-all flex items-center justify-center gap-1.5 cursor-pointer",
+                    "min-h-[34px] px-2 rounded-xl text-xs font-semibold transition-all flex items-center justify-center gap-1.5 cursor-pointer",
                     active
-                      ? "bg-[var(--md-sys-color-secondary-container)] text-[var(--md-sys-color-on-secondary-container)]"
+                      ? "liquid-glass-lens text-[var(--md-sys-color-on-surface)] font-bold"
                       : "text-[var(--md-sys-color-on-surface-variant)] hover:text-[var(--md-sys-color-on-surface)]"
                   )}
                 >
@@ -508,8 +508,8 @@ export function MessagingWorkspace({ activeConversationId }: MessagingWorkspaceP
           </div>
         </div>
 
-        {/* Scrollable Inbox Body */}
-        <div className="flex-1 overflow-y-auto">
+        {/* Scrollable Inbox Body with gs-scroll-clearance on mobile so floating dock never clips */}
+        <div className="flex-1 overflow-y-auto gs-scroll-clearance md:pb-4">
           {/* Instagram-style Story-Integrated Notes Tray */}
           {!searchQuery && filter !== "groups" && (
             <MessageNotesTray
@@ -558,12 +558,12 @@ export function MessagingWorkspace({ activeConversationId }: MessagingWorkspaceP
                     type="button"
                     onClick={() => openConversation(conv.id)}
                     className={cn(
-                      "w-full flex items-center gap-3.5 px-3 py-3 min-h-[72px] rounded-2xl text-left transition-all cursor-pointer relative",
+                      "w-full flex items-center gap-3.5 px-3 py-3 min-h-[72px] rounded-2xl text-left transition-all cursor-pointer relative border",
                       isSelected
-                        ? "bg-[var(--md-sys-color-secondary-container)] text-[var(--md-sys-color-on-secondary-container)]"
+                        ? "liquid-glass-lens text-[var(--md-sys-color-on-surface)]"
                         : hasUnread
-                        ? "bg-[var(--md-sys-color-primary-container)]/30 hover:bg-[var(--md-sys-color-surface-container-high)]"
-                        : "hover:bg-[var(--md-sys-color-surface-container-high)]"
+                        ? "liquid-glass border-[var(--lg-pill-active-border)] shadow-[inset_3px_0_0_var(--md-sys-color-primary)]"
+                        : "border-transparent hover:bg-[var(--glass-tint-hover)]"
                     )}
                   >
                     {/* Avatar */}
@@ -685,7 +685,7 @@ export function MessagingWorkspace({ activeConversationId }: MessagingWorkspaceP
                   onClick={() =>
                     filter === "groups" ? setShowCreateGroup(true) : setShowNewMsg(true)
                   }
-                  className="mt-4 inline-flex items-center gap-2 min-h-[42px] px-5 rounded-full bg-[var(--md-sys-color-primary)] hover:brightness-110 text-[var(--md-sys-color-on-primary)] text-xs font-semibold transition-all cursor-pointer"
+                  className="lg-btn-primary mt-4 inline-flex items-center gap-2 min-h-[42px] px-5 rounded-full text-xs font-semibold cursor-pointer"
                 >
                   {filter === "groups" ? (
                     <>
@@ -730,33 +730,35 @@ export function MessagingWorkspace({ activeConversationId }: MessagingWorkspaceP
             onLeftGroup={handleLeftGroup}
           />
         ) : (
-          <div className="flex-1 flex flex-col items-center justify-center p-8 text-center bg-[var(--md-sys-color-surface)]">
-            <div className="w-16 h-16 rounded-[24px] bg-[var(--md-sys-color-primary-container)] text-[var(--md-sys-color-on-primary-container)] flex items-center justify-center mb-4">
-              <MessageSquare className="w-8 h-8" />
-            </div>
-            <h2 className="text-xl font-extrabold text-[var(--md-sys-color-on-surface)] tracking-tight">
-              Mesajlarınız Burada
-            </h2>
-            <p className="text-sm text-[var(--md-sys-color-on-surface-variant)] mt-1.5 max-w-sm leading-relaxed">
-              Soldaki listeden bir sohbet seçin, birebir mesaj başlatın veya ekibiniz için yeni bir grup sohbeti oluşturun.
-            </p>
-            <div className="flex items-center justify-center gap-3 mt-6">
-              <button
-                type="button"
-                onClick={() => setShowCreateGroup(true)}
-                className="inline-flex items-center gap-2 min-h-[44px] px-6 rounded-full bg-[var(--md-sys-color-primary)] hover:brightness-110 text-[var(--md-sys-color-on-primary)] text-sm font-semibold active:scale-[0.98] transition-all cursor-pointer"
-              >
-                <Users className="w-4.5 h-4.5" />
-                <span>Yeni Grup Oluştur</span>
-              </button>
-              <button
-                type="button"
-                onClick={() => setShowNewMsg(true)}
-                className="inline-flex items-center gap-2 min-h-[44px] px-6 rounded-full bg-[var(--md-sys-color-secondary-container)] hover:brightness-95 dark:hover:brightness-110 text-[var(--md-sys-color-on-secondary-container)] text-sm font-semibold active:scale-[0.98] transition-all cursor-pointer"
-              >
-                <SquarePen className="w-4.5 h-4.5" />
-                <span>Yeni Sohbet</span>
-              </button>
+          <div className="flex-1 flex flex-col items-center justify-center p-8 text-center bg-transparent">
+            <div className="liquid-glass rounded-[28px] p-8 max-w-md flex flex-col items-center">
+              <div className="w-16 h-16 rounded-[24px] bg-[var(--md-sys-color-primary-container)] border border-[var(--lg-pill-active-border)] text-[var(--md-sys-color-primary)] flex items-center justify-center mb-4">
+                <MessageSquare className="w-8 h-8" />
+              </div>
+              <h2 className="text-xl font-extrabold text-[var(--md-sys-color-on-surface)] tracking-tight">
+                Mesajlarınız Burada
+              </h2>
+              <p className="text-sm text-[var(--md-sys-color-on-surface-variant)] mt-1.5 max-w-sm leading-relaxed">
+                Soldaki listeden bir sohbet seçin, birebir mesaj başlatın veya ekibiniz için yeni bir grup sohbeti oluşturun.
+              </p>
+              <div className="flex items-center justify-center gap-3 mt-6 flex-wrap">
+                <button
+                  type="button"
+                  onClick={() => setShowCreateGroup(true)}
+                  className="lg-btn-primary inline-flex items-center gap-2 min-h-[44px] px-6 rounded-full text-sm font-semibold cursor-pointer"
+                >
+                  <Users className="w-4.5 h-4.5" />
+                  <span>Yeni Grup Oluştur</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setShowNewMsg(true)}
+                  className="lg-btn-outline inline-flex items-center gap-2 min-h-[44px] px-6 rounded-full text-sm font-semibold cursor-pointer"
+                >
+                  <SquarePen className="w-4.5 h-4.5" />
+                  <span>Yeni Sohbet</span>
+                </button>
+              </div>
             </div>
           </div>
         )}

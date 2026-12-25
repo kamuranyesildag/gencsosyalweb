@@ -89,7 +89,7 @@ export function Modal({
             aria-modal="true"
             aria-labelledby={title ? 'modal-title' : undefined}
             className={cn(
-              'relative w-full liquid-glass-strong will-change-transform text-[var(--md-sys-color-on-surface)] rounded-t-[32px] sm:rounded-[32px] overflow-hidden flex flex-col z-[10000] max-h-[88vh] sm:max-h-[85vh]',
+              'relative w-full liquid-glass-strong will-change-transform text-[var(--md-sys-color-on-surface)] rounded-t-2xl sm:rounded-2xl overflow-hidden flex flex-col z-[10000] max-h-[88vh] sm:max-h-[85vh]',
               sizeStyles[size],
               className
             )}

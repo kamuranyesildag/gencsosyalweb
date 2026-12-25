@@ -798,6 +798,9 @@ function initSseHeaders(res: Response): void {
   res.setHeader("Cache-Control", "no-cache, no-store, no-transform");
   res.setHeader("Connection", "keep-alive");
   res.setHeader("X-Accel-Buffering", "no");
+  if (res.socket && typeof res.socket.setNoDelay === "function") {
+    res.socket.setNoDelay(true);
+  }
   if (typeof res.flushHeaders === "function") {
     res.flushHeaders();
   }

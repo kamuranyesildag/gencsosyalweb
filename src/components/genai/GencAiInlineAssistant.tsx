@@ -126,7 +126,7 @@ export function GencAiTriggerButton({
         variant === "compact" &&
           "h-8 px-2.5 rounded-lg text-[12px] bg-[var(--md-sys-color-primary)]/10 text-[var(--md-sys-color-primary)] border border-[var(--md-sys-color-primary)]/20 hover:bg-[var(--md-sys-color-primary)]/16",
         variant === "glass" &&
-          "h-9 px-3 rounded-full text-[12px] bg-blue-600/85 hover:bg-blue-500 text-white border border-white/25 backdrop-blur-md shadow-sm",
+          "lg-btn-primary h-9 px-3.5 rounded-full text-[12px] border border-white/20 shadow-sm",
         className
       )}
     >
@@ -620,7 +620,7 @@ export function GencAiInlineAssistant({
                     type="button"
                     disabled={loading || serviceUnavailable}
                     onClick={handleGeneratePrimary}
-                    className="w-full min-h-[44px] rounded-2xl bg-[var(--md-sys-color-primary)] text-[var(--md-sys-color-on-primary)] font-semibold text-[14px] flex items-center justify-center gap-2 shadow-sm hover:brightness-105 active:scale-[0.99] transition-all disabled:opacity-50"
+                    className="lg-btn-primary w-full min-h-[44px] rounded-full font-bold text-[14px] flex items-center justify-center gap-2 transition-all disabled:opacity-50"
                   >
                     <Sparkles className="w-4 h-4" />
                     <span>{copy.primaryCta}</span>
@@ -774,7 +774,7 @@ export function GencAiInlineAssistant({
                     <button
                       type="button"
                       onClick={handleApplyPrimary}
-                      className="flex-1 min-w-[140px] min-h-[44px] px-4 rounded-xl bg-[var(--md-sys-color-primary)] text-[var(--md-sys-color-on-primary)] font-semibold text-[13.5px] flex items-center justify-center gap-1.5 hover:brightness-105 active:scale-[0.99] transition-all"
+                      className="lg-btn-primary flex-1 min-w-[140px] min-h-[44px] px-4 rounded-full font-bold text-[13.5px] flex items-center justify-center gap-1.5 transition-all"
                     >
                       <Check className="w-4 h-4" />
                       <span>

@@ -296,7 +296,7 @@ export function GencAiSpotlightTour({
           y="0"
           width="100%"
           height="100%"
-          fill="rgba(7, 12, 24, 0.64)"
+          fill="rgba(8, 14, 12, 0.72)"
           mask="url(#genai-tour-spotlight-mask)"
         />
       </svg>
@@ -312,7 +312,7 @@ export function GencAiSpotlightTour({
             width: spotW,
             height: spotH,
           }}
-          className="rounded-2xl ring-2 ring-blue-400 shadow-[0_0_0_4px_rgba(59,130,246,0.22)] pointer-events-none transition-all duration-200"
+          className="rounded-2xl ring-2 ring-[var(--md-sys-color-primary)] shadow-[0_0_0_4px_color-mix(in_srgb,var(--md-sys-color-primary)_22%,transparent)] pointer-events-none transition-all duration-200"
         />
       )}
 
@@ -369,7 +369,7 @@ export function GencAiSpotlightTour({
               <button
                 type="button"
                 onClick={() => onComplete({ hideTourForever })}
-                className="inline-flex items-center justify-center gap-1.5 px-4 h-9 rounded-xl bg-[var(--md-sys-color-primary)] text-[var(--md-sys-color-on-primary)] text-xs font-semibold hover:opacity-95 transition-opacity cursor-pointer"
+                className="lg-btn-primary inline-flex items-center justify-center gap-1.5 px-5 h-9 rounded-full text-xs font-bold cursor-pointer"
               >
                 <span>Genç AI&apos;ı Kullan</span>
               </button>
@@ -431,7 +431,7 @@ export function GencAiSpotlightTour({
                     setIsCompletedView(true);
                   }
                 }}
-                className="inline-flex items-center gap-1.5 px-4 h-9 rounded-xl bg-[var(--md-sys-color-primary)] text-[var(--md-sys-color-on-primary)] text-xs font-semibold hover:opacity-95 transition-opacity cursor-pointer"
+                className="lg-btn-primary inline-flex items-center gap-1.5 px-5 h-9 rounded-full text-xs font-bold cursor-pointer"
               >
                 <span>{stepIndex + 1 < availableSteps.length ? "İleri" : "Bitir"}</span>
                 <ArrowRight className="w-3.5 h-3.5" />

@@ -1,5 +1,5 @@
 import React, { useMemo, useState } from "react";
-import { Check, Copy, ExternalLink } from "lucide-react";
+import { Check, Copy, Download, ExternalLink, WrapText } from "lucide-react";
 
 interface SafeMarkdownProps {
   content: string;
@@ -107,8 +107,40 @@ function highlightCodeLine(line: string, lineIndex: number): React.ReactNode {
   return tokens.length > 0 ? tokens : "\n";
 }
 
+function getFileExtForLanguage(lang: string): string {
+  const map: Record<string, string> = {
+    ts: "ts",
+    tsx: "tsx",
+    typescript: "ts",
+    js: "js",
+    jsx: "jsx",
+    javascript: "js",
+    py: "py",
+    python: "py",
+    dart: "dart",
+    html: "html",
+    css: "css",
+    json: "json",
+    sql: "sql",
+    bash: "sh",
+    sh: "sh",
+    shell: "sh",
+    cpp: "cpp",
+    c: "c",
+    java: "java",
+    go: "go",
+    rust: "rs",
+    rs: "rs",
+    md: "md",
+    yaml: "yml",
+    yml: "yml",
+  };
+  return map[lang.toLowerCase()] || "txt";
+}
+
 function CodeBlock({ language, code }: { language: string; code: string }) {
   const [copied, setCopied] = useState(false);
+  const [wrapLines, setWrapLines] = useState(false);
 
   const handleCopy = async () => {
     try {
@@ -120,39 +152,99 @@ function CodeBlock({ language, code }: { language: string; code: string }) {
     }
   };
 
+  const handleDownload = () => {
+    try {
+      const ext = getFileExtForLanguage(language || "");
+      const blob = new Blob([code], { type: "text/plain;charset=utf-8" });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = `genc-ai-kod.${ext}`;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      URL.revokeObjectURL(url);
+    } catch {
+      // Ignore download failure
+    }
+  };
+
   const lines = useMemo(() => code.replace(/\n$/, "").split("\n"), [code]);
 
   return (
-    <div className="my-3 rounded-2xl overflow-hidden border border-slate-700/60 bg-slate-950 text-slate-100 shadow-xs">
-      <div className="flex items-center justify-between px-3.5 py-2 bg-slate-900/90 border-b border-slate-800 text-[11.5px]">
-        <span className="font-mono uppercase tracking-wider text-slate-400 font-semibold">
-          {language || "kod"}
-        </span>
-        <button
-          type="button"
-          onClick={handleCopy}
-          aria-label="Kodu kopyala"
-          className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-slate-300 hover:text-white hover:bg-slate-800 transition-colors cursor-pointer text-xs font-medium"
-        >
-          {copied ? (
-            <>
-              <Check className="w-3.5 h-3.5 text-emerald-400" />
-              <span className="text-emerald-300">Kopyalandı</span>
-            </>
-          ) : (
-            <>
-              <Copy className="w-3.5 h-3.5" />
-              <span>Kopyala</span>
-            </>
-          )}
-        </button>
+    <div className="my-3.5 rounded-2xl overflow-hidden border border-white/10 bg-[#080E0C] text-[#E6F2EC] shadow-sm">
+      <div className="flex items-center justify-between gap-2 px-3.5 py-2 bg-[#111B18] border-b border-white/[0.08] text-[11.5px]">
+        <div className="flex items-center gap-2 min-w-0">
+          <span className="inline-flex items-center px-2 py-0.5 rounded-md bg-emerald-500/12 text-emerald-300 font-mono uppercase tracking-wider font-semibold text-[10.5px]">
+            {language || "kod"}
+          </span>
+          <span className="text-[11px] text-[#7D968D] tabular-nums hidden sm:inline">
+            {lines.length} satır
+          </span>
+        </div>
+
+        <div className="flex items-center gap-1 shrink-0">
+          <button
+            type="button"
+            onClick={() => setWrapLines((w) => !w)}
+            aria-label="Satır kaydırmayı aç veya kapat"
+            title={wrapLines ? "Satır kaydırmayı kapat" : "Satır kaydır"}
+            className={`inline-flex items-center gap-1 px-2 py-1 rounded-lg transition-colors cursor-pointer text-[11.5px] font-medium ${
+              wrapLines
+                ? "bg-emerald-500/18 text-emerald-300"
+                : "text-[#9AB2A9] hover:text-white hover:bg-white/[0.06]"
+            }`}
+          >
+            <WrapText className="w-3.5 h-3.5" />
+            <span className="hidden sm:inline">Kaydır</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={handleDownload}
+            aria-label="Kodu dosya olarak indir"
+            title="Dosya olarak indir"
+            className="inline-flex items-center gap-1 px-2 py-1 rounded-lg text-[#9AB2A9] hover:text-white hover:bg-white/[0.06] transition-colors cursor-pointer text-[11.5px] font-medium"
+          >
+            <Download className="w-3.5 h-3.5" />
+            <span className="hidden sm:inline">İndir</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={handleCopy}
+            aria-label="Kodu kopyala"
+            className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-[#C7DBD3] hover:text-white hover:bg-white/[0.08] transition-colors cursor-pointer text-[11.5px] font-semibold"
+          >
+            {copied ? (
+              <>
+                <Check className="w-3.5 h-3.5 text-emerald-400" />
+                <span className="text-emerald-300">Kopyalandı</span>
+              </>
+            ) : (
+              <>
+                <Copy className="w-3.5 h-3.5" />
+                <span>Kopyala</span>
+              </>
+            )}
+          </button>
+        </div>
       </div>
-      <div className="overflow-x-auto p-3.5 text-[13px] leading-relaxed font-mono">
-        <pre className="m-0">
+
+      <div className="overflow-x-auto p-3.5 text-[13px] leading-[1.6] font-mono">
+        <pre className={wrapLines ? "m-0 whitespace-pre-wrap break-words" : "m-0"}>
           <code>
             {lines.map((line, idx) => (
-              <div key={idx} className="min-h-[1.35em]">
-                {highlightCodeLine(line, idx)}
+              <div key={idx} className="flex items-start gap-3.5 min-h-[1.35em]">
+                <span
+                  aria-hidden="true"
+                  className="select-none text-right text-[#4B635A] text-[11.5px] tabular-nums w-6 shrink-0 pt-[1px]"
+                >
+                  {idx + 1}
+                </span>
+                <span className="flex-1 min-w-0">
+                  {highlightCodeLine(line, idx)}
+                </span>
               </div>
             ))}
           </code>
@@ -394,7 +486,7 @@ function parseMarkdownBlocks(raw: string): BlockNode[] {
   return blocks;
 }
 
-export function SafeMarkdown({ content, className }: SafeMarkdownProps) {
+export const SafeMarkdown = React.memo(function SafeMarkdown({ content, className }: SafeMarkdownProps) {
   const blocks = useMemo(() => parseMarkdownBlocks(content || ""), [content]);
 
   return (
@@ -436,7 +528,7 @@ export function SafeMarkdown({ content, className }: SafeMarkdownProps) {
             return (
               <blockquote
                 key={key}
-                className="my-3 px-4 py-2.5 rounded-xl bg-[var(--md-sys-color-surface-container)] border border-[var(--lg-border)] text-[var(--md-sys-color-on-surface-variant)] text-[14px] leading-relaxed"
+                className="my-3.5 pl-4 pr-4 py-2.5 rounded-r-xl rounded-l-sm bg-[var(--md-sys-color-surface-container-low)] border-l-[3px] border-l-[var(--md-sys-color-primary)] border border-[var(--lg-border)] text-[var(--md-sys-color-on-surface-variant)] text-[14px] leading-relaxed"
               >
                 {block.lines.map((l, li) => (
                   <p key={li} className={li > 0 ? "mt-1.5" : ""}>
@@ -530,4 +622,4 @@ export function SafeMarkdown({ content, className }: SafeMarkdownProps) {
       })}
     </div>
   );
-}
+});

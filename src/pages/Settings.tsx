@@ -1,8 +1,9 @@
 import { useSEO } from "../hooks/useSEO";
-import React, { useState, useEffect, useCallback } from "react";
-import { Link, useLocation, useNavigate } from "react-router";
+import React, { useState, useEffect, useCallback, useMemo, useRef } from "react";
+import { useLocation, useNavigate } from "react-router";
 import { useAuthStore } from "../context/useAuth";
 import { useGencOneSheet } from "../context/useGencOneSheet";
+import { useThemeStore } from "../context/useTheme";
 import { fetchApi } from "../lib/api";
 import { toast } from "../components/ui/Toast";
 import { VerifiedBadge } from "../components/VerifiedBadge";
@@ -18,25 +19,34 @@ import { SettingsNotifications } from "../components/settings/SettingsNotificati
 import { SettingsAppearance } from "../components/settings/SettingsAppearance";
 import { SettingsChildSafety } from "../components/settings/SettingsChildSafety";
 import { SettingsGencOne } from "../components/settings/SettingsGencOne";
-import { motion, AnimatePresence } from "motion/react";
+import { motion, AnimatePresence, useReducedMotion } from "motion/react";
+import { easeFluid } from "../lib/motion";
 import {
+  ArrowLeft,
+  Search,
+  X,
   User,
-  Shield,
+  Phone,
+  UserPlus,
   Lock,
-  EyeOff,
+  Wifi,
+  Shield,
+  MessageSquareLock,
+  MessageCircleWarning,
+  KeyRound,
   BadgeCheck,
-  Bell,
-  Palette,
   LayoutGrid,
   UserCheck,
+  Palette,
+  Bell,
+  ShieldCheck,
+  Scale,
+  MessageSquarePlus,
+  LogOut,
   AlertCircle,
   CheckCircle2,
   ChevronRight,
-  HelpCircle,
-  ExternalLink,
-  KeyRound,
   Sparkles,
-  Download,
 } from "lucide-react";
 
 export type SettingsTab =
@@ -53,138 +63,108 @@ export type SettingsTab =
   | "invites"
   | "support";
 
-interface NavItem {
-  id: SettingsTab;
-  icon: React.ElementType;
-  label: string;
-  description: string;
-}
-
-interface NavGroup {
-  title: string;
-  items: NavItem[];
-}
-
-const navGroups: NavGroup[] = [
-  {
-    title: "Kişisel & Hesap",
-    items: [
-      {
-        id: "profile",
-        icon: User,
-        label: "Profil Bilgileri",
-        description: "Görsel kimlik, görünen ad, biyografi, konum ve web sitesi",
-      },
-      {
-        id: "account",
-        icon: Lock,
-        label: "Hesap & İletişim",
-        description: "E-posta adresi, oturum yönetimi ve hesap silme işlemleri",
-      },
-      {
-        id: "verification",
-        icon: BadgeCheck,
-        label: "Mavi Tik Doğrulama",
-        description: "Uygunluk kriterleri, başvuru takibi ve doğrulama rozeti",
-      },
-    ],
-  },
-  {
-    title: "Gizlilik & Güvenlik",
-    items: [
-      {
-        id: "privacy",
-        icon: EyeOff,
-        label: "Gizlilik & Görünürlük",
-        description: "Gizli hesap, mesaj izinleri, engellenenler ve KVKK",
-      },
-      {
-        id: "security",
-        icon: KeyRound,
-        label: "Şifre & 2FA Güvenliği",
-        description: "Şifre güncelleme, iki faktörlü doğrulama ve aktif cihazlar",
-      },
-      {
-        id: "child-safety",
-        icon: Shield,
-        label: "Çocuk Güvenliği & Yaş",
-        description: "10 Ekim Yönetmeliği, veli kontrolü ve yaş doğrulama",
-      },
-    ],
-  },
-  {
-    title: "Üretim & Deneyim",
-    items: [
-      {
-        id: "projects",
-        icon: LayoutGrid,
-        label: "Projelerim & Portföy",
-        description: "Profil vitrininde sergilenen yazılım ve teknoloji projeleri",
-      },
-      {
-        id: "invites",
-        icon: UserCheck,
-        label: "İş Birliği Davetleri",
-        description: "Ortak yazar ve proje ekibi davetleri",
-      },
-      {
-        id: "notifications",
-        icon: Bell,
-        label: "Bildirim Tercihleri",
-        description: "Anlık push, e-posta ve sosyal etkileşim bildirimleri",
-      },
-      {
-        id: "appearance",
-        icon: Palette,
-        label: "Görünüm & Tema",
-        description: "Açık, koyu veya sistem teması ve arayüz animasyonları",
-      },
-    ],
-  },
-  {
-    title: "Yardım & Destek",
-    items: [
-      {
-        id: "support",
-        icon: HelpCircle,
-        label: "Destek & Geri Bildirim",
-        description: "Teknik destek talebi oluşturun veya öneri paylaşın",
-      },
-    ],
-  },
+const VALID_TABS: SettingsTab[] = [
+  "genc-one",
+  "profile",
+  "account",
+  "privacy",
+  "child-safety",
+  "notifications",
+  "appearance",
+  "security",
+  "projects",
+  "verification",
+  "invites",
+  "support",
 ];
+
+interface SettingsRowItem {
+  id: string;
+  label: string;
+  keywords: string;
+  icon: React.ElementType;
+  tab?: SettingsTab;
+  route?: string;
+  badge?: string;
+  kind?: "nav" | "toggle" | "logout";
+  danger?: boolean;
+}
+
+interface SettingsGroupBlock {
+  id: string;
+  title: string;
+  items: SettingsRowItem[];
+}
+
+const TAB_TITLES: Record<SettingsTab, { title: string; subtitle: string }> = {
+  "genc-one": {
+    title: "Genç One Hesabım",
+    subtitle: "Güvenlik, profiller, bilgilerin ve izinlerin",
+  },
+  profile: {
+    title: "Profil Bilgileri",
+    subtitle: "Avatar, görünen ad, biyografi, konum ve web sitesi",
+  },
+  account: {
+    title: "Telefon Numaram & İletişim",
+    subtitle: "E-posta adresi, iletişim bilgileri ve hesap yönetimi",
+  },
+  privacy: {
+    title: "Gizlilik & Etkileşim Güvenliği",
+    subtitle: "Gizli hesap, mesaj gizliliği, yorum güvenliği ve engellenenler",
+  },
+  security: {
+    title: "Şifre, 2FA ve Oturumlar",
+    subtitle: "Şifre değiştirme, iki faktörlü doğrulama ve aktif cihazlar",
+  },
+  "child-safety": {
+    title: "Çocuk Güvenliği",
+    subtitle: "Yaş doğrulama, ebeveyn kontrolü ve dijital denge",
+  },
+  notifications: {
+    title: "Bildirimler",
+    subtitle: "Anlık bildirim, e-posta ve sosyal etkileşim tercihleri",
+  },
+  appearance: {
+    title: "Görünüm & Tema",
+    subtitle: "Renk paleti, koyu/açık mod ve hareket ayarları",
+  },
+  projects: {
+    title: "Projelerim",
+    subtitle: "Profil vitrinindeki yazılım ve teknoloji projelerin",
+  },
+  verification: {
+    title: "Mavi Tik Doğrulama",
+    subtitle: "Uygunluk kriterleri ve başvuru durumu",
+  },
+  invites: {
+    title: "İş Birliği Davetleri",
+    subtitle: "Ortak gönderi ve proje ekibi davetleri",
+  },
+  support: {
+    title: "Destek, İtiraz & Geri Bildirim",
+    subtitle: "Hesap itirazları, teknik destek ve ürün geri bildirimleri",
+  },
+};
 
 function SettingsShellSkeleton() {
   return (
-    <div className="min-h-screen bg-[var(--md-sys-color-surface)] pt-4 sm:pt-6 pb-24">
-      <div className="max-w-6xl mx-auto px-4 sm:px-6 space-y-6 animate-pulse">
-        <div className="m3-card rounded-[24px] p-5 flex items-center justify-between gap-4">
-          <div className="flex items-center gap-4">
-            <div className="w-14 h-14 rounded-full bg-[var(--md-sys-color-surface-container-high)]" />
-            <div className="space-y-2">
-              <div className="h-5 w-44 rounded-lg bg-[var(--md-sys-color-surface-container-high)]" />
-              <div className="h-3.5 w-32 rounded-md bg-[var(--md-sys-color-surface-container)]" />
-            </div>
-          </div>
-          <div className="h-9 w-32 rounded-xl bg-[var(--md-sys-color-surface-container-high)] hidden sm:block" />
+    <div className="min-h-screen bg-[var(--md-sys-color-surface)] dark:bg-[#0C1311] pb-[calc(110px+env(safe-area-inset-bottom,0px))]">
+      <div className="max-w-6xl mx-auto px-4 sm:px-6 pt-4 space-y-4">
+        <div className="h-12 flex items-center justify-between">
+          <div className="w-11 h-11 rounded-full gs-skeleton" />
+          <div className="h-5 w-24 rounded-lg gs-skeleton" />
+          <div className="w-11 h-11 rounded-full gs-skeleton" />
         </div>
         <div className="grid grid-cols-1 md:grid-cols-12 gap-6">
-          <div className="hidden md:block md:col-span-4 m3-card rounded-[24px] p-4 space-y-3 h-[580px]">
-            <div className="h-36 rounded-2xl bg-[var(--md-sys-color-surface-container-high)]" />
-            {[1, 2, 3, 4, 5, 6, 7].map((i) => (
-              <div
-                key={i}
-                className="h-11 rounded-2xl bg-[var(--md-sys-color-surface-container)]"
-              />
-            ))}
+          <div className="md:col-span-5 xl:col-span-4 space-y-3.5">
+            <div className="h-[86px] rounded-[24px] gs-skeleton border border-[var(--lg-border)]" />
+            <div className="h-[82px] rounded-[24px] gs-skeleton border border-[var(--lg-border)]" />
+            <div className="h-64 rounded-[24px] gs-skeleton border border-[var(--lg-border)]" />
           </div>
-          <div className="md:col-span-8 m3-card rounded-[24px] p-6 space-y-5 h-[580px]">
-            <div className="h-6 w-48 rounded-lg bg-[var(--md-sys-color-surface-container-high)]" />
-            <div className="h-36 rounded-2xl bg-[var(--md-sys-color-surface-container)]" />
-            <div className="grid grid-cols-2 gap-4">
-              <div className="h-12 rounded-xl bg-[var(--md-sys-color-surface-container)]" />
-              <div className="h-12 rounded-xl bg-[var(--md-sys-color-surface-container)]" />
-            </div>
+          <div className="hidden md:block md:col-span-7 xl:col-span-8 space-y-4">
+            <div className="h-20 rounded-[24px] gs-skeleton border border-[var(--lg-border)]" />
+            <div className="h-80 rounded-[24px] gs-skeleton border border-[var(--lg-border)]" />
           </div>
         </div>
       </div>
@@ -192,53 +172,68 @@ function SettingsShellSkeleton() {
   );
 }
 
+const DATA_SAVER_STORAGE_KEY = "gencsosyal_data_saver";
+
 export function Settings() {
   useSEO({ allowIndexing: false });
   const authUser = useAuthStore((state) => state.user);
+  const logout = useAuthStore((state) => state.logout);
   const location = useLocation();
   const navigate = useNavigate();
   const openGencOneSheet = useGencOneSheet((s) => s.openSheet);
-  const [activeTab, setActiveTab] = useState<SettingsTab>(() => {
+  const { setReducedMotion, setBackdropIntensity } = useThemeStore();
+  const shouldReduceMotion = useReducedMotion();
+
+  const initialQueryTab = useMemo(() => {
     const params = new URLSearchParams(window.location.search);
-    const tab = params.get("tab") as SettingsTab;
-    const validTabs: SettingsTab[] = [
-      "genc-one",
-      "profile",
-      "account",
-      "privacy",
-      "child-safety",
-      "notifications",
-      "appearance",
-      "security",
-      "projects",
-      "verification",
-      "invites",
-      "support",
-    ];
-    return validTabs.includes(tab) ? tab : "genc-one";
+    const tab = params.get("tab") as SettingsTab | null;
+    return tab && VALID_TABS.includes(tab) ? tab : null;
+  }, []);
+
+  const [activeTab, setActiveTab] = useState<SettingsTab>(
+    initialQueryTab || "profile"
+  );
+  // Mobile drill-down state: null = AgroSosyal grouped menu home, non-null = active detail panel
+  const [mobileDetailOpen, setMobileDetailOpen] = useState<boolean>(() =>
+    Boolean(initialQueryTab)
+  );
+  const [searchOpen, setSearchOpen] = useState(false);
+  const [searchQuery, setSearchQuery] = useState("");
+  const searchInputRef = useRef<HTMLInputElement | null>(null);
+
+  const [dataSaver, setDataSaver] = useState<boolean>(() => {
+    try {
+      return localStorage.getItem(DATA_SAVER_STORAGE_KEY) === "true";
+    } catch {
+      return false;
+    }
   });
+  const [loggingOut, setLoggingOut] = useState(false);
 
   useEffect(() => {
     const params = new URLSearchParams(location.search);
-    const tab = params.get("tab") as SettingsTab;
-    const validTabs: SettingsTab[] = [
-      "genc-one",
-      "profile",
-      "account",
-      "privacy",
-      "child-safety",
-      "notifications",
-      "appearance",
-      "security",
-      "projects",
-      "verification",
-      "invites",
-      "support",
-    ];
-    if (tab && validTabs.includes(tab)) {
+    const tab = params.get("tab") as SettingsTab | null;
+    if (tab && VALID_TABS.includes(tab)) {
       setActiveTab(tab);
+      setMobileDetailOpen(true);
     }
   }, [location.search]);
+
+  useEffect(() => {
+    if (!searchOpen) return;
+    const focusTimer = setTimeout(() => searchInputRef.current?.focus(), 60);
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape") {
+        setSearchOpen(false);
+        setSearchQuery("");
+      }
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => {
+      clearTimeout(focusTimer);
+      window.removeEventListener("keydown", onKeyDown);
+    };
+  }, [searchOpen]);
 
   const [profileLoading, setProfileLoading] = useState(true);
   const [username, setUsername] = useState(() => authUser?.username || "");
@@ -272,8 +267,12 @@ export function Settings() {
 
   useEffect(() => {
     if (!authUser) return;
-    setUsername((prev) => (authUser.username && authUser.username !== prev ? authUser.username : prev));
-    setEmail((prev) => (authUser.email && authUser.email !== prev ? authUser.email : prev));
+    setUsername((prev) =>
+      authUser.username && authUser.username !== prev ? authUser.username : prev
+    );
+    setEmail((prev) =>
+      authUser.email && authUser.email !== prev ? authUser.email : prev
+    );
     setProfileData((prev: any) => ({
       ...prev,
       displayName: authUser.displayName ?? prev.displayName,
@@ -305,15 +304,18 @@ export function Settings() {
     }
   }, []);
 
-  const showMsg = useCallback((text: string, type: "success" | "error" = "success") => {
-    setMsg({ text, type });
-    if (type === "error") {
-      toast.error(text);
-    } else {
-      toast.success(text);
-    }
-    setTimeout(() => setMsg({ text: "", type: "success" }), 4000);
-  }, []);
+  const showMsg = useCallback(
+    (text: string, type: "success" | "error" = "success") => {
+      setMsg({ text, type });
+      if (type === "error") {
+        toast.error(text);
+      } else {
+        toast.success(text);
+      }
+      setTimeout(() => setMsg({ text: "", type: "success" }), 4000);
+    },
+    []
+  );
 
   const loadProfile = useCallback(async () => {
     try {
@@ -408,8 +410,10 @@ export function Settings() {
         if (currentAuthUser) {
           const nextEmail = u.email || currentAuthUser.email;
           const nextUsername = u.username || currentAuthUser.username;
-          const nextDisplay = currentProfile.displayName || currentAuthUser.displayName;
-          const nextAvatar = currentProfile.avatarUrl || currentAuthUser.avatarUrl;
+          const nextDisplay =
+            currentProfile.displayName || currentAuthUser.displayName;
+          const nextAvatar =
+            currentProfile.avatarUrl || currentAuthUser.avatarUrl;
           if (
             currentAuthUser.email !== nextEmail ||
             currentAuthUser.username !== nextUsername ||
@@ -449,25 +453,236 @@ export function Settings() {
 
   const handleTabChange = (tabId: SettingsTab) => {
     setActiveTab(tabId);
+    setMobileDetailOpen(true);
     navigate(`/settings?tab=${tabId}`, { replace: true });
+    if (typeof window !== "undefined") {
+      window.scrollTo({ top: 0, behavior: "smooth" });
+    }
   };
+
+  const handleToggleDataSaver = (next: boolean) => {
+    setDataSaver(next);
+    try {
+      localStorage.setItem(DATA_SAVER_STORAGE_KEY, next ? "true" : "false");
+    } catch {
+      // ignore storage failure
+    }
+    if (next) {
+      setReducedMotion(true);
+      setBackdropIntensity("off");
+      showMsg("Veri tasarrufu etkinleştirildi. Medya ve hareket efektleri hafifletildi.", "success");
+    } else {
+      setReducedMotion(false);
+      setBackdropIntensity("calm");
+      showMsg("Veri tasarrufu kapatıldı.", "success");
+    }
+  };
+
+  const handleLogout = async () => {
+    if (loggingOut) return;
+    setLoggingOut(true);
+    try {
+      await Promise.resolve(logout());
+      toast.success("Oturum kapatıldı.");
+      navigate("/login", { replace: true });
+    } catch {
+      toast.error("Çıkış yapılırken bir sorun oluştu.");
+      setLoggingOut(false);
+    }
+  };
+
+  const handleBackClick = () => {
+    if (mobileDetailOpen) {
+      setMobileDetailOpen(false);
+      navigate("/settings", { replace: true });
+      return;
+    }
+    if (window.history.length > 1) {
+      navigate(-1);
+    } else {
+      navigate("/");
+    }
+  };
+
+  const settingsGroups: SettingsGroupBlock[] = useMemo(
+    () => [
+      {
+        id: "account",
+        title: "Hesap",
+        items: [
+          {
+            id: "row-profile",
+            label: "Profil Bilgileri",
+            keywords: "profil avatar biyografi ad soyad kapak konum web sitesi",
+            icon: User,
+            tab: "profile",
+          },
+          {
+            id: "row-phone",
+            label: "Telefon Numaram",
+            keywords: "telefon numara iletişim e-posta mail hesap",
+            icon: Phone,
+            tab: "account",
+          },
+          {
+            id: "row-contacts",
+            label: "Rehberden Arkadaş Bul",
+            keywords: "rehber arkadaş bul davet et kişi ekle",
+            icon: UserPlus,
+            route: "/invite",
+          },
+          {
+            id: "row-password",
+            label: "Şifre Değiştir",
+            keywords: "şifre parola güvenlik değiştir güncelle",
+            icon: Lock,
+            tab: "security",
+          },
+          {
+            id: "row-datasaver",
+            label: "Veri Tasarrufu",
+            keywords: "veri tasarrufu internet mobil düşük kalite hareket",
+            icon: Wifi,
+            kind: "toggle",
+          },
+        ],
+      },
+      {
+        id: "privacy-security",
+        title: "Gizlilik & Güvenlik",
+        items: [
+          {
+            id: "row-privacy",
+            label: "Gizlilik",
+            keywords: "gizlilik gizli hesap görünürlük engellenenler kvkk",
+            icon: Shield,
+            tab: "privacy",
+          },
+          {
+            id: "row-msg-privacy",
+            label: "Mesaj Gizliliği",
+            keywords: "mesaj gizliliği dm kimler mesaj gönderebilir",
+            icon: MessageSquareLock,
+            tab: "privacy",
+          },
+          {
+            id: "row-comment-safety",
+            label: "Yorum Güvenliği",
+            keywords: "yorum güvenliği bahsetme etiketleme filtre",
+            icon: MessageCircleWarning,
+            tab: "privacy",
+          },
+          {
+            id: "row-2fa-sessions",
+            label: "2FA / Oturumlar",
+            keywords: "2fa iki faktörlü doğrulama oturum cihaz güvenlik",
+            icon: KeyRound,
+            tab: "security",
+            badge: is2FAEnabled ? "Aktif" : "Kapalı",
+          },
+          {
+            id: "row-verification",
+            label: "Mavi Tik Doğrulama",
+            keywords: "mavi tik doğrulama rozet resmi hesap",
+            icon: BadgeCheck,
+            tab: "verification",
+          },
+          {
+            id: "row-projects",
+            label: "Projelerim & İş Birliği Davetleri",
+            keywords: "proje portföy ortak üretici iş birliği davet",
+            icon: LayoutGrid,
+            tab: "projects",
+          },
+          {
+            id: "row-invites",
+            label: "Ortak Üretici Davetleri",
+            keywords: "ortak yazar davet kabul reddet",
+            icon: UserCheck,
+            tab: "invites",
+          },
+        ],
+      },
+      {
+        id: "app-other",
+        title: "Uygulama & Diğer",
+        items: [
+          {
+            id: "row-appearance",
+            label: "Görünüm / Tema",
+            keywords: "görünüm tema renk paleti koyu açık mod",
+            icon: Palette,
+            tab: "appearance",
+          },
+          {
+            id: "row-notifications",
+            label: "Bildirimler",
+            keywords: "bildirim push e-posta ses sustur tercihler",
+            icon: Bell,
+            tab: "notifications",
+          },
+          {
+            id: "row-child-safety",
+            label: "Çocuk Güvenliği",
+            keywords: "çocuk güvenliği yaş doğrulama ebeveyn veli dijital denge",
+            icon: ShieldCheck,
+            tab: "child-safety",
+          },
+          {
+            id: "row-appeals",
+            label: "Hesap İtirazları",
+            keywords: "hesap itiraz askıya alma inceleme destek",
+            icon: Scale,
+            tab: "support",
+          },
+          {
+            id: "row-feedback",
+            label: "Geri Bildirimler",
+            keywords: "geri bildirim öneri hata bildir yardım destek",
+            icon: MessageSquarePlus,
+            tab: "support",
+          },
+          {
+            id: "row-logout",
+            label: loggingOut ? "Çıkış Yapılıyor..." : "Çıkış Yap",
+            keywords: "çıkış yap oturumu kapat hesap kapat",
+            icon: LogOut,
+            kind: "logout",
+            danger: true,
+          },
+        ],
+      },
+    ],
+    [is2FAEnabled, loggingOut]
+  );
+
+  const normalizedQuery = searchQuery.trim().toLocaleLowerCase("tr-TR");
+  const filteredGroups = useMemo(() => {
+    if (!normalizedQuery) return settingsGroups;
+    return settingsGroups
+      .map((g) => ({
+        ...g,
+        items: g.items.filter(
+          (item) =>
+            item.label.toLocaleLowerCase("tr-TR").includes(normalizedQuery) ||
+            item.keywords.toLocaleLowerCase("tr-TR").includes(normalizedQuery) ||
+            g.title.toLocaleLowerCase("tr-TR").includes(normalizedQuery)
+        ),
+      }))
+      .filter((g) => g.items.length > 0);
+  }, [settingsGroups, normalizedQuery]);
+
+  const ActiveTabIcon = useMemo(() => {
+    for (const g of settingsGroups) {
+      const match = g.items.find((i) => i.tab === activeTab);
+      if (match) return match.icon;
+    }
+    return Sparkles;
+  }, [settingsGroups, activeTab]);
 
   if (profileLoading) {
     return <SettingsShellSkeleton />;
   }
-
-  const allItems: NavItem[] = [
-    {
-      id: "genc-one",
-      icon: Sparkles,
-      label: "Genç One",
-      description: "Hesaplar Merkezi, bağlantılı deneyimler ve giriş güvenliği",
-    },
-    ...navGroups.flatMap((g) => g.items),
-  ];
-  const currentItem =
-    allItems.find((item) => item.id === activeTab) || allItems[0];
-  const CurrentSectionIcon = currentItem.icon;
 
   const effectiveUsername = username || authUser?.username || "";
   const effectiveDisplayName =
@@ -476,271 +691,406 @@ export function Settings() {
     effectiveUsername ||
     "Kullanıcı";
   const effectiveAvatar = profileData?.avatarUrl || authUser?.avatarUrl || "";
-
-  const completionChecks = [
-    Boolean(effectiveDisplayName.trim()),
-    Boolean((profileData?.bio || "").trim()),
-    Boolean(effectiveAvatar),
-    Boolean(profileData?.coverUrl),
-    Boolean(
-      (profileData?.location || "").trim() ||
-        (profileData?.website || "").trim()
-    ),
-  ];
-  const completionPct = Math.round(
-    (completionChecks.filter(Boolean).length / completionChecks.length) * 100
-  );
+  const currentMeta = TAB_TITLES[activeTab] || TAB_TITLES.profile;
 
   return (
-    <div className="min-h-screen bg-[var(--md-sys-color-surface)] pt-4 sm:pt-6 pb-24 transition-colors">
-      <div className="max-w-6xl mx-auto px-4 sm:px-6 space-y-5">
-        {/* EXECUTIVE PROFILE IDENTITY HEADER */}
-        <header className="m3-card rounded-[24px] p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-          <div className="flex items-center gap-3.5 sm:gap-4 min-w-0">
-            <div className="relative w-12 h-12 sm:w-14 sm:h-14 rounded-full bg-[var(--md-sys-color-surface-container-high)] border border-[var(--lg-border)] overflow-hidden shrink-0">
-              {effectiveAvatar ? (
-                <img
-                  src={effectiveAvatar}
-                  alt={effectiveDisplayName}
-                  className="w-full h-full object-cover"
-                />
-              ) : (
-                <div className="w-full h-full flex items-center justify-center text-[var(--md-sys-color-on-surface-variant)] font-bold text-lg">
-                  {effectiveDisplayName.charAt(0).toUpperCase()}
-                </div>
-              )}
-            </div>
-
-            <div className="min-w-0 flex-1">
-              <div className="flex items-center gap-1.5 flex-wrap">
-                <h1 className="text-base sm:text-lg font-bold text-[var(--md-sys-color-on-surface)] tracking-tight truncate">
-                  {effectiveDisplayName}
-                </h1>
-                {authUser?.isVerified && (
-                  <VerifiedBadge
-                    iconClassName="w-4 h-4"
-                    withModal={false}
-                    targetUser={{
-                      username: effectiveUsername,
-                      isVerified: true,
-                      verificationCategory:
-                        (authUser as any)?.verificationCategory || null,
-                    }}
-                  />
-                )}
-                <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[11px] font-bold bg-blue-500/10 text-[var(--md-sys-color-primary)] border border-blue-500/20">
-                  Genç One ID
-                </span>
-              </div>
-
-              <div className="flex items-center gap-2.5 mt-0.5 text-xs text-[var(--md-sys-color-on-surface-variant)] flex-wrap">
-                {effectiveUsername && (
-                  <span className="font-medium truncate">
-                    @{effectiveUsername}
-                  </span>
-                )}
-                {email && (
-                  <>
-                    <span className="opacity-40">•</span>
-                    <span className="truncate hidden sm:inline">{email}</span>
-                  </>
-                )}
-                <span className="opacity-40">•</span>
-                <span className="font-semibold text-[var(--md-sys-color-primary)] tabular-nums">
-                  Profil Doluluğu %{completionPct}
-                </span>
-              </div>
-            </div>
-          </div>
-
-          <div className="flex items-center gap-2 shrink-0">
-            {effectiveUsername && (
-              <Link
-                to={`/profile/${effectiveUsername}`}
-                className="inline-flex items-center justify-center gap-1.5 px-3.5 py-2 rounded-xl bg-[var(--md-sys-color-surface-container)] hover:bg-[var(--md-sys-color-surface-container-high)] text-[var(--md-sys-color-on-surface)] border border-[var(--lg-border)] text-xs font-semibold transition-colors"
-              >
-                <span>Profili Gör</span>
-                <ExternalLink className="w-3.5 h-3.5 text-[var(--md-sys-color-on-surface-variant)]" />
-              </Link>
-            )}
-          </div>
-        </header>
-
-        {/* MOBILE HORIZONTAL NAVIGATION PILLS */}
-        <div className="md:hidden -mx-4 px-4 overflow-x-auto no-scrollbar flex items-center gap-2 pb-1">
-          {allItems.map((item) => {
-            const Icon = item.icon;
-            const isActive = activeTab === item.id;
-            return (
+    <div
+      className="min-h-screen relative pb-[calc(110px+env(safe-area-inset-bottom,0px))] md:pb-12 transition-colors scroll-pt-[76px]"
+      style={{
+        background:
+          "radial-gradient(ellipse 85% 38% at 50% 0%, color-mix(in srgb, var(--md-sys-color-primary) 9%, transparent), transparent 66%), var(--md-sys-color-surface)",
+      }}
+    >
+      {/* 1. AGROSOSYAL STICKY TOP BAR: Left Circular Back (44px touch target), Center 'Ayarlar', Right Circular Search */}
+      <header className="sticky top-0 z-30 h-[62px] flex items-center bg-[var(--md-sys-color-surface)]/88 dark:bg-[#0C1311]/88 backdrop-blur-xl border-b border-black/[0.06] dark:border-white/[0.08]">
+        <div className="w-full max-w-6xl mx-auto px-4 sm:px-6 flex items-center justify-between gap-3">
+          {searchOpen ? (
+            <div className="flex items-center gap-2.5 w-full gs-fade-up">
               <button
-                key={item.id}
                 type="button"
-                onClick={() => handleTabChange(item.id)}
-                className={`flex items-center gap-2 px-3.5 py-2 rounded-xl text-xs font-bold whitespace-nowrap transition-all shrink-0 cursor-pointer border ${
-                  isActive
-                    ? "bg-[var(--md-sys-color-primary)] text-[var(--md-sys-color-on-primary)] border-[var(--md-sys-color-primary)] shadow-xs"
-                    : "bg-[var(--md-sys-color-surface-container-low)] text-[var(--md-sys-color-on-surface-variant)] border-[var(--lg-border)] hover:bg-[var(--md-sys-color-surface-container-high)] hover:text-[var(--md-sys-color-on-surface)]"
+                onClick={() => {
+                  setSearchOpen(false);
+                  setSearchQuery("");
+                }}
+                aria-label="Aramayı kapat"
+                className="w-11 h-11 rounded-full bg-[var(--md-sys-color-surface-container)] dark:bg-[#1B2622] hover:bg-[var(--md-sys-color-surface-container-high)] dark:hover:bg-[#23312C] border border-black/[0.08] dark:border-white/[0.09] text-[var(--md-sys-color-on-surface)] flex items-center justify-center shrink-0 active:scale-95 transition-all cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--md-sys-color-primary)]/70"
+              >
+                <ArrowLeft aria-hidden="true" className="w-[18px] h-[18px] stroke-[2.1]" />
+              </button>
+              <div className="relative flex-1">
+                <Search
+                  aria-hidden="true"
+                  className="w-4 h-4 text-[var(--md-sys-color-on-surface-variant)] absolute left-4 top-1/2 -translate-y-1/2 pointer-events-none"
+                />
+                <input
+                  ref={searchInputRef}
+                  type="search"
+                  value={searchQuery}
+                  onChange={(e) => {
+                    setSearchQuery(e.target.value);
+                    if (mobileDetailOpen) setMobileDetailOpen(false);
+                  }}
+                  placeholder="Ayarlarda ara (şifre, 2FA, gizlilik, tema...)"
+                  aria-label="Ayarlarda ara"
+                  className="w-full h-11 pl-11 pr-10 rounded-full bg-[var(--md-sys-color-surface-container-low)] dark:bg-[#141D1A] border border-black/[0.09] dark:border-white/[0.1] text-sm text-[var(--md-sys-color-on-surface)] placeholder:text-[var(--md-sys-color-on-surface-variant)]/80 focus:outline-none focus-visible:border-[var(--md-sys-color-primary)] focus-visible:ring-2 focus-visible:ring-[var(--md-sys-color-primary)]/35 transition-all"
+                />
+                {searchQuery && (
+                  <button
+                    type="button"
+                    onClick={() => setSearchQuery("")}
+                    aria-label="Aramayı temizle"
+                    className="absolute right-2 top-1/2 -translate-y-1/2 w-8 h-8 rounded-full flex items-center justify-center text-[var(--md-sys-color-on-surface-variant)] hover:text-[var(--md-sys-color-on-surface)] hover:bg-black/5 dark:hover:bg-white/[0.08] transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--md-sys-color-primary)]/60"
+                  >
+                    <X aria-hidden="true" className="w-4 h-4" />
+                  </button>
+                )}
+              </div>
+            </div>
+          ) : (
+            <>
+              <button
+                type="button"
+                onClick={handleBackClick}
+                aria-label={mobileDetailOpen ? "Ayarlar listesine dön" : "Geri"}
+                className="w-11 h-11 rounded-full bg-[var(--md-sys-color-surface-container)]/90 dark:bg-[#1B2622]/90 hover:bg-[var(--md-sys-color-surface-container-high)] dark:hover:bg-[#23312C] border border-black/[0.08] dark:border-white/[0.09] text-[var(--md-sys-color-on-surface)] flex items-center justify-center shrink-0 active:scale-95 transition-all cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--md-sys-color-primary)]/70"
+              >
+                <ArrowLeft aria-hidden="true" className="w-[18px] h-[18px] stroke-[2.1]" />
+              </button>
+
+              <h1 className="text-[17px] font-bold tracking-tight text-[var(--md-sys-color-on-surface)] truncate">
+                <span className="md:hidden">
+                  {mobileDetailOpen ? currentMeta.title : "Ayarlar"}
+                </span>
+                <span className="hidden md:inline">Ayarlar</span>
+              </h1>
+
+              <button
+                type="button"
+                onClick={() => setSearchOpen(true)}
+                aria-label="Ayarlarda ara"
+                className="w-11 h-11 rounded-full bg-[var(--md-sys-color-surface-container)]/90 dark:bg-[#1B2622]/90 hover:bg-[var(--md-sys-color-surface-container-high)] dark:hover:bg-[#23312C] border border-black/[0.08] dark:border-white/[0.09] text-[var(--md-sys-color-on-surface)] flex items-center justify-center shrink-0 active:scale-95 transition-all cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--md-sys-color-primary)]/70"
+              >
+                <Search aria-hidden="true" className="w-[18px] h-[18px] stroke-[2]" />
+              </button>
+            </>
+          )}
+        </div>
+      </header>
+
+      {/* MAIN CONTAINER */}
+      <div className="max-w-6xl mx-auto px-4 sm:px-6 pt-5 sm:pt-6">
+        <div className="grid grid-cols-1 md:grid-cols-12 gap-6 items-start">
+          {/* LEFT COLUMN (Mobile full home list / Desktop sticky AgroSosyal settings cards) */}
+          <aside
+            aria-label="Ayar kategorileri"
+            className={`${
+              mobileDetailOpen ? "hidden md:block" : "block"
+            } md:col-span-5 lg:col-span-5 xl:col-span-4 space-y-4 md:sticky md:top-[78px]`}
+          >
+            {/* 2. TOP PROFILE SUMMARY CARD */}
+            {!normalizedQuery && (
+              <button
+                type="button"
+                onClick={() => handleTabChange("profile")}
+                aria-current={activeTab === "profile" ? "page" : undefined}
+                className={`w-full text-left rounded-[24px] p-4 flex items-center gap-3.5 transition-all duration-200 active:scale-[0.99] cursor-pointer group gs-card-enter scroll-mt-[76px] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--md-sys-color-primary)]/70 border ${
+                  activeTab === "profile"
+                    ? "bg-[var(--md-sys-color-surface-container-low)] dark:bg-[#141D1A] md:border-[var(--md-sys-color-primary)]/40 border-black/[0.08] dark:border-white/[0.09] shadow-[inset_0_1px_0_rgba(255,255,255,0.06)]"
+                    : "bg-[var(--md-sys-color-surface-container-low)] dark:bg-[#141D1A] hover:bg-[var(--md-sys-color-surface-container)] dark:hover:bg-[#1B2622] border-black/[0.08] dark:border-white/[0.08] shadow-[inset_0_1px_0_rgba(255,255,255,0.05)]"
                 }`}
               >
-                <Icon className="w-3.5 h-3.5" />
-                <span>{item.label}</span>
-              </button>
-            );
-          })}
-        </div>
-
-        {/* MAIN SETTINGS GRID */}
-        <div className="grid grid-cols-1 md:grid-cols-12 gap-6 items-start">
-          {/* DESKTOP SIDEBAR NAV */}
-          <aside className="hidden md:block md:col-span-4 lg:col-span-4 m3-card rounded-[24px] p-3.5 sticky top-[72px] space-y-3.5">
-            {/* GENÇ ONE ACCOUNTS CENTER CARD AT THE TOP OF SIDEBAR */}
-            <button
-              type="button"
-              onClick={() => handleTabChange("genc-one")}
-              className={`w-full text-left p-4 rounded-2xl border transition-all relative overflow-hidden group cursor-pointer ${
-                activeTab === "genc-one"
-                  ? "bg-gradient-to-br from-blue-600/14 via-indigo-500/8 to-transparent border-[var(--md-sys-color-primary)] ring-1 ring-[var(--md-sys-color-primary)]/20 shadow-xs"
-                  : "bg-[var(--md-sys-color-surface-container)] hover:bg-[var(--md-sys-color-surface-container-high)] border-[var(--lg-border)] hover:border-[var(--md-sys-color-primary)]/40"
-              }`}
-            >
-              <div className="flex items-center justify-between gap-2 mb-2">
-                <div className="inline-flex items-center gap-1.5">
-                  <div className="w-5 h-5 rounded-full bg-gradient-to-tr from-blue-600 to-indigo-500 text-white text-[10px] font-black flex items-center justify-center shadow-xs">
-                    1
-                  </div>
-                  <span className="text-xs font-extrabold tracking-tight text-[var(--md-sys-color-on-surface)]">
-                    Genç One
-                  </span>
+                <div className="w-[54px] h-[54px] rounded-full bg-[var(--md-sys-color-surface-container)] dark:bg-[#1B2622] ring-2 ring-[var(--md-sys-color-primary)]/45 group-hover:ring-[var(--md-sys-color-primary)]/75 transition-all overflow-hidden shrink-0">
+                  {effectiveAvatar ? (
+                    <img
+                      src={effectiveAvatar}
+                      alt={effectiveDisplayName}
+                      className="w-full h-full object-cover"
+                    />
+                  ) : (
+                    <div className="w-full h-full flex items-center justify-center text-[var(--md-sys-color-primary)] font-bold text-lg">
+                      {effectiveDisplayName.charAt(0).toUpperCase()}
+                    </div>
+                  )}
                 </div>
+
+                <div className="min-w-0 flex-1">
+                  <div className="flex items-center gap-1.5">
+                    <span className="text-[15.5px] font-bold text-[var(--md-sys-color-on-surface)] tracking-tight truncate">
+                      {effectiveDisplayName}
+                    </span>
+                    {authUser?.isVerified && (
+                      <VerifiedBadge
+                        iconClassName="w-4 h-4 shrink-0"
+                        withModal={false}
+                        targetUser={{
+                          username: effectiveUsername,
+                          isVerified: true,
+                          verificationCategory:
+                            (authUser as any)?.verificationCategory || null,
+                        }}
+                      />
+                    )}
+                  </div>
+                  <p className="text-[12.5px] text-[var(--md-sys-color-on-surface-variant)] truncate mt-0.5">
+                    {email || (effectiveUsername ? `@${effectiveUsername}` : "Profilini yönet")}
+                  </p>
+                  {effectiveUsername && email && (
+                    <span className="inline-block text-[11px] font-medium text-[var(--md-sys-color-primary)]/90 truncate mt-0.5">
+                      @{effectiveUsername}
+                    </span>
+                  )}
+                </div>
+
                 <ChevronRight
-                  className={`w-4 h-4 transition-transform ${
-                    activeTab === "genc-one"
-                      ? "text-[var(--md-sys-color-primary)] translate-x-0.5"
-                      : "text-[var(--md-sys-color-on-surface-variant)] group-hover:translate-x-0.5"
-                  }`}
+                  aria-hidden="true"
+                  className="w-5 h-5 text-[var(--md-sys-color-on-surface-variant)] group-hover:text-[var(--md-sys-color-primary)] group-hover:translate-x-0.5 transition-all shrink-0"
                 />
-              </div>
+              </button>
+            )}
 
-              <div className="text-sm font-bold text-[var(--md-sys-color-on-surface)]">
-                Hesaplar Merkezi
-              </div>
-              <p className="text-[11.5px] text-[var(--md-sys-color-on-surface-variant)] mt-0.5 leading-snug">
-                Bağlantılı deneyimlerini, giriş güvenliğini ve hesap ayarlarını
-                yönet.
-              </p>
-
-              <div className="mt-3 pt-2.5 border-t border-[var(--lg-border)] space-y-1.5 text-[11px] font-semibold text-[var(--md-sys-color-on-surface-variant)]">
-                <div className="flex items-center gap-2">
-                  <User className="w-3.5 h-3.5 text-[var(--md-sys-color-primary)] shrink-0" />
-                  <span className="truncate">Kişisel detaylar</span>
-                </div>
-                <div className="flex items-center gap-2">
-                  <KeyRound className="w-3.5 h-3.5 text-[var(--md-sys-color-primary)] shrink-0" />
-                  <span className="truncate">Şifre ve güvenlik</span>
-                </div>
-                <div className="flex items-center gap-2">
-                  <Download className="w-3.5 h-3.5 text-[var(--md-sys-color-primary)] shrink-0" />
-                  <span className="truncate">Bilgilerin ve izinlerin</span>
-                </div>
-              </div>
-
-              <div className="mt-2.5 flex items-center justify-between gap-2">
-                <span className="text-[11.5px] font-bold text-[var(--md-sys-color-primary)]">
-                  Hesaplar Merkezinde daha fazlasını gör
-                </span>
-                <span
-                  onClick={(e) => {
-                    e.stopPropagation();
-                    openGencOneSheet("hub");
-                  }}
-                  className="text-[10.5px] font-bold px-2 py-0.5 rounded-lg bg-[var(--md-sys-color-primary)]/12 text-[var(--md-sys-color-primary)] hover:bg-[var(--md-sys-color-primary)]/20 transition-colors"
+            {/* 3. GENÇ ONE HESABIM CARD */}
+            {(!normalizedQuery ||
+              "genç one hesabım güvenlik profiller bilgilerin izinlerin".includes(
+                normalizedQuery
+              )) && (
+              <div
+                style={{ ["--gs-stagger" as string]: "40ms" }}
+                className="gs-card-enter rounded-[24px] p-4 bg-[var(--md-sys-color-surface-container-low)] dark:bg-[#141D1A] border border-black/[0.08] dark:border-white/[0.08] shadow-[inset_0_1px_0_rgba(255,255,255,0.05)] flex items-center gap-3.5 transition-colors hover:border-[var(--md-sys-color-primary)]/30"
+              >
+                <button
+                  type="button"
+                  onClick={() => handleTabChange("genc-one")}
+                  aria-current={activeTab === "genc-one" ? "page" : undefined}
+                  className="flex items-center gap-3.5 min-w-0 flex-1 text-left cursor-pointer rounded-2xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--md-sys-color-primary)]/70 group"
                 >
-                  Pencere
-                </span>
-              </div>
-            </button>
-
-            <nav className="space-y-4 pt-1" aria-label="Ayarlar Gezintisi">
-              {navGroups.map((group, gIdx) => (
-                <div
-                  key={group.title}
-                  className={
-                    gIdx > 0
-                      ? "pt-3.5 border-t border-[var(--lg-border)]"
-                      : ""
-                  }
-                >
-                  <div className="px-3 pb-1.5 text-[11px] font-bold text-[var(--md-sys-color-on-surface-variant)] uppercase tracking-wider">
-                    {group.title}
+                  <div className="w-11 h-11 rounded-2xl bg-[var(--md-sys-color-primary)]/14 dark:bg-[#1B2622] border border-[var(--md-sys-color-primary)]/28 flex items-center justify-center shrink-0 transition-transform duration-200 group-hover:scale-105">
+                    <Sparkles
+                      aria-hidden="true"
+                      className="w-5 h-5 text-[var(--md-sys-color-primary)] stroke-[2]"
+                    />
                   </div>
-                  <div className="space-y-1">
+                  <div className="min-w-0 flex-1">
+                    <div className="text-[14.5px] font-bold text-[var(--md-sys-color-on-surface)] tracking-tight truncate">
+                      Genç One Hesabım
+                    </div>
+                    <p className="text-[12px] text-[var(--md-sys-color-on-surface-variant)] leading-snug line-clamp-2 mt-0.5">
+                      Güvenlik, profiller, bilgilerin ve izinlerin
+                    </p>
+                  </div>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => openGencOneSheet("hub")}
+                  aria-label="Genç One Hesabım panelini aç"
+                  className="inline-flex items-center gap-1 h-9 px-3.5 rounded-full bg-[var(--md-sys-color-surface-container)] dark:bg-[#1B2622] hover:bg-[var(--md-sys-color-surface-container-high)] dark:hover:bg-[#23312C] border border-black/[0.08] dark:border-white/[0.1] text-xs font-semibold text-[var(--md-sys-color-on-surface)] shrink-0 active:scale-95 transition-all cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--md-sys-color-primary)]/70"
+                >
+                  <span>Aç</span>
+                  <ChevronRight
+                    aria-hidden="true"
+                    className="w-3.5 h-3.5 text-[var(--md-sys-color-primary)]"
+                  />
+                </button>
+              </div>
+            )}
+
+            {/* 4. GROUPED SETTINGS CARDS */}
+            {filteredGroups.length === 0 ? (
+              <div className="rounded-[24px] p-6 bg-[var(--md-sys-color-surface-container-low)] dark:bg-[#141D1A] border border-black/[0.08] dark:border-white/[0.08] text-center space-y-1.5">
+                <p className="text-sm font-semibold text-[var(--md-sys-color-on-surface)]">
+                  &ldquo;{searchQuery}&rdquo; ile eşleşen ayar bulunamadı
+                </p>
+                <p className="text-xs text-[var(--md-sys-color-on-surface-variant)]">
+                  Farklı bir anahtar kelime deneyebilirsin.
+                </p>
+              </div>
+            ) : (
+              filteredGroups.map((group, groupIdx) => (
+                <section
+                  key={group.id}
+                  aria-label={group.title}
+                  style={{ ["--gs-stagger" as string]: `${(groupIdx + 2) * 40}ms` }}
+                  className="space-y-2 gs-card-enter"
+                >
+                  <h2 className="px-2 pt-0.5 text-[11px] font-bold uppercase tracking-[0.08em] text-[var(--md-sys-color-on-surface-variant)]">
+                    {group.title}
+                  </h2>
+                  <div className="rounded-[24px] bg-[var(--md-sys-color-surface-container-low)] dark:bg-[#141D1A] border border-black/[0.08] dark:border-white/[0.08] shadow-[inset_0_1px_0_rgba(255,255,255,0.05)] overflow-hidden divide-y divide-black/[0.06] dark:divide-white/[0.06]">
                     {group.items.map((item) => {
                       const Icon = item.icon;
-                      const isActive = activeTab === item.id;
+                      const isActive =
+                        item.tab !== undefined &&
+                        activeTab === item.tab &&
+                        (item.id === "row-profile" ||
+                          item.id === "row-phone" ||
+                          item.id === "row-privacy" ||
+                          item.id === "row-2fa-sessions" ||
+                          item.id === "row-verification" ||
+                          item.id === "row-projects" ||
+                          item.id === "row-invites" ||
+                          item.id === "row-appearance" ||
+                          item.id === "row-notifications" ||
+                          item.id === "row-child-safety" ||
+                          item.id === "row-feedback");
+
+                      if (item.kind === "toggle") {
+                        return (
+                          <div
+                            key={item.id}
+                            className="flex items-center justify-between gap-3.5 px-4 min-h-[56px] py-3"
+                          >
+                            <div className="flex items-center gap-3 min-w-0">
+                              <span
+                                aria-hidden="true"
+                                className="w-9 h-9 rounded-xl bg-[var(--md-sys-color-surface-container)] dark:bg-[#1B2622] border border-black/[0.05] dark:border-white/[0.06] flex items-center justify-center shrink-0"
+                              >
+                                <Icon className="w-[18px] h-[18px] stroke-[1.85] text-[var(--md-sys-color-on-surface-variant)]" />
+                              </span>
+                              <div className="min-w-0">
+                                <span
+                                  id="data-saver-label"
+                                  className="block text-[14px] font-medium text-[var(--md-sys-color-on-surface)] truncate"
+                                >
+                                  {item.label}
+                                </span>
+                                <span className="block text-[11.5px] text-[var(--md-sys-color-on-surface-variant)] truncate">
+                                  {dataSaver
+                                    ? "Aktif · Hareket & veri azaltıldı"
+                                    : "Medya ve hareketi hafiflet"}
+                                </span>
+                              </div>
+                            </div>
+
+                            <label className="relative inline-flex items-center cursor-pointer shrink-0 p-1">
+                              <input
+                                type="checkbox"
+                                role="switch"
+                                aria-checked={dataSaver}
+                                aria-labelledby="data-saver-label"
+                                className="sr-only peer"
+                                checked={dataSaver}
+                                onChange={(e) =>
+                                  handleToggleDataSaver(e.target.checked)
+                                }
+                              />
+                              <div className="w-11 h-6 bg-black/15 dark:bg-[#1B2622] border border-black/10 dark:border-white/[0.12] rounded-full peer peer-focus-visible:ring-2 peer-focus-visible:ring-[var(--md-sys-color-primary)]/80 peer-focus-visible:ring-offset-2 peer-focus-visible:ring-offset-[var(--md-sys-color-surface-container-low)] dark:peer-focus-visible:ring-offset-[#141D1A] peer-checked:bg-[var(--md-sys-color-primary)] peer-checked:border-transparent after:content-[''] after:absolute after:top-[6px] after:left-[6px] after:bg-white after:rounded-full after:h-5 after:w-5 after:shadow-xs after:transition-transform after:duration-200 peer-checked:after:translate-x-5" />
+                            </label>
+                          </div>
+                        );
+                      }
+
                       return (
                         <button
                           key={item.id}
                           type="button"
-                          onClick={() => handleTabChange(item.id)}
-                          className={`flex items-center gap-3 w-full px-3 py-2.5 rounded-2xl transition-all text-left group cursor-pointer border ${
+                          disabled={item.kind === "logout" && loggingOut}
+                          aria-current={isActive ? "page" : undefined}
+                          onClick={() => {
+                            if (item.kind === "logout") {
+                              handleLogout();
+                            } else if (item.route) {
+                              navigate(item.route);
+                            } else if (item.tab) {
+                              handleTabChange(item.tab);
+                            }
+                          }}
+                          className={`relative w-full flex items-center justify-between gap-3 px-4 min-h-[54px] py-3 text-left transition-colors duration-150 cursor-pointer group scroll-mt-[76px] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[var(--md-sys-color-primary)]/70 disabled:opacity-60 ${
                             isActive
-                              ? "bg-[var(--md-sys-color-primary-container)] border-[var(--md-sys-color-primary)]/30 text-[var(--md-sys-color-on-surface)]"
-                              : "border-transparent text-[var(--md-sys-color-on-surface-variant)] hover:bg-[var(--md-sys-color-surface-container)] hover:text-[var(--md-sys-color-on-surface)]"
+                              ? "md:bg-[var(--md-sys-color-primary)]/[0.10] dark:md:bg-[#1B2622]"
+                              : item.danger
+                              ? "hover:bg-rose-500/[0.08] active:bg-rose-500/[0.12]"
+                              : "hover:bg-black/[0.03] dark:hover:bg-[#1B2622]/85 active:bg-black/[0.05] dark:active:bg-[#1B2622]"
                           }`}
                         >
-                          <div
-                            className={`w-8 h-8 rounded-xl flex items-center justify-center transition-colors shrink-0 ${
-                              isActive
-                                ? "bg-[var(--md-sys-color-primary)] text-[var(--md-sys-color-on-primary)] shadow-xs"
-                                : "bg-[var(--md-sys-color-surface-container)] border border-[var(--lg-border)] text-[var(--md-sys-color-on-surface-variant)] group-hover:text-[var(--md-sys-color-on-surface)]"
-                            }`}
-                          >
-                            <Icon className="w-4 h-4" />
-                          </div>
-                          <div className="min-w-0 flex-1">
-                            <div
-                              className={`text-[13.5px] truncate ${
-                                isActive
-                                  ? "font-bold text-[var(--md-sys-color-on-surface)]"
-                                  : "font-semibold"
+                          {/* Desktop Active Mint-Emerald Left Accent Bar */}
+                          {isActive && (
+                            <span
+                              aria-hidden="true"
+                              className="hidden md:block absolute left-0 top-2.5 bottom-2.5 w-[3px] rounded-r-full bg-[var(--md-sys-color-primary)]"
+                            />
+                          )}
+
+                          <div className="flex items-center gap-3 min-w-0">
+                            <span
+                              aria-hidden="true"
+                              className={`w-9 h-9 rounded-xl border flex items-center justify-center shrink-0 transition-colors ${
+                                item.danger
+                                  ? "bg-rose-500/12 border-rose-500/20 text-rose-500 dark:text-rose-400"
+                                  : isActive
+                                  ? "md:bg-[var(--md-sys-color-primary)]/16 md:border-[var(--md-sys-color-primary)]/30 md:text-[var(--md-sys-color-primary)] bg-[var(--md-sys-color-surface-container)] dark:bg-[#1B2622] border-black/[0.05] dark:border-white/[0.06] text-[var(--md-sys-color-on-surface-variant)]"
+                                  : "bg-[var(--md-sys-color-surface-container)] dark:bg-[#1B2622] border-black/[0.05] dark:border-white/[0.06] text-[var(--md-sys-color-on-surface-variant)] group-hover:text-[var(--md-sys-color-on-surface)] group-hover:border-black/[0.09] dark:group-hover:border-white/[0.12]"
+                              }`}
+                            >
+                              <Icon className="w-[18px] h-[18px] stroke-[1.85] icon-hover-lift" />
+                            </span>
+
+                            <span
+                              className={`text-[14px] truncate ${
+                                item.danger
+                                  ? "font-semibold text-rose-600 dark:text-rose-400"
+                                  : isActive
+                                  ? "font-semibold text-[var(--md-sys-color-on-surface)]"
+                                  : "font-medium text-[var(--md-sys-color-on-surface)]"
                               }`}
                             >
                               {item.label}
-                            </div>
+                            </span>
                           </div>
-                          <ChevronRight
-                            className={`w-4 h-4 shrink-0 transition-transform ${
-                              isActive
-                                ? "text-[var(--md-sys-color-primary)] translate-x-0.5"
-                                : "opacity-40 group-hover:opacity-80"
-                            }`}
-                          />
+
+                          <div className="flex items-center gap-2 shrink-0">
+                            {item.badge && (
+                              <span
+                                className={`px-2.5 py-0.5 rounded-full text-[11px] font-bold tracking-tight whitespace-nowrap ${
+                                  is2FAEnabled
+                                    ? "bg-[var(--md-sys-color-primary)]/16 text-emerald-700 dark:text-[#4ADE80] border border-[var(--md-sys-color-primary)]/25"
+                                    : "bg-[var(--md-sys-color-surface-container)] dark:bg-[#1B2622] text-[var(--md-sys-color-on-surface-variant)] border border-black/[0.06] dark:border-white/[0.08]"
+                                }`}
+                              >
+                                {item.badge}
+                              </span>
+                            )}
+                            {!item.danger && (
+                              <ChevronRight
+                                aria-hidden="true"
+                                className={`w-4 h-4 transition-all ${
+                                  isActive
+                                    ? "md:text-[var(--md-sys-color-primary)] text-[var(--md-sys-color-on-surface-variant)]/70"
+                                    : "text-[var(--md-sys-color-on-surface-variant)]/65 group-hover:text-[var(--md-sys-color-primary)] group-hover:translate-x-0.5"
+                                }`}
+                              />
+                            )}
+                          </div>
                         </button>
                       );
                     })}
                   </div>
-                </div>
-              ))}
-            </nav>
+                </section>
+              ))
+            )}
           </aside>
 
-          {/* CONTENT AREA */}
-          <main className="md:col-span-8 lg:col-span-8 w-full space-y-5">
-            {/* Active Section Context Header (shown for tabs other than verification and genc-one which have dedicated hero headers) */}
+          {/* RIGHT DETAIL PANEL (Always visible on md+, drill-down view on mobile) */}
+          <main
+            aria-label={currentMeta.title}
+            className={`${
+              mobileDetailOpen ? "block" : "hidden md:block"
+            } md:col-span-7 lg:col-span-7 xl:col-span-8 w-full space-y-4`}
+          >
             {activeTab !== "verification" && activeTab !== "genc-one" && (
-              <div className="m3-card rounded-[22px] px-5 py-4 flex items-center justify-between gap-4">
-                <div className="flex items-center gap-3.5 min-w-0">
-                  <div className="w-10 h-10 rounded-xl bg-[var(--md-sys-color-primary-container)] border border-[var(--md-sys-color-primary)]/25 flex items-center justify-center shrink-0">
-                    <CurrentSectionIcon className="w-5 h-5 text-[var(--md-sys-color-primary)]" />
-                  </div>
-                  <div className="min-w-0">
-                    <h2 className="text-base sm:text-lg font-bold text-[var(--md-sys-color-on-surface)] tracking-tight truncate">
-                      {currentItem.label}
-                    </h2>
-                    <p className="text-xs text-[var(--md-sys-color-on-surface-variant)] truncate mt-0.5">
-                      {currentItem.description}
-                    </p>
-                  </div>
+              <div className="rounded-[24px] px-5 py-4 bg-[var(--md-sys-color-surface-container-low)] dark:bg-[#141D1A] border border-black/[0.08] dark:border-white/[0.08] shadow-[inset_0_1px_0_rgba(255,255,255,0.05)] flex items-center gap-3.5">
+                <div
+                  aria-hidden="true"
+                  className="w-10 h-10 rounded-2xl bg-[var(--md-sys-color-primary)]/14 dark:bg-[#1B2622] border border-[var(--md-sys-color-primary)]/25 flex items-center justify-center shrink-0"
+                >
+                  <ActiveTabIcon className="w-[19px] h-[19px] text-[var(--md-sys-color-primary)] stroke-[2]" />
+                </div>
+                <div className="min-w-0 flex-1">
+                  <h2 className="text-[16px] sm:text-[17px] font-bold text-[var(--md-sys-color-on-surface)] tracking-tight truncate">
+                    {currentMeta.title}
+                  </h2>
+                  <p className="text-[12.5px] text-[var(--md-sys-color-on-surface-variant)] truncate mt-0.5">
+                    {currentMeta.subtitle}
+                  </p>
                 </div>
               </div>
             )}
@@ -749,33 +1099,46 @@ export function Settings() {
             <AnimatePresence>
               {msg.text && (
                 <motion.div
-                  initial={{ opacity: 0, y: -6, scale: 0.99 }}
+                  role="status"
+                  aria-live="polite"
+                  initial={shouldReduceMotion ? false : { opacity: 0, y: -6, scale: 0.99 }}
                   animate={{ opacity: 1, y: 0, scale: 1 }}
-                  exit={{ opacity: 0, y: -6, scale: 0.99 }}
+                  exit={shouldReduceMotion ? { opacity: 0 } : { opacity: 0, y: -6, scale: 0.99 }}
+                  transition={{ duration: shouldReduceMotion ? 0.01 : 0.18, ease: easeFluid }}
                   className={`p-4 rounded-2xl text-xs sm:text-sm font-semibold flex items-center gap-3 border ${
                     msg.type === "success"
-                      ? "bg-emerald-500/10 text-emerald-800 dark:text-emerald-300 border-emerald-500/30"
-                      : "bg-rose-500/10 text-rose-800 dark:text-rose-300 border-rose-500/30"
+                      ? "bg-emerald-500/12 text-emerald-800 dark:text-[#4ADE80] border-emerald-500/30"
+                      : "bg-rose-500/12 text-rose-800 dark:text-rose-300 border-rose-500/30"
                   }`}
                 >
                   {msg.type === "success" ? (
-                    <CheckCircle2 className="w-4 h-4 text-emerald-600 dark:text-emerald-400 shrink-0" />
+                    <CheckCircle2
+                      aria-hidden="true"
+                      className="w-4 h-4 text-emerald-600 dark:text-[#4ADE80] shrink-0"
+                    />
                   ) : (
-                    <AlertCircle className="w-4 h-4 text-rose-600 dark:text-rose-400 shrink-0" />
+                    <AlertCircle
+                      aria-hidden="true"
+                      className="w-4 h-4 text-rose-600 dark:text-rose-400 shrink-0"
+                    />
                   )}
                   <span>{msg.text}</span>
                 </motion.div>
               )}
             </AnimatePresence>
 
-            {/* TAB CONTENT WITH SMOOTH TRANSITIONS */}
+            {/* ACTIVE TAB WORKSPACE (100% Untouched Backend/API Subcomponents) */}
             <AnimatePresence mode="wait">
               <motion.div
                 key={activeTab}
-                initial={{ opacity: 0, y: 8 }}
+                initial={shouldReduceMotion ? false : { opacity: 0, y: 8 }}
                 animate={{ opacity: 1, y: 0 }}
-                exit={{ opacity: 0, y: -8 }}
-                transition={{ duration: 0.16 }}
+                exit={shouldReduceMotion ? { opacity: 0 } : { opacity: 0, y: -4 }}
+                transition={{
+                  duration: shouldReduceMotion ? 0.01 : 0.18,
+                  ease: easeFluid,
+                }}
+                className="will-change-transform"
               >
                 {activeTab === "genc-one" && (
                   <SettingsGencOne

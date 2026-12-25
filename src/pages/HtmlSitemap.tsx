@@ -32,7 +32,7 @@ export function HtmlSitemap() {
   }, []);
 
   return (
-    <div className="min-h-screen bg-[var(--md-sys-color-surface)] text-[var(--md-sys-color-on-surface)] transition-colors">
+    <div className="min-h-screen bg-transparent text-[var(--md-sys-color-on-surface)] transition-colors">
       <div className="max-w-4xl mx-auto px-4 py-8 sm:py-12">
         <header className="m3-card rounded-[28px] p-6 sm:p-8 mb-8 text-center sm:text-left">
           <div className="inline-flex items-center gap-2 px-3.5 py-1 rounded-full bg-[var(--md-sys-color-primary-container)] text-[var(--md-sys-color-on-primary-container)] text-xs font-bold tracking-wide uppercase mb-4">

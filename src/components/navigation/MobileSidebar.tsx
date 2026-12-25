@@ -26,6 +26,7 @@ import {
   Gift,
   Palette,
   BarChart3,
+  BookOpen,
 } from 'lucide-react';
 import { useAuthStore } from '../../context/useAuth';
 import { useAuthModalStore } from '../../context/useAuthModal';
@@ -84,6 +85,7 @@ export function MobileSidebar({ onItemClick }: { onItemClick?: () => void }) {
     { name: 'Analizler', path: '/analytics', icon: BarChart3, protected: true },
     { name: 'Arkadaşını Davet Et', path: '/invite', icon: Gift, protected: true },
     { name: 'Kaydedilenler', path: '/bookmarks', icon: Bookmark, protected: true },
+    { name: 'Rehber & Bilgi Merkezi', path: '/rehber', icon: BookOpen, protected: false },
     { name: 'Ayarlar', path: '/settings', icon: Settings, protected: true },
   ];
 
@@ -119,7 +121,7 @@ export function MobileSidebar({ onItemClick }: { onItemClick?: () => void }) {
                 'relative flex items-center gap-3.5 px-4 h-12 rounded-full transition-colors duration-150 w-full cursor-pointer text-left active:scale-[0.99]',
                 isActive
                   ? 'liquid-glass-pill text-[var(--md-sys-color-primary)] font-semibold'
-                  : 'text-[var(--md-sys-color-on-surface-variant)] hover:bg-white/45 dark:hover:bg-white/[0.08] hover:text-[var(--md-sys-color-on-surface)] font-medium'
+                  : 'text-[var(--md-sys-color-on-surface-variant)] hover:bg-[var(--glass-tint-hover)] hover:text-[var(--md-sys-color-on-surface)] font-medium'
               )}
             >
               <Icon className={cn('w-5 h-5 shrink-0', isActive ? 'stroke-[2.2]' : 'stroke-[1.8]')} />
@@ -148,7 +150,7 @@ export function MobileSidebar({ onItemClick }: { onItemClick?: () => void }) {
             <button
               type="button"
               onClick={() => handleAuthAction(`/profile/${user.username}`, true)}
-              className="w-full flex items-center gap-3 p-3 rounded-[22px] liquid-glass hover:bg-white/75 dark:hover:bg-white/[0.10] transition-colors cursor-pointer text-left"
+              className="w-full flex items-center gap-3 p-3 rounded-[22px] liquid-glass hover:bg-[var(--glass-tint-hover)] transition-colors cursor-pointer text-left"
             >
               <Avatar
                 url={user.avatarUrl}
@@ -170,7 +172,7 @@ export function MobileSidebar({ onItemClick }: { onItemClick?: () => void }) {
             <button
               type="button"
               onClick={() => handleAuthAction('/create', true)}
-              className="liquid-glass-orb rounded-full w-full h-12 px-5 flex items-center justify-center gap-2.5 font-semibold text-sm cursor-pointer active:scale-[0.98] transition-transform"
+              className="lg-btn-primary rounded-full w-full h-12 px-5 flex items-center justify-center gap-2.5 font-semibold text-sm cursor-pointer"
             >
               <PenSquare className="w-4 h-4 stroke-[2.2]" />
               <span>Gönderi Oluştur</span>

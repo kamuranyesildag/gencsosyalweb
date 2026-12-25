@@ -143,10 +143,9 @@ export function CreatePostPage() {
     completedMedia,
   } = useMediaUploadPipeline(4);
 
-  // 2-Step Flow State (Step 1: Media & Edit, Step 2: Details & Share)
-  const [step, setStep] = useState<ComposerStep>(() =>
-    quoteIdParam || communityIdParam ? 2 : 1
-  );
+  // Default directly to Step 2 (Details & Share) so text + media + "Paylaş" button are immediately visible;
+  // Step 1 (Filter Studio) remains 1 click away whenever media is added.
+  const [step, setStep] = useState<ComposerStep>(2);
   const [studioTab, setStudioTab] = useState<StudioToolTab>("filters");
   const [activeSlideIdx, setActiveSlideIdx] = useState(0);
   const [isDraggingOver, setIsDraggingOver] = useState(false);
@@ -756,7 +755,7 @@ export function CreatePostPage() {
       : "min-h-[340px] max-h-[560px]";
 
   return (
-    <div className="min-h-screen w-full bg-[var(--md-sys-color-surface)] text-[var(--md-sys-color-on-surface)] pb-24 md:pb-12 transition-colors">
+    <div className="min-h-screen w-full bg-transparent text-[var(--md-sys-color-on-surface)] gs-scroll-clearance transition-colors">
       <input
         ref={fileInputRef}
         type="file"
@@ -830,7 +829,7 @@ export function CreatePostPage() {
                 <button
                   type="button"
                   onClick={handleRestoreDraft}
-                  className="hidden sm:inline-flex items-center gap-1.5 h-9 px-3.5 rounded-full border border-[var(--lg-border)] bg-[var(--md-sys-color-surface-container-low)] hover:bg-[var(--md-sys-color-surface-container-high)] text-xs font-semibold transition-colors cursor-pointer"
+                  className="lg-btn-outline hidden sm:inline-flex items-center gap-1.5 h-9 px-3.5 rounded-full text-xs font-semibold cursor-pointer"
                 >
                   <RotateCcw className="w-3.5 h-3.5 text-[var(--md-sys-color-primary)]" />
                   <span>Taslağı Yükle</span>
@@ -839,7 +838,7 @@ export function CreatePostPage() {
               <button
                 type="button"
                 onClick={() => setStep(2)}
-                className="inline-flex items-center gap-1.5 h-9 px-5 rounded-full bg-[var(--md-sys-color-primary)] hover:opacity-90 text-[var(--md-sys-color-on-primary)] text-xs sm:text-sm font-semibold transition-all cursor-pointer whitespace-nowrap"
+                className="lg-btn-primary inline-flex items-center gap-1.5 h-9 px-5 rounded-full text-xs sm:text-sm font-semibold cursor-pointer whitespace-nowrap"
               >
                 <span>{mediaItems.length > 0 ? "İleri" : "Metinle Devam Et"}</span>
                 <ArrowRight className="w-4 h-4" />
@@ -850,7 +849,7 @@ export function CreatePostPage() {
               type="button"
               disabled={!isFormValid}
               onClick={handlePublishPost}
-              className="inline-flex items-center gap-2 h-9 px-5 rounded-full bg-[var(--md-sys-color-primary)] hover:opacity-90 text-[var(--md-sys-color-on-primary)] text-xs sm:text-sm font-semibold transition-all disabled:opacity-45 disabled:cursor-not-allowed cursor-pointer whitespace-nowrap"
+              className="lg-btn-primary inline-flex items-center gap-2 h-9 px-5 rounded-full text-xs sm:text-sm font-semibold disabled:opacity-45 disabled:cursor-not-allowed cursor-pointer whitespace-nowrap"
             >
               {submitting || isMediaUploading ? (
                 <Loader2 className="w-4 h-4 animate-spin" />
@@ -908,7 +907,7 @@ export function CreatePostPage() {
                     e.stopPropagation();
                     fileInputRef.current?.click();
                   }}
-                  className="inline-flex items-center gap-2 px-6 py-3 rounded-xl bg-[var(--md-sys-color-primary)] hover:opacity-90 text-[var(--md-sys-color-on-primary)] text-sm font-semibold transition-all cursor-pointer"
+                  className="lg-btn-primary inline-flex items-center gap-2 px-6 py-3 rounded-full text-sm font-semibold cursor-pointer"
                 >
                   <Plus className="w-4 h-4" />
                   <span>Cihazdan Seç</span>
@@ -916,7 +915,7 @@ export function CreatePostPage() {
               </div>
 
               {/* Quick Bypass for Text / Poll / Code Posts */}
-              <div className="flex flex-col sm:flex-row items-center justify-between gap-3 rounded-2xl border border-[var(--lg-border)] bg-[var(--md-sys-color-surface-container-low)] px-5 py-4">
+              <div className="flex flex-col sm:flex-row items-center justify-between gap-3 liquid-glass rounded-2xl px-5 py-4">
                 <div className="text-center sm:text-left">
                   <div className="text-sm font-bold">Görsel olmadan paylaşım mı yapacaksın?</div>
                   <div className="text-xs text-[var(--md-sys-color-on-surface-variant)]">
@@ -1154,7 +1153,7 @@ export function CreatePostPage() {
               </div>
 
               {/* Right (5 cols): Filter & Aspect Studio */}
-              <div className="lg:col-span-5 rounded-3xl border border-[var(--lg-border)] bg-[var(--md-sys-color-surface-container-low)] p-5 space-y-5">
+              <div className="lg:col-span-5 liquid-glass rounded-3xl p-5 space-y-5">
                 {/* Segmented Studio Tool Tabs */}
                 <div className="grid grid-cols-2 p-1 rounded-xl bg-[var(--md-sys-color-surface-container)] border border-[var(--lg-border)]">
                   <button
@@ -1243,7 +1242,7 @@ export function CreatePostPage() {
                           type="button"
                           onClick={handleBakeFilterToActiveImage}
                           disabled={bakingFilter}
-                          className="flex-1 py-2.5 px-4 rounded-xl bg-[var(--md-sys-color-primary)] hover:opacity-90 text-[var(--md-sys-color-on-primary)] text-xs font-semibold transition-all cursor-pointer disabled:opacity-50"
+                          className="lg-btn-primary flex-1 py-2.5 px-4 rounded-full text-xs font-semibold cursor-pointer disabled:opacity-50"
                         >
                           {bakingFilter ? "Uygulanıyor..." : "Filtreyi Fotoğrafa Kaydet"}
                         </button>
@@ -1394,7 +1393,7 @@ export function CreatePostPage() {
             {/* Right Column (8 or 12 cols): Caption + Expandable Detail Rows */}
             <div className={cn("space-y-4", mediaItems.length > 0 ? "lg:col-span-8" : "lg:col-span-12 max-w-2xl mx-auto w-full")}>
               {/* Caption Composer Card */}
-              <section className="rounded-2xl border border-[var(--lg-border)] bg-[var(--md-sys-color-surface-container-low)] p-4 sm:p-5 space-y-4">
+              <section className="liquid-glass rounded-[26px] p-4 sm:p-5 space-y-4">
                 <div className="flex items-start gap-3">
                   <Avatar
                     url={user?.avatarUrl}
@@ -1460,6 +1459,22 @@ export function CreatePostPage() {
                   </span>
                 </div>
 
+                {/* Quick Add Actions: Medya / Müzik / Etiket */}
+                <div className="flex items-center gap-2 overflow-x-auto no-scrollbar px-0.5 py-0.5">
+                  <button type="button" onClick={() => setStep(1)} className="gs-chip text-xs shrink-0">
+                    <ImageIcon className="w-3.5 h-3.5 text-[var(--md-sys-color-primary)]" />
+                    <span>Medya</span>
+                  </button>
+                  <button type="button" onClick={() => setShowMusicPicker(true)} className="gs-chip text-xs shrink-0">
+                    <Music className="w-3.5 h-3.5 text-sky-500" />
+                    <span>Müzik</span>
+                  </button>
+                  <button type="button" onClick={() => setOpenSection("tags")} className="gs-chip text-xs shrink-0">
+                    <Hash className="w-3.5 h-3.5 text-[var(--md-sys-color-primary)]" />
+                    <span>Etiket</span>
+                  </button>
+                </div>
+
                 {/* Post Mode Switcher (Standart / Anket / Hassas) */}
                 <div className="flex items-center gap-1.5 pt-1">
                   {(
@@ -1476,12 +1491,8 @@ export function CreatePostPage() {
                         key={mode.id}
                         type="button"
                         onClick={() => setPostType(mode.id)}
-                        className={cn(
-                          "px-3 py-1.5 rounded-xl text-xs font-semibold flex items-center gap-1.5 border transition-colors cursor-pointer",
-                          active
-                            ? "bg-[var(--md-sys-color-primary-container)] text-[var(--md-sys-color-on-primary-container)] border-[var(--md-sys-color-primary)]/30"
-                            : "border-[var(--lg-border)] text-[var(--md-sys-color-on-surface-variant)] hover:text-[var(--md-sys-color-on-surface)]"
-                        )}
+                        aria-pressed={active}
+                        className="gs-chip text-xs"
                       >
                         <Icon className="w-3.5 h-3.5" />
                         <span>{mode.label}</span>
@@ -1586,7 +1597,7 @@ export function CreatePostPage() {
               )}
 
               {/* INSTAGRAM-STYLE EXPANDABLE DETAIL LIST */}
-              <section className="rounded-2xl border border-[var(--lg-border)] bg-[var(--md-sys-color-surface-container-low)] divide-y divide-[var(--lg-border)] overflow-hidden">
+              <section className="liquid-glass rounded-[26px] divide-y divide-[var(--lg-border)] overflow-hidden">
                 {/* 0. Müzik Ekle */}
                 <div>
                   <button
@@ -1640,7 +1651,7 @@ export function CreatePostPage() {
                         />
                         <button
                           type="submit"
-                          className="px-4 py-2 rounded-xl bg-[var(--md-sys-color-primary)] text-[var(--md-sys-color-on-primary)] text-xs font-semibold cursor-pointer"
+                          className="lg-btn-primary px-4 py-2 rounded-full text-xs font-semibold cursor-pointer"
                         >
                           Ekle
                         </button>
@@ -1654,10 +1665,8 @@ export function CreatePostPage() {
                               type="button"
                               onClick={() => handleAddTag(t)}
                               className={cn(
-                                "px-2.5 py-1 rounded-lg text-xs font-medium border transition-colors cursor-pointer",
-                                selected
-                                  ? "bg-[var(--md-sys-color-primary)] text-[var(--md-sys-color-on-primary)] border-[var(--md-sys-color-primary)]"
-                                  : "border-[var(--lg-border)] text-[var(--md-sys-color-on-surface-variant)] hover:text-[var(--md-sys-color-on-surface)]"
+                                "gs-chip text-xs px-2.5 py-1",
+                                selected && "bg-[var(--lg-pill-active-bg)]! border-[var(--lg-pill-active-border)]! text-[var(--md-sys-color-on-surface)]!"
                               )}
                             >
                               #{t}

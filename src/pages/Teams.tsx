@@ -717,7 +717,7 @@ export function Teams() {
                       value={name}
                       onChange={(e) => setName(e.target.value)}
                       placeholder="Takım adını girin"
-                      className="w-full h-11 px-3.5 rounded-xl bg-slate-50 dark:bg-white/[0.04] border border-slate-200 dark:border-white/[0.1] text-sm text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-blue-600/30 focus:border-blue-600"
+                      className="w-full h-11 px-3.5 rounded-xl liquid-glass-input text-sm text-[var(--md-sys-color-on-surface)] focus:outline-none focus:ring-2 focus:ring-[var(--md-sys-color-primary)]/25 focus:border-[var(--md-sys-color-primary)]"
                     />
                   </div>
                   <div className="space-y-1.5">
@@ -730,7 +730,7 @@ export function Teams() {
                       value={tag}
                       onChange={(e) => setTag(e.target.value.toUpperCase().replace(/[^A-Z0-9]/g, ""))}
                       placeholder="Kısa etiket"
-                      className="w-full h-11 px-3.5 rounded-xl bg-slate-50 dark:bg-white/[0.04] border border-slate-200 dark:border-white/[0.1] text-sm font-mono uppercase text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-blue-600/30 focus:border-blue-600"
+                      className="w-full h-11 px-3.5 rounded-xl liquid-glass-input text-sm font-mono uppercase text-[var(--md-sys-color-on-surface)] focus:outline-none focus:ring-2 focus:ring-[var(--md-sys-color-primary)]/25 focus:border-[var(--md-sys-color-primary)]"
                     />
                   </div>
                 </div>
@@ -744,7 +744,7 @@ export function Teams() {
                       required
                       value={category}
                       onChange={(e) => setCategory(e.target.value)}
-                      className="w-full h-11 px-3.5 rounded-xl bg-slate-50 dark:bg-white/[0.04] border border-slate-200 dark:border-white/[0.1] text-sm text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-blue-600/30 focus:border-blue-600"
+                      className="w-full h-11 px-3.5 rounded-xl liquid-glass-input text-sm text-[var(--md-sys-color-on-surface)] focus:outline-none focus:ring-2 focus:ring-[var(--md-sys-color-primary)]/25 focus:border-[var(--md-sys-color-primary)]"
                     >
                       <option value="" disabled>
                         Kategori seçin
@@ -784,7 +784,7 @@ export function Teams() {
                     value={description}
                     onChange={(e) => setDescription(e.target.value)}
                     placeholder="Takımınızın hedefini, üzerinde çalıştığınız projeleri ve aradığınız takım arkadaşlarını anlatın..."
-                    className="w-full p-3.5 rounded-xl bg-slate-50 dark:bg-white/[0.04] border border-slate-200 dark:border-white/[0.1] text-sm text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-blue-600/30 focus:border-blue-600 resize-none"
+                    className="w-full p-3.5 rounded-xl liquid-glass-input text-sm text-[var(--md-sys-color-on-surface)] focus:outline-none focus:ring-2 focus:ring-[var(--md-sys-color-primary)]/25 focus:border-[var(--md-sys-color-primary)] resize-none"
                   />
                 </div>
 
@@ -797,7 +797,7 @@ export function Teams() {
                     value={skillsInput}
                     onChange={(e) => setSkillsInput(e.target.value)}
                     placeholder="Virgülle ayırarak aranan yetkinlikleri yazın"
-                    className="w-full h-11 px-3.5 rounded-xl bg-slate-50 dark:bg-white/[0.04] border border-slate-200 dark:border-white/[0.1] text-sm text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-blue-600/30 focus:border-blue-600"
+                    className="w-full h-11 px-3.5 rounded-xl liquid-glass-input text-sm text-[var(--md-sys-color-on-surface)] focus:outline-none focus:ring-2 focus:ring-[var(--md-sys-color-primary)]/25 focus:border-[var(--md-sys-color-primary)]"
                   />
                 </div>
 
@@ -825,7 +825,7 @@ export function Teams() {
                 </div>
 
                 {/* Security & Access Controls Section */}
-                <div className="p-4 rounded-2xl bg-slate-50 dark:bg-white/[0.03] border border-slate-200/80 dark:border-white/[0.07] space-y-4">
+                <div className="p-4 rounded-2xl liquid-glass space-y-4">
                   <div className="flex items-center gap-2 text-xs font-bold text-[var(--md-sys-color-on-surface)]">
                     <Shield className="w-4 h-4 text-[var(--md-sys-color-primary)]" />
                     <span>Gizlilik ve Güvenlik Ayarları</span>
@@ -843,7 +843,7 @@ export function Teams() {
                           setVisibility(v);
                           if (v === "INVITE_ONLY") setJoinPolicy("INVITE_ONLY");
                         }}
-                        className="w-full h-10 px-3 rounded-xl bg-white dark:bg-[#0B1120] border border-slate-200 dark:border-white/[0.1] text-xs font-semibold text-slate-900 dark:text-white"
+                        className="w-full h-10 px-3 rounded-xl liquid-glass-input text-xs font-semibold text-[var(--md-sys-color-on-surface)]"
                       >
                         <option value="PUBLIC">Herkese Açık (Listelenir)</option>
                         <option value="PRIVATE">Gizli (Üyeler Dışına Kapalı)</option>
@@ -859,7 +859,7 @@ export function Teams() {
                         value={visibility === "INVITE_ONLY" ? "INVITE_ONLY" : joinPolicy}
                         disabled={visibility === "INVITE_ONLY"}
                         onChange={(e) => setJoinPolicy(e.target.value as "OPEN" | "APPROVAL" | "INVITE_ONLY")}
-                        className="w-full h-10 px-3 rounded-xl bg-white dark:bg-[#0B1120] border border-slate-200 dark:border-white/[0.1] text-xs font-semibold text-slate-900 dark:text-white disabled:opacity-60"
+                        className="w-full h-10 px-3 rounded-xl liquid-glass-input text-xs font-semibold text-[var(--md-sys-color-on-surface)] disabled:opacity-60"
                       >
                         <option value="APPROVAL">Kaptan Onayı Gerekli (Önerilen)</option>
                         <option value="OPEN">Doğrudan Katılım</option>
@@ -905,7 +905,7 @@ export function Teams() {
                     value={rules}
                     onChange={(e) => setRules(e.target.value)}
                     placeholder="Takım içi çalışma kurallarınızı yazın"
-                    className="w-full p-3.5 rounded-xl bg-slate-50 dark:bg-white/[0.04] border border-slate-200 dark:border-white/[0.1] text-sm text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-blue-600/30 focus:border-blue-600 resize-none"
+                    className="w-full p-3.5 rounded-xl liquid-glass-input text-sm text-[var(--md-sys-color-on-surface)] focus:outline-none focus:ring-2 focus:ring-[var(--md-sys-color-primary)]/25 focus:border-[var(--md-sys-color-primary)] resize-none"
                   />
                 </div>
 

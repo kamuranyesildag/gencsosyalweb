@@ -244,7 +244,7 @@ export function DropdownContent({
             right: coords.right !== undefined ? `${coords.right}px` : undefined,
           }}
           className={cn(
-            'z-[100020] liquid-glass-strong will-change-transform rounded-[22px] p-1.5 overflow-hidden shadow-2xl border border-[var(--lg-border)] max-h-[min(75vh,420px)] overflow-y-auto',
+            'z-[100020] liquid-glass-strong will-change-transform rounded-[22px] p-1.5 overflow-hidden max-h-[min(75vh,420px)] overflow-y-auto',
             width,
             originClass,
             className

@@ -52,7 +52,7 @@ export function Privacy() {
   }, []);
 
   return (
-    <div className="min-h-screen bg-[var(--md-sys-color-surface)] text-[var(--md-sys-color-on-surface)] py-8 sm:py-12 px-4 transition-colors">
+    <div className="min-h-screen bg-transparent text-[var(--md-sys-color-on-surface)] py-8 sm:py-12 px-4 transition-colors">
       <div className="max-w-4xl mx-auto space-y-6">
         {/* Top Legal Center Navigation */}
         <div className="m3-card rounded-[28px] p-3.5 sm:px-5 flex flex-col sm:flex-row sm:items-center justify-between gap-3.5 print:hidden">
@@ -105,7 +105,7 @@ export function Privacy() {
         </div>
 
         {/* Main Document Card */}
-        <article className="m3-card rounded-[32px] overflow-hidden">
+        <article className="m3-card rounded-2xl overflow-hidden">
           {/* Header Banner */}
           <header className="border-b border-[var(--md-sys-color-outline-variant)] p-6 sm:p-10 bg-[var(--md-sys-color-surface-container-low)]">
             <div className="flex items-start justify-between gap-4">

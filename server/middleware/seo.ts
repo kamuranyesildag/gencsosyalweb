@@ -2557,6 +2557,62 @@ export function createSeoMiddleware(vite?: ViteDevServer) {
         );
 
         semanticBody = buildSemanticShell(domain, "Kullanım Şartları", description);
+      } else if (cleanPath === "/delete-account") {
+        routeMatched = true;
+        canonicalUrl = `${domain}/delete-account`;
+        title = "Hesap ve Veri Silme (Account Deletion) | Genç Sosyal";
+        description =
+          "Genç Sosyal (com.gencsosyal.app) hesabınızı ve kişisel verilerinizi Android uygulaması veya web üzerinden kalıcı olarak silme adımları ve veri imha ilkeleri.";
+
+        extraJsonLd.push(
+          makeBreadcrumb(domain, [
+            { name: "Ana Sayfa", url: "/" },
+            { name: "Hesap ve Veri Silme", url: "/delete-account" },
+          ]),
+          makeWebPageJsonLd(
+            domain,
+            canonicalUrl,
+            title,
+            description,
+            datePublishedIso,
+            dateModifiedIso
+          )
+        );
+
+        semanticBody = buildSemanticShell(
+          domain,
+          "Hesap ve Veri Silme (Account Deletion)",
+          description,
+          `<section><h2>Uygulama İçi ve Web Hesap Silme</h2><p>Genç Sosyal (com.gencsosyal.app) hesabınızı uygulama içinde Ayarlar &gt; Güvenlik &gt; Hesabımı Kalıcı Olarak Sil adımından veya https://gencsosyal.com/delete-account sayfasından şifrenizi doğrulayarak anında kalıcı olarak silebilirsiniz. Destek: destek@gencsosyal.com</p></section>`
+        );
+      } else if (cleanPath === "/child-safety") {
+        routeMatched = true;
+        canonicalUrl = `${domain}/child-safety`;
+        title = "Çocuk Güvenliği Standartları (Child Safety & CSAE Policy) | Genç Sosyal";
+        description =
+          "Genç Sosyal (com.gencsosyal.app) Çocuk Cinsel İstismarı ve Sömürüsüne (CSAE / CSAM) karşı sıfır tolerans standartları, 15+ yaş koruması ve uygulama içi bildirim politikası.";
+
+        extraJsonLd.push(
+          makeBreadcrumb(domain, [
+            { name: "Ana Sayfa", url: "/" },
+            { name: "Çocuk Güvenliği Standartları", url: "/child-safety" },
+          ]),
+          makeWebPageJsonLd(
+            domain,
+            canonicalUrl,
+            title,
+            description,
+            datePublishedIso,
+            dateModifiedIso
+          )
+        );
+
+        semanticBody = buildSemanticShell(
+          domain,
+          "Çocuk Güvenliği Standartları (Child Safety & CSAE Policy)",
+          description,
+          `<section><h2>Zero Tolerance Against CSAE &amp; CSAM</h2><p>Genç Sosyal (com.gencsosyal.app) maintains strict zero tolerance against Child Sexual Abuse and Exploitation (CSAE) and CSAM. Every post, comment, and user profile supports in-app reporting and blocking. Violations are immediately removed and reported to law enforcement (BTK / NCMEC). Child safety contact: guvenlik@gencsosyal.com</p></section>`
+        );
       } else if (cleanPath === "/sitemap") {
         routeMatched = true;
         canonicalUrl = `${domain}/sitemap`;

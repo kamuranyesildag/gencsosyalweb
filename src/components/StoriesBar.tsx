@@ -113,10 +113,10 @@ export function StoriesBar() {
   return (
     <>
       <section
-        className="w-full py-0.5 overflow-hidden select-none transition-colors"
+        className="w-full overflow-hidden select-none"
         aria-label="Hikayeler"
       >
-        <div className="flex gap-3.5 items-center overflow-x-auto no-scrollbar overscroll-x-contain touch-pan-x snap-x px-0.5 py-0.5">
+        <div className="flex gap-3.5 items-center overflow-x-auto no-scrollbar overscroll-x-contain touch-pan-x px-4 py-3">
           {/* 1. Kendi Hikayen / Hikaye Oluştur */}
           <div className="flex flex-col items-center gap-1.5 shrink-0 snap-start">
             <div className="relative">
@@ -148,10 +148,10 @@ export function StoriesBar() {
                   hasCurrentUserStories ? "Hikayeni görüntüle" : "Hikaye oluştur"
                 }
                 className={cn(
-                  "relative rounded-full p-[2.5px] transition-transform duration-150 cursor-pointer active:scale-95",
+                  "relative rounded-full p-[2px] transition-colors duration-150 cursor-pointer active:scale-95",
                   hasCurrentUserStories
-                    ? "bg-gradient-to-tr from-[var(--md-sys-color-primary)] via-[var(--md-sys-color-secondary)] to-[var(--md-sys-color-tertiary)] hover:scale-[1.03]"
-                    : "ring-1.5 ring-[var(--lg-border)] bg-[var(--md-sys-color-surface-container)] hover:ring-[var(--md-sys-color-primary)]"
+                    ? "bg-[var(--md-sys-color-primary)]"
+                    : "ring-1 ring-[var(--lg-border)] bg-[var(--lg-bg)] hover:ring-[var(--md-sys-color-on-surface-variant)]"
                 )}
               >
                 <div className="rounded-full p-[2px] bg-[var(--md-sys-color-surface)]">
@@ -164,21 +164,19 @@ export function StoriesBar() {
                 </div>
               </button>
 
-              {!hasCurrentUserStories && (
-                <button
-                  type="button"
-                  data-tour="story-create-btn"
-                  onClick={(e) => {
-                    e.stopPropagation();
-                    handleCreateStory();
-                  }}
-                  aria-label="Hikaye oluştur"
-                  title="Hikaye oluştur"
-                  className="absolute bottom-0 right-0 w-[22px] h-[22px] rounded-full bg-[var(--md-sys-color-primary)] text-[var(--md-sys-color-on-primary)] flex items-center justify-center ring-2 ring-[var(--md-sys-color-surface)] shadow-sm active:scale-90 transition-all cursor-pointer z-10"
-                >
-                  <Plus className="w-3.5 h-3.5 stroke-[2.75]" />
-                </button>
-              )}
+              <button
+                type="button"
+                data-tour="story-create-btn"
+                onClick={(e) => {
+                  e.stopPropagation();
+                  handleCreateStory();
+                }}
+                aria-label="Hikaye oluştur"
+                title="Hikaye oluştur"
+                className="absolute bottom-0 right-0 w-[22px] h-[22px] rounded-full gs-fab flex items-center justify-center ring-2 ring-[var(--md-sys-color-surface)] active:scale-90 transition-all cursor-pointer z-10"
+              >
+                <Plus className="w-3.5 h-3.5 stroke-[2.75]" />
+              </button>
             </div>
 
             <span className="text-[11.5px] font-medium text-[var(--md-sys-color-on-surface-variant)] truncate w-[62px] text-center leading-tight">
@@ -218,7 +216,7 @@ export function StoriesBar() {
               >
                 <div
                   data-story-ring="true"
-                  className="rounded-full p-[2.5px] bg-gradient-to-tr from-[var(--md-sys-color-primary)] via-[var(--md-sys-color-secondary)] to-[var(--md-sys-color-tertiary)] transition-transform duration-150 group-hover:scale-[1.04] active:scale-95"
+                  className="rounded-full p-[2.5px] bg-gradient-to-tr from-[var(--gs-accent-from)] to-[var(--gs-accent-to)] transition-transform duration-150 group-hover:scale-[1.04] active:scale-95"
                 >
                   <div className="rounded-full p-[2px] bg-[var(--md-sys-color-surface)]">
                     <Avatar

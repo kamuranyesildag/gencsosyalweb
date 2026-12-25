@@ -23,7 +23,7 @@ import {
 } from "../components/auth/TurnstileWidget";
 
 const INPUT_CLASS =
-  "w-full h-12 rounded-2xl border border-[var(--lg-border)] bg-[var(--md-sys-color-surface-container-low)] hover:border-[var(--md-sys-color-outline)]/60 focus:border-[var(--md-sys-color-primary)] focus:bg-[var(--md-sys-color-surface)] focus:ring-4 focus:ring-[var(--md-sys-color-primary)]/12 text-[var(--md-sys-color-on-surface)] placeholder:text-[var(--md-sys-color-on-surface-variant)]/75 text-sm font-medium focus:outline-none transition-all";
+  "w-full h-11 rounded-lg liquid-glass-input text-[var(--md-sys-color-on-surface)] placeholder:text-[var(--md-sys-color-on-surface-variant)] text-sm focus:outline-none";
 
 export function Login() {
   useSEO({
@@ -331,7 +331,7 @@ export function Login() {
                 type="button"
                 onClick={() => handle2FASubmit()}
                 disabled={loading || otpDigits.some((d) => !d)}
-                className="w-full h-12 px-6 rounded-2xl liquid-glass-orb disabled:opacity-45 font-bold text-sm transition-all flex items-center justify-center gap-2 cursor-pointer active:scale-[0.985]"
+                className="lg-btn-primary w-full h-12 px-6 rounded-2xl disabled:opacity-45 font-bold text-sm flex items-center justify-center gap-2 cursor-pointer"
               >
                 {loading ? (
                   <Loader2 className="w-4 h-4 animate-spin" />
@@ -377,7 +377,7 @@ export function Login() {
               <button
                 type="submit"
                 disabled={loading || !recoveryCode.trim()}
-                className="w-full h-12 px-6 rounded-2xl liquid-glass-orb disabled:opacity-45 font-bold text-sm transition-all flex items-center justify-center gap-2 cursor-pointer active:scale-[0.985]"
+                className="lg-btn-primary w-full h-12 px-6 rounded-2xl disabled:opacity-45 font-bold text-sm flex items-center justify-center gap-2 cursor-pointer"
               >
                 {loading ? (
                   <Loader2 className="w-4 h-4 animate-spin" />
@@ -407,9 +407,9 @@ export function Login() {
       ) : (
         /* Primary V90 Login Surface */
         <div className="space-y-5">
-          {/* Segmented Auth Mode Switcher */}
-          <div className="grid grid-cols-2 p-1 rounded-2xl bg-[var(--md-sys-color-surface-container)] border border-[var(--lg-border)]">
-            <div className="relative py-2.5 text-center rounded-xl text-xs sm:text-sm font-bold text-[var(--md-sys-color-on-surface)] bg-[var(--md-sys-color-surface-container-lowest)] shadow-xs border border-[var(--lg-border)]">
+          {/* Segmented Auth Mode Switcher (gs-tabs) */}
+          <div className="gs-tabs grid grid-cols-2">
+            <div className="relative py-2.5 text-center rounded-xl text-xs sm:text-sm font-bold text-[var(--md-sys-color-on-surface)] liquid-glass-lens">
               Giriş Yap
             </div>
             <Link
@@ -556,7 +556,7 @@ export function Login() {
                 disabled={
                   loading || !identifier.trim() || !password || !turnstileToken
                 }
-                className="group w-full h-12 px-6 rounded-2xl liquid-glass-orb disabled:opacity-45 disabled:pointer-events-none font-bold text-sm transition-all flex items-center justify-center gap-2 cursor-pointer active:scale-[0.985]"
+                className="lg-btn-primary group w-full h-12 px-6 rounded-2xl disabled:opacity-45 disabled:pointer-events-none font-bold text-sm flex items-center justify-center gap-2 cursor-pointer"
               >
                 {loading ? (
                   <>
@@ -590,7 +590,7 @@ export function Login() {
                     "Kurumsal e-posta veya kullanıcı adınızla doğrudan giriş yapabilirsiniz."
                   )
                 }
-                className="h-11 px-4 rounded-2xl border border-[var(--lg-border)] bg-[var(--md-sys-color-surface-container-low)] hover:bg-[var(--md-sys-color-surface-container-high)] text-xs font-semibold text-[var(--md-sys-color-on-surface)] flex items-center justify-center gap-2 transition-all active:scale-[0.98] cursor-pointer"
+                className="lg-btn-outline h-11 px-4 rounded-2xl text-xs font-semibold text-[var(--md-sys-color-on-surface)] flex items-center justify-center gap-2 cursor-pointer"
               >
                 <span className="font-black text-sm text-rose-500">G</span>
                 <span>Google</span>
@@ -603,7 +603,7 @@ export function Login() {
                     "GitHub hesabınızı giriş yaptıktan sonra Ayarlar bölümünden bağlayabilirsiniz."
                   )
                 }
-                className="h-11 px-4 rounded-2xl border border-[var(--lg-border)] bg-[var(--md-sys-color-surface-container-low)] hover:bg-[var(--md-sys-color-surface-container-high)] text-xs font-semibold text-[var(--md-sys-color-on-surface)] flex items-center justify-center gap-2 transition-all active:scale-[0.98] cursor-pointer"
+                className="lg-btn-outline h-11 px-4 rounded-2xl text-xs font-semibold text-[var(--md-sys-color-on-surface)] flex items-center justify-center gap-2 cursor-pointer"
               >
                 <svg className="w-4 h-4 fill-current" viewBox="0 0 24 24">
                   <path d="M12 0C5.37 0 0 5.37 0 12c0 5.31 3.435 9.795 8.205 11.385.6.105.825-.255.825-.57 0-.285-.015-1.23-.015-2.235-3.015.555-3.795-.735-4.035-1.41-.135-.345-.72-1.41-1.23-1.695-.42-.225-1.02-.78-.015-.795.945-.015 1.62.87 1.845 1.23 1.08 1.815 2.805 1.305 3.495.99.105-.78.42-1.305.765-1.605-2.67-.3-5.46-1.335-5.46-5.925 0-1.305.465-2.385 1.23-3.225-.12-.3-.54-1.53.12-3.18 0 0 1.005-.315 3.3 1.23.96-.27 1.98-.405 3-.405s2.04.135 3 .405c2.295-1.56 3.3-1.23 3.3-1.23.66 1.65.24 2.88.12 3.18.765.84 1.23 1.905 1.23 3.225 0 4.605-2.805 5.625-5.475 5.925.435.375.81 1.095.81 2.22 0 1.605-.015 2.895-.015 3.3 0 .315.225.69.825.57A12.02 12.02 0 0024 12c0-6.63-5.37-12-12-12z" />

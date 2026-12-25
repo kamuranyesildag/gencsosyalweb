@@ -137,7 +137,7 @@ export function CreateMenu({ isOpen: propIsOpen, onClose: propOnClose }: CreateM
                 role="dialog"
                 aria-modal="true"
                 aria-labelledby="create-sheet-title"
-                className="relative z-10 w-full max-w-md mx-auto liquid-glass-strong will-change-transform rounded-t-[28px] sm:rounded-[28px] pb-[var(--sab,0px)] overflow-hidden max-h-[88vh] flex flex-col"
+                className="relative z-10 w-full max-w-md mx-auto liquid-glass-strong will-change-transform rounded-t-2xl sm:rounded-2xl pb-[var(--sab,0px)] overflow-hidden max-h-[88vh] flex flex-col"
               >
                 {/* Mobile Drag Handle */}
                 <div className="sm:hidden w-10 h-1 bg-[var(--md-sys-color-outline-variant)] rounded-full mx-auto mt-2.5 mb-1 shrink-0" />
@@ -174,7 +174,7 @@ export function CreateMenu({ isOpen: propIsOpen, onClose: propOnClose }: CreateM
                         key={item.id}
                         type="button"
                         onClick={item.onClick}
-                        className="w-full flex items-center gap-3.5 p-3 rounded-2xl bg-[var(--md-sys-color-surface-container)] hover:bg-[var(--md-sys-color-surface-container-high)] border border-[var(--lg-border)] transition-all active:scale-[0.985] text-left cursor-pointer group"
+                        className="w-full flex items-center gap-3.5 p-3.5 rounded-xl bg-[var(--md-sys-color-surface-container-lowest)] hover:bg-[var(--md-sys-color-surface-container)] border border-[var(--lg-border)] hover:border-[var(--md-sys-color-outline)]/40 transition-all active:scale-[0.985] text-left cursor-pointer group"
                       >
                         <div
                           className={`w-10 h-10 rounded-xl flex items-center justify-center shrink-0 shadow-xs ${item.iconBg}`}
@@ -204,7 +204,7 @@ export function CreateMenu({ isOpen: propIsOpen, onClose: propOnClose }: CreateM
                     <button
                       type="button"
                       onClick={() => handleProtectedNavigate("/ai")}
-                      className="w-full relative overflow-hidden flex items-center gap-3.5 p-3.5 rounded-2xl bg-[var(--md-sys-color-primary-container)]/75 hover:bg-[var(--md-sys-color-primary-container)] border border-[var(--md-sys-color-primary)]/30 transition-all active:scale-[0.985] text-left cursor-pointer group"
+                      className="w-full relative overflow-hidden flex items-center gap-3.5 p-3.5 rounded-xl bg-[var(--md-sys-color-primary-container)]/75 hover:bg-[var(--md-sys-color-primary-container)] border border-[var(--md-sys-color-primary)]/25 transition-all active:scale-[0.985] text-left cursor-pointer group"
                     >
                       <GencAiBrandMark size="md" />
                       <div className="flex-1 min-w-0">

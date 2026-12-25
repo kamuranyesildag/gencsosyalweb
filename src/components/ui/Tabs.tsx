@@ -70,7 +70,7 @@ export function TabList({ children, className, fullWidth = false }: TabListProps
       className={cn(
         'flex items-center gap-1 overflow-x-auto no-scrollbar',
         variant === 'pills' &&
-          'liquid-glass p-1 rounded-full',
+          'bg-[var(--md-sys-color-surface-container)] border border-[var(--lg-border)] p-1 rounded-xl',
         variant === 'underline' &&
           'border-b border-[var(--lg-border)] gap-2',
         fullWidth && 'w-full',
@@ -113,9 +113,9 @@ export function TabTrigger({
         'relative flex items-center justify-center gap-2 font-medium text-sm transition-colors duration-150 select-none whitespace-nowrap min-h-[42px] px-4 py-1.5 cursor-pointer',
         'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--md-sys-color-primary)]',
         variant === 'pills' && [
-          'rounded-full z-10 flex-1',
+          'rounded-lg z-10 flex-1',
           isActive
-            ? 'text-[var(--md-sys-color-primary)] font-semibold'
+            ? 'text-[var(--md-sys-color-on-surface)] font-semibold'
             : 'text-[var(--md-sys-color-on-surface-variant)] hover:text-[var(--md-sys-color-on-surface)]',
         ],
         variant === 'underline' && [
@@ -135,16 +135,16 @@ export function TabTrigger({
       {isActive && variant === 'pills' && (
         <motion.div
           layoutId={`${layoutIdPrefix}-pill-indicator`}
-          transition={{ type: 'spring', stiffness: 460, damping: 34 }}
-          className="absolute inset-0 liquid-glass-lens rounded-full -z-10"
+          transition={{ duration: 0.18, ease: [0.22, 1, 0.36, 1] }}
+          className="absolute inset-0 bg-[var(--md-sys-color-surface-container-lowest)] border border-[var(--lg-border)] shadow-xs rounded-lg -z-10"
         />
       )}
 
       {isActive && variant === 'underline' && (
         <motion.div
           layoutId={`${layoutIdPrefix}-line-indicator`}
-          transition={{ type: 'spring', stiffness: 460, damping: 34 }}
-          className="absolute bottom-0 left-3 right-3 h-[3px] bg-[var(--md-sys-color-primary)] rounded-t-full"
+          transition={{ duration: 0.18, ease: [0.22, 1, 0.36, 1] }}
+          className="absolute bottom-0 left-3 right-3 h-[2px] bg-[var(--md-sys-color-primary)] rounded-t-full"
         />
       )}
     </button>

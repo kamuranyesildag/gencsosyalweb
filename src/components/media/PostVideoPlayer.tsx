@@ -9,6 +9,7 @@ interface PostVideoPlayerProps {
   className?: string;
   onOpenLightbox?: () => void;
   id?: string;
+  overlay?: React.ReactNode;
 }
 
 function formatDuration(seconds: number): string {
@@ -24,6 +25,7 @@ export function PostVideoPlayer({
   className,
   onOpenLightbox,
   id,
+  overlay,
 }: PostVideoPlayerProps) {
   const videoId = useRef(id || `vid-${Math.random().toString(36).substring(2, 9)}`).current;
   const videoRef = useRef<HTMLVideoElement | null>(null);
@@ -231,6 +233,9 @@ export function PostVideoPlayer({
         }}
         className="w-full max-h-[520px] object-contain transition-transform duration-200 pointer-events-none"
       />
+
+      {/* Optional Floating Overlay (e.g. Instagram-style floating liker avatars) */}
+      {overlay}
 
       {/* Buffering Indicator */}
       {isBuffering && !hasError && (

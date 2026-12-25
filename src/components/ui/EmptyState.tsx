@@ -30,15 +30,15 @@ export function EmptyState({
   return (
     <div
       className={cn(
-        'flex flex-col items-center justify-center text-center p-6 sm:p-10 rounded-[28px] bg-[var(--md-sys-color-surface-container-low)] my-4',
+        'flex flex-col items-center justify-center text-center p-6 sm:p-10 rounded-2xl border border-[var(--lg-border)] bg-[var(--lg-bg)] dark:bg-zinc-900/60 my-4',
         className
       )}
     >
-      <div className="w-14 h-14 rounded-3xl bg-[var(--md-sys-color-secondary-container)] text-[var(--md-sys-color-on-secondary-container)] flex items-center justify-center mb-4">
-        {icon || <Inbox className="w-6 h-6 stroke-[1.75]" />}
+      <div className="w-12 h-12 rounded-xl bg-[var(--md-sys-color-secondary-container)] border border-[var(--lg-border)] text-[var(--md-sys-color-on-surface-variant)] flex items-center justify-center mb-4">
+        {icon || <Inbox className="w-5 h-5 stroke-[1.75]" />}
       </div>
 
-      <h4 className="text-base font-bold text-[var(--md-sys-color-on-surface)] mb-1.5 max-w-md tracking-tight">
+      <h4 className="text-base font-semibold text-[var(--md-sys-color-on-surface)] mb-1.5 max-w-md tracking-tight">
         {title}
       </h4>
 

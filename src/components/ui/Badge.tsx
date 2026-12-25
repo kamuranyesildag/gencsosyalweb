@@ -85,7 +85,7 @@ export const Badge = React.forwardRef<HTMLSpanElement, BadgeProps>(
       size = 'md',
       dot = false,
       icon,
-      isPill = false,
+      isPill = true,
       className,
       children,
       ...props

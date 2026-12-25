@@ -87,12 +87,18 @@ export function GencAiWelcome({
 }: GencAiWelcomeProps) {
   return (
     <div className="min-h-screen w-full relative overflow-x-hidden bg-[var(--md-sys-color-surface)] text-[var(--md-sys-color-on-surface)] flex flex-col">
-      {/* Subtle controlled ambient surface tint — zero GPU-heavy particle animations */}
+      {/* Subtle calm mint-emerald ambient top glow */}
       <div
         aria-hidden="true"
         className="pointer-events-none fixed inset-0 overflow-hidden"
       >
-        <div className="absolute -top-32 left-1/2 -translate-x-1/2 w-[780px] h-[420px] rounded-full bg-gradient-to-b from-blue-500/14 via-indigo-500/8 to-transparent blur-3xl dark:from-blue-500/18 dark:via-indigo-500/10" />
+        <div
+          className="absolute -top-36 left-1/2 -translate-x-1/2 w-[820px] h-[420px] rounded-full blur-3xl opacity-60"
+          style={{
+            background:
+              "radial-gradient(ellipse at center, color-mix(in srgb, var(--md-sys-color-primary) 22%, transparent), transparent 70%)",
+          }}
+        />
       </div>
 
       {/* Top Navigation */}
@@ -151,7 +157,7 @@ export function GencAiWelcome({
             <button
               type="button"
               onClick={onStartNow}
-              className="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-6 h-12 rounded-xl bg-[var(--md-sys-color-primary)] text-[var(--md-sys-color-on-primary)] font-semibold text-sm hover:opacity-95 active:scale-[0.99] transition-all shadow-sm cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--md-sys-color-primary)] focus-visible:ring-offset-2"
+              className="lg-btn-primary w-full sm:w-auto inline-flex items-center justify-center gap-2 px-7 h-12 rounded-full font-bold text-sm active:scale-[0.98] transition-all cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--md-sys-color-primary)] focus-visible:ring-offset-2"
             >
               <span>Hemen Başla</span>
               <ArrowRight className="w-4 h-4" />
@@ -160,7 +166,7 @@ export function GencAiWelcome({
             <button
               type="button"
               onClick={onStartTour}
-              className="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-5 h-12 rounded-xl bg-[var(--md-sys-color-surface-container)] hover:bg-[var(--md-sys-color-surface-container-high)] text-[var(--md-sys-color-on-surface)] border border-[var(--lg-border)] font-semibold text-sm transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--md-sys-color-primary)]"
+              className="lg-btn-outline w-full sm:w-auto inline-flex items-center justify-center gap-2 px-6 h-12 rounded-full font-semibold text-sm transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--md-sys-color-primary)]"
             >
               <Compass className="w-4 h-4 text-[var(--md-sys-color-primary)]" />
               <span>Nasıl çalışır?</span>

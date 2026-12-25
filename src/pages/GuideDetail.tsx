@@ -85,7 +85,7 @@ export function GuideDetail() {
   const relatedGuides = GUIDES.filter((g) => g.slug !== guide.slug);
 
   return (
-    <div className="min-h-screen bg-[var(--md-sys-color-surface)] text-[var(--md-sys-color-on-surface)] transition-colors">
+    <div className="min-h-screen bg-transparent text-[var(--md-sys-color-on-surface)] transition-colors">
       <article className="max-w-3xl mx-auto px-4 sm:px-6 py-8 sm:py-12">
         {/* Breadcrumb */}
         <nav

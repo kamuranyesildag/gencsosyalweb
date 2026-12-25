@@ -432,7 +432,7 @@ export function Analytics() {
   const profileUrl = user?.username ? `/profile/${user.username}` : "/";
 
   return (
-    <div className="min-h-screen w-full pb-12">
+    <div className="min-h-screen w-full gs-scroll-clearance">
       {/* 1. Sticky Workspace Top Bar (Single Row, High Contrast, Liquid Glass) */}
       <header className="sticky top-0 z-30 liquid-glass-header border-b border-[var(--lg-border)]">
         <div className="max-w-[1160px] mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between gap-4">

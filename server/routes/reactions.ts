@@ -1,9 +1,9 @@
 import { Router } from "express";
 import { db } from "../../src/db/index.js";
 import type { DbTransaction } from "../../src/db/index.js";
-import { reactions, posts } from "../../src/db/schema.js";
-import { eq, and, sql } from "drizzle-orm";
-import { requireAuth, requireAuthContext } from "../middleware/auth.js";
+import { reactions, posts, users, profiles } from "../../src/db/schema.js";
+import { eq, and, sql, desc } from "drizzle-orm";
+import { requireAuth, optionalAuth, requireAuthContext, optionalAuthContext } from "../middleware/auth.js";
 import { notify } from "../utils/notifications.js";
 import { standardLimiter } from "../middleware/rateLimiter.js";
 import { verifyPostAccess } from "../utils/visibility.js";
@@ -14,6 +14,54 @@ export const reactionsRouter = Router();
 
 const reactionSchema = z.object({
   type: z.enum(["like", "love", "haha", "wow", "sad", "angry"])
+});
+
+// GET /posts/:id/likers
+reactionsRouter.get("/:id/likers", optionalAuth, async (req, res) => {
+  try {
+    const postId = await resolvePostInternalId(req.params.id as string);
+    if (!postId) {
+      return res.status(404).json({ success: false, error: { code: "NOT_FOUND", message: "Gönderi bulunamadı." } });
+    }
+    const viewerId = optionalAuthContext(req);
+    if (!(await verifyPostAccess(postId, viewerId))) {
+      return res.status(403).json({ success: false, error: { code: "FORBIDDEN", message: "Bu gönderiye erişiminiz yok." } });
+    }
+
+    const limitParam = Math.min(Math.max(Number(req.query.limit) || 30, 1), 100);
+    const rows = await db
+      .select({
+        id: users.id,
+        publicId: users.publicId,
+        username: users.username,
+        displayName: profiles.displayName,
+        avatarUrl: profiles.avatarUrl,
+        isVerified: users.isVerified,
+        type: reactions.type,
+        createdAt: reactions.createdAt,
+      })
+      .from(reactions)
+      .innerJoin(users, eq(reactions.userId, users.id))
+      .leftJoin(profiles, eq(users.id, profiles.userId))
+      .where(eq(reactions.postId, postId))
+      .orderBy(desc(reactions.createdAt), desc(reactions.id))
+      .limit(limitParam);
+
+    res.json({
+      success: true,
+      data: rows.map((r: any) => ({
+        id: Number(r.id),
+        publicId: r.publicId,
+        username: r.username,
+        displayName: r.displayName || r.username,
+        avatarUrl: r.avatarUrl || null,
+        isVerified: Boolean(r.isVerified),
+        type: r.type || "like",
+      })),
+    });
+  } catch (error) {
+    res.status(500).json({ success: false, error: { code: "INTERNAL_SERVER_ERROR", message: "Beğenenler alınamadı." } });
+  }
 });
 
 // POST /posts/:id/reaction

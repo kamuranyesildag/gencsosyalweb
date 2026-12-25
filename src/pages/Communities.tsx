@@ -424,7 +424,7 @@ export function Communities() {
       {/* =================================================================
           1. STICKY TOP HEADER BAR
          ================================================================= */}
-      <header className="sticky top-0 md:top-[64px] z-20 bg-[var(--md-sys-color-surface)]/92 backdrop-blur-xl border-b border-[var(--lg-border)] px-4 sm:px-6 py-4 flex items-center justify-between gap-4">
+      <header className="sticky top-0 md:top-[64px] z-20 liquid-glass-header px-4 sm:px-6 py-4 flex items-center justify-between gap-4">
         <div className="min-w-0">
           <div className="flex items-center gap-2">
             <h1 className="text-lg sm:text-xl font-extrabold text-[var(--md-sys-color-on-surface)] tracking-tight truncate">

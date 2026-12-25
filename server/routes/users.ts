@@ -48,10 +48,71 @@ import { moderationLogs } from "../../src/db/schema.js";
 import { authenticator } from "otplib";
 import { decryptString } from "../utils/encryption.js";
 import { getFollowSuggestions } from "../services/suggestions.js";
+import {
+  awardCoffeeSupportBadge,
+  COFFEE_SUPPORT_TIERS,
+  getActiveSupportBadgesMap,
+} from "../utils/supportBadges.js";
 
 authenticator.options = { window: 1 };
 
 export const usersRouter = Router();
+
+// GET /api/v1/users/support-badge/me — Returns current user's active Coffee Support Badge
+usersRouter.get("/support-badge/me", requireAuth, async (req, res) => {
+  try {
+    const currentUserId = requireAuthContext(req);
+    const map = await getActiveSupportBadgesMap([currentUserId]);
+    res.json({ success: true, data: map.get(currentUserId) || null });
+  } catch (error) {
+    res.status(500).json({
+      success: false,
+      error: { code: "INTERNAL_SERVER_ERROR", message: "Destekçi rozeti alınamadı." },
+    });
+  }
+});
+
+// POST /api/v1/users/support-badge & /api/users/support-badge — Sync verified Google Play Billing coffee badge
+usersRouter.post("/support-badge", requireAuth, standardLimiter, async (req, res) => {
+  try {
+    const currentUserId = requireAuthContext(req);
+    const productId = String(req.body?.productId || "").trim();
+    const purchaseToken = String(req.body?.purchaseToken || "").trim();
+    const purchaseId = req.body?.purchaseId ? String(req.body.purchaseId).trim() : null;
+    const source = String(req.body?.source || "google_play").trim();
+
+    if (!COFFEE_SUPPORT_TIERS[productId]) {
+      return res.status(400).json({
+        success: false,
+        error: { code: "VALIDATION_ERROR", message: "Geçersiz kahve ürün kimliği." },
+      });
+    }
+    if (purchaseToken.length < 8) {
+      return res.status(400).json({
+        success: false,
+        error: { code: "VALIDATION_ERROR", message: "Google Play satın alma doğrulama jetonu gerekli." },
+      });
+    }
+
+    const granted = await awardCoffeeSupportBadge(currentUserId, productId, {
+      purchaseId,
+      source,
+    });
+    if (!granted) {
+      return res.status(500).json({
+        success: false,
+        error: { code: "INTERNAL_SERVER_ERROR", message: "Rozet tanımlanamadı." },
+      });
+    }
+
+    res.status(201).json({ success: true, data: granted });
+  } catch (error) {
+    res.status(500).json({
+      success: false,
+      error: { code: "INTERNAL_SERVER_ERROR", message: "Destekçi rozeti kaydedilemedi." },
+    });
+  }
+});
 
 // GET /api/v1/users/me/customization
 usersRouter.get("/me/customization", requireAuth, async (req, res) => {
@@ -1130,6 +1191,7 @@ usersRouter.get("/:username", optionalAuth, async (req, res) => {
       projectsCount: Number(projectCountRes[0]?.count || 0),
       totalLikesReceived: Number(totalLikesRes[0]?.count || 0),
       badgesCount: Number(badgesCountRes[0]?.count || 0),
+      supportBadge: (await getActiveSupportBadgesMap([targetUser.id])).get(targetUser.id) || null,
       communities: isRestrictedPrivate ? [] : userCommunitiesRows,
       weeklyRank: activeWeeklyRank,
       followStatus,

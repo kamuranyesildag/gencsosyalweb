@@ -42,7 +42,7 @@
     <meta name="twitter:image" content="https://gencsosyal.com/icon-512.png" />
 
     <!-- Theme & App Branding -->
-    <meta name="theme-color" content="#0f172a" />
+    <meta name="theme-color" content="#0c1311" />
     <meta name="msapplication-TileColor" content="#0f172a" />
     <meta name="application-name" content="Genç Sosyal" />
     <meta name="apple-mobile-web-app-title" content="Genç Sosyal" />
@@ -233,29 +233,20 @@
   </head>
   <body class="bg-[var(--md-sys-color-surface)] text-[var(--md-sys-color-on-surface)]">
     <!--ssr-root-start--><div id="root">
-      <div id="initial-app-loader" style="min-height:100vh;display:flex;flex-direction:column;align-items:center;justify-content:center;font-family:system-ui,-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;background-color:#ffffff;color:#0f172a;padding:24px;box-sizing:border-box;">
-        <style>
-          html.dark #initial-app-loader { background-color: #0f0f13 !important; color: #f8fafc !important; }
-          .gs-g-logo { width: 120px; height: 120px; }
-          .gs-g-path {
-            fill: none;
-            stroke-width: 14;
-            stroke-linecap: butt;
-            stroke-dasharray: 260;
-            stroke-dashoffset: 260;
-          }
-          .gs-iz-1 { stroke: #EA4335; animation: gsCizim 0.9s cubic-bezier(0.65, 0, 0.35, 1) 0s forwards; }
-          .gs-iz-2 { stroke: #FBBC05; animation: gsCizim 0.9s cubic-bezier(0.65, 0, 0.35, 1) 0.08s forwards; }
-          .gs-iz-3 { stroke: #34A853; animation: gsCizim 0.9s cubic-bezier(0.65, 0, 0.35, 1) 0.16s forwards; }
-          .gs-ana-cizgi { stroke: #4285F4; animation: gsCizim 0.9s cubic-bezier(0.65, 0, 0.35, 1) 0.24s forwards; }
-          @keyframes gsCizim { to { stroke-dashoffset: 0; } }
-        </style>
-        <svg class="gs-g-logo" viewBox="0 0 100 100" aria-label="Genç Sosyal">
-          <path class="gs-g-path gs-iz-1" d="M 78 28 A 36 36 0 1 0 85 52 L 52 52" />
-          <path class="gs-g-path gs-iz-2" d="M 78 28 A 36 36 0 1 0 85 52 L 52 52" />
-          <path class="gs-g-path gs-iz-3" d="M 78 28 A 36 36 0 1 0 85 52 L 52 52" />
-          <path class="gs-g-path gs-ana-cizgi" d="M 78 28 A 36 36 0 1 0 85 52 L 52 52" />
-        </svg>
+      <div id="initial-app-loader" style="position:fixed;inset:0;z-index:9999;display:flex;flex-direction:column;align-items:center;justify-content:center;font-family:system-ui,-apple-system,BlinkMacSystemFont,'SF Pro Display','Segoe UI',Roboto,sans-serif;background-color:#0C1311;color:#ffffff;padding:24px;box-sizing:border-box;user-select:none;">
+        <div style="display:flex;align-items:center;justify-content:center;gap:14px;">
+          <svg width="48" height="48" viewBox="0 0 100 100" fill="none" aria-hidden="true" style="flex-shrink:0;overflow:visible;">
+            <path d="M 78 28 A 36 36 0 1 0 85 52 L 52 52" fill="none" stroke="#FFFFFF" stroke-width="13.5" stroke-linecap="round" stroke-linejoin="round" />
+          </svg>
+          <span style="display:block;font-size:30px;font-weight:800;font-style:italic;letter-spacing:-0.03em;line-height:1;color:#ffffff;white-space:nowrap;padding-right:4px;">Genç Sosyal</span>
+        </div>
+        <div style="position:absolute;left:0;right:0;bottom:calc(28px + env(safe-area-inset-bottom, 0px));display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;">
+          <span style="font-size:12px;font-weight:500;letter-spacing:0.04em;color:rgba(138,159,151,0.75);line-height:1.25;">from</span>
+          <div style="display:flex;align-items:center;gap:6px;font-size:16px;font-weight:700;letter-spacing:-0.02em;line-height:1.25;">
+            <span style="color:#ffffff;">Genç</span>
+            <span style="color:#4ADE80;">One</span>
+          </div>
+        </div>
       </div>
     </div><!--ssr-root-end-->
     <script type="module" src="/src/main.tsx"></script>
