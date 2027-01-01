@@ -15,6 +15,11 @@ import { requireAuth, requireAuthContext, optionalAuth, optionalAuthContext } fr
 import { paginationSchema } from "../validators/api.js";
 import { populatePostStats } from "../utils/postStats.js";
 import { getBlockedIds } from "../utils/blocks.js";
+import {
+  buildGShieldHttpErrorBody,
+  evaluateWithGShield,
+} from "../services/gShieldService.js";
+import { getClientIp } from "../middleware/securityPolicy.js";
 
 export const communitiesRouter = Router();
 
@@ -148,6 +153,19 @@ communitiesRouter.post("/", requireAuth, async (req, res) => {
 
     if (existing.length > 0) {
       return res.status(409).json({ success: false, error: { code: "CONFLICT", message: "Bu topluluk adresi (slug) zaten kullanımda." }});
+    }
+
+    const gShieldComm = await evaluateWithGShield({
+      userId: currentUserId,
+      userRole: req.user?.role,
+      targetType: "COMMUNITY",
+      content: `${name.trim()} ${description?.trim() || ""}`.trim(),
+      ipAddress: getClientIp(req),
+    });
+    if (!gShieldComm.allowed) {
+      return res
+        .status(gShieldComm.httpStatus)
+        .json(buildGShieldHttpErrorBody(gShieldComm));
     }
 
     const [community] = await db

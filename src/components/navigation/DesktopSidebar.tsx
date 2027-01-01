@@ -1,5 +1,5 @@
-import React from 'react';
-import { Link, NavLink, useLocation } from 'react-router';
+import React, { useState, useEffect, startTransition } from 'react';
+import { Link, NavLink, useLocation, useNavigate } from 'react-router';
 import { useAuthStore } from '../../context/useAuth';
 import { useAuthModalStore } from '../../context/useAuthModal';
 import { useUnreadStore } from '../../context/useUnreadStore';
@@ -38,6 +38,7 @@ import { Tooltip } from '../ui/Tooltip';
 import { BilhostSponsor } from '../BilhostSponsor';
 import { motion, useReducedMotion } from 'motion/react';
 import { springSnappy } from '../../lib/motion';
+import { prefetchRoute } from '../../lib/routePrefetch';
 import { cn } from '../../lib/utils';
 
 interface NavItem {
@@ -48,7 +49,7 @@ interface NavItem {
   badge?: number;
 }
 
-export function DesktopSidebar() {
+export const DesktopSidebar = React.memo(function DesktopSidebar() {
   const { user, isAuthenticated } = useAuthStore();
   const { openModal } = useAuthModalStore();
   const { openSwitcher } = useAccountSwitcherModal();
@@ -59,7 +60,13 @@ export function DesktopSidebar() {
   const activePaletteMeta = THEME_PALETTES.find((p) => p.id === palette) || THEME_PALETTES[0];
   const activeSwatch = actualTheme === 'dark' ? activePaletteMeta.darkSwatch : activePaletteMeta.lightSwatch;
   const location = useLocation();
+  const navigate = useNavigate();
   const shouldReduceMotion = useReducedMotion();
+  const [pendingPath, setPendingPath] = useState<string | null>(null);
+
+  useEffect(() => {
+    setPendingPath(null);
+  }, [location.pathname]);
 
   const { handlers: cardLongPressHandlers, consumeLongPressClick } = useLongPress({
     disabled: !isAuthenticated,
@@ -108,23 +115,35 @@ export function DesktopSidebar() {
 
   const renderNavLink = (item: NavItem) => {
     const Icon = item.icon;
+    const effectivePath = pendingPath ?? location.pathname;
     const isActive =
-      location.pathname === item.path ||
-      (item.path === '/' && location.pathname === '/home') ||
-      (item.path !== '/' && location.pathname.startsWith(item.path + '/'));
+      effectivePath === item.path ||
+      (item.path === '/' && effectivePath === '/home') ||
+      (item.path !== '/' && effectivePath.startsWith(item.path + '/'));
 
     const content = (
       <NavLink
         to={item.path}
+        onMouseEnter={() => prefetchRoute(item.path)}
+        onFocus={() => prefetchRoute(item.path)}
         onClick={(e) => {
           if (item.protected && !isAuthenticated) {
             e.preventDefault();
             openModal();
+            return;
+          }
+          if (!e.metaKey && !e.ctrlKey && !e.shiftKey && !e.altKey) {
+            e.preventDefault();
+            setPendingPath(item.path);
+            prefetchRoute(item.path);
+            startTransition(() => {
+              navigate(item.path);
+            });
           }
         }}
         aria-current={isActive ? 'page' : undefined}
         className={cn(
-          'relative flex items-center justify-center xl:justify-start gap-3 xl:px-3 h-10 rounded-xl transition-all duration-150 active:scale-[0.97] group w-10 xl:w-full mx-auto xl:mx-0 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--md-sys-color-primary)]/40',
+          'relative flex items-center justify-center xl:justify-start gap-3 xl:px-3 h-10 rounded-xl transition-colors duration-100 group w-10 xl:w-full mx-auto xl:mx-0 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--md-sys-color-primary)]/40',
           isActive
             ? 'text-[var(--md-sys-color-on-surface)] font-semibold'
             : 'text-[var(--md-sys-color-on-surface-variant)] hover:bg-[var(--glass-tint-hover)] hover:text-[var(--md-sys-color-on-surface)] font-medium'
@@ -394,4 +413,4 @@ export function DesktopSidebar() {
       </div>
     </nav>
   );
-}
+});

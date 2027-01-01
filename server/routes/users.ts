@@ -3,6 +3,11 @@ import { refreshTokens, recoveryCodes } from "../../src/db/schema.js";
 import { changePasswordSchema, changeEmailSchema, deleteAccountSchema } from "../validators/api.js";
 import { sendSecurityAlertEmail, sendVerificationEmail } from "../utils/mailer.js";
 import { generateEmailToken, hashRefreshToken } from "../utils/jwt.js";
+import {
+  buildGShieldHttpErrorBody,
+  evaluateWithGShield,
+} from "../services/gShieldService.js";
+import { getClientIp } from "../middleware/securityPolicy.js";
 import crypto from "crypto";
 import fs from "fs";
 import path from "path";
@@ -1295,6 +1300,24 @@ usersRouter.patch("/me", requireAuth, async (req, res) => {
     }
 
     const { username: nextUsername, ...profileUpdates } = parsed.data;
+
+    // G-Shield Profile Bio / Display Name protection
+    const bioScanText = `${profileUpdates.displayName || ""} ${profileUpdates.bio || ""}`.trim();
+    if (bioScanText.length > 0) {
+      const gShieldBio = await evaluateWithGShield({
+        userId: currentUserId,
+        userRole: req.user?.role,
+        targetType: "PROFILE_BIO",
+        targetId: currentUserId,
+        content: bioScanText,
+        ipAddress: getClientIp(req),
+      });
+      if (!gShieldBio.allowed) {
+        return res
+          .status(gShieldBio.httpStatus)
+          .json(buildGShieldHttpErrorBody(gShieldBio));
+      }
+    }
 
     // Child Protection Enforcement (10 Ekim 2026 Yönetmeliği)
     const [currentUserRec] = await db

@@ -64,7 +64,7 @@ import { SettingsProjects } from "../SettingsProjects";
 import { SettingsInvites } from "../SettingsInvites";
 import { SettingsVerification } from "../SettingsVerification";
 import { formatDistanceToNow } from "date-fns";
-import { tr } from "date-fns/locale";
+import { tr } from "date-fns/locale/tr";
 
 export type { GencOneSection };
 

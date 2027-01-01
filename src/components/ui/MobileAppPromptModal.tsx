@@ -17,7 +17,7 @@ import {
   ShieldCheck,
 } from "lucide-react";
 import {
-  ANDROID_APK_URL,
+  GOOGLE_PLAY_URL,
   LINUX_PACKAGES,
   detectClientPlatform,
   isRunningInWebBrowser,
@@ -356,11 +356,12 @@ export function MobileAppPromptModal() {
             <div className="relative z-10 px-6 py-4 border-t border-[var(--lg-border)] bg-[var(--md-sys-color-surface-container)]/50 backdrop-blur-xl space-y-2.5 shrink-0">
               <div className="flex flex-col sm:flex-row items-center gap-2.5">
                 <a
-                  href={ANDROID_APK_URL}
-                  download="genc-sosyal.apk"
+                  href={GOOGLE_PLAY_URL}
+                  target="_blank"
+                  rel="noopener noreferrer"
                   onClick={() => {
                     setDownloadStarted(
-                      "genc-sosyal.apk indiriliyor. Dosyayı açarak kurulumu tamamlayabilirsin."
+                      "Google Play Store açılıyor. Genç Sosyal'i güvenle indirebilirsin."
                     );
                     try {
                       window.localStorage.setItem(
@@ -372,7 +373,7 @@ export function MobileAppPromptModal() {
                   className="lg-btn-primary w-full sm:flex-1 h-11 px-5 rounded-full text-[13.5px] font-semibold inline-flex items-center justify-center gap-2 cursor-pointer whitespace-nowrap"
                 >
                   <Download className="w-4 h-4 shrink-0" />
-                  <span>Mobil Uygulamayı İndir (APK)</span>
+                  <span>Google Play&apos;den İndir</span>
                 </a>
 
                 <button

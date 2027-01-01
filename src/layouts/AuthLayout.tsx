@@ -1,4 +1,4 @@
-import React from "react";
+import React, { Suspense, lazy } from "react";
 import { Link, Outlet, useLocation } from "react-router";
 import {
   ArrowLeft,
@@ -13,10 +13,15 @@ import {
 import { useThemeStore } from "../context/useTheme";
 import { PageTransition } from "../components/ui/PageTransition";
 import { BilhostSponsor } from "../components/BilhostSponsor";
-import { ThemeStudioModal } from "../components/ui/ThemeStudioModal";
+
+const ThemeStudioModal = lazy(() =>
+  import("../components/ui/ThemeStudioModal").then((m) => ({
+    default: m.ThemeStudioModal,
+  }))
+);
 
 export function AuthLayout() {
-  const { actualTheme, toggleTheme, openThemeStudio } = useThemeStore();
+  const { actualTheme, toggleTheme, openThemeStudio, isStudioOpen } = useThemeStore();
   const location = useLocation();
 
   const isRegister = location.pathname.startsWith("/register");
@@ -219,7 +224,11 @@ export function AuthLayout() {
         </footer>
       </main>
 
-      <ThemeStudioModal />
+      {isStudioOpen && (
+        <Suspense fallback={null}>
+          <ThemeStudioModal />
+        </Suspense>
+      )}
     </div>
   );
 }

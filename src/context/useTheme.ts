@@ -18,18 +18,18 @@ export const BACKDROP_INTENSITIES: {
 }[] = [
   {
     id: "off",
-    name: "Saf Çam",
-    description: "Sakin #0C1311 / #F4FAF7 okuma yüzeyi",
+    name: "Saf Yüzey (Hızlı)",
+    description: "Cam efekti kapalı, maksimum performans ve pil tasarrufu",
   },
   {
     id: "calm",
-    name: "Dengeli Yüzey",
-    description: "Yumuşak #141D1A / #FFFFFF ikincil kart ayrımı (Önerilen)",
+    name: "Seçici Liquid Glass",
+    description: "Üst/alt bar, FAB ve öne çıkan alanlarda ölçülü cam efekti (Önerilen)",
   },
   {
     id: "vivid",
     name: "Net Kontrast",
-    description: "Daha belirgin ince kenarlık kontrastı",
+    description: "Seçici cam efekti ve daha belirgin kenarlık ayrımı",
   },
 ];
 
@@ -43,46 +43,46 @@ export interface ThemePaletteMeta {
 
 export const THEME_PALETTES: ThemePaletteMeta[] = [
   {
-    id: "emerald",
-    name: "Nane & Zümrüt",
-    tagline: "Koyu çam-antrasit zemin ve canlı nane-zümrüt vurgu (Varsayılan)",
-    lightSwatch: { bg: "#f4faf7", card: "#ffffff", primary: "#10b981", accent: "#14b8a6" },
-    darkSwatch: { bg: "#0c1311", card: "#141d1a", primary: "#4ade80", accent: "#5eead4" },
+    id: "cobalt",
+    name: "Nova Mavi",
+    tagline: "Derin lacivert (#101827) zemin, Nova Blue (#3478F6) ve Turkuaz vurgu (Varsayılan)",
+    lightSwatch: { bg: "#f6f8fc", card: "#ffffff", primary: "#3478f6", accent: "#35c6d8" },
+    darkSwatch: { bg: "#101827", card: "#141922", primary: "#3478f6", accent: "#35c6d8" },
   },
   {
-    id: "cobalt",
-    name: "Kobalt Mavi",
-    tagline: "Koyu çam-antrasit zemin ve net kobalt vurgu",
-    lightSwatch: { bg: "#f4faf7", card: "#ffffff", primary: "#2563eb", accent: "#38bdf8" },
-    darkSwatch: { bg: "#0c1311", card: "#141d1a", primary: "#60a5fa", accent: "#38bdf8" },
+    id: "emerald",
+    name: "Nane & Zümrüt",
+    tagline: "Koyu yüzey ve canlı nane-zümrüt vurgu",
+    lightSwatch: { bg: "#f6f8fc", card: "#ffffff", primary: "#10b981", accent: "#14b8a6" },
+    darkSwatch: { bg: "#101827", card: "#141922", primary: "#4ade80", accent: "#5eead4" },
   },
   {
     id: "indigo",
     name: "Derin İndigo",
-    tagline: "Koyu çam-antrasit zemin ve rafine indigo vurgu",
-    lightSwatch: { bg: "#f4faf7", card: "#ffffff", primary: "#4f46e5", accent: "#818cf8" },
-    darkSwatch: { bg: "#0c1311", card: "#141d1a", primary: "#818cf8", accent: "#a78bfa" },
+    tagline: "Derin zemin ve rafine indigo vurgu",
+    lightSwatch: { bg: "#f6f8fc", card: "#ffffff", primary: "#4f46e5", accent: "#818cf8" },
+    darkSwatch: { bg: "#101827", card: "#141922", primary: "#818cf8", accent: "#a78bfa" },
   },
   {
     id: "amber",
     name: "Kehribar",
-    tagline: "Koyu çam-antrasit zemin ve sıcak kehribar vurgu",
-    lightSwatch: { bg: "#f4faf7", card: "#ffffff", primary: "#d97706", accent: "#fbbf24" },
-    darkSwatch: { bg: "#0c1311", card: "#141d1a", primary: "#fbbf24", accent: "#fde047" },
+    tagline: "Derin zemin ve sıcak kehribar vurgu",
+    lightSwatch: { bg: "#f6f8fc", card: "#ffffff", primary: "#d97706", accent: "#fbbf24" },
+    darkSwatch: { bg: "#101827", card: "#141922", primary: "#fbbf24", accent: "#fde047" },
   },
   {
     id: "crimson",
     name: "Mercan & Yakut",
-    tagline: "Koyu çam-antrasit zemin ve keskin yakut vurgu",
-    lightSwatch: { bg: "#f4faf7", card: "#ffffff", primary: "#e11d48", accent: "#fb7185" },
-    darkSwatch: { bg: "#0c1311", card: "#141d1a", primary: "#fb7185", accent: "#f43f5e" },
+    tagline: "Derin zemin ve keskin yakut vurgu",
+    lightSwatch: { bg: "#f6f8fc", card: "#ffffff", primary: "#e11d48", accent: "#fb7185" },
+    darkSwatch: { bg: "#101827", card: "#141922", primary: "#fb7185", accent: "#f43f5e" },
   },
   {
     id: "monochrome",
     name: "Saf Monokrom",
     tagline: "Yüksek kontrastlı yalın siyah-beyaz vurgu",
-    lightSwatch: { bg: "#f4faf7", card: "#ffffff", primary: "#0c1915", accent: "#4c665d" },
-    darkSwatch: { bg: "#0c1311", card: "#141d1a", primary: "#eef5f2", accent: "#93aba2" },
+    lightSwatch: { bg: "#f6f8fc", card: "#ffffff", primary: "#0f172a", accent: "#526074" },
+    darkSwatch: { bg: "#101827", card: "#141922", primary: "#f5f7fa", accent: "#a3adbc" },
   },
 ];
 
@@ -93,8 +93,8 @@ export const SURFACE_STYLES: {
 }[] = [
   {
     id: "glass",
-    name: "Modern Çam & Cam",
-    description: "Yumuşak #141D1A / #FFFFFF yüzeyler ve yüzen kapsül dock (Önerilen)",
+    name: "Seçici Liquid Glass",
+    description: "Temiz #141922 / #FFFFFF kartlar ve seçici cam navigasyon (Önerilen)",
   },
   {
     id: "minimal",
@@ -104,7 +104,7 @@ export const SURFACE_STYLES: {
   {
     id: "elevated",
     name: "Katmanlı Kart",
-    description: "#1B2622 / #E8F3ED belirgin kart ve hap ayrımı",
+    description: "#1B2330 / #EDF2F9 belirgin kart ve hap ayrımı",
   },
 ];
 
@@ -140,10 +140,22 @@ const getInitialTheme = (): ThemeMode => {
 };
 
 const getInitialPalette = (): ThemePalette => {
-  if (typeof window === "undefined") return "emerald";
-  const saved = localStorage.getItem("gencsosyal_palette") as ThemePalette | null;
-  if (saved && VALID_PALETTES.has(saved)) return saved;
-  return "emerald";
+  if (typeof window === "undefined") return "cobalt";
+  try {
+    const migrated = localStorage.getItem("gencsosyal_nova_palette_v1");
+    const saved = localStorage.getItem("gencsosyal_palette") as ThemePalette | null;
+    if (!migrated) {
+      localStorage.setItem("gencsosyal_nova_palette_v1", "1");
+      if (!saved || saved === "emerald") {
+        localStorage.setItem("gencsosyal_palette", "cobalt");
+        return "cobalt";
+      }
+    }
+    if (saved && VALID_PALETTES.has(saved)) return saved;
+  } catch {
+    // ignore storage failures
+  }
+  return "cobalt";
 };
 
 const getInitialSurface = (): SurfaceStyle => {

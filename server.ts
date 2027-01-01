@@ -370,6 +370,10 @@ async function startServer() {
     const { genaiRouter } = await import("./server/routes/genai.js");
     app.use("/api/v1/genai", genaiRouter);
 
+    // G-Shield AI Moderasyon, Kademeli Uyarı ve Güvenlik Komuta Merkezi
+    const { gShieldRouter } = await import("./server/routes/gShield.js");
+    app.use("/api/v1/g-shield", gShieldRouter);
+
     // Arkadaşını Davet Et & Profil Rozetleri
     const { referralsRouter } = await import("./server/routes/referrals.js");
     app.use("/api/v1/referrals", referralsRouter);

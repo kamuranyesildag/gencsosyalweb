@@ -68,7 +68,16 @@ function getInitials(name?: string | null): string {
   return (parts[0][0] + parts[parts.length - 1][0]).toUpperCase();
 }
 
-export function Avatar({
+const sizePx: Record<AvatarSize, number> = {
+  xs: 24,
+  sm: 32,
+  md: 44,
+  lg: 56,
+  xl: 96,
+  '2xl': 128,
+};
+
+export const Avatar = React.memo(function Avatar({
   url,
   name,
   className,
@@ -79,6 +88,7 @@ export function Avatar({
 }: AvatarProps) {
   const [imgError, setImgError] = useState(false);
   const currentSize = sizeStyles[size] || sizeStyles.md;
+  const px = sizePx[size] || 44;
   const initials = getInitials(name);
 
   // Reset img error if url changes
@@ -101,7 +111,10 @@ export function Avatar({
           <img
             src={url}
             alt={name || 'Avatar'}
+            width={px}
+            height={px}
             loading="lazy"
+            decoding="async"
             referrerPolicy="no-referrer"
             onError={() => setImgError(true)}
             className="w-full h-full object-cover"
@@ -127,7 +140,7 @@ export function Avatar({
       )}
     </div>
   );
-}
+});
 
 export function AvatarGroup({
   children,

@@ -130,8 +130,16 @@ export function EmergencyAlertBanner() {
 
   useEffect(() => {
     loadActiveAlerts();
-    const interval = setInterval(loadActiveAlerts, 90_000);
-    const handleFocus = () => loadActiveAlerts();
+    const interval = setInterval(() => {
+      if (!document.hidden) {
+        loadActiveAlerts();
+      }
+    }, 120_000);
+    const handleFocus = () => {
+      if (!document.hidden) {
+        loadActiveAlerts();
+      }
+    };
     const handleCustomUpdate = () => loadActiveAlerts();
 
     window.addEventListener("focus", handleFocus);

@@ -1,9 +1,14 @@
-import React, { useState } from "react";
+import React, { Suspense, lazy, useMemo, useState } from "react";
 import { ImageOff, Loader2 } from "lucide-react";
 import { cn } from "../../lib/utils";
 import { PostVideoPlayer } from "./PostVideoPlayer";
-import { MediaLightboxModal, MediaItem } from "./MediaLightboxModal";
 import { FloatingLikersOverlay, type PostLiker } from "./FloatingLikersOverlay";
+
+const MediaLightboxModal = lazy(() =>
+  import("./MediaLightboxModal").then((m) => ({
+    default: m.MediaLightboxModal,
+  }))
+);
 
 interface PostMediaGalleryProps {
   media: (string | any)[];
@@ -28,9 +33,10 @@ interface ImageTileProps {
   overlayBadge?: string;
   ariaLabel?: string;
   aspectClass?: string;
+  aspectStyle?: React.CSSProperties;
 }
 
-function ImageTile({
+const ImageTile = React.memo(function ImageTile({
   src,
   alt,
   className,
@@ -38,6 +44,7 @@ function ImageTile({
   overlayBadge,
   ariaLabel,
   aspectClass = "w-full h-full object-cover",
+  aspectStyle,
 }: ImageTileProps) {
   const [loaded, setLoaded] = useState(false);
   const [hasError, setHasError] = useState(false);
@@ -54,6 +61,7 @@ function ImageTile({
           onClick(e as any);
         }
       }}
+      style={aspectStyle}
       className={cn(
         "relative overflow-hidden bg-slate-100 dark:bg-[#101C38] cursor-pointer group focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500",
         className
@@ -77,6 +85,7 @@ function ImageTile({
           src={src}
           alt={alt}
           loading="lazy"
+          decoding="async"
           onLoad={() => setLoaded(true)}
           onError={() => {
             setLoaded(true);
@@ -84,7 +93,7 @@ function ImageTile({
           }}
           className={cn(
             aspectClass,
-            "transition-transform duration-300 group-hover:scale-[1.02]",
+            "transition-transform duration-300 [@media(hover:hover)]:group-hover:scale-[1.02]",
             !loaded && "opacity-0",
             loaded && "opacity-100"
           )}
@@ -106,9 +115,9 @@ function ImageTile({
       )}
     </div>
   );
-}
+});
 
-export function PostMediaGallery({
+export const PostMediaGallery = React.memo(function PostMediaGallery({
   media,
   user,
   createdAt,
@@ -119,26 +128,32 @@ export function PostMediaGallery({
 }: PostMediaGalleryProps) {
   const [lightboxIndex, setLightboxIndex] = useState<number | null>(null);
 
-  if (!media || !Array.isArray(media) || media.length === 0) {
+  const parsedMedia = useMemo(() => {
+    if (!media || !Array.isArray(media)) return [];
+    return media.map((item) => {
+      const url = typeof item === "string" ? item : item?.url || item?.mediaUrl || "";
+      const type = typeof item === "string" ? "" : item?.type || item?.mediaType || "";
+      const width = typeof item === "object" && item?.width ? Number(item.width) : null;
+      const height = typeof item === "object" && item?.height ? Number(item.height) : null;
+      const isVideo =
+        type.includes("video") ||
+        url.match(/\.(mp4|webm|ogg)$/i) ||
+        url.includes("video");
+
+      return {
+        raw: item,
+        url,
+        type,
+        width,
+        height,
+        isVideo,
+      };
+    });
+  }, [media]);
+
+  if (parsedMedia.length === 0) {
     return null;
   }
-
-  // Helper to extract url and determine type
-  const parsedMedia = media.map((item) => {
-    const url = typeof item === "string" ? item : item?.url || item?.mediaUrl || "";
-    const type = typeof item === "string" ? "" : item?.type || item?.mediaType || "";
-    const isVideo =
-      type.includes("video") ||
-      url.match(/\.(mp4|webm|ogg)$/i) ||
-      url.includes("video");
-
-    return {
-      raw: item,
-      url,
-      type,
-      isVideo,
-    };
-  });
 
   const openLightboxAt = (index: number, e: React.MouseEvent) => {
     e.preventDefault();
@@ -146,7 +161,6 @@ export function PostMediaGallery({
     setLightboxIndex(index);
   };
 
-  // Check if all media are videos, all images, or mixed
   const videoCount = parsedMedia.filter((m) => m.isVideo).length;
   const imageCount = parsedMedia.length - videoCount;
 
@@ -158,6 +172,20 @@ export function PostMediaGallery({
         likeCount={likeCount}
         postId={postId}
       />
+    ) : null;
+
+  const renderLightbox = () =>
+    lightboxIndex !== null ? (
+      <Suspense fallback={null}>
+        <MediaLightboxModal
+          isOpen
+          initialIndex={lightboxIndex}
+          onClose={() => setLightboxIndex(null)}
+          media={parsedMedia.map((m) => m.url)}
+          user={user}
+          createdAt={createdAt}
+        />
+      </Suspense>
     ) : null;
 
   // Case A: Pure video (or single video)
@@ -172,15 +200,7 @@ export function PostMediaGallery({
             overlay={idx === 0 ? likersOverlayNode : undefined}
           />
         ))}
-
-        <MediaLightboxModal
-          isOpen={lightboxIndex !== null}
-          initialIndex={lightboxIndex || 0}
-          onClose={() => setLightboxIndex(null)}
-          media={parsedMedia.map((m) => m.url)}
-          user={user}
-          createdAt={createdAt}
-        />
+        {renderLightbox()}
       </div>
     );
   }
@@ -188,19 +208,27 @@ export function PostMediaGallery({
   // Case B: Pure images
   if (videoCount === 0) {
     const total = parsedMedia.length;
+    const singleItem = parsedMedia[0];
+    const singleAspectStyle: React.CSSProperties | undefined =
+      total === 1 && singleItem?.width && singleItem?.height && singleItem.width > 0 && singleItem.height > 0
+        ? {
+            aspectRatio: `${Math.max(0.75, Math.min(2.0, singleItem.width / singleItem.height))}`,
+          }
+        : undefined;
 
     return (
       <div className={cn("relative mt-2.5 mb-1 select-none", className)}>
         {likersOverlayNode}
-        {/* 1 PHOTO: Natural aspect ratio, sensible max-height, object-contain if tall */}
+        {/* 1 PHOTO: Reserved aspect ratio / min-height prevents CLS while preserving natural fit */}
         {total === 1 && (
           <div className="w-full rounded-xl overflow-hidden border border-slate-200/80 dark:border-white/[0.08] shadow-xs bg-slate-100 dark:bg-[#0B1329] max-h-[520px] flex items-center justify-center">
             <ImageTile
-              src={parsedMedia[0].url}
+              src={singleItem.url}
               alt="Gönderi görseli"
               aspectClass="w-full h-auto max-h-[520px] object-contain"
+              aspectStyle={singleAspectStyle}
               onClick={(e) => openLightboxAt(0, e)}
-              className="w-full max-h-[520px]"
+              className="w-full min-h-[220px] sm:min-h-[280px] max-h-[520px] flex items-center justify-center"
             />
           </div>
         )}
@@ -291,15 +319,8 @@ export function PostMediaGallery({
           </div>
         )}
 
-        {/* Fullscreen Lightbox Modal */}
-        <MediaLightboxModal
-          isOpen={lightboxIndex !== null}
-          initialIndex={lightboxIndex || 0}
-          onClose={() => setLightboxIndex(null)}
-          media={parsedMedia.map((m) => m.url)}
-          user={user}
-          createdAt={createdAt}
-        />
+        {/* Fullscreen Lightbox Modal (mounted lazily on click only) */}
+        {renderLightbox()}
       </div>
     );
   }
@@ -330,20 +351,13 @@ export function PostMediaGallery({
               alt={`Medya ${idx + 1}`}
               aspectClass="w-full h-auto max-h-[480px] object-contain"
               onClick={(e) => openLightboxAt(idx, e)}
-              className="w-full"
+              className="w-full min-h-[200px]"
             />
           </div>
         );
       })}
 
-      <MediaLightboxModal
-        isOpen={lightboxIndex !== null}
-        initialIndex={lightboxIndex || 0}
-        onClose={() => setLightboxIndex(null)}
-        media={parsedMedia.map((m) => m.url)}
-        user={user}
-        createdAt={createdAt}
-      />
+      {renderLightbox()}
     </div>
   );
-}
+});

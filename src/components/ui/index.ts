@@ -16,6 +16,7 @@ export * from './Toast';
 export * from './Tooltip';
 export * from './Skeleton';
 export * from './EmptyState';
+export * from './StateAnimation';
 export * from './LoadingState';
 export * from './ErrorState';
 export * from './Divider';

@@ -1132,6 +1132,120 @@ export async function runMigration(isStandalone = false) {
     `);
     await execSafe(`CREATE INDEX IF NOT EXISTS "message_note_likes_note_id_idx" ON "message_note_likes" ("note_id");`);
 
+    // G-Shield AI Moderation, Graduated Strikes, Appeals & Live Config Tables
+    await execSafe(`
+      CREATE TABLE IF NOT EXISTS "g_shield_logs" (
+        "id" serial PRIMARY KEY NOT NULL,
+        "user_id" integer REFERENCES "users"("id") ON DELETE SET NULL,
+        "target_type" varchar(30) NOT NULL,
+        "target_id" varchar(64),
+        "content_snapshot" text DEFAULT '' NOT NULL,
+        "normalized_content" text DEFAULT '' NOT NULL,
+        "risk_score" integer DEFAULT 0 NOT NULL,
+        "confidence" real DEFAULT 0 NOT NULL,
+        "primary_category" varchar(40) DEFAULT 'SAFE' NOT NULL,
+        "matched_categories" jsonb DEFAULT '[]'::jsonb NOT NULL,
+        "action" varchar(30) DEFAULT 'ALLOW' NOT NULL,
+        "reason_tr" text DEFAULT '' NOT NULL,
+        "ai_provider" varchar(40) DEFAULT 'local-fallback' NOT NULL,
+        "fallback_used" boolean DEFAULT false NOT NULL,
+        "latency_ms" integer DEFAULT 0 NOT NULL,
+        "ip_address" varchar(64) DEFAULT 'unknown' NOT NULL,
+        "review_status" varchar(30) DEFAULT 'NONE' NOT NULL,
+        "reviewed_by" integer REFERENCES "users"("id") ON DELETE SET NULL,
+        "reviewed_at" timestamp,
+        "created_at" timestamp DEFAULT now() NOT NULL
+      );
+    `);
+    await execSafe(`CREATE INDEX IF NOT EXISTS "g_shield_logs_user_id_idx" ON "g_shield_logs" ("user_id");`);
+    await execSafe(`CREATE INDEX IF NOT EXISTS "g_shield_logs_target_idx" ON "g_shield_logs" ("target_type", "target_id");`);
+    await execSafe(`CREATE INDEX IF NOT EXISTS "g_shield_logs_action_idx" ON "g_shield_logs" ("action");`);
+    await execSafe(`CREATE INDEX IF NOT EXISTS "g_shield_logs_review_status_idx" ON "g_shield_logs" ("review_status");`);
+    await execSafe(`CREATE INDEX IF NOT EXISTS "g_shield_logs_category_idx" ON "g_shield_logs" ("primary_category");`);
+    await execSafe(`CREATE INDEX IF NOT EXISTS "g_shield_logs_created_at_idx" ON "g_shield_logs" ("created_at");`);
+
+    await execSafe(`
+      CREATE TABLE IF NOT EXISTS "g_shield_strikes" (
+        "id" serial PRIMARY KEY NOT NULL,
+        "user_id" integer NOT NULL REFERENCES "users"("id") ON DELETE CASCADE,
+        "log_id" integer REFERENCES "g_shield_logs"("id") ON DELETE SET NULL,
+        "severity" integer DEFAULT 1 NOT NULL,
+        "strike_points" integer DEFAULT 1 NOT NULL,
+        "warning_title" varchar(160) NOT NULL,
+        "warning_message" text NOT NULL,
+        "restriction_type" varchar(30) DEFAULT 'NONE' NOT NULL,
+        "restriction_ends_at" timestamp,
+        "acknowledged_at" timestamp,
+        "expires_at" timestamp NOT NULL,
+        "created_at" timestamp DEFAULT now() NOT NULL
+      );
+    `);
+    await execSafe(`CREATE INDEX IF NOT EXISTS "g_shield_strikes_user_id_idx" ON "g_shield_strikes" ("user_id");`);
+    await execSafe(`CREATE INDEX IF NOT EXISTS "g_shield_strikes_log_id_idx" ON "g_shield_strikes" ("log_id");`);
+    await execSafe(`CREATE INDEX IF NOT EXISTS "g_shield_strikes_expires_at_idx" ON "g_shield_strikes" ("expires_at");`);
+    await execSafe(`CREATE INDEX IF NOT EXISTS "g_shield_strikes_restriction_idx" ON "g_shield_strikes" ("user_id", "restriction_type", "restriction_ends_at");`);
+
+    await execSafe(`
+      CREATE TABLE IF NOT EXISTS "g_shield_appeals" (
+        "id" serial PRIMARY KEY NOT NULL,
+        "user_id" integer NOT NULL REFERENCES "users"("id") ON DELETE CASCADE,
+        "log_id" integer NOT NULL REFERENCES "g_shield_logs"("id") ON DELETE CASCADE,
+        "user_explanation" text NOT NULL,
+        "status" varchar(20) DEFAULT 'PENDING' NOT NULL,
+        "admin_note" text,
+        "resolved_by" integer REFERENCES "users"("id") ON DELETE SET NULL,
+        "resolved_at" timestamp,
+        "created_at" timestamp DEFAULT now() NOT NULL
+      );
+    `);
+    await execSafe(`CREATE INDEX IF NOT EXISTS "g_shield_appeals_user_id_idx" ON "g_shield_appeals" ("user_id");`);
+    await execSafe(`CREATE INDEX IF NOT EXISTS "g_shield_appeals_log_id_idx" ON "g_shield_appeals" ("log_id");`);
+    await execSafe(`CREATE INDEX IF NOT EXISTS "g_shield_appeals_status_idx" ON "g_shield_appeals" ("status");`);
+    await execSafe(`CREATE INDEX IF NOT EXISTS "g_shield_appeals_created_at_idx" ON "g_shield_appeals" ("created_at");`);
+
+    await execSafe(`
+      CREATE TABLE IF NOT EXISTS "g_shield_config" (
+        "id" serial PRIMARY KEY NOT NULL,
+        "sensitivity_preset" varchar(20) DEFAULT 'BALANCED' NOT NULL,
+        "warn_threshold" integer DEFAULT 35 NOT NULL,
+        "review_threshold" integer DEFAULT 55 NOT NULL,
+        "block_threshold" integer DEFAULT 80 NOT NULL,
+        "ai_timeout_ms" integer DEFAULT 2800 NOT NULL,
+        "fail_open_enabled" boolean DEFAULT true NOT NULL,
+        "admin_bypass_enabled" boolean DEFAULT true NOT NULL,
+        "duplicate_spam_window_sec" integer DEFAULT 90 NOT NULL,
+        "duplicate_spam_max_repeat" integer DEFAULT 3 NOT NULL,
+        "custom_banned_words" jsonb DEFAULT '[]'::jsonb NOT NULL,
+        "custom_whitelist_words" jsonb DEFAULT '[]'::jsonb NOT NULL,
+        "blocked_domains" jsonb DEFAULT '[]'::jsonb NOT NULL,
+        "updated_by" integer REFERENCES "users"("id") ON DELETE SET NULL,
+        "updated_at" timestamp DEFAULT now() NOT NULL
+      );
+    `);
+
+    // G-Shield Mobile Login Approval (Evet / Hayır) & Profile Phone Number
+    await execSafe(`ALTER TABLE "profiles" ADD COLUMN IF NOT EXISTS "phone_number" varchar(30);`);
+    await execSafe(`ALTER TABLE "users" ADD COLUMN IF NOT EXISTS "mobile_login_approval_enabled" boolean DEFAULT false NOT NULL;`);
+    await execSafe(`
+      CREATE TABLE IF NOT EXISTS "login_approval_requests" (
+        "id" varchar(36) PRIMARY KEY NOT NULL,
+        "user_id" integer NOT NULL REFERENCES "users"("id") ON DELETE CASCADE,
+        "approval_token_hash" text NOT NULL,
+        "status" varchar(20) DEFAULT 'PENDING' NOT NULL,
+        "device_info" text DEFAULT '' NOT NULL,
+        "browser" varchar(80) DEFAULT 'Bilinmeyen Tarayıcı' NOT NULL,
+        "ip_address" varchar(64) DEFAULT 'unknown' NOT NULL,
+        "approx_location" varchar(120) DEFAULT 'Türkiye' NOT NULL,
+        "match_code" varchar(4) NOT NULL,
+        "consumed_at" timestamp,
+        "expires_at" timestamp NOT NULL,
+        "resolved_at" timestamp,
+        "created_at" timestamp DEFAULT now() NOT NULL
+      );
+    `);
+    await execSafe(`CREATE INDEX IF NOT EXISTS "login_approval_requests_user_status_idx" ON "login_approval_requests" ("user_id", "status", "expires_at");`);
+    await execSafe(`CREATE INDEX IF NOT EXISTS "login_approval_requests_expires_at_idx" ON "login_approval_requests" ("expires_at");`);
+
     console.log("✅ Database migrations completed successfully.");
   } catch (error: any) {
     console.error("❌ Database migration failed:", error);

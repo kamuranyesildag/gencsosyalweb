@@ -55,6 +55,7 @@ import {
   GencAiInlineAssistant,
   GencAiTriggerButton,
 } from "../components/genai/GencAiInlineAssistant";
+import { GShieldBadge } from "../components/gshield/GShieldComponents";
 
 type AspectRatioOption = "1:1" | "4:5" | "16:9" | "original";
 type ComposerStep = 1 | 2;
@@ -723,13 +724,15 @@ export function CreatePostPage() {
           localStorage.removeItem("gencsosyal_studio_post_draft");
         } catch {}
         window.dispatchEvent(new Event("refreshOnboarding"));
-        toast.success("Gönderiniz paylaşıldı!");
+        if (!json.gShield) {
+          toast.success("Gönderiniz paylaşıldı!");
+        }
         if (selectedCommunity?.slug) {
           navigate(`/communities/${selectedCommunity.slug}`);
         } else {
           navigate("/");
         }
-      } else {
+      } else if (!json.gShield) {
         toast.error(json.error?.message || "Gönderi paylaşılamadı.");
       }
     } catch (e: any) {
@@ -785,10 +788,13 @@ export function CreatePostPage() {
             {step === 2 ? <ArrowLeft className="w-5 h-5" /> : <X className="w-5 h-5" />}
           </button>
 
-          <div className="min-w-0">
+          <div className="min-w-0 flex items-center gap-2">
             <h1 className="text-[15px] sm:text-base font-bold tracking-tight truncate">
               {step === 1 ? "Yeni Gönderi" : "Paylaşım Detayları"}
             </h1>
+            <div className="hidden md:block">
+              <GShieldBadge compact />
+            </div>
           </div>
         </div>
 

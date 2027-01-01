@@ -19,6 +19,14 @@ import { SettingsNotifications } from "../components/settings/SettingsNotificati
 import { SettingsAppearance } from "../components/settings/SettingsAppearance";
 import { SettingsChildSafety } from "../components/settings/SettingsChildSafety";
 import { SettingsGencOne } from "../components/settings/SettingsGencOne";
+import {
+  SettingsPhone,
+  SettingsPassword,
+  SettingsMessagePrivacy,
+  SettingsCommentSafety,
+  SettingsAppeals,
+  SettingsFeedback,
+} from "../components/settings/SettingsDedicatedPanels";
 import { motion, AnimatePresence, useReducedMotion } from "motion/react";
 import { easeFluid } from "../lib/motion";
 import {
@@ -52,8 +60,12 @@ import {
 export type SettingsTab =
   | "genc-one"
   | "profile"
+  | "phone"
   | "account"
+  | "password"
   | "privacy"
+  | "message-privacy"
+  | "comment-safety"
   | "child-safety"
   | "notifications"
   | "appearance"
@@ -61,13 +73,19 @@ export type SettingsTab =
   | "projects"
   | "verification"
   | "invites"
+  | "appeals"
+  | "feedback"
   | "support";
 
 const VALID_TABS: SettingsTab[] = [
   "genc-one",
   "profile",
+  "phone",
   "account",
+  "password",
   "privacy",
+  "message-privacy",
+  "comment-safety",
   "child-safety",
   "notifications",
   "appearance",
@@ -75,6 +93,8 @@ const VALID_TABS: SettingsTab[] = [
   "projects",
   "verification",
   "invites",
+  "appeals",
+  "feedback",
   "support",
 ];
 
@@ -105,17 +125,33 @@ const TAB_TITLES: Record<SettingsTab, { title: string; subtitle: string }> = {
     title: "Profil Bilgileri",
     subtitle: "Avatar, görünen ad, biyografi, konum ve web sitesi",
   },
+  phone: {
+    title: "Telefon Numaram",
+    subtitle: "Cep telefonu, kurtarma iletişimi ve e-posta yönetimi",
+  },
   account: {
-    title: "Telefon Numaram & İletişim",
+    title: "Hesap & E-Posta Yönetimi",
     subtitle: "E-posta adresi, iletişim bilgileri ve hesap yönetimi",
   },
+  password: {
+    title: "Şifre Değiştir",
+    subtitle: "Hesap şifrenizi güvenli biçimde güncelleyin",
+  },
   privacy: {
-    title: "Gizlilik & Etkileşim Güvenliği",
-    subtitle: "Gizli hesap, mesaj gizliliği, yorum güvenliği ve engellenenler",
+    title: "Gizlilik",
+    subtitle: "Gizli hesap, arama motoru görünürlüğü ve engellenen hesaplar",
+  },
+  "message-privacy": {
+    title: "Mesaj Gizliliği",
+    subtitle: "Kimlerin sana direkt mesaj (DM) gönderebileceğini belirle",
+  },
+  "comment-safety": {
+    title: "Yorum Güvenliği",
+    subtitle: "Bahsetme izinleri, gönderi görünürlüğü ve G-Shield koruması",
   },
   security: {
-    title: "Şifre, 2FA ve Oturumlar",
-    subtitle: "Şifre değiştirme, iki faktörlü doğrulama ve aktif cihazlar",
+    title: "2FA, Mobil Onay ve Oturumlar",
+    subtitle: "G-Shield Mobil Onay, iki faktörlü doğrulama ve aktif cihazlar",
   },
   "child-safety": {
     title: "Çocuk Güvenliği",
@@ -141,9 +177,17 @@ const TAB_TITLES: Record<SettingsTab, { title: string; subtitle: string }> = {
     title: "İş Birliği Davetleri",
     subtitle: "Ortak gönderi ve proje ekibi davetleri",
   },
+  appeals: {
+    title: "Hesap İtirazları",
+    subtitle: "G-Shield güvenlik puanın, kısıtlamalar ve itiraz taleplerin",
+  },
+  feedback: {
+    title: "Geri Bildirimler",
+    subtitle: "Öneri, hata bildirimi ve platform iyileştirme taleplerin",
+  },
   support: {
-    title: "Destek, İtiraz & Geri Bildirim",
-    subtitle: "Hesap itirazları, teknik destek ve ürün geri bildirimleri",
+    title: "Destek Merkezi",
+    subtitle: "Teknik destek ve yardım talepleri",
   },
 };
 
@@ -341,6 +385,7 @@ export function Settings() {
           bio: u.bio || "",
           location: u.location || "",
           website: u.website || "",
+          phoneNumber: u.phoneNumber || "",
           avatarUrl: u.avatarUrl || "",
           coverUrl: u.coverUrl || "",
           isPrivate: u.isPrivate ?? false,
@@ -373,6 +418,10 @@ export function Settings() {
                   p.website !== undefined && p.website !== null
                     ? p.website
                     : currentProfile.website,
+                phoneNumber:
+                  p.phoneNumber !== undefined && p.phoneNumber !== null
+                    ? p.phoneNumber
+                    : currentProfile.phoneNumber,
                 avatarUrl:
                   p.avatarUrl !== undefined && p.avatarUrl !== null
                     ? p.avatarUrl
@@ -522,7 +571,7 @@ export function Settings() {
             label: "Telefon Numaram",
             keywords: "telefon numara iletişim e-posta mail hesap",
             icon: Phone,
-            tab: "account",
+            tab: "phone",
           },
           {
             id: "row-contacts",
@@ -536,7 +585,7 @@ export function Settings() {
             label: "Şifre Değiştir",
             keywords: "şifre parola güvenlik değiştir güncelle",
             icon: Lock,
-            tab: "security",
+            tab: "password",
           },
           {
             id: "row-datasaver",
@@ -563,14 +612,14 @@ export function Settings() {
             label: "Mesaj Gizliliği",
             keywords: "mesaj gizliliği dm kimler mesaj gönderebilir",
             icon: MessageSquareLock,
-            tab: "privacy",
+            tab: "message-privacy",
           },
           {
             id: "row-comment-safety",
             label: "Yorum Güvenliği",
             keywords: "yorum güvenliği bahsetme etiketleme filtre",
             icon: MessageCircleWarning,
-            tab: "privacy",
+            tab: "comment-safety",
           },
           {
             id: "row-2fa-sessions",
@@ -633,14 +682,14 @@ export function Settings() {
             label: "Hesap İtirazları",
             keywords: "hesap itiraz askıya alma inceleme destek",
             icon: Scale,
-            tab: "support",
+            tab: "appeals",
           },
           {
             id: "row-feedback",
             label: "Geri Bildirimler",
             keywords: "geri bildirim öneri hata bildir yardım destek",
             icon: MessageSquarePlus,
-            tab: "support",
+            tab: "feedback",
           },
           {
             id: "row-logout",
@@ -919,19 +968,7 @@ export function Settings() {
                     {group.items.map((item) => {
                       const Icon = item.icon;
                       const isActive =
-                        item.tab !== undefined &&
-                        activeTab === item.tab &&
-                        (item.id === "row-profile" ||
-                          item.id === "row-phone" ||
-                          item.id === "row-privacy" ||
-                          item.id === "row-2fa-sessions" ||
-                          item.id === "row-verification" ||
-                          item.id === "row-projects" ||
-                          item.id === "row-invites" ||
-                          item.id === "row-appearance" ||
-                          item.id === "row-notifications" ||
-                          item.id === "row-child-safety" ||
-                          item.id === "row-feedback");
+                        item.tab !== undefined && activeTab === item.tab;
 
                       if (item.kind === "toggle") {
                         return (
@@ -1127,19 +1164,8 @@ export function Settings() {
               )}
             </AnimatePresence>
 
-            {/* ACTIVE TAB WORKSPACE (100% Untouched Backend/API Subcomponents) */}
-            <AnimatePresence mode="wait">
-              <motion.div
-                key={activeTab}
-                initial={shouldReduceMotion ? false : { opacity: 0, y: 8 }}
-                animate={{ opacity: 1, y: 0 }}
-                exit={shouldReduceMotion ? { opacity: 0 } : { opacity: 0, y: -4 }}
-                transition={{
-                  duration: shouldReduceMotion ? 0.01 : 0.18,
-                  ease: easeFluid,
-                }}
-                className="will-change-transform"
-              >
+            {/* ACTIVE TAB WORKSPACE (Instant 0ms switch, dedicated screen per row) */}
+            <div key={activeTab}>
                 {activeTab === "genc-one" && (
                   <SettingsGencOne
                     profileData={profileData}
@@ -1165,6 +1191,16 @@ export function Settings() {
                     onUsernameChange={setUsername}
                   />
                 )}
+                {activeTab === "phone" && (
+                  <SettingsPhone
+                    profileData={profileData}
+                    setProfileData={setProfileData}
+                    email={email}
+                    is2FAEnabled={is2FAEnabled}
+                    onEmailChange={setEmail}
+                    showMsg={showMsg}
+                  />
+                )}
                 {activeTab === "account" && (
                   <SettingsAccount
                     email={email}
@@ -1173,8 +1209,28 @@ export function Settings() {
                     onEmailChange={setEmail}
                   />
                 )}
+                {activeTab === "password" && (
+                  <SettingsPassword
+                    showMsg={showMsg}
+                    onOpenSecurityTab={() => handleTabChange("security")}
+                  />
+                )}
                 {activeTab === "privacy" && (
                   <SettingsPrivacy
+                    profileData={profileData}
+                    setProfileData={setProfileData}
+                    showMsg={showMsg}
+                  />
+                )}
+                {activeTab === "message-privacy" && (
+                  <SettingsMessagePrivacy
+                    profileData={profileData}
+                    setProfileData={setProfileData}
+                    showMsg={showMsg}
+                  />
+                )}
+                {activeTab === "comment-safety" && (
+                  <SettingsCommentSafety
                     profileData={profileData}
                     setProfileData={setProfileData}
                     showMsg={showMsg}
@@ -1199,9 +1255,10 @@ export function Settings() {
                 {activeTab === "projects" && <SettingsProjects />}
                 {activeTab === "verification" && <SettingsVerification />}
                 {activeTab === "invites" && <SettingsInvites />}
+                {activeTab === "appeals" && <SettingsAppeals showMsg={showMsg} />}
+                {activeTab === "feedback" && <SettingsFeedback showMsg={showMsg} />}
                 {activeTab === "support" && <SettingsSupport />}
-              </motion.div>
-            </AnimatePresence>
+            </div>
           </main>
         </div>
       </div>

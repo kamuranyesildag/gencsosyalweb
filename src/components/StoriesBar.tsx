@@ -1,19 +1,31 @@
-import React, { useEffect, useState, useCallback } from "react";
+import React, { Suspense, lazy, useEffect, useState, useCallback } from "react";
 import { Avatar } from "./ui/Avatar";
 import { Plus, Camera } from "lucide-react";
 import { fetchApi } from "../lib/api";
-import { StoryViewer, type Story, type UserStories, type StoryOriginRect } from "./StoryViewer";
+import type { Story, UserStories, StoryOriginRect } from "./StoryViewer";
 import { useAuthStore } from "../context/useAuth";
 import { useAuthModalStore } from "../context/useAuthModal";
 import { useStoryCreateModalStore } from "../context/useStoryCreateModal";
 import { unlockStoryAudio } from "../lib/storyAudio";
 import { cn } from "../lib/utils";
 
+const StoryViewer = lazy(() =>
+  import("./StoryViewer").then((m) => ({ default: m.StoryViewer }))
+);
+
+// 60-second in-memory SWR cache for instant StoriesBar hydration on tab/back navigation
+let cachedStories: { data: UserStories[]; ts: number } | null = null;
+const STORIES_CACHE_TTL = 60_000;
+
 export type { Story, UserStories };
 
-export function StoriesBar() {
-  const [usersWithStories, setUsersWithStories] = useState<UserStories[]>([]);
-  const [loading, setLoading] = useState(true);
+export const StoriesBar = React.memo(function StoriesBar() {
+  const hasFreshCache =
+    cachedStories !== null && Date.now() - cachedStories.ts < STORIES_CACHE_TTL;
+  const [usersWithStories, setUsersWithStories] = useState<UserStories[]>(() =>
+    hasFreshCache && cachedStories ? cachedStories.data : []
+  );
+  const [loading, setLoading] = useState<boolean>(() => !hasFreshCache);
   const [selectedUserIndex, setSelectedUserIndex] = useState<number | null>(null);
   const [storyOriginRect, setStoryOriginRect] = useState<StoryOriginRect | null>(null);
 
@@ -58,6 +70,7 @@ export function StoriesBar() {
           return 0;
         });
 
+        cachedStories = { data: storiesArray, ts: Date.now() };
         setUsersWithStories(storiesArray);
       }
     } catch (e) {
@@ -218,10 +231,10 @@ export function StoriesBar() {
                 <div
                   data-story-ring="true"
                   className={cn(
-                    "rounded-full p-[2.5px] transition-transform duration-150 group-hover:scale-[1.05] active:scale-95",
+                    "rounded-full p-[2.5px] transition-transform duration-150 group-hover:scale-[1.04] active:scale-95",
                     hasUnviewed
-                      ? "bg-gradient-to-tr from-[#ff3d71] via-[#ffb703] to-[#22c55e] shadow-sm shadow-rose-500/15"
-                      : "bg-[var(--lg-border-outer)]"
+                      ? "bg-gradient-to-tr from-[#3478F6] via-[#35C6D8] to-[#6AA4FF] shadow-[0_0_12px_-3px_rgba(52,120,246,0.45)]"
+                      : "bg-[var(--lg-border-outer)] opacity-75"
                   )}
                 >
                   <div className="rounded-full p-[2px] bg-[var(--md-sys-color-surface)]">
@@ -271,19 +284,22 @@ export function StoriesBar() {
       </section>
 
       {selectedUserIndex !== null && (
-        <StoryViewer
-          usersWithStories={usersWithStories}
-          initialUserIndex={selectedUserIndex}
-          originRect={storyOriginRect}
-          onClose={() => {
-            setSelectedUserIndex(null);
-            setStoryOriginRect(null);
-          }}
-          onStoryDeleted={() => {
-            loadStories();
-          }}
-        />
+        <Suspense fallback={null}>
+          <StoryViewer
+            usersWithStories={usersWithStories}
+            initialUserIndex={selectedUserIndex}
+            originRect={storyOriginRect}
+            onClose={() => {
+              setSelectedUserIndex(null);
+              setStoryOriginRect(null);
+            }}
+            onStoryDeleted={() => {
+              cachedStories = null;
+              loadStories();
+            }}
+          />
+        </Suspense>
       )}
     </>
   );
-}
+});

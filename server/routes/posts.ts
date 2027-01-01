@@ -10,6 +10,11 @@ import { requireAuth, requireAuthContext, optionalAuthContext, optionalAuth } fr
 import { populatePostStats } from "../utils/postStats.js";
 import { createPostSchema, updatePostSchema, createCommentSchema, paginationSchema } from "../validators/api.js";
 import { moderateContent } from "../services/moderation/index.js";
+import {
+  buildGShieldHttpErrorBody,
+  evaluateWithGShield,
+} from "../services/gShieldService.js";
+import { getClientIp } from "../middleware/securityPolicy.js";
 import { moderationLogs } from "../../src/db/schema.js";
 import { notify } from "../utils/notifications.js";
 import { getBlockedIds } from "../utils/blocks.js";
@@ -283,8 +288,23 @@ postsRouter.post("/", requireAuth, strictLimiter, async (req, res) => {
       finalVisibility = 'FOLLOWERS';
     }
 
-    const modResult = await moderateContent(content || "");
-    const modStatus = modResult.riskLevel === 'HIGH_RISK' ? 'REJECTED' : (modResult.riskLevel === 'MEDIUM_RISK' ? 'PENDING' : 'APPROVED');
+    const gShieldRes = await evaluateWithGShield({
+      userId: currentUserId,
+      userRole: req.user?.role,
+      targetType: "POST",
+      content: content || "",
+      ipAddress: getClientIp(req),
+    });
+    if (!gShieldRes.allowed) {
+      return res.status(gShieldRes.httpStatus).json(buildGShieldHttpErrorBody(gShieldRes));
+    }
+
+    const modResult = {
+      riskLevel: gShieldRes.action === "REVIEW" ? "MEDIUM_RISK" : "SAFE",
+      category: gShieldRes.primaryCategory,
+      reason: gShieldRes.reasonTr,
+    };
+    const modStatus = gShieldRes.action === "REVIEW" ? "PENDING" : "APPROVED";
 
     let returnedError: any = null;
 
@@ -333,17 +353,12 @@ postsRouter.post("/", requireAuth, strictLimiter, async (req, res) => {
            entityType: 'POST',
            entityId: newPost.id,
            userId: currentUserId,
-           status: modStatus === 'PENDING' ? 'PENDING' : 'RESOLVED',
-           actionTaken: modStatus === 'REJECTED' ? 'REJECTED' : null,
+           status: 'PENDING',
+           actionTaken: null,
            riskLevel: modResult.riskLevel,
            category: modResult.category,
            reason: modResult.reason || null
         });
-      }
-
-      if (modStatus === 'REJECTED') {
-         returnedError = { code: "POLICY_VIOLATION", message: "İçeriğiniz topluluk kurallarına uygun olmadığı için yayınlanamadı." };
-         return null;
       }
       
       if (parsed.data.postType === 'POLL' && parsed.data.pollOptions) {
@@ -528,7 +543,11 @@ postsRouter.post("/", requireAuth, strictLimiter, async (req, res) => {
       }
     })();
 
-    res.status(201).json({ success: true, data: result });
+    res.status(201).json({
+      success: true,
+      data: result,
+      ...(gShieldRes.action !== "ALLOW" ? { gShield: gShieldRes.clientPayload } : {}),
+    });
 
   } catch (error) {
     if (error instanceof MusicTrackError) {
@@ -830,8 +849,26 @@ postsRouter.post("/:id/comments", requireAuth, strictLimiter, async (req, res) =
       }
     }
     
-    const modResult = await moderateContent(parsed.data.content);
-    const modStatus = modResult.riskLevel === 'HIGH_RISK' ? 'REJECTED' : (modResult.riskLevel === 'MEDIUM_RISK' ? 'PENDING' : 'APPROVED');
+    const gShieldCommentRes = await evaluateWithGShield({
+      userId: currentUserId,
+      userRole: req.user?.role,
+      targetType: "COMMENT",
+      targetId: postId,
+      content: parsed.data.content,
+      ipAddress: getClientIp(req),
+    });
+    if (!gShieldCommentRes.allowed) {
+      return res
+        .status(gShieldCommentRes.httpStatus)
+        .json(buildGShieldHttpErrorBody(gShieldCommentRes));
+    }
+
+    const modResult = {
+      riskLevel: gShieldCommentRes.action === "REVIEW" ? "MEDIUM_RISK" : "SAFE",
+      category: gShieldCommentRes.primaryCategory,
+      reason: gShieldCommentRes.reasonTr,
+    };
+    const modStatus = gShieldCommentRes.action === "REVIEW" ? "PENDING" : "APPROVED";
 
     let returnedError: any = null;
 
@@ -849,17 +886,12 @@ postsRouter.post("/:id/comments", requireAuth, strictLimiter, async (req, res) =
            entityType: 'COMMENT',
            entityId: newComment.id,
            userId: currentUserId,
-           status: modStatus === 'PENDING' ? 'PENDING' : 'RESOLVED',
-           actionTaken: modStatus === 'REJECTED' ? 'REJECTED' : null,
+           status: 'PENDING',
+           actionTaken: null,
            riskLevel: modResult.riskLevel,
            category: modResult.category,
            reason: modResult.reason || null
         });
-      }
-
-      if (modStatus === 'REJECTED') {
-         returnedError = { code: "POLICY_VIOLATION", message: "Bu içerik topluluk kurallarımızla uyumlu olmadığı için yayınlanamadı." };
-         return null;
       }
       
       const extractedMentions = extractMentions(parsed.data.content);
@@ -931,7 +963,13 @@ postsRouter.post("/:id/comments", requireAuth, strictLimiter, async (req, res) =
       }
     }
     
-    res.status(201).json({ success: true, data: comment });
+    res.status(201).json({
+      success: true,
+      data: comment,
+      ...(gShieldCommentRes.action !== "ALLOW"
+        ? { gShield: gShieldCommentRes.clientPayload }
+        : {}),
+    });
   } catch (error) {
     res.status(500).json({ success: false, error: { code: "INTERNAL_SERVER_ERROR", message: "Sunucu hatası." }});
   }

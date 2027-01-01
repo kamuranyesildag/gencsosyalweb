@@ -43,6 +43,7 @@ export function PostVideoPlayer({
   const [isSeeking, setIsSeeking] = useState(false);
 
   const controlsTimeoutRef = useRef<NodeJS.Timeout | null>(null);
+  const userManuallyPausedRef = useRef(false);
 
   // Register with global video playback manager to pause when another video plays
   useEffect(() => {
@@ -60,6 +61,74 @@ export function PostVideoPlayer({
       }
     };
   }, [videoId]);
+
+  // Single-active IntersectionObserver muted autoplay + immediate off-screen & hidden-tab pause
+  useEffect(() => {
+    const container = containerRef.current;
+    const video = videoRef.current;
+    if (!container || !video) return;
+
+    const prefersReducedMotion =
+      typeof window !== "undefined" &&
+      window.matchMedia?.("(prefers-reduced-motion: reduce)")?.matches;
+
+    const handleVisibility = () => {
+      if (document.hidden && videoRef.current && !videoRef.current.paused) {
+        videoRef.current.pause();
+        setIsPlaying(false);
+      }
+    };
+    document.addEventListener("visibilitychange", handleVisibility);
+
+    if (typeof IntersectionObserver === "undefined") {
+      return () => {
+        document.removeEventListener("visibilitychange", handleVisibility);
+      };
+    }
+
+    const observer = new IntersectionObserver(
+      (entries) => {
+        const entry = entries[0];
+        if (!entry || !videoRef.current) return;
+
+        if (entry.isIntersecting && entry.intersectionRatio >= 0.6) {
+          if (
+            !prefersReducedMotion &&
+            !document.hidden &&
+            !userManuallyPausedRef.current &&
+            !hasError
+          ) {
+            videoRef.current.muted = isMuted;
+            videoPlaybackManager.setActiveVideo(videoId);
+            videoRef.current
+              .play()
+              .then(() => {
+                setIsPlaying(true);
+              })
+              .catch(() => {
+                // Autoplay policy blocked — keep poster & center play button ready
+              });
+          }
+        } else {
+          // Reset manual pause flag when scrolled completely away so re-entering autoplays smoothly
+          if (entry.intersectionRatio < 0.1) {
+            userManuallyPausedRef.current = false;
+          }
+          if (!videoRef.current.paused) {
+            videoRef.current.pause();
+            setIsPlaying(false);
+          }
+        }
+      },
+      { threshold: [0.05, 0.6] }
+    );
+
+    observer.observe(container);
+    return () => {
+      observer.disconnect();
+      document.removeEventListener("visibilitychange", handleVisibility);
+    };
+  }, [videoId, isMuted, hasError]);
 
   // Handle Fullscreen change listener
   useEffect(() => {
@@ -97,6 +166,7 @@ export function PostVideoPlayer({
       if (!videoRef.current) return;
 
       if (videoRef.current.paused) {
+        userManuallyPausedRef.current = false;
         videoPlaybackManager.setActiveVideo(videoId);
         videoRef.current
           .play()
@@ -110,6 +180,7 @@ export function PostVideoPlayer({
             setIsPlaying(false);
           });
       } else {
+        userManuallyPausedRef.current = true;
         videoRef.current.pause();
         setIsPlaying(false);
         setControlsVisible(true);
@@ -206,19 +277,20 @@ export function PostVideoPlayer({
       }}
       onClick={togglePlay}
       className={cn(
-        "group relative w-full rounded-3xl overflow-hidden bg-slate-950 dark:bg-black/95 select-none border border-slate-200/80 dark:border-white/[0.08] shadow-xs flex items-center justify-center cursor-pointer",
+        "group relative w-full rounded-2xl overflow-hidden bg-black select-none border border-[var(--lg-border)] flex items-center justify-center cursor-pointer",
         className
       )}
       style={{ maxHeight: "540px" }}
     >
-      {/* HTML5 Video Element */}
+      {/* HTML5 Video Element (preload="none" to save server/mobile bandwidth off-screen) */}
       <video
         ref={videoRef}
         src={src}
         poster={poster}
         playsInline
+        loop
         muted={isMuted}
-        preload="metadata"
+        preload="none"
         onTimeUpdate={handleTimeUpdate}
         onLoadedMetadata={handleLoadedMetadata}
         onWaiting={() => setIsBuffering(true)}
@@ -240,8 +312,8 @@ export function PostVideoPlayer({
       {/* Buffering Indicator */}
       {isBuffering && !hasError && (
         <div className="absolute inset-0 flex items-center justify-center bg-black/30 pointer-events-none z-10">
-          <div className="p-3 rounded-full bg-black/60 backdrop-blur-md text-white shadow-lg">
-            <Loader2 className="w-6 h-6 animate-spin text-blue-400" />
+          <div className="p-3 rounded-full bg-black/70 text-white">
+            <Loader2 className="w-6 h-6 animate-spin text-[#1D9BF0]" />
           </div>
         </div>
       )}
@@ -250,7 +322,7 @@ export function PostVideoPlayer({
       {hasError && (
         <div
           onClick={(e) => e.stopPropagation()}
-          className="absolute inset-0 flex flex-col items-center justify-center gap-2.5 p-4 bg-slate-900/90 text-white z-20"
+          className="absolute inset-0 flex flex-col items-center justify-center gap-2.5 p-4 bg-[#121418]/95 text-white z-20"
         >
           <AlertCircle className="w-8 h-8 text-rose-400" />
           <p className="text-xs sm:text-sm text-slate-300 font-medium text-center">
@@ -259,7 +331,7 @@ export function PostVideoPlayer({
           <button
             type="button"
             onClick={handleRetry}
-            className="inline-flex items-center gap-1.5 px-4 py-2 rounded-full bg-white/10 hover:bg-white/20 text-white text-xs font-semibold backdrop-blur-md transition-colors"
+            className="inline-flex items-center gap-1.5 px-4 py-2 rounded-full bg-white/10 hover:bg-white/20 text-white text-xs font-semibold transition-colors"
           >
             <RotateCcw className="w-3.5 h-3.5" />
             <span>Tekrar Dene</span>
@@ -270,7 +342,7 @@ export function PostVideoPlayer({
       {/* Center Big Play Button (when stopped) */}
       {!isPlaying && !hasError && (
         <div className="absolute inset-0 flex items-center justify-center pointer-events-none z-10">
-          <div className="w-14 h-14 sm:w-16 sm:h-16 rounded-full bg-black/60 hover:bg-black/75 backdrop-blur-md text-white flex items-center justify-center shadow-xl border border-white/20 transition-all group-hover:scale-105 active:scale-95">
+          <div className="w-14 h-14 sm:w-16 sm:h-16 rounded-full bg-black/65 hover:bg-black/80 text-white flex items-center justify-center border border-white/20 transition-transform group-hover:scale-105 active:scale-95">
             <Play className="w-6 h-6 sm:w-7 sm:h-7 fill-white translate-x-0.5" />
           </div>
         </div>

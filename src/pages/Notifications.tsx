@@ -32,6 +32,7 @@ import { usePagination } from "../hooks/usePagination";
 import { useWebPush } from "../hooks/useWebPush";
 import { InfiniteScroll } from "../components/InfiniteScroll";
 import { EmptyState } from "../components/ui/EmptyState";
+import { StateAnimation } from "../components/ui/StateAnimation";
 import { Skeleton, SkeletonCircle } from "../components/ui/Skeleton";
 import { toast } from "../components/ui/Toast";
 import { useSearchParams } from "react-router";
@@ -945,9 +946,11 @@ export function Notifications() {
             </div>
           ) : (
             <div className="p-6 text-center space-y-2.5">
-              <div className="w-11 h-11 rounded-2xl bg-[var(--md-sys-color-surface-container)] text-[var(--md-sys-color-on-surface-variant)] flex items-center justify-center mx-auto">
-                <UserCheck className="w-5 h-5" />
-              </div>
+              <StateAnimation
+                variant="empty-notifications"
+                size="sm"
+                className="mx-auto"
+              />
               <div className="space-y-1">
                 <p className="text-sm font-bold text-[var(--md-sys-color-on-surface)]">
                   Bekleyen hesap takip isteği yok
@@ -1231,7 +1234,7 @@ export function Notifications() {
         ) : filter === "requests" ? null : (
           <div className="liquid-glass rounded-[26px] p-6">
             <EmptyState
-              icon={<Bell className="w-8 h-8" />}
+              animation="empty-notifications"
               title="Bildirim Bulunamadı"
               description="Yeni bir beğeni, yorum, takipçi veya topluluk etkileşimi aldığınızda burada listelenecektir."
               action={{

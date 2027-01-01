@@ -24,6 +24,7 @@ export const users = pgTable('users', {
   officialPriority: varchar('official_priority', { length: 20 }).default('normal').notNull(),
   twoFactorEnabled: boolean('two_factor_enabled').default(false).notNull(),
   twoFactorSecret: text('two_factor_secret'),
+  mobileLoginApprovalEnabled: boolean('mobile_login_approval_enabled').default(false).notNull(),
   // Child Safety & Age Verification (10 Ekim 2026 Yönetmeliği)
   isMinor: boolean('is_minor').default(false).notNull(),
   ageVerificationStatus: varchar('age_verification_status', { length: 30 }).default('UNVERIFIED').notNull(), // UNVERIFIED, VERIFIED_CHILD, VERIFIED_ADULT, REJECTED_UNDERAGE
@@ -47,6 +48,7 @@ export const profiles = pgTable('profiles', {
   coverUrl: text('cover_url'),
   location: varchar('location', { length: 100 }),
   website: varchar('website', { length: 255 }),
+  phoneNumber: varchar('phone_number', { length: 30 }),
   isPrivate: boolean('is_private').default(false).notNull(),
   allowSearchEngineIndexing: boolean('allow_search_engine_indexing').default(true).notNull(),
   messagePreference: varchar('message_preference', { length: 20 }).default('ANYONE').notNull(),
@@ -2249,3 +2251,118 @@ export const messageNoteLikesRelations = relations(messageNoteLikes, ({ one }) =
 }));
 
 export type MessageNoteRow = typeof messageNotes.$inferSelect;
+
+// --- G-SHIELD AI MODERATION, GRADUATED STRIKES, APPEALS & LIVE CONFIG ---
+
+export const gShieldLogs = pgTable('g_shield_logs', {
+  id: serial('id').primaryKey(),
+  userId: integer('user_id').references(() => users.id, { onDelete: 'set null' }),
+  targetType: varchar('target_type', { length: 30 }).notNull(), // 'POST' | 'COMMENT' | 'MESSAGE' | 'STORY' | 'GROUP' | 'PROFILE_BIO' | 'COMMUNITY' | 'PROJECT' | 'RATE_LIMIT'
+  targetId: varchar('target_id', { length: 64 }),
+  contentSnapshot: text('content_snapshot').default('').notNull(),
+  normalizedContent: text('normalized_content').default('').notNull(),
+  riskScore: integer('risk_score').default(0).notNull(), // 0-100
+  confidence: real('confidence').default(0).notNull(), // 0.0-1.0
+  primaryCategory: varchar('primary_category', { length: 40 }).default('SAFE').notNull(),
+  matchedCategories: jsonb('matched_categories').$type<string[]>().default([]).notNull(),
+  action: varchar('action', { length: 30 }).default('ALLOW').notNull(), // 'ALLOW' | 'WARN' | 'REVIEW' | 'SHADOW_HIDE' | 'BLOCK' | 'AUTO_MUTE' | 'AUTO_FREEZE'
+  reasonTr: text('reason_tr').default('').notNull(),
+  aiProvider: varchar('ai_provider', { length: 40 }).default('local-fallback').notNull(),
+  fallbackUsed: boolean('fallback_used').default(false).notNull(),
+  latencyMs: integer('latency_ms').default(0).notNull(),
+  ipAddress: varchar('ip_address', { length: 64 }).default('unknown').notNull(),
+  reviewStatus: varchar('review_status', { length: 30 }).default('NONE').notNull(), // 'NONE' | 'PENDING' | 'APPROVED_SAFE' | 'CONFIRMED_VIOLATION'
+  reviewedBy: integer('reviewed_by').references(() => users.id, { onDelete: 'set null' }),
+  reviewedAt: timestamp('reviewed_at'),
+  createdAt: timestamp('created_at').defaultNow().notNull(),
+}, (t) => ({
+  userIdIdx: index('g_shield_logs_user_id_idx').on(t.userId),
+  targetIdx: index('g_shield_logs_target_idx').on(t.targetType, t.targetId),
+  actionIdx: index('g_shield_logs_action_idx').on(t.action),
+  reviewStatusIdx: index('g_shield_logs_review_status_idx').on(t.reviewStatus),
+  categoryIdx: index('g_shield_logs_category_idx').on(t.primaryCategory),
+  createdAtIdx: index('g_shield_logs_created_at_idx').on(t.createdAt),
+}));
+
+export const gShieldStrikes = pgTable('g_shield_strikes', {
+  id: serial('id').primaryKey(),
+  userId: integer('user_id').notNull().references(() => users.id, { onDelete: 'cascade' }),
+  logId: integer('log_id').references(() => gShieldLogs.id, { onDelete: 'set null' }),
+  severity: integer('severity').default(1).notNull(), // 1=Hafif, 2=Orta, 3=Ağır, 4=Kritik/Sıfır Tolerans
+  strikePoints: integer('strike_points').default(1).notNull(),
+  warningTitle: varchar('warning_title', { length: 160 }).notNull(),
+  warningMessage: text('warning_message').notNull(),
+  restrictionType: varchar('restriction_type', { length: 30 }).default('NONE').notNull(), // 'NONE' | 'WRITE_MUTE' | 'TEMP_SUSPEND' | 'ACCOUNT_FREEZE'
+  restrictionEndsAt: timestamp('restriction_ends_at'),
+  acknowledgedAt: timestamp('acknowledged_at'),
+  expiresAt: timestamp('expires_at').notNull(),
+  createdAt: timestamp('created_at').defaultNow().notNull(),
+}, (t) => ({
+  userIdIdx: index('g_shield_strikes_user_id_idx').on(t.userId),
+  logIdIdx: index('g_shield_strikes_log_id_idx').on(t.logId),
+  expiresAtIdx: index('g_shield_strikes_expires_at_idx').on(t.expiresAt),
+  restrictionIdx: index('g_shield_strikes_restriction_idx').on(t.userId, t.restrictionType, t.restrictionEndsAt),
+}));
+
+export const gShieldAppeals = pgTable('g_shield_appeals', {
+  id: serial('id').primaryKey(),
+  userId: integer('user_id').notNull().references(() => users.id, { onDelete: 'cascade' }),
+  logId: integer('log_id').notNull().references(() => gShieldLogs.id, { onDelete: 'cascade' }),
+  userExplanation: text('user_explanation').notNull(),
+  status: varchar('status', { length: 20 }).default('PENDING').notNull(), // 'PENDING' | 'ACCEPTED' | 'REJECTED'
+  adminNote: text('admin_note'),
+  resolvedBy: integer('resolved_by').references(() => users.id, { onDelete: 'set null' }),
+  resolvedAt: timestamp('resolved_at'),
+  createdAt: timestamp('created_at').defaultNow().notNull(),
+}, (t) => ({
+  userIdIdx: index('g_shield_appeals_user_id_idx').on(t.userId),
+  logIdIdx: index('g_shield_appeals_log_id_idx').on(t.logId),
+  statusIdx: index('g_shield_appeals_status_idx').on(t.status),
+  createdAtIdx: index('g_shield_appeals_created_at_idx').on(t.createdAt),
+}));
+
+export const gShieldConfig = pgTable('g_shield_config', {
+  id: serial('id').primaryKey(),
+  sensitivityPreset: varchar('sensitivity_preset', { length: 20 }).default('BALANCED').notNull(), // 'LOW' | 'BALANCED' | 'STRICT'
+  warnThreshold: integer('warn_threshold').default(35).notNull(),
+  reviewThreshold: integer('review_threshold').default(55).notNull(),
+  blockThreshold: integer('block_threshold').default(80).notNull(),
+  aiTimeoutMs: integer('ai_timeout_ms').default(2800).notNull(),
+  failOpenEnabled: boolean('fail_open_enabled').default(true).notNull(),
+  adminBypassEnabled: boolean('admin_bypass_enabled').default(true).notNull(),
+  duplicateSpamWindowSec: integer('duplicate_spam_window_sec').default(90).notNull(),
+  duplicateSpamMaxRepeat: integer('duplicate_spam_max_repeat').default(3).notNull(),
+  customBannedWords: jsonb('custom_banned_words').$type<string[]>().default([]).notNull(),
+  customWhitelistWords: jsonb('custom_whitelist_words').$type<string[]>().default([]).notNull(),
+  blockedDomains: jsonb('blocked_domains').$type<string[]>().default([]).notNull(),
+  updatedBy: integer('updated_by').references(() => users.id, { onDelete: 'set null' }),
+  updatedAt: timestamp('updated_at').defaultNow().notNull(),
+});
+
+export type GShieldLogRow = typeof gShieldLogs.$inferSelect;
+export type GShieldStrikeRow = typeof gShieldStrikes.$inferSelect;
+export type GShieldAppealRow = typeof gShieldAppeals.$inferSelect;
+export type GShieldConfigRow = typeof gShieldConfig.$inferSelect;
+
+// --- G-SHIELD MOBILE LOGIN APPROVAL (EVET / HAYIR) ---
+
+export const loginApprovalRequests = pgTable('login_approval_requests', {
+  id: varchar('id', { length: 36 }).primaryKey().$defaultFn(() => crypto.randomUUID()),
+  userId: integer('user_id').notNull().references(() => users.id, { onDelete: 'cascade' }),
+  approvalTokenHash: text('approval_token_hash').notNull(),
+  status: varchar('status', { length: 20 }).default('PENDING').notNull(), // 'PENDING' | 'APPROVED' | 'REJECTED' | 'EXPIRED'
+  deviceInfo: text('device_info').default('').notNull(),
+  browser: varchar('browser', { length: 80 }).default('Bilinmeyen Tarayıcı').notNull(),
+  ipAddress: varchar('ip_address', { length: 64 }).default('unknown').notNull(),
+  approxLocation: varchar('approx_location', { length: 120 }).default('Türkiye').notNull(),
+  matchCode: varchar('match_code', { length: 4 }).notNull(),
+  consumedAt: timestamp('consumed_at'),
+  expiresAt: timestamp('expires_at').notNull(),
+  resolvedAt: timestamp('resolved_at'),
+  createdAt: timestamp('created_at').defaultNow().notNull(),
+}, (t) => ({
+  userStatusIdx: index('login_approval_requests_user_status_idx').on(t.userId, t.status, t.expiresAt),
+  expiresAtIdx: index('login_approval_requests_expires_at_idx').on(t.expiresAt),
+}));
+
+export type LoginApprovalRequestRow = typeof loginApprovalRequests.$inferSelect;

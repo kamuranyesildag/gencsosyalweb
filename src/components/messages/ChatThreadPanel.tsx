@@ -17,9 +17,11 @@ import { fetchApi } from "../../lib/api";
 import { useAuthStore } from "../../context/useAuth";
 import { useUnreadStore } from "../../context/useUnreadStore";
 import { Avatar } from "../ui/Avatar";
+import { StateAnimation } from "../ui/StateAnimation";
 import { VerifiedBadge } from "../VerifiedBadge";
 import { GroupAvatar } from "./GroupAvatar";
 import { GroupInfoDrawer } from "./GroupInfoDrawer";
+import { GShieldBadge } from "../gshield/GShieldComponents";
 import { toast } from "../ui/Toast";
 import { cn } from "../../lib/utils";
 import type { ChatMessage, ConversationDetail, TypingUserEvent } from "./types";
@@ -505,7 +507,10 @@ export function ChatThreadPanel({
 
         {/* Right Header Actions */}
         {detail && (
-          <div className="flex items-center gap-1 shrink-0">
+          <div className="flex items-center gap-1.5 shrink-0">
+            <div className="hidden sm:block">
+              <GShieldBadge compact />
+            </div>
             {isGroup ? (
               <button
                 type="button"
@@ -544,14 +549,12 @@ export function ChatThreadPanel({
           </div>
         ) : errorMsg ? (
           <div className="flex flex-col items-center justify-center h-full text-center px-6">
-            <Info className="w-8 h-8 text-[var(--md-sys-color-on-surface-variant)] mb-2" />
+            <StateAnimation variant="error" size="md" className="mb-3" />
             <p className="text-sm font-bold text-[var(--md-sys-color-on-surface)]">{errorMsg}</p>
           </div>
         ) : messages.length === 0 ? (
           <div className="flex flex-col items-center justify-center h-full text-center px-6">
-            <div className="w-14 h-14 rounded-3xl bg-[var(--md-sys-color-primary-container)] text-[var(--md-sys-color-on-primary-container)] flex items-center justify-center mb-3">
-              <MessageSquare className="w-6 h-6" />
-            </div>
+            <StateAnimation variant="empty-messages" size="md" className="mb-3" />
             <h3 className="text-base font-bold text-[var(--md-sys-color-on-surface)]">
               Sohbeti Başlatın
             </h3>

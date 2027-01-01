@@ -1,12 +1,23 @@
-import React, { useEffect, useState, useMemo } from "react";
+import React, { useDeferredValue, useEffect, useMemo, useState } from "react";
 import { fetchApi } from "../lib/api";
-import { Loader2, UserMinus, Crown, Search, Shield, X } from "lucide-react";
+import {
+  Loader2,
+  UserMinus,
+  Crown,
+  Search,
+  Shield,
+  X,
+  Users,
+  AlertCircle,
+  RefreshCw,
+} from "lucide-react";
 import { Avatar } from "./ui/Avatar";
 import { Link } from "react-router";
 import { usePagination } from "../hooks/usePagination";
 import { InfiniteScroll } from "./InfiniteScroll";
 import { toast } from "../components/ui/Toast";
 import { confirmDialog } from "../components/ui/ConfirmDialog";
+import { cn } from "../lib/utils";
 
 interface CommunityMembersProps {
   communityId: number;
@@ -14,6 +25,10 @@ interface CommunityMembersProps {
   isModerator: boolean;
   currentUserId: number;
   onMemberCountChanged?: (delta: number) => void;
+}
+
+function normalizeTr(value: string): string {
+  return value.toLocaleLowerCase("tr-TR").trim();
 }
 
 export function CommunityMembers({
@@ -29,13 +44,16 @@ export function CommunityMembers({
     loading,
     loadingMore,
     hasMore,
+    error,
     loadInitial,
     loadMore,
   } = usePagination(`/communities/${communityId}/members`);
+
   const [removingId, setRemovingId] = useState<number | null>(null);
   const [roleActionId, setRoleActionId] = useState<number | null>(null);
   const [search, setSearch] = useState("");
-  const [roleFilter, setRoleFilter] = useState("");
+  const deferredSearch = useDeferredValue(search);
+  const [roleFilter, setRoleFilter] = useState<"" | "MODERATOR" | "MEMBER">("");
 
   useEffect(() => {
     loadInitial();
@@ -49,13 +67,14 @@ export function CommunityMembers({
       return;
     }
 
-    if (
-      !(await confirmDialog(
-        "Onay",
-        `@${username} adlı üyeyi topluluktan çıkarmak istediğinize emin misiniz?`
-      ))
-    )
-      return;
+    const confirmed = await confirmDialog({
+      title: "Üyeyi Çıkar",
+      message: `@${username} adlı üyeyi topluluktan çıkarmak istediğine emin misin?`,
+      confirmLabel: "Çıkar",
+      cancelLabel: "Vazgeç",
+      variant: "danger",
+    });
+    if (!confirmed) return;
 
     setRemovingId(userId);
     try {
@@ -70,7 +89,7 @@ export function CommunityMembers({
       } else {
         toast.error(json.error?.message || "Kullanıcı çıkarılamadı.");
       }
-    } catch (e) {
+    } catch {
       toast.error("İşlem sırasında bir hata oluştu.");
     } finally {
       setRemovingId(null);
@@ -86,13 +105,13 @@ export function CommunityMembers({
     const label =
       newRole === "MODERATOR" ? "yönetici yapmak" : "yöneticiliğini kaldırmak";
 
-    if (
-      !(await confirmDialog(
-        "Yetki Değişimi",
-        `@${username} adlı üyeyi ${label} istediğinize emin misiniz?`
-      ))
-    )
-      return;
+    const confirmed = await confirmDialog({
+      title: "Yetki Değişimi",
+      message: `@${username} adlı üyeyi ${label} istediğine emin misin?`,
+      confirmLabel: "Onayla",
+      cancelLabel: "Vazgeç",
+    });
+    if (!confirmed) return;
 
     setRoleActionId(userId);
     try {
@@ -114,7 +133,7 @@ export function CommunityMembers({
       } else {
         toast.error(json.error?.message || "Yetki güncellenemedi.");
       }
-    } catch (e) {
+    } catch {
       toast.error("İşlem sırasında bir hata oluştu.");
     } finally {
       setRoleActionId(null);
@@ -122,12 +141,12 @@ export function CommunityMembers({
   };
 
   const filteredMembers = useMemo(() => {
+    const q = normalizeTr(deferredSearch);
     return members.filter((m) => {
-      const q = search.trim().toLowerCase();
       const matchesSearch =
         !q ||
-        m.user.username.toLowerCase().includes(q) ||
-        (m.user.displayName && m.user.displayName.toLowerCase().includes(q));
+        normalizeTr(m.user.username || "").includes(q) ||
+        normalizeTr(m.user.displayName || "").includes(q);
 
       const isTargetMod = ["admin", "OWNER", "MODERATOR"].includes(m.role);
       const matchesRole =
@@ -137,56 +156,127 @@ export function CommunityMembers({
 
       return matchesSearch && matchesRole;
     });
-  }, [members, search, roleFilter]);
+  }, [members, deferredSearch, roleFilter]);
 
-  if (loading)
+  if (loading) {
     return (
-      <div className="flex justify-center p-12">
-        <Loader2 className="w-8 h-8 animate-spin text-blue-600" />
+      <div
+        className="rounded-2xl bg-[var(--md-sys-color-surface-container-low)] border border-[var(--lg-border)] divide-y divide-[var(--lg-border)] overflow-hidden"
+        aria-busy="true"
+        aria-label="Üyeler yükleniyor"
+      >
+        {[1, 2, 3, 4, 5].map((i) => (
+          <div key={i} className="p-3.5 flex items-center gap-3">
+            <div className="w-10 h-10 rounded-full gs-skeleton shrink-0" />
+            <div className="flex-1 space-y-1.5">
+              <div className="h-3.5 w-32 rounded-md gs-skeleton" />
+              <div className="h-3 w-24 rounded-md gs-skeleton" />
+            </div>
+          </div>
+        ))}
       </div>
     );
+  }
+
+  if (error && members.length === 0) {
+    return (
+      <div className="p-8 text-center rounded-2xl border border-[var(--lg-border)] bg-[var(--md-sys-color-surface-container-low)] space-y-3">
+        <div className="w-10 h-10 rounded-xl bg-rose-500/12 text-rose-500 flex items-center justify-center mx-auto">
+          <AlertCircle className="w-5 h-5" />
+        </div>
+        <div className="space-y-1">
+          <p className="text-sm font-bold text-[var(--md-sys-color-on-surface)]">
+            Üyeler yüklenemedi
+          </p>
+          <p className="text-xs text-[var(--md-sys-color-on-surface-variant)]">
+            {error}
+          </p>
+        </div>
+        <button
+          type="button"
+          onClick={loadInitial}
+          className="h-9 px-4 rounded-full bg-[var(--md-sys-color-primary)] text-[var(--md-sys-color-on-primary)] text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer hover:brightness-110 transition-all"
+        >
+          <RefreshCw className="w-3.5 h-3.5" />
+          <span>Tekrar Dene</span>
+        </button>
+      </div>
+    );
+  }
 
   return (
-    <div className="space-y-4">
-      {/* Search & Filter Bar */}
-      <div className="flex flex-col sm:flex-row sm:items-center gap-2.5 p-3 bg-white dark:bg-[#0D1424] rounded-2xl border border-slate-200/80 dark:border-white/[0.08]">
-        <div className="relative flex-1 flex items-center">
-          <Search className="w-4 h-4 absolute left-3 text-slate-400 pointer-events-none" />
+    <div className="space-y-3">
+      {/* Search & Role Filter Bar */}
+      <div className="flex flex-col sm:flex-row sm:items-center gap-2">
+        <div className="relative flex-1 min-w-0">
+          <Search className="w-4 h-4 absolute left-3.5 top-1/2 -translate-y-1/2 text-[var(--md-sys-color-on-surface-variant)] pointer-events-none" />
           <input
-            type="text"
+            type="search"
             placeholder="Üye adı veya @kullanıcı ara..."
+            aria-label="Üye ara"
             value={search}
             onChange={(e) => setSearch(e.target.value)}
-            className="w-full pl-9 pr-8 py-2 text-xs sm:text-sm font-medium rounded-xl bg-slate-50 dark:bg-[#111A2E] border border-slate-200/80 dark:border-white/[0.08] text-slate-900 dark:text-slate-100 placeholder:text-slate-400 focus:outline-none focus:border-blue-500"
+            className="liquid-glass-input w-full h-10 pl-10 pr-9 rounded-2xl text-xs sm:text-sm text-[var(--md-sys-color-on-surface)] placeholder:text-[var(--md-sys-color-on-surface-variant)]"
           />
           {search && (
             <button
               type="button"
               onClick={() => setSearch("")}
-              className="absolute right-2.5 text-slate-400 hover:text-slate-600"
+              aria-label="Aramayı temizle"
+              className="w-7 h-7 rounded-full hover:bg-[var(--glass-tint-hover)] text-[var(--md-sys-color-on-surface-variant)] flex items-center justify-center absolute right-1.5 top-1/2 -translate-y-1/2 cursor-pointer"
             >
               <X className="w-3.5 h-3.5" />
             </button>
           )}
         </div>
 
-        <select
-          value={roleFilter}
-          onChange={(e) => setRoleFilter(e.target.value)}
-          className="text-xs font-bold px-3 py-2 rounded-xl bg-slate-50 dark:bg-[#111A2E] border border-slate-200/80 dark:border-white/[0.08] text-slate-700 dark:text-slate-200 focus:outline-none focus:border-blue-500"
+        <div
+          role="group"
+          aria-label="Rol filtresi"
+          className="inline-flex items-center gap-1 p-1 rounded-full bg-[var(--md-sys-color-surface-container)] border border-[var(--lg-border)] shrink-0 self-start sm:self-auto"
         >
-          <option value="">Tüm Üyeler</option>
-          <option value="MODERATOR">Yönetim Ekibi</option>
-          <option value="MEMBER">Üyeler</option>
-        </select>
+          {(
+            [
+              { id: "", label: "Tümü" },
+              { id: "MODERATOR", label: "Yönetim" },
+              { id: "MEMBER", label: "Üyeler" },
+            ] as const
+          ).map((f) => {
+            const active = roleFilter === f.id;
+            return (
+              <button
+                key={f.id || "all"}
+                type="button"
+                aria-pressed={active}
+                onClick={() => setRoleFilter(f.id)}
+                className={cn(
+                  "h-8 px-3 rounded-full text-xs font-semibold transition-colors cursor-pointer whitespace-nowrap",
+                  active
+                    ? "bg-[var(--md-sys-color-primary)] text-[var(--md-sys-color-on-primary)]"
+                    : "text-[var(--md-sys-color-on-surface-variant)] hover:text-[var(--md-sys-color-on-surface)]"
+                )}
+              >
+                {f.label}
+              </button>
+            );
+          })}
+        </div>
       </div>
 
       {filteredMembers.length === 0 ? (
-        <div className="p-12 text-center text-slate-400 text-sm rounded-2xl border border-slate-200/80 dark:border-white/[0.08] bg-white dark:bg-[#0D1424]">
-          Arama kriterlerinize uygun üye bulunamadı.
+        <div className="p-8 text-center rounded-2xl border border-[var(--lg-border)] bg-[var(--md-sys-color-surface-container-low)] space-y-2">
+          <div className="w-10 h-10 rounded-xl bg-[var(--md-sys-color-surface-container)] text-[var(--md-sys-color-on-surface-variant)] flex items-center justify-center mx-auto">
+            <Users className="w-5 h-5" />
+          </div>
+          <p className="text-sm font-semibold text-[var(--md-sys-color-on-surface)]">
+            Üye bulunamadı
+          </p>
+          <p className="text-xs text-[var(--md-sys-color-on-surface-variant)]">
+            Arama veya rol filtresine uyan topluluk üyesi yok.
+          </p>
         </div>
       ) : (
-        <div className="divide-y divide-slate-100 dark:divide-white/[0.05] border border-slate-200/80 dark:border-white/[0.08] rounded-2xl overflow-hidden bg-white dark:bg-[#0D1424]">
+        <div className="divide-y divide-[var(--lg-border)] border border-[var(--lg-border)] rounded-2xl overflow-hidden bg-[var(--md-sys-color-surface-container-low)]">
           <InfiniteScroll
             items={filteredMembers}
             hasMore={hasMore && !search && !roleFilter}
@@ -202,45 +292,50 @@ export function CommunityMembers({
               return (
                 <div
                   key={member.id}
-                  className="p-3.5 sm:p-4 flex items-center justify-between gap-3 hover:bg-slate-50/60 dark:hover:bg-white/[0.02] transition-colors"
+                  className="px-4 py-3 flex items-center justify-between gap-3 [@media(hover:hover)]:hover:bg-[var(--md-sys-color-surface-container)]/50 transition-colors"
                 >
                   <div className="flex items-center gap-3 min-w-0">
-                    <Link to={`/profile/${member.user.username}`}>
+                    <Link
+                      to={`/profile/${member.user.username}`}
+                      className="shrink-0"
+                    >
                       <Avatar
                         url={member.user.avatarUrl}
                         name={member.user.displayName || member.user.username}
-                        size="md"
+                        size="sm"
+                        className="w-10 h-10"
                       />
                     </Link>
                     <div className="min-w-0">
                       <Link
                         to={`/profile/${member.user.username}`}
-                        className="font-bold text-slate-900 dark:text-slate-100 text-sm truncate hover:text-blue-600 dark:hover:text-blue-400 transition-colors block"
+                        className="font-bold text-[var(--md-sys-color-on-surface)] text-sm truncate hover:text-[var(--md-sys-color-primary)] transition-colors block"
                       >
                         {member.user.displayName || member.user.username}
                       </Link>
-                      {/* Unboxed Metadata Row */}
-                      <div className="flex items-center gap-1.5 text-xs text-slate-500 dark:text-slate-400 truncate mt-0.5">
-                        <span>@{member.user.username}</span>
-                        <span aria-hidden="true">·</span>
+                      <div className="flex items-center gap-1.5 text-xs text-[var(--md-sys-color-on-surface-variant)] truncate mt-0.5">
+                        <span className="truncate">@{member.user.username}</span>
+                        <span aria-hidden="true" className="opacity-45">
+                          ·
+                        </span>
                         {isTargetOwner ? (
-                          <span className="inline-flex items-center gap-1 font-bold text-amber-600 dark:text-amber-400">
+                          <span className="inline-flex items-center gap-1 font-semibold text-amber-500 shrink-0">
                             <Crown className="w-3 h-3" />
                             <span>Kurucu</span>
                           </span>
                         ) : isTargetMod ? (
-                          <span className="inline-flex items-center gap-1 font-bold text-blue-600 dark:text-blue-400">
+                          <span className="inline-flex items-center gap-1 font-semibold text-[var(--md-sys-color-primary)] shrink-0">
                             <Shield className="w-3 h-3" />
-                            <span>Yönetici</span>
+                            <span>Moderatör</span>
                           </span>
                         ) : (
-                          <span>Üye</span>
+                          <span className="shrink-0">Üye</span>
                         )}
                       </div>
                     </div>
                   </div>
 
-                  {/* Action Controls */}
+                  {/* Role & Remove Controls */}
                   <div className="flex items-center gap-1.5 shrink-0">
                     {isOwner && !isTargetOwner && !isSelf && (
                       <button
@@ -253,11 +348,12 @@ export function CommunityMembers({
                             member.user.username
                           )
                         }
-                        className={`text-xs px-2.5 py-1.5 rounded-lg font-bold transition-colors cursor-pointer ${
+                        className={cn(
+                          "h-8 px-3 rounded-full text-xs font-semibold transition-colors cursor-pointer disabled:opacity-60",
                           isTargetMod
-                            ? "bg-slate-100 dark:bg-white/[0.06] text-slate-700 dark:text-slate-300 hover:bg-slate-200"
-                            : "bg-blue-50 dark:bg-blue-950/40 text-blue-600 dark:text-blue-400 hover:bg-blue-100"
-                        }`}
+                            ? "bg-[var(--md-sys-color-surface-container)] hover:bg-[var(--md-sys-color-surface-container-high)] border border-[var(--lg-border)] text-[var(--md-sys-color-on-surface)]"
+                            : "bg-[var(--md-sys-color-primary-container)] text-[var(--md-sys-color-primary)] hover:brightness-105"
+                        )}
                       >
                         {roleActionId === member.user.id ? (
                           <Loader2 className="w-3.5 h-3.5 animate-spin" />
@@ -279,8 +375,9 @@ export function CommunityMembers({
                             handleRemove(member.user.id, member.user.username)
                           }
                           disabled={removingId === member.user.id}
-                          className="p-1.5 text-slate-400 hover:text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/20 rounded-lg transition-colors disabled:opacity-50 cursor-pointer"
+                          aria-label={`@${member.user.username} üyesini çıkar`}
                           title="Üyeyi Çıkar"
+                          className="w-8 h-8 rounded-full flex items-center justify-center text-[var(--md-sys-color-on-surface-variant)] hover:text-rose-500 hover:bg-rose-500/12 transition-colors disabled:opacity-50 cursor-pointer"
                         >
                           {removingId === member.user.id ? (
                             <Loader2 className="w-4 h-4 animate-spin" />

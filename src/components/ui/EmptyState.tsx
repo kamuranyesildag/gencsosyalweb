@@ -1,10 +1,16 @@
 import React from 'react';
-import { Inbox } from 'lucide-react';
 import { cn } from '../../lib/utils';
 import { Button } from './Button';
+import {
+  StateAnimation,
+  type StateAnimationSize,
+  type StateAnimationVariant,
+} from './StateAnimation';
 
 export interface EmptyStateProps {
   icon?: React.ReactNode;
+  animation?: StateAnimationVariant;
+  animationSize?: StateAnimationSize;
   title: string;
   description?: string;
   action?: {
@@ -21,6 +27,8 @@ export interface EmptyStateProps {
 
 export function EmptyState({
   icon,
+  animation,
+  animationSize = 'md',
   title,
   description,
   action,
@@ -30,13 +38,27 @@ export function EmptyState({
   return (
     <div
       className={cn(
-        'flex flex-col items-center justify-center text-center p-6 sm:p-10 rounded-2xl border border-[var(--lg-border)] bg-[var(--lg-bg)] dark:bg-zinc-900/60 my-4',
+        'flex flex-col items-center justify-center text-center p-6 sm:p-10 rounded-2xl border border-[var(--lg-border)] bg-[var(--lg-bg)] dark:bg-[#141D1A]/75 my-4',
         className
       )}
     >
-      <div className="w-12 h-12 rounded-xl bg-[var(--md-sys-color-secondary-container)] border border-[var(--lg-border)] text-[var(--md-sys-color-on-surface-variant)] flex items-center justify-center mb-4">
-        {icon || <Inbox className="w-5 h-5 stroke-[1.75]" />}
-      </div>
+      {animation ? (
+        <StateAnimation
+          variant={animation}
+          size={animationSize}
+          className="mb-4"
+        />
+      ) : icon ? (
+        <div className="w-12 h-12 rounded-xl bg-[var(--md-sys-color-secondary-container)] border border-[var(--lg-border)] text-[var(--md-sys-color-on-surface-variant)] flex items-center justify-center mb-4">
+          {icon}
+        </div>
+      ) : (
+        <StateAnimation
+          variant="empty-feed"
+          size={animationSize}
+          className="mb-4"
+        />
+      )}
 
       <h4 className="text-base font-semibold text-[var(--md-sys-color-on-surface)] mb-1.5 max-w-md tracking-tight">
         {title}

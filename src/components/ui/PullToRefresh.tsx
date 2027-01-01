@@ -259,7 +259,7 @@ export function PullToRefresh({
     : "Yenilemek için aşağı çek";
 
   return (
-    <div ref={containerRef} className={cn("relative w-full", className)}>
+    <div ref={containerRef} className={cn("relative w-full min-w-0 flex-1 flex flex-col", className)}>
       {/* Pull-to-Refresh Stage Featuring Animated Genç Sosyal "G" Logo */}
       <div
         aria-live="polite"
@@ -428,7 +428,7 @@ export function PullToRefresh({
       </div>
 
       {/* Main Page Content */}
-      <div className="w-full">{children}</div>
+      <div className="w-full min-w-0 flex-1 flex flex-col">{children}</div>
     </div>
   );
 }

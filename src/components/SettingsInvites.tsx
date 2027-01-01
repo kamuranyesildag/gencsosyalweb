@@ -11,7 +11,7 @@ import { Avatar } from "./ui/Avatar";
 import { api } from "../lib/api";
 import { toast } from "./ui/Toast";
 import { formatDistanceToNow } from "date-fns";
-import { tr } from "date-fns/locale";
+import { tr } from "date-fns/locale/tr";
 
 type Invite = {
   id: number;

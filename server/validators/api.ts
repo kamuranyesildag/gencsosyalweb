@@ -247,6 +247,13 @@ export const updateProfileSchema = z.object({
   bio: z.string().max(500).optional().or(z.literal("")),
   website: safeOptionalHttpUrlSchema.optional(),
   location: z.string().max(100).optional().or(z.literal("")),
+  phoneNumber: z
+    .string()
+    .trim()
+    .max(30, "Telefon numarası en fazla 30 karakter olabilir.")
+    .regex(/^[+\d\s()-]*$/, "Lütfen geçerli bir telefon numarası girin.")
+    .nullable()
+    .optional(),
   avatarUrl: safeImageUrlSchema.optional(),
   coverUrl: safeImageUrlSchema.optional(),
   isPrivate: z.boolean().optional(),

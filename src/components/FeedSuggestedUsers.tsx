@@ -26,6 +26,21 @@ export interface FeedSuggestedUser {
 
 const DISMISSED_FEED_KEY = "gencsosyal_dismissed_feed_users";
 const DISMISSED_SECTION_KEY = "gencsosyal_dismissed_feed_section";
+const TEST_ACCOUNT_RE = /(^|_|-)(test|dummy|fake|bot|qa|deneme|sample|deleted)($|_|-|\d+)/i;
+
+function isValidSuggestedAccount(
+  u: FeedSuggestedUser & { isActive?: boolean; deletedAt?: string | null; isFollowing?: boolean },
+  currentUserId?: number
+): boolean {
+  if (!u || !u.id || !u.username) return false;
+  if (currentUserId && Number(u.id) === Number(currentUserId)) return false;
+  if (u.isActive === false || Boolean(u.deletedAt)) return false;
+  if (u.isFollowing === true || useFollowStore.getState().isFollowing(u.id)) return false;
+  if (TEST_ACCOUNT_RE.test(u.username) || (u.displayName && TEST_ACCOUNT_RE.test(u.displayName))) {
+    return false;
+  }
+  return true;
+}
 
 function getDismissedIds(): number[] {
   try {
@@ -48,8 +63,8 @@ function saveDismissedId(id: number) {
   }
 }
 
-export function FeedSuggestedUsers() {
-  const { isAuthenticated } = useAuthStore();
+export const FeedSuggestedUsers = React.memo(function FeedSuggestedUsers() {
+  const { user: currentUser, isAuthenticated } = useAuthStore();
   const { openModal } = useAuthModalStore();
   const [users, setUsers] = useState<FeedSuggestedUser[]>([]);
   const [loading, setLoading] = useState(true);
@@ -80,15 +95,20 @@ export function FeedSuggestedUsers() {
 
       const json = await res.json();
       if (json.success && json.data) {
-        const list = Array.isArray(json.data) ? json.data : json.data.users || [];
-        setUsers(list);
+        const list: FeedSuggestedUser[] = Array.isArray(json.data)
+          ? json.data
+          : json.data.users || [];
+        const cleaned = list.filter((item) =>
+          isValidSuggestedAccount(item as any, currentUser?.id)
+        );
+        setUsers(cleaned.slice(0, 10));
       }
     } catch (error) {
       console.error("Error fetching feed suggestions:", error);
     } finally {
       setLoading(false);
     }
-  }, [dismissedSection]);
+  }, [dismissedSection, currentUser?.id]);
 
   useEffect(() => {
     fetchUsers();
@@ -168,20 +188,20 @@ export function FeedSuggestedUsers() {
   return (
     <section
       aria-label="Takip Önerileri"
-      className="w-full liquid-glass rounded-[24px] px-4 py-4 relative transition-colors"
+      className="w-full gs-post-card px-4 py-3.5 relative transition-colors"
     >
-      {/* Clean Header Row */}
-      <div className="flex items-start justify-between gap-3 mb-3.5">
-        <div className="flex items-center gap-3 min-w-0">
-          <div className="w-10 h-10 rounded-[14px] bg-[var(--md-sys-color-primary-container)] text-[var(--md-sys-color-primary)] ring-1 ring-[var(--lg-pill-active-border)] flex items-center justify-center shrink-0">
-            <UserPlus className="w-[19px] h-[19px] stroke-[2.15]" />
+      {/* Compact Header Row */}
+      <div className="flex items-center justify-between gap-3 mb-3">
+        <div className="flex items-center gap-2.5 min-w-0">
+          <div className="w-8 h-8 rounded-xl bg-[var(--md-sys-color-primary-container)] text-[var(--md-sys-color-primary)] flex items-center justify-center shrink-0">
+            <UserPlus className="w-4 h-4 stroke-[2.15]" />
           </div>
           <div className="min-w-0">
-            <h2 className="text-[14.5px] sm:text-[15px] font-bold text-[var(--md-sys-color-on-surface)] tracking-tight truncate">
-              İlk 10 kişiyi takip et
+            <h2 className="text-[13.5px] sm:text-sm font-bold text-[var(--md-sys-color-on-surface)] tracking-tight truncate">
+              İlk 10 Kişiyi Takip Et
             </h2>
-            <p className="text-[11.5px] sm:text-xs text-[var(--md-sys-color-on-surface-variant)] mt-0.5 truncate">
-              Akışını canlandır · yeni üreticileri takip et
+            <p className="text-[11.5px] text-[var(--md-sys-color-on-surface-variant)] truncate">
+              Akışını canlandıracak gerçek üreticiler
             </p>
           </div>
         </div>
@@ -189,24 +209,26 @@ export function FeedSuggestedUsers() {
         <button
           type="button"
           onClick={handleDismissSection}
-          className="w-8 h-8 flex items-center justify-center rounded-full bg-[var(--md-sys-color-surface-container)] text-[var(--md-sys-color-on-surface-variant)] hover:text-[var(--md-sys-color-on-surface)] hover:bg-[var(--md-sys-color-surface-container-high)] transition-colors shrink-0 cursor-pointer"
+          className="w-7 h-7 flex items-center justify-center rounded-full text-[var(--md-sys-color-on-surface-variant)] hover:text-[var(--md-sys-color-on-surface)] hover:bg-[var(--glass-tint-hover)] transition-colors shrink-0 cursor-pointer"
           aria-label="Önerileri gizle"
         >
-          <X className="w-4 h-4" />
+          <X className="w-3.5 h-3.5" />
         </button>
       </div>
 
       {/* Loading Skeleton */}
       {loading && (
         <div className="flex gap-2.5 overflow-x-auto pb-1 no-scrollbar">
-          {[1, 2, 3, 4, 5].map((i) => (
+          {[1, 2, 3, 4].map((i) => (
             <div
               key={i}
-              className="w-[104px] shrink-0 rounded-[18px] p-3 bg-[var(--md-sys-color-surface-container)]/50 flex flex-col items-center"
+              className="w-[152px] sm:w-[164px] shrink-0 rounded-[18px] p-3 bg-[var(--md-sys-color-surface-container)]/50 border border-[var(--lg-border)] flex flex-col items-center gap-2"
             >
-              <Skeleton className="w-13 h-13 rounded-full mb-2" />
-              <Skeleton className="h-3 w-14 rounded-md mb-2" />
-              <Skeleton className="h-7 w-full rounded-full" />
+              <Skeleton className="w-12 h-12 rounded-full" />
+              <Skeleton className="h-3.5 w-20 rounded-md" />
+              <Skeleton className="h-2.5 w-16 rounded-md" />
+              <Skeleton className="h-7 w-full rounded-md" />
+              <Skeleton className="h-8 w-full rounded-full" />
             </div>
           ))}
         </div>
@@ -223,44 +245,59 @@ export function FeedSuggestedUsers() {
                     ? followingMap[u.id]
                     : useFollowStore.getState().isFollowing(u.id);
                 const isPending = pendingMap[u.id] || false;
-                const firstName = (u.displayName || u.username).split(" ")[0];
+                const displayName = u.displayName || u.username;
+                const cleanBio = (u.bio || "").trim();
 
                 return (
                   <motion.div
                     key={u.id}
                     layout
-                    initial={{ opacity: 0, scale: 0.94 }}
+                    initial={{ opacity: 0, scale: 0.95 }}
                     animate={{ opacity: 1, scale: 1 }}
-                    exit={{ opacity: 0, scale: 0.9 }}
+                    exit={{ opacity: 0, scale: 0.92 }}
                     transition={{ duration: 0.15 }}
-                    className="w-[106px] sm:w-[112px] shrink-0 snap-start rounded-[18px] p-2.5 bg-[var(--md-sys-color-surface-container-lowest)]/75 border border-[var(--lg-border)] hover:border-[var(--md-sys-color-primary)]/30 transition-colors flex flex-col items-center text-center"
+                    className="w-[152px] sm:w-[164px] shrink-0 snap-start rounded-[18px] p-3 bg-[var(--md-sys-color-surface-container)]/55 border border-[var(--glass-border)] hover:border-[var(--md-sys-color-primary)]/45 hover:bg-[var(--md-sys-color-surface-container)]/90 active:scale-[0.985] transition-all flex flex-col justify-between items-center text-center gap-2"
                   >
                     <Link
                       to={`/profile/${u.username}`}
-                      className="group flex flex-col items-center w-full"
+                      className="group flex flex-col items-center w-full min-w-0"
                     >
-                      <div className="rounded-full p-[2px] bg-gradient-to-tr from-[var(--gs-accent-from)] to-[var(--gs-accent-to)] group-hover:scale-[1.04] transition-transform duration-150 mb-2">
+                      <div className="rounded-full p-[2px] bg-gradient-to-tr from-[#3478F6] to-[#35C6D8] group-hover:scale-[1.04] transition-transform duration-150 mb-2">
                         <div className="rounded-full p-[2px] bg-[var(--md-sys-color-surface-container-low)]">
                           <Avatar
                             url={u.avatarUrl || u.avatar}
-                            name={u.displayName || u.username}
+                            name={displayName}
                             size="md"
-                            className="w-[50px] h-[50px]"
+                            className="w-[48px] h-[48px]"
                           />
                         </div>
                       </div>
 
-                      <div className="flex items-center justify-center gap-0.5 w-full px-0.5 mb-2">
-                        <span className="font-semibold text-[12px] text-[var(--md-sys-color-on-surface)] group-hover:text-[var(--md-sys-color-primary)] truncate transition-colors">
-                          {firstName}
+                      <div className="flex items-center justify-center gap-1 w-full px-0.5">
+                        <span className="font-bold text-[12.5px] text-[var(--md-sys-color-on-surface)] group-hover:text-[var(--md-sys-color-primary)] truncate transition-colors">
+                          {displayName}
                         </span>
                         {u.isVerified && (
                           <VerifiedBadge
-                            iconClassName="w-3 h-3 text-[var(--md-sys-color-primary)] shrink-0"
+                            iconClassName="w-3.5 h-3.5 text-[var(--md-sys-color-primary)] shrink-0"
                             withModal={false}
                           />
                         )}
                       </div>
+
+                      <span className="text-[11px] text-[var(--md-sys-color-on-surface-variant)] truncate w-full mt-0.5">
+                        @{u.username}
+                      </span>
+
+                      {cleanBio ? (
+                        <p className="text-[11px] text-[var(--md-sys-color-on-surface-variant)]/90 line-clamp-2 leading-snug mt-1.5 min-h-[30px] w-full break-words">
+                          {cleanBio}
+                        </p>
+                      ) : (
+                        <p className="text-[10.5px] text-[var(--md-sys-color-on-surface-variant)]/75 line-clamp-1 mt-1.5 min-h-[16px] w-full">
+                          {u.reason || "Genç Sosyal üyesi"}
+                        </p>
+                      )}
                     </Link>
 
                     <button
@@ -268,11 +305,11 @@ export function FeedSuggestedUsers() {
                       disabled={isPending}
                       onClick={() => handleFollow(u.id)}
                       className={cn(
-                        "w-full h-7.5 px-2.5 rounded-full text-[11px] font-bold inline-flex items-center justify-center gap-1 cursor-pointer disabled:opacity-60 whitespace-nowrap",
+                        "w-full h-8 px-3 rounded-full text-[11.5px] font-bold inline-flex items-center justify-center gap-1 cursor-pointer disabled:opacity-60 whitespace-nowrap active:scale-95 transition-transform",
                         isFollowing ? "lg-btn-outline" : "lg-btn-primary"
                       )}
                     >
-                      {isFollowing && <Check className="w-3 h-3 stroke-[2.5]" />}
+                      {isFollowing && <Check className="w-3.5 h-3.5 stroke-[2.5]" />}
                       <span>{isFollowing ? "Takipte" : "Takip et"}</span>
                     </button>
                   </motion.div>
@@ -284,4 +321,4 @@ export function FeedSuggestedUsers() {
       )}
     </section>
   );
-}
+});

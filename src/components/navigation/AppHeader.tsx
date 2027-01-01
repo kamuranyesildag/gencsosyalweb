@@ -101,8 +101,16 @@ export function AppHeader({ onMenuClick }: AppHeaderProps) {
   useEffect(() => {
     if (isAuthenticated) {
       fetchUnread();
-      const interval = setInterval(fetchUnread, 30000);
-      const onFocus = () => fetchUnread();
+      const interval = setInterval(() => {
+        if (!document.hidden) {
+          fetchUnread();
+        }
+      }, 60_000);
+      const onFocus = () => {
+        if (!document.hidden) {
+          fetchUnread();
+        }
+      };
       window.addEventListener("focus", onFocus);
       return () => {
         clearInterval(interval);
@@ -363,26 +371,8 @@ export function AppHeader({ onMenuClick }: AppHeaderProps) {
                 transition={{ duration: 0.14 }}
                 className="relative flex items-center justify-between gap-2 w-full h-full min-w-0"
               >
-                {/* Left: Colorful Prismatic (+) Create Button + Modern Menu Trigger */}
+                {/* Left: Clean Navigation Menu Trigger (Mobile FAB handles primary + creation) */}
                 <div className="flex items-center gap-1.5 shrink-0 z-10">
-                  <button
-                    type="button"
-                    onClick={() => {
-                      triggerHaptic("medium");
-                      toggleCreateMenu();
-                    }}
-                    aria-label="Yeni içerik oluştur"
-                    aria-expanded={isCreateMenuOpen}
-                    title="Oluştur"
-                    className="gs-rainbow-plus-btn flex items-center justify-center w-9 h-9 rounded-[12px] cursor-pointer"
-                  >
-                    <Plus
-                      className={cn(
-                        "w-[19px] h-[19px] stroke-[2.7] transition-transform duration-200 ease-out drop-shadow-xs",
-                        isCreateMenuOpen && "rotate-45"
-                      )}
-                    />
-                  </button>
                   <button
                     type="button"
                     onClick={() => {
@@ -390,9 +380,9 @@ export function AppHeader({ onMenuClick }: AppHeaderProps) {
                       onMenuClick?.();
                     }}
                     aria-label="Gezinme menüsünü aç"
-                    className="flex items-center justify-center w-9 h-9 rounded-[12px] bg-[var(--md-sys-color-surface-container)]/70 border border-[var(--lg-border)] text-[var(--md-sys-color-on-surface-variant)] hover:text-[var(--md-sys-color-on-surface)] hover:bg-[var(--md-sys-color-surface-container)] transition-all active:scale-92 cursor-pointer"
+                    className="flex items-center justify-center w-9 h-9 rounded-xl bg-[var(--md-sys-color-surface-container)]/75 border border-[var(--lg-border)] text-[var(--md-sys-color-on-surface)] hover:bg-[var(--md-sys-color-surface-container)] transition-all active:scale-92 cursor-pointer"
                   >
-                    <Menu className="w-[17px] h-[17px] stroke-[2.1]" />
+                    <Menu className="w-[18px] h-[18px] stroke-[2.1]" />
                   </button>
                 </div>
 
@@ -480,27 +470,8 @@ export function AppHeader({ onMenuClick }: AppHeaderProps) {
             DESKTOP HEADER (Colorful + & Brand + Command Search + Utility Capsule)
            ============================================================ */}
         <div className="hidden md:flex items-center justify-between w-full h-full gap-5">
-          {/* Left: Colorful (+) Quick Create + Brand Lockup + Section Subtitle */}
+          {/* Left: Clean Brand Lockup (Left sidebar owns primary Oluştur button) */}
           <div className="flex items-center gap-2.5 shrink-0 min-w-0">
-            <button
-              type="button"
-              onClick={() => {
-                triggerHaptic("medium");
-                toggleCreateMenu();
-              }}
-              aria-label="Yeni içerik oluştur"
-              aria-expanded={isCreateMenuOpen}
-              title="Hızlı Oluştur"
-              className="gs-rainbow-plus-btn flex items-center justify-center w-9 h-9 rounded-[12px] shrink-0 cursor-pointer"
-            >
-              <Plus
-                className={cn(
-                  "w-[18px] h-[18px] stroke-[2.7] transition-transform duration-200 ease-out drop-shadow-xs",
-                  isCreateMenuOpen && "rotate-45"
-                )}
-              />
-            </button>
-
             <Link
               to="/"
               onClick={handleBrandClick}

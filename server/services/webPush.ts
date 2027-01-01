@@ -37,6 +37,7 @@ export interface WebPushPayload {
   tag?: string;
   renotify?: boolean;
   urgency?: "very-low" | "low" | "normal" | "high";
+  data?: Record<string, string>;
 }
 
 interface StoredVapidKeys {

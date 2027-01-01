@@ -332,6 +332,26 @@ async function deliverFcmTokens(
   const config = await resolveFcmConfiguration();
   const targetPath = sanitizeInternalPath(payload.url);
   const deepLink = `gencsosyal://${targetPath.replace(/^\//, "")}`;
+  const lowerPath = targetPath.toLowerCase();
+  const lowerTag = String(payload.tag || "").toLowerCase();
+  const androidChannelId = lowerPath.startsWith("/messages") || lowerTag.includes("message")
+    ? "genc_sosyal_messages"
+    : lowerPath.startsWith("/announcements") || lowerTag.includes("emergency") || lowerTag.includes("announcement")
+      ? "genc_sosyal_official"
+      : lowerPath.startsWith("/quiz") || lowerPath.startsWith("/youth-league") || lowerPath.startsWith("/teams")
+        ? "genc_sosyal_platform"
+        : "genc_sosyal_default";
+  const inferredType = lowerPath.startsWith("/messages")
+    ? "message"
+    : lowerPath.startsWith("/announcements")
+      ? "announcement"
+      : lowerPath.startsWith("/quiz")
+        ? "quiz"
+        : lowerPath.startsWith("/youth-league")
+          ? "league"
+          : lowerPath.startsWith("/teams")
+            ? "team"
+            : "social";
 
   if (config.mode === "fcm_v1" && config.projectId && config.clientEmail && config.privateKey) {
     let accessToken: string;
@@ -364,17 +384,23 @@ async function deliverFcmTokens(
                 url: targetPath,
                 path: targetPath,
                 deepLink,
+                type: payload.data?.type || inferredType,
                 tag: String(payload.tag || "gencsosyal-notification"),
                 title: payload.title,
                 body: payload.body,
+                ...(payload.icon ? { avatarUrl: String(payload.icon) } : {}),
+                ...(payload.data || {}),
                 click_action: "FLUTTER_NOTIFICATION_CLICK",
                 timestamp: String(Date.now()),
               },
               android: {
-                priority: payload.urgency === "high" ? "HIGH" : "NORMAL",
+                priority: "HIGH",
                 notification: {
-                  channel_id: "gencsosyal_default",
+                  channel_id: androidChannelId,
+                  color: "#3478F6",
+                  default_sound: true,
                   sound: "default",
+                  notification_priority: "PRIORITY_HIGH",
                   tag: String(payload.tag || "gencsosyal-notification"),
                   click_action: "FLUTTER_NOTIFICATION_CLICK",
                 },
@@ -454,7 +480,7 @@ async function deliverFcmTokens(
                 title: payload.title,
                 body: payload.body,
                 sound: "default",
-                android_channel_id: "gencsosyal_default",
+                android_channel_id: androidChannelId,
                 click_action: "FLUTTER_NOTIFICATION_CLICK",
               },
               data: {

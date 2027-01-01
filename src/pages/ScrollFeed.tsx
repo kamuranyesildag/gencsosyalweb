@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { Link, useNavigate } from "react-router";
+import { Link, useNavigate, useSearchParams } from "react-router";
 import {
   ArrowLeft,
   Bookmark,
@@ -12,6 +12,7 @@ import {
   Loader2,
   MessageCircle,
   Music2,
+  Pause,
   Play,
   Plus,
   RefreshCw,
@@ -45,6 +46,7 @@ import {
   isSafeAppleMediaClientUrl,
   useFeedMusicPlayer,
 } from "../context/useFeedMusicPlayer";
+import { videoPlaybackManager } from "../components/media/videoPlaybackManager";
 import { useSEO } from "../hooks/useSEO";
 import { triggerHaptic } from "../utils/haptics";
 import {
@@ -58,6 +60,8 @@ interface ScrollMediaItem {
   id?: number;
   mediaUrl?: string;
   url?: string;
+  thumbnailUrl?: string | null;
+  posterUrl?: string | null;
   mediaType?: string;
   type?: string;
   width?: number | null;
@@ -140,16 +144,53 @@ function formatCompactCount(n: number): string {
   return String(num);
 }
 
+// 60-second in-memory SWR cache per filter for instant Scroll hydration & zero skeleton flash on revisit
+const SCROLL_CACHE_TTL_MS = 60_000;
+const VIDEO_LOAD_TIMEOUT_MS = 12_000;
+const FAST_SCROLL_SETTLE_MS = 120;
+const scrollMemoryCache: Partial<
+  Record<ScrollFilter, { posts: ScrollPost[]; hasMore: boolean; ts: number }>
+> = {};
+
+interface NetworkConnectionLike {
+  saveData?: boolean;
+  effectiveType?: string;
+  addEventListener?: (type: string, listener: () => void) => void;
+  removeEventListener?: (type: string, listener: () => void) => void;
+}
+
+function getNetworkConnection(): NetworkConnectionLike | null {
+  if (typeof navigator === "undefined") return null;
+  const nav = navigator as Navigator & {
+    connection?: NetworkConnectionLike;
+    mozConnection?: NetworkConnectionLike;
+    webkitConnection?: NetworkConnectionLike;
+  };
+  return nav.connection || nav.mozConnection || nav.webkitConnection || null;
+}
+
+function readIsConstrainedNetwork(): boolean {
+  const conn = getNetworkConnection();
+  if (!conn) return false;
+  if (conn.saveData) return true;
+  return conn.effectiveType === "slow-2g" || conn.effectiveType === "2g";
+}
+
 interface ScrollSlideProps {
   post: ScrollPost;
   index: number;
   isActive: boolean;
   isSuspended: boolean;
   isNearActive: boolean;
+  isFastScrolling: boolean;
+  isOffline: boolean;
+  isConstrainedNetwork: boolean;
+  networkRecoveryNonce: number;
   isMuted: boolean;
   autoplayBlocked: boolean;
   onUnlockAudio: () => void;
   onToggleMute: () => void;
+  onVideoPlaying?: (el: HTMLVideoElement) => void;
   onVideoPlaybackStateChange?: (playing: boolean, blockedByBrowser: boolean) => void;
   onOpenComments: (post: ScrollPost) => void;
   onUpdatePost: (postId: number, patch: Partial<ScrollPost>) => void;
@@ -157,16 +198,21 @@ interface ScrollSlideProps {
   onToggleExternalPause: () => void;
 }
 
-function ScrollSlide({
+const ScrollSlide = React.memo(function ScrollSlide({
   post,
   index,
   isActive,
   isSuspended,
   isNearActive,
+  isFastScrolling,
+  isOffline,
+  isConstrainedNetwork,
+  networkRecoveryNonce,
   isMuted,
   autoplayBlocked,
   onUnlockAudio,
   onToggleMute,
+  onVideoPlaying,
   onVideoPlaybackStateChange,
   onOpenComments,
   onUpdatePost,
@@ -182,8 +228,14 @@ function ScrollSlide({
   const singleTapTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   const [isPaused, setIsPaused] = useState(false);
+  const [videoReady, setVideoReady] = useState(false);
+  const [videoBuffering, setVideoBuffering] = useState(false);
   const [videoError, setVideoError] = useState(false);
+  const [videoRetryKey, setVideoRetryKey] = useState(0);
   const [videoNeedsTap, setVideoNeedsTap] = useState(false);
+  const [imageLoaded, setImageLoaded] = useState(false);
+  const [imageError, setImageError] = useState(false);
+  const [imageRetryKey, setImageRetryKey] = useState(0);
   const [captionExpanded, setCaptionExpanded] = useState(false);
   const [activeImageIndex, setActiveImageIndex] = useState(0);
   const [heartBurstKey, setHeartBurstKey] = useState<number | null>(null);
@@ -195,6 +247,35 @@ function ScrollSlide({
 
   const mediaList = useMemo(() => post.media || [], [post.media]);
   const videoItem = useMemo(() => mediaList.find(isVideoMedia) || null, [mediaList]);
+  const imageItems = useMemo(
+    () => mediaList.filter((m) => !isVideoMedia(m) && !!resolveMediaUrl(m)),
+    [mediaList]
+  );
+  const videoPosterUrl = useMemo(() => {
+    if (!videoItem) return null;
+    return (
+      videoItem.thumbnailUrl ||
+      videoItem.posterUrl ||
+      (imageItems[0] ? resolveMediaUrl(imageItems[0]) : null) ||
+      post.musicTrack?.artworkUrl ||
+      null
+    );
+  }, [videoItem, imageItems, post.musicTrack?.artworkUrl]);
+
+  // Mount <video> ONLY for the active slide + immediate neighbor (never all slides at once).
+  // During fast-flinging or constrained/offline networks, avoid allocating decoders for neighbor slides.
+  const shouldMountVideo =
+    Boolean(videoItem) &&
+    (isActive || (!isFastScrolling && !isConstrainedNetwork && !isOffline && isNearActive));
+
+  const videoPreloadMode: "auto" | "metadata" | "none" = !isActive
+    ? isConstrainedNetwork || isOffline
+      ? "none"
+      : "metadata"
+    : isFastScrolling || isConstrainedNetwork || isOffline
+      ? "metadata"
+      : "auto";
+
   const initialVideoRatio = useMemo(() => {
     if (videoItem?.width && videoItem?.height && videoItem.width > 0 && videoItem.height > 0) {
       return videoItem.width / videoItem.height;
@@ -207,15 +288,80 @@ function ScrollSlide({
     setVideoRatio(initialVideoRatio);
   }, [initialVideoRatio, post.id]);
 
+  // Explicitly release MediaCodec / HTMLVideoElement decoder resources whenever a slide leaves the active±1 window
+  useEffect(() => {
+    if (!shouldMountVideo) {
+      setVideoReady(false);
+      setVideoBuffering(false);
+      return;
+    }
+    const vid = videoRef.current;
+    return () => {
+      if (vid) {
+        try {
+          vid.pause();
+          vid.removeAttribute("src");
+          vid.load();
+        } catch {}
+      }
+    };
+  }, [shouldMountVideo, post.id, videoRetryKey]);
+
+  // Auto-recover errored active video once network connectivity returns
+  useEffect(() => {
+    if (networkRecoveryNonce > 0 && isActive && !isOffline && videoError) {
+      setVideoError(false);
+      setVideoReady(false);
+      setVideoBuffering(false);
+      setVideoRetryKey((k) => k + 1);
+    }
+  }, [networkRecoveryNonce, isActive, isOffline, videoError]);
+
+  useEffect(() => {
+    setImageLoaded(false);
+    setImageError(false);
+  }, [activeImageIndex, post.id, imageRetryKey]);
+
+  // Watchdog: prevent an active video from staying stuck on a black screen indefinitely
+  useEffect(() => {
+    if (
+      !isActive ||
+      !shouldMountVideo ||
+      videoReady ||
+      videoError ||
+      isSuspended ||
+      isPaused ||
+      isFastScrolling ||
+      isOffline
+    ) {
+      return;
+    }
+    const timer = window.setTimeout(() => {
+      const vid = videoRef.current;
+      if (vid && vid.readyState >= 2) {
+        setVideoReady(true);
+        setVideoBuffering(false);
+        return;
+      }
+      setVideoBuffering(false);
+      setVideoError(true);
+    }, VIDEO_LOAD_TIMEOUT_MS);
+    return () => window.clearTimeout(timer);
+  }, [
+    isActive,
+    shouldMountVideo,
+    videoReady,
+    videoError,
+    isSuspended,
+    isPaused,
+    isFastScrolling,
+    isOffline,
+    videoRetryKey,
+  ]);
+
   // Only fill edge-to-edge with object-cover for true vertical videos (e.g. 9:16, 3:4).
   // Landscape (16:9, 4:3) and square (1:1) videos use object-contain so they never look overly zoomed-in or cropped.
   const isPortraitVideo = videoRatio !== null && videoRatio <= 0.8;
-  const isLandscapeVideo = videoRatio !== null && videoRatio >= 1.15;
-
-  const imageItems = useMemo(
-    () => mediaList.filter((m) => !isVideoMedia(m) && !!resolveMediaUrl(m)),
-    [mediaList]
-  );
 
   const hasMusic = Boolean(
     post.musicTrack?.previewUrl && isSafeAppleMediaClientUrl(post.musicTrack.previewUrl)
@@ -256,7 +402,7 @@ function ScrollSlide({
     return () => window.removeEventListener("user_follow_toggled", handler as EventListener);
   }, [post.user]);
 
-  // Manage `<video>` playback strictly based on active state & modal suspension
+  // Manage `<video>` playback strictly based on active state, fast-scroll settle, network & modal suspension
   useEffect(() => {
     const vid = videoRef.current;
     if (!vid) return;
@@ -264,13 +410,13 @@ function ScrollSlide({
     // If suspended behind StoryCreateModal / StoryViewer or post has attached music, mute & pause cleanly
     vid.muted = isMuted || hasMusic || isSuspended;
 
-    if (!isActive || isPaused || isSuspended || videoError) {
+    if (!isActive || isPaused || isSuspended || videoError || isFastScrolling || isOffline) {
       if (!vid.paused) {
         try {
           vid.pause();
         } catch {}
       }
-      if (isActive && !isSuspended) {
+      if (isActive && !isSuspended && !isFastScrolling) {
         onVideoPlaybackStateChange?.(false, false);
       }
       return;
@@ -278,10 +424,15 @@ function ScrollSlide({
 
     let cancelled = false;
     const attemptPlay = async () => {
+      onVideoPlaying?.(vid);
+      if (vid.readyState >= 2) {
+        setVideoReady(true);
+      }
       try {
         await vid.play();
         if (!cancelled) {
           setVideoNeedsTap(false);
+          setVideoBuffering(false);
           onVideoPlaybackStateChange?.(true, false);
         }
       } catch {
@@ -292,6 +443,7 @@ function ScrollSlide({
             await vid.play();
             if (!cancelled) {
               setVideoNeedsTap(true);
+              setVideoBuffering(false);
               onVideoPlaybackStateChange?.(true, true);
             }
           } catch {
@@ -309,20 +461,25 @@ function ScrollSlide({
     return () => {
       cancelled = true;
     };
-  }, [isActive, isPaused, isSuspended, isMuted, hasMusic, videoError, onVideoPlaybackStateChange]);
+  }, [
+    isActive,
+    isPaused,
+    isSuspended,
+    isFastScrolling,
+    isOffline,
+    isMuted,
+    hasMusic,
+    videoError,
+    shouldMountVideo,
+    videoRetryKey,
+    onVideoPlaying,
+    onVideoPlaybackStateChange,
+  ]);
 
-  // Clean up video element on unmount
+  // Clean up tap timer on slide unmount
   useEffect(() => {
-    const vid = videoRef.current;
     return () => {
       if (singleTapTimeoutRef.current) clearTimeout(singleTapTimeoutRef.current);
-      if (vid) {
-        try {
-          vid.pause();
-          vid.removeAttribute("src");
-          vid.load();
-        } catch {}
-      }
     };
   }, []);
 
@@ -596,67 +753,178 @@ function ScrollSlide({
           className="absolute inset-0 cursor-pointer flex items-center justify-center bg-slate-950"
         >
           {videoItem && !videoError ? (
-            <div
-              className={cn(
-                "relative w-full h-full flex items-center justify-center bg-black",
-                isLandscapeVideo && "pb-16 md:pb-10"
+            <div className="relative w-full h-full flex items-center justify-center bg-[#080A0E]">
+              {/* Poster / Ambient Placeholder Layer (visible immediately until first video frame renders) */}
+              {!videoReady && (
+                <div
+                  aria-hidden="true"
+                  className="pointer-events-none absolute inset-0 z-[2] flex items-center justify-center overflow-hidden bg-gradient-to-br from-[#101827] via-[#141922] to-[#080A0E]"
+                >
+                  {videoPosterUrl && (
+                    <img
+                      src={videoPosterUrl}
+                      alt=""
+                      loading="eager"
+                      decoding="async"
+                      className="absolute inset-0 w-full h-full object-cover opacity-55 scale-105 blur-md"
+                    />
+                  )}
+                  <div className="relative z-10 flex flex-col items-center gap-2">
+                    <div className="w-11 h-11 rounded-full bg-black/45 border border-white/15 flex items-center justify-center">
+                      <Loader2 className="w-5 h-5 animate-spin text-[#3478F6]" />
+                    </div>
+                  </div>
+                </div>
               )}
-            >
+
+              {/* Subtle Buffering Indicator on Active Video After Initial Frame */}
+              {videoReady && videoBuffering && isActive && !effectivePaused && (
+                <div
+                  aria-hidden="true"
+                  className="pointer-events-none absolute inset-0 z-[4] flex items-center justify-center"
+                >
+                  <div className="w-10 h-10 rounded-full bg-black/45 border border-white/15 flex items-center justify-center">
+                    <Loader2 className="w-4 h-4 animate-spin text-white" />
+                  </div>
+                </div>
+              )}
+
               {!isPortraitVideo && (
                 <div
                   aria-hidden="true"
                   className="pointer-events-none absolute inset-0"
                   style={{
                     background:
-                      "radial-gradient(ellipse at center, rgba(30,41,59,0.55) 0%, rgba(2,6,23,0.92) 70%, rgba(0,0,0,1) 100%)",
+                      "radial-gradient(ellipse at center, rgba(20,25,34,0.6) 0%, rgba(8,10,14,0.92) 70%, rgba(8,10,14,1) 100%)",
                   }}
                 />
               )}
-              <video
-                ref={videoRef}
-                src={resolveMediaUrl(videoItem)}
-                playsInline
-                loop
-                preload={isNearActive ? "auto" : "metadata"}
-                onLoadedMetadata={(e) => {
-                  const vw = e.currentTarget.videoWidth;
-                  const vh = e.currentTarget.videoHeight;
-                  if (vw > 0 && vh > 0) {
-                    setVideoRatio(vw / vh);
-                  }
-                }}
-                onTimeUpdate={(e) => {
-                  const dur = e.currentTarget.duration;
-                  if (dur > 0) {
-                    setVideoProgress(
-                      Math.min(100, (e.currentTarget.currentTime / dur) * 100)
-                    );
-                  }
-                }}
-                onError={() => setVideoError(true)}
-                className={cn(
-                  "relative z-[1] transition-[object-fit] duration-150",
-                  isPortraitVideo
-                    ? "w-full h-full object-cover"
-                    : "w-full h-full max-w-full max-h-full object-contain"
-                )}
-              />
+
+              {/* Strictly windowed <video>: mounted ONLY for active + immediate neighbor slides to protect mobile Android decoders */}
+              {shouldMountVideo && (
+                <video
+                  key={`${post.id}-${videoRetryKey}`}
+                  ref={videoRef}
+                  src={resolveMediaUrl(videoItem)}
+                  poster={videoPosterUrl || undefined}
+                  playsInline
+                  loop
+                  preload={videoPreloadMode}
+                  onLoadedMetadata={(e) => {
+                    const vw = e.currentTarget.videoWidth;
+                    const vh = e.currentTarget.videoHeight;
+                    if (vw > 0 && vh > 0) {
+                      setVideoRatio(vw / vh);
+                    }
+                    if (e.currentTarget.readyState >= 2) {
+                      setVideoReady(true);
+                    }
+                  }}
+                  onLoadedData={() => {
+                    setVideoReady(true);
+                    setVideoBuffering(false);
+                    setVideoError(false);
+                  }}
+                  onCanPlay={() => {
+                    setVideoReady(true);
+                    setVideoBuffering(false);
+                  }}
+                  onPlaying={() => {
+                    setVideoReady(true);
+                    setVideoBuffering(false);
+                    if (videoRef.current) onVideoPlaying?.(videoRef.current);
+                  }}
+                  onWaiting={() => {
+                    if (isActive) setVideoBuffering(true);
+                  }}
+                  onStalled={() => {
+                    if (isActive) setVideoBuffering(true);
+                  }}
+                  onTimeUpdate={(e) => {
+                    const dur = e.currentTarget.duration;
+                    if (dur > 0) {
+                      setVideoProgress(
+                        Math.min(100, (e.currentTarget.currentTime / dur) * 100)
+                      );
+                    }
+                    if (videoBuffering) setVideoBuffering(false);
+                  }}
+                  onError={() => {
+                    setVideoBuffering(false);
+                    setVideoError(true);
+                  }}
+                  className={cn(
+                    "relative z-[1] transition-opacity duration-200",
+                    videoReady ? "opacity-100" : "opacity-0",
+                    isPortraitVideo
+                      ? "w-full h-full object-cover"
+                      : "w-full h-full max-w-full max-h-full object-contain"
+                  )}
+                />
+              )}
             </div>
           ) : activeImage ? (
-            <>
-              {/* Ambient blurred backdrop for non-9:16 photos */}
-              <img
-                src={resolveMediaUrl(activeImage)}
-                alt=""
-                aria-hidden="true"
-                className="absolute inset-0 w-full h-full object-cover scale-110 blur-2xl opacity-45"
-              />
-              <img
-                src={resolveMediaUrl(activeImage)}
-                alt={post.content ? post.content.slice(0, 80) : `@${post.user?.username} paylaşımı`}
-                loading={isNearActive ? "eager" : "lazy"}
-                className="relative z-[1] w-full h-full object-contain"
-              />
+            <div className="relative w-full h-full flex items-center justify-center bg-[#080A0E]">
+              {/* Ambient blurred backdrop ONLY for active/adjacent slides to keep mobile GPU cool */}
+              {(isActive || isNearActive) && !imageError && (
+                <img
+                  src={resolveMediaUrl(activeImage)}
+                  alt=""
+                  aria-hidden="true"
+                  loading="lazy"
+                  decoding="async"
+                  className="absolute inset-0 w-full h-full object-cover scale-110 blur-2xl opacity-40 pointer-events-none"
+                />
+              )}
+
+              {!imageLoaded && !imageError && (
+                <div
+                  aria-hidden="true"
+                  className="pointer-events-none absolute inset-0 z-[2] flex items-center justify-center bg-gradient-to-br from-[#101827] via-[#141922] to-[#080A0E]"
+                >
+                  <div className="w-10 h-10 rounded-full bg-black/45 border border-white/15 flex items-center justify-center">
+                    <Loader2 className="w-4 h-4 animate-spin text-[#3478F6]" />
+                  </div>
+                </div>
+              )}
+
+              {imageError ? (
+                <div className="relative z-[3] flex flex-col items-center justify-center gap-3 px-6 text-center text-white/85">
+                  <Clapperboard className="w-9 h-9 opacity-60 text-[#A3ADBC]" />
+                  <p className="text-sm font-medium">Görsel yüklenemedi.</p>
+                  <button
+                    type="button"
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      setImageError(false);
+                      setImageLoaded(false);
+                      setImageRetryKey((k) => k + 1);
+                    }}
+                    className="inline-flex items-center gap-1.5 px-4 py-2 rounded-full bg-[#3478F6] hover:brightness-110 text-white text-xs font-semibold cursor-pointer"
+                  >
+                    <RefreshCw className="w-3.5 h-3.5" />
+                    <span>Tekrar Dene</span>
+                  </button>
+                </div>
+              ) : (
+                <img
+                  key={`${post.id}-img-${activeImageIndex}-${imageRetryKey}`}
+                  src={resolveMediaUrl(activeImage)}
+                  alt={post.content ? post.content.slice(0, 80) : `@${post.user?.username} paylaşımı`}
+                  loading={isActive || isNearActive ? "eager" : "lazy"}
+                  decoding="async"
+                  fetchPriority={isActive ? "high" : "auto"}
+                  onLoad={() => setImageLoaded(true)}
+                  onError={() => {
+                    setImageLoaded(true);
+                    setImageError(true);
+                  }}
+                  className={cn(
+                    "relative z-[1] w-full h-full object-contain transition-opacity duration-200",
+                    imageLoaded ? "opacity-100" : "opacity-0"
+                  )}
+                />
+              )}
               {imageItems.length > 1 && (
                 <>
                   <button
@@ -696,11 +964,11 @@ function ScrollSlide({
                   </div>
                 </>
               )}
-            </>
+            </div>
           ) : (
             /* Editorial Typography / Music Canvas for text-only posts */
             <div
-              className="w-full h-full flex flex-col items-center justify-center px-7 pb-24 text-center relative overflow-hidden"
+              className="w-full h-full flex flex-col items-center justify-center px-7 pb-16 text-center relative overflow-hidden"
               style={{
                 background: `radial-gradient(circle at 25% 20%, ${trackColor}55, transparent 58%), radial-gradient(circle at 80% 80%, #1d4ed844, transparent 55%), linear-gradient(165deg, #070d1c 0%, #0b162c 60%, #050a14 100%)`,
               }}
@@ -727,11 +995,32 @@ function ScrollSlide({
             </div>
           )}
 
-          {/* Video playback fallback when corrupted/unavailable */}
+          {/* Video playback fallback with Retry when corrupted/unavailable/timed out */}
           {videoItem && videoError && (
-            <div className="flex flex-col items-center justify-center gap-2 px-6 text-center text-white/75">
-              <Clapperboard className="w-9 h-9 opacity-60" />
-              <p className="text-sm font-medium">Video şu anda oynatılamıyor.</p>
+            <div className="relative z-[5] flex flex-col items-center justify-center gap-3 px-6 text-center text-white/85">
+              <div className="w-12 h-12 rounded-2xl bg-white/10 border border-white/15 flex items-center justify-center">
+                <Clapperboard className="w-6 h-6 text-[#A3ADBC]" />
+              </div>
+              <div className="space-y-1 max-w-[260px]">
+                <p className="text-sm font-semibold text-white">Video yüklenemedi</p>
+                <p className="text-xs text-white/65">
+                  Bağlantı yavaşladı veya video akışı zaman aşımına uğradı.
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={(e) => {
+                  e.stopPropagation();
+                  setVideoError(false);
+                  setVideoReady(false);
+                  setVideoBuffering(false);
+                  setVideoRetryKey((k) => k + 1);
+                }}
+                className="inline-flex items-center gap-1.5 px-4 py-2 rounded-full bg-[#3478F6] hover:brightness-110 active:scale-95 text-white text-xs font-semibold transition-all cursor-pointer"
+              >
+                <RefreshCw className="w-3.5 h-3.5" />
+                <span>Tekrar Dene</span>
+              </button>
             </div>
           )}
 
@@ -781,10 +1070,10 @@ function ScrollSlide({
         />
         <div
           aria-hidden="true"
-          className="pointer-events-none absolute inset-x-0 bottom-0 h-[44%] z-[3]"
+          className="pointer-events-none absolute inset-x-0 bottom-0 h-[42%] z-[3]"
           style={{
             background:
-              "linear-gradient(to top, rgba(3,7,18,0.94) 0%, rgba(3,7,18,0.72) 48%, rgba(3,7,18,0.24) 78%, rgba(3,7,18,0) 100%)",
+              "linear-gradient(to top, rgba(8,10,14,0.92) 0%, rgba(8,10,14,0.68) 46%, rgba(8,10,14,0.22) 78%, rgba(8,10,14,0) 100%)",
           }}
         />
 
@@ -808,8 +1097,8 @@ function ScrollSlide({
           </button>
         )}
 
-        {/* Bottom Overlay Content: Left Info + Right Frosted Glass Action Column (Safely cleared above gs-dock) */}
-        <div className="absolute inset-x-0 bottom-0 z-10 flex items-end justify-between gap-3 px-4 pb-[calc(98px+env(safe-area-inset-bottom,0px))] md:pb-5 pointer-events-none">
+        {/* Bottom Overlay Content: Left Info + Right Frosted Glass Action Column (~10px above slim 50px /scroll bar) */}
+        <div className="absolute inset-x-0 bottom-0 z-10 flex items-end justify-between gap-3 px-4 pb-[calc(60px+env(safe-area-inset-bottom,0px))] md:pb-5 pointer-events-none">
           {/* Bottom-Left: Floating Likers Bubble + Author, Caption, Music */}
           <div className="min-w-0 flex-1 space-y-2.5 pointer-events-auto">
             <FloatingLikersOverlay
@@ -857,7 +1146,7 @@ function ScrollSlide({
                   type="button"
                   onClick={handleFollow}
                   disabled={isFollowLoading}
-                  className="px-3 py-1 rounded-full border border-white/45 bg-white/15 hover:bg-white/25 text-white text-xs font-semibold backdrop-blur-sm transition-colors cursor-pointer shrink-0"
+                  className="px-3.5 py-1 rounded-full bg-[#3478F6] hover:brightness-110 text-white text-xs font-bold transition-all active:scale-95 cursor-pointer shrink-0 shadow-sm"
                 >
                   {isFollowLoading ? "..." : "Takip Et"}
                 </button>
@@ -882,21 +1171,21 @@ function ScrollSlide({
               </div>
             )}
 
-            {/* Music Ticker Line */}
+            {/* Music Ticker Pill */}
             {post.musicTrack && (
-              <div className="flex items-center gap-2 text-white/95 text-xs font-medium min-w-0 pt-0.5">
-                <span className="flex items-center justify-center w-5 h-5 rounded-full bg-white/15 shrink-0">
-                  <Music2 className="w-3 h-3 text-sky-300" />
+              <div className="inline-flex items-center gap-2 max-w-[90%] px-2.5 py-1 rounded-full gs-story-glass text-white/95 text-[11.5px] font-medium min-w-0">
+                <span className="flex items-center justify-center w-4.5 h-4.5 rounded-full bg-[#3478F6]/25 shrink-0">
+                  <Music2 className="w-3 h-3 text-[#6AA4FF]" />
                 </span>
                 <span className="truncate">
-                  {post.musicTrack.title} - {post.musicTrack.artist}
+                  {post.musicTrack.title} · {post.musicTrack.artist}
                 </span>
               </div>
             )}
           </div>
 
-          {/* Right Clean Frosted Glass Action Rail */}
-          <div className="flex flex-col items-center gap-3 shrink-0 pointer-events-auto pb-0.5 p-1.5 rounded-full bg-white/[0.06] backdrop-blur-xl border border-white/15 shadow-[0_14px_34px_rgba(0,0,0,0.42),inset_0_1px_0_rgba(255,255,255,0.2)]">
+          {/* Right Selective Liquid Glass Action Rail */}
+          <div className="flex flex-col items-center gap-2.5 shrink-0 pointer-events-auto pb-0.5 px-1.5 py-2 rounded-full gs-story-glass">
             {/* Like */}
             <button
               type="button"
@@ -1016,22 +1305,41 @@ function ScrollSlide({
               </DropdownContent>
             </Dropdown>
 
-            {/* Mute / Unmute */}
+            {/* Play / Pause & Mute Controls */}
             {(videoItem || hasMusic) && (
-              <button
-                type="button"
-                onClick={onToggleMute}
-                aria-label={isMuted ? "Sesi aç" : "Sesi kapat"}
-                className="w-11 h-11 rounded-full bg-black/45 hover:bg-black/65 text-white flex items-center justify-center backdrop-blur-md ring-1 ring-white/20 cursor-pointer active:scale-90 transition-all"
-              >
-                <span key={`mute-${isMuted ? "m" : "u"}`} className="inline-flex items-center justify-center icon-anim-pop">
-                  {isMuted ? (
-                    <VolumeX className="w-[20px] h-[20px] text-white/85" />
+              <div className="flex flex-col items-center gap-1.5 pt-0.5 border-t border-white/12">
+                <button
+                  type="button"
+                  onClick={() => {
+                    triggerHaptic("selection");
+                    if (videoItem) setIsPaused((prev) => !prev);
+                    else onToggleExternalPause();
+                  }}
+                  aria-label={effectivePaused ? "Oynat" : "Duraklat"}
+                  className="w-9 h-9 rounded-full bg-white/10 hover:bg-white/20 text-white flex items-center justify-center ring-1 ring-white/15 cursor-pointer active:scale-90 transition-all"
+                >
+                  {effectivePaused ? (
+                    <Play className="w-4 h-4 fill-white translate-x-0.5" />
                   ) : (
-                    <Volume2 className="w-[20px] h-[20px] text-sky-300" />
+                    <Pause className="w-4 h-4 fill-white" />
                   )}
-                </span>
-              </button>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={onToggleMute}
+                  aria-label={isMuted ? "Sesi aç" : "Sesi kapat"}
+                  className="w-9 h-9 rounded-full bg-white/10 hover:bg-white/20 text-white flex items-center justify-center ring-1 ring-white/15 cursor-pointer active:scale-90 transition-all"
+                >
+                  <span key={`mute-${isMuted ? "m" : "u"}`} className="inline-flex items-center justify-center icon-anim-pop">
+                    {isMuted ? (
+                      <VolumeX className="w-[18px] h-[18px] text-white/85" />
+                    ) : (
+                      <Volume2 className="w-[18px] h-[18px] text-[#6AA4FF]" />
+                    )}
+                  </span>
+                </button>
+              </div>
             )}
 
             {/* Rotating Music Badge */}
@@ -1063,10 +1371,13 @@ function ScrollSlide({
       </div>
     </section>
   );
-}
+});
 
 export function ScrollFeed() {
   const navigate = useNavigate();
+  const [searchParams] = useSearchParams();
+  const initialPostIdParam = Number(searchParams.get("postId") || 0) || null;
+  const initialJumpDoneRef = useRef(false);
   const { user, isAuthenticated } = useAuthStore();
   const { openModal } = useAuthModalStore();
 
@@ -1078,11 +1389,23 @@ export function ScrollFeed() {
     allowIndexing: true,
   });
 
-  const [filter, setFilter] = useState<ScrollFilter>("all");
-  const [posts, setPosts] = useState<ScrollPost[]>([]);
+  const initialFilter: ScrollFilter = initialPostIdParam ? "videos" : "all";
+  const initialCached = scrollMemoryCache[initialFilter];
+  const hasFreshInitialCache = Boolean(
+    initialCached &&
+      Date.now() - initialCached.ts < SCROLL_CACHE_TTL_MS &&
+      initialCached.posts.length > 0
+  );
+
+  const [filter, setFilter] = useState<ScrollFilter>(initialFilter);
+  const [posts, setPosts] = useState<ScrollPost[]>(() =>
+    hasFreshInitialCache && initialCached ? initialCached.posts : []
+  );
   const [page, setPage] = useState(1);
-  const [hasMore, setHasMore] = useState(true);
-  const [isLoading, setIsLoading] = useState(true);
+  const [hasMore, setHasMore] = useState(() =>
+    hasFreshInitialCache && initialCached ? initialCached.hasMore : true
+  );
+  const [isLoading, setIsLoading] = useState(!hasFreshInitialCache);
   const [isLoadingMore, setIsLoadingMore] = useState(false);
   const [loadError, setLoadError] = useState<string | null>(null);
 
@@ -1090,9 +1413,21 @@ export function ScrollFeed() {
   const [isMuted, setIsMuted] = useState(false); // Unmuted by default per user preference
   const [autoplayBlocked, setAutoplayBlocked] = useState(false);
   const [audioPausedExternal, setAudioPausedExternal] = useState(false);
+  const [isDocumentHidden, setIsDocumentHidden] = useState<boolean>(() =>
+    typeof document !== "undefined" ? document.hidden : false
+  );
+  const [isOffline, setIsOffline] = useState<boolean>(() =>
+    typeof navigator !== "undefined" ? !navigator.onLine : false
+  );
+  const [isConstrainedNetwork, setIsConstrainedNetwork] = useState<boolean>(() =>
+    readIsConstrainedNetwork()
+  );
+  const [networkRecoveryNonce, setNetworkRecoveryNonce] = useState(0);
+  const [isFastScrolling, setIsFastScrolling] = useState(false);
+
   const isStoryCreateOpen = useStoryCreateModalStore((s) => s.isOpen);
   const isStoryViewerOpen = useStoryViewerStore((s) => s.isOpen);
-  const isBackgroundSuspended = isStoryCreateOpen || isStoryViewerOpen;
+  const isBackgroundSuspended = isStoryCreateOpen || isStoryViewerOpen || isDocumentHidden;
 
   // Comment Drawer state
   const [commentPost, setCommentPost] = useState<ScrollPost | null>(null);
@@ -1103,17 +1438,49 @@ export function ScrollFeed() {
 
   const scrollContainerRef = useRef<HTMLDivElement | null>(null);
   const scrollAudioRef = useRef<HTMLAudioElement | null>(null);
+  const activeVideoRef = useRef<HTMLVideoElement | null>(null);
   const activeAudioPostIdRef = useRef<number | null>(null);
   const snippetBoundsRef = useRef<{ start: number; end: number }>({ start: 0, end: 15 });
-  const isFetchingRef = useRef(false);
+  const isLoadingMoreRef = useRef(false);
+  const resetAbortRef = useRef<AbortController | null>(null);
+  const lastIndexSwitchAtRef = useRef<number>(0);
+  const fastScrollTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
-  // Stop any regular Feed post audio when entering Scroll, and clean up Scroll audio on unmount
+  // Enforce strict single-active-video playback across the entire Scroll viewport
+  const handleVideoPlaying = useCallback((el: HTMLVideoElement) => {
+    if (activeVideoRef.current && activeVideoRef.current !== el) {
+      try {
+        activeVideoRef.current.pause();
+      } catch {}
+    }
+    activeVideoRef.current = el;
+  }, []);
+
+  const handleToggleExternalPause = useCallback(() => {
+    setAudioPausedExternal((p) => !p);
+  }, []);
+
+  // Stop any regular Feed post audio/video when entering Scroll, manage lifecycle (visibility, pagehide, network) and clean up on unmount
   useEffect(() => {
     useFeedMusicPlayer.getState().stop();
+    videoPlaybackManager.pauseAll();
     const audio = new Audio();
-    audio.preload = "auto";
+    audio.preload = "metadata";
     audio.loop = true;
     scrollAudioRef.current = audio;
+
+    const pauseActiveMedia = () => {
+      if (scrollAudioRef.current) {
+        try {
+          scrollAudioRef.current.pause();
+        } catch {}
+      }
+      if (activeVideoRef.current) {
+        try {
+          activeVideoRef.current.pause();
+        } catch {}
+      }
+    };
 
     const handleTimeUpdate = () => {
       const a = scrollAudioRef.current;
@@ -1127,19 +1494,66 @@ export function ScrollFeed() {
     };
 
     const handleVisibility = () => {
-      if (document.hidden && scrollAudioRef.current) {
-        try {
-          scrollAudioRef.current.pause();
-        } catch {}
+      const hidden = document.hidden;
+      setIsDocumentHidden(hidden);
+      if (hidden) pauseActiveMedia();
+    };
+
+    const handlePageHide = () => {
+      setIsDocumentHidden(true);
+      pauseActiveMedia();
+    };
+
+    const handlePageShow = () => {
+      setIsDocumentHidden(document.hidden);
+    };
+
+    const handleOnline = () => {
+      setIsOffline(false);
+      setIsConstrainedNetwork(readIsConstrainedNetwork());
+      setNetworkRecoveryNonce((n) => n + 1);
+    };
+
+    const handleOffline = () => {
+      setIsOffline(true);
+      pauseActiveMedia();
+    };
+
+    const handleConnectionChange = () => {
+      const constrained = readIsConstrainedNetwork();
+      setIsConstrainedNetwork(constrained);
+      if (navigator.onLine && !constrained) {
+        setNetworkRecoveryNonce((n) => n + 1);
       }
     };
 
+    const conn = getNetworkConnection();
     audio.addEventListener("timeupdate", handleTimeUpdate);
     document.addEventListener("visibilitychange", handleVisibility);
+    window.addEventListener("pagehide", handlePageHide);
+    window.addEventListener("pageshow", handlePageShow);
+    window.addEventListener("online", handleOnline);
+    window.addEventListener("offline", handleOffline);
+    conn?.addEventListener?.("change", handleConnectionChange);
 
     return () => {
       audio.removeEventListener("timeupdate", handleTimeUpdate);
       document.removeEventListener("visibilitychange", handleVisibility);
+      window.removeEventListener("pagehide", handlePageHide);
+      window.removeEventListener("pageshow", handlePageShow);
+      window.removeEventListener("online", handleOnline);
+      window.removeEventListener("offline", handleOffline);
+      conn?.removeEventListener?.("change", handleConnectionChange);
+      if (fastScrollTimerRef.current) clearTimeout(fastScrollTimerRef.current);
+      resetAbortRef.current?.abort();
+      if (activeVideoRef.current) {
+        try {
+          activeVideoRef.current.pause();
+          activeVideoRef.current.removeAttribute("src");
+          activeVideoRef.current.load();
+        } catch {}
+        activeVideoRef.current = null;
+      }
       try {
         audio.pause();
         audio.removeAttribute("src");
@@ -1163,15 +1577,58 @@ export function ScrollFeed() {
   }, []);
 
   const fetchScrollPosts = useCallback(
-    async (targetPage: number, activeFilter: ScrollFilter, reset = false) => {
-      if (isFetchingRef.current) return;
-      isFetchingRef.current = true;
+    async (
+      targetPage: number,
+      activeFilter: ScrollFilter,
+      reset = false,
+      silent = false
+    ) => {
       if (reset) {
-        setIsLoading(true);
+        resetAbortRef.current?.abort();
+        const controller = new AbortController();
+        resetAbortRef.current = controller;
+        if (!silent) {
+          setIsLoading(true);
+        }
         setLoadError(null);
-      } else {
-        setIsLoadingMore(true);
+
+        try {
+          const res = await fetchApi(
+            `/feed/scroll?page=${targetPage}&limit=10&filter=${activeFilter}`,
+            { signal: controller.signal }
+          );
+          const json = await res.json();
+          if (controller.signal.aborted) return;
+          if (!res.ok || !json.success) {
+            throw new Error(json.error?.message || "Scroll akışı yüklenemedi.");
+          }
+          const incoming: ScrollPost[] = json.data?.posts || json.posts || [];
+          const more = Boolean(json.data?.hasMore ?? json.hasMore);
+
+          setPosts(incoming);
+          setHasMore(more);
+          setPage(targetPage);
+          scrollMemoryCache[activeFilter] = {
+            posts: incoming,
+            hasMore: more,
+            ts: Date.now(),
+          };
+        } catch (err: any) {
+          if (err?.name === "AbortError") return;
+          if (!silent) {
+            setLoadError(err?.message || "Akış yüklenirken bir sorun oluştu.");
+          }
+        } finally {
+          if (!controller.signal.aborted) {
+            setIsLoading(false);
+          }
+        }
+        return;
       }
+
+      if (isLoadingMoreRef.current) return;
+      isLoadingMoreRef.current = true;
+      setIsLoadingMore(true);
 
       try {
         const res = await fetchApi(
@@ -1185,19 +1642,15 @@ export function ScrollFeed() {
         const more = Boolean(json.data?.hasMore ?? json.hasMore);
 
         setPosts((prev) => {
-          if (reset) return incoming;
           const seen = new Set(prev.map((p) => p.id));
           return [...prev, ...incoming.filter((p) => !seen.has(p.id))];
         });
         setHasMore(more);
         setPage(targetPage);
-      } catch (err: any) {
-        if (reset) {
-          setLoadError(err?.message || "Akış yüklenirken bir sorun oluştu.");
-        }
+      } catch {
+        // Non-fatal load-more failure; preserve loaded slides
       } finally {
-        isFetchingRef.current = false;
-        setIsLoading(false);
+        isLoadingMoreRef.current = false;
         setIsLoadingMore(false);
       }
     },
@@ -1212,8 +1665,35 @@ export function ScrollFeed() {
     if (scrollContainerRef.current) {
       scrollContainerRef.current.scrollTo({ top: 0, behavior: "auto" });
     }
-    fetchScrollPosts(1, filter, true);
+    const cached = scrollMemoryCache[filter];
+    if (cached && Date.now() - cached.ts < SCROLL_CACHE_TTL_MS && cached.posts.length > 0) {
+      setPosts(cached.posts);
+      setHasMore(cached.hasMore);
+      setIsLoading(false);
+      setLoadError(null);
+      // Silently revalidate in background without blanking interactive buttons to skeletons
+      fetchScrollPosts(1, filter, true, true);
+    } else {
+      fetchScrollPosts(1, filter, true, false);
+    }
   }, [filter, fetchScrollPosts, stopScrollAudio]);
+
+  // If navigated from in-feed RecommendedVideosStrip (?postId=...), jump directly to that video
+  useEffect(() => {
+    if (!initialPostIdParam || initialJumpDoneRef.current || posts.length === 0) return;
+    const matchIdx = posts.findIndex((p) => Number(p.id) === initialPostIdParam);
+    if (matchIdx >= 0) {
+      initialJumpDoneRef.current = true;
+      setActiveIndex(matchIdx);
+      const container = scrollContainerRef.current;
+      const targetEl = container?.querySelector(
+        `[data-scroll-index="${matchIdx}"]`
+      ) as HTMLElement | null;
+      if (targetEl) {
+        targetEl.scrollIntoView({ behavior: "auto", block: "start" });
+      }
+    }
+  }, [initialPostIdParam, posts]);
 
   // Single IntersectionObserver to select dominant visible slide
   useEffect(() => {
@@ -1237,6 +1717,16 @@ export function ScrollFeed() {
         if (bestIdx !== -1 && bestRatio >= 0.55) {
           setActiveIndex((prev) => {
             if (prev !== bestIdx) {
+              const now = Date.now();
+              const deltaMs = now - lastIndexSwitchAtRef.current;
+              lastIndexSwitchAtRef.current = now;
+              if (deltaMs > 0 && deltaMs < 220) {
+                setIsFastScrolling(true);
+                if (fastScrollTimerRef.current) clearTimeout(fastScrollTimerRef.current);
+                fastScrollTimerRef.current = setTimeout(() => {
+                  setIsFastScrolling(false);
+                }, FAST_SCROLL_SETTLE_MS);
+              }
               setAudioPausedExternal(false);
               setAutoplayBlocked(false);
             }
@@ -1275,7 +1765,7 @@ export function ScrollFeed() {
     const audio = scrollAudioRef.current;
     if (!audio) return;
 
-    if (isBackgroundSuspended) {
+    if (isBackgroundSuspended || isOffline || isFastScrolling) {
       audio.muted = true;
       if (!audio.paused) {
         try {
@@ -1337,7 +1827,22 @@ export function ScrollFeed() {
           setAutoplayBlocked(true);
         }
       });
-  }, [activePost, audioPausedExternal, isBackgroundSuspended, isMuted, stopScrollAudio]);
+  }, [
+    activePost,
+    audioPausedExternal,
+    isBackgroundSuspended,
+    isFastScrolling,
+    isMuted,
+    isOffline,
+    stopScrollAudio,
+  ]);
+
+  // Auto-retry feed fetch if initial load failed while offline and connection returns
+  useEffect(() => {
+    if (networkRecoveryNonce > 0 && !isOffline && loadError) {
+      fetchScrollPosts(1, filter, true, false);
+    }
+  }, [networkRecoveryNonce, isOffline, loadError, filter, fetchScrollPosts]);
 
   const handleUnlockAudio = useCallback(() => {
     const audio = scrollAudioRef.current;
@@ -1407,6 +1912,13 @@ export function ScrollFeed() {
   const handleUpdatePost = useCallback((postId: number, patch: Partial<ScrollPost>) => {
     setPosts((prev) => prev.map((p) => (p.id === postId ? { ...p, ...patch } : p)));
     setCommentPost((prev) => (prev && prev.id === postId ? { ...prev, ...patch } : prev));
+    // Keep SWR cache in sync so switching filters/routes never shows stale interaction counts
+    (Object.keys(scrollMemoryCache) as ScrollFilter[]).forEach((k) => {
+      const entry = scrollMemoryCache[k];
+      if (entry) {
+        entry.posts = entry.posts.map((p) => (p.id === postId ? { ...p, ...patch } : p));
+      }
+    });
   }, []);
 
   const openCommentDrawer = useCallback(async (post: ScrollPost) => {
@@ -1464,28 +1976,28 @@ export function ScrollFeed() {
 
   return (
     <div className="relative w-full h-[100dvh] overflow-hidden bg-slate-950 md:bg-transparent">
-      {/* Top Floating Header Overlay */}
+      {/* Top Floating Selective Liquid Glass Header Overlay */}
       <header className="absolute top-0 inset-x-0 z-30 flex items-center justify-between px-3.5 pt-[calc(10px+env(safe-area-inset-top,0px))] pb-2 pointer-events-none">
         <div className="flex items-center gap-2 pointer-events-auto">
           <button
             type="button"
             onClick={() => navigate(-1)}
             aria-label="Geri dön"
-            className="md:hidden w-9 h-9 rounded-full bg-black/45 hover:bg-black/65 backdrop-blur-md text-white flex items-center justify-center border border-white/15 cursor-pointer"
+            className="md:hidden w-9 h-9 rounded-full gs-story-glass hover:border-white/30 text-white flex items-center justify-center cursor-pointer"
           >
             <ArrowLeft className="w-4 h-4" />
           </button>
-          <span className="hidden sm:inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-black/45 md:bg-[var(--lg-surface-bg)] backdrop-blur-md text-white md:text-[var(--md-sys-color-on-surface)] text-xs font-bold tracking-tight border border-white/15 md:border-[var(--lg-border)]">
-            <Clapperboard className="w-3.5 h-3.5 text-sky-400" />
+          <span className="hidden sm:inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full gs-story-glass text-white text-xs font-bold tracking-tight">
+            <Clapperboard className="w-3.5 h-3.5 text-[#3478F6]" />
             <span>Scroll</span>
           </span>
         </div>
 
-        {/* Filter Tabs (Frosted glass gs-tabs with theme accent) */}
+        {/* Category Filter Tabs (Tümü · Videolar · Müzik) */}
         <div
           role="tablist"
           aria-label="Scroll akış filtresi"
-          className="pointer-events-auto flex items-center gap-1 p-1 rounded-full bg-black/45 backdrop-blur-xl border border-white/18 shadow-lg"
+          className="pointer-events-auto flex items-center gap-1 p-1 rounded-full gs-story-glass"
         >
           {(
             [
@@ -1507,13 +2019,13 @@ export function ScrollFeed() {
                 }}
                 className={cn(
                   "relative px-3.5 py-1 rounded-full text-[12.5px] font-semibold transition-colors cursor-pointer",
-                  active ? "text-white" : "text-white/65 hover:text-white"
+                  active ? "text-white" : "text-white/70 hover:text-white"
                 )}
               >
                 {active && (
                   <motion.span
                     layoutId="scroll-filter-underline"
-                    className="absolute inset-0 rounded-full bg-white/16 border border-white/25"
+                    className="absolute inset-0 rounded-full bg-[#3478F6] shadow-sm"
                   />
                 )}
                 <span className="relative z-10">{tab.label}</span>
@@ -1527,12 +2039,24 @@ export function ScrollFeed() {
             type="button"
             onClick={() => (isAuthenticated ? navigate("/create") : openModal())}
             aria-label="Yeni içerik oluştur"
-            className="w-9 h-9 rounded-full bg-black/45 md:bg-slate-900/75 hover:bg-black/70 backdrop-blur-md text-white flex items-center justify-center border border-white/15 cursor-pointer"
+            className="w-9 h-9 rounded-full gs-story-glass hover:border-[#3478F6]/60 text-white flex items-center justify-center cursor-pointer"
           >
             <Plus className="w-4 h-4" />
           </button>
         </div>
       </header>
+
+      {/* Subtle Offline Connectivity Banner */}
+      {isOffline && (
+        <div
+          role="status"
+          aria-live="polite"
+          className="absolute top-[calc(58px+env(safe-area-inset-top,0px))] left-1/2 -translate-x-1/2 z-30 inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-rose-500/90 text-white text-xs font-semibold shadow-lg"
+        >
+          <span className="w-2 h-2 rounded-full bg-white animate-pulse" />
+          <span>İnternet bağlantısı kesildi</span>
+        </div>
+      )}
 
       {/* Main Vertical Snap Scroll Viewport */}
       {isLoading ? (
@@ -1597,14 +2121,19 @@ export function ScrollFeed() {
               isActive={idx === activeIndex}
               isSuspended={isBackgroundSuspended}
               isNearActive={Math.abs(idx - activeIndex) <= 1}
+              isFastScrolling={isFastScrolling}
+              isOffline={isOffline}
+              isConstrainedNetwork={isConstrainedNetwork}
+              networkRecoveryNonce={networkRecoveryNonce}
               isMuted={isMuted}
               autoplayBlocked={autoplayBlocked}
               onUnlockAudio={handleUnlockAudio}
               onToggleMute={handleToggleMute}
+              onVideoPlaying={handleVideoPlaying}
               onOpenComments={openCommentDrawer}
               onUpdatePost={handleUpdatePost}
               audioPausedExternal={audioPausedExternal}
-              onToggleExternalPause={() => setAudioPausedExternal((p) => !p)}
+              onToggleExternalPause={handleToggleExternalPause}
             />
           ))}
 

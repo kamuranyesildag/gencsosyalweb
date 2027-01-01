@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useRef } from "react";
+import React, { Suspense, lazy, useState, useEffect, useRef } from "react";
 import { Link, useNavigate } from "react-router";
 import { VerifiedBadge } from "./VerifiedBadge";
 import { CoffeeSupportBadge } from "./CoffeeSupportBadge";
@@ -24,11 +24,15 @@ import {
   Laugh,
   Frown,
   Flame,
+  Play,
 } from "lucide-react";
 import { Avatar } from "./ui/Avatar";
 import { Button } from "./ui/Button";
 import { RichText } from "./RichText";
-import { ReportDialog } from "./ReportDialog";
+
+const ReportDialog = lazy(() =>
+  import("./ReportDialog").then((m) => ({ default: m.ReportDialog }))
+);
 import {
   Dropdown,
   DropdownTrigger,
@@ -50,6 +54,14 @@ import { FloatingLikersOverlay, type PostLiker } from "./media/FloatingLikersOve
 import { PostMusicPlayer } from "./posts/PostMusicPlayer";
 import { triggerHaptic } from "../utils/haptics";
 
+function formatCompactCount(value: number): string {
+  const n = Number(value || 0);
+  if (!Number.isFinite(n) || n <= 0) return "0";
+  if (n >= 1_000_000) return `${(n / 1_000_000).toFixed(1).replace(/\.0$/, "")}M`;
+  if (n >= 1_000) return `${(n / 1_000).toFixed(1).replace(/\.0$/, "")}B`;
+  return String(n);
+}
+
 interface PostCardProps {
   post: any;
   key?: React.Key;
@@ -60,7 +72,7 @@ interface PostCardProps {
   onBookmarkToggled?: (id: number, isSaved: boolean) => void;
 }
 
-export function PostCard({
+export const PostCard = React.memo(function PostCard({
   post,
   className,
   index,
@@ -525,7 +537,7 @@ export function PostCard({
 
   return (
     <div
-      className="w-full gs-card-enter"
+      className="w-full gs-feed-item gs-card-enter"
       style={{ ["--gs-stagger" as string]: `${staggerMs}ms` }}
     >
       <article
@@ -538,9 +550,9 @@ export function PostCard({
           }
         }}
         className={cn(
-          "group relative flex flex-col w-full gs-post-card p-4 sm:p-5 cursor-pointer",
+          "group relative flex flex-col w-full gs-post-card px-4 py-3.5 sm:px-5 sm:py-4 cursor-pointer",
           isKeyboardFocused &&
-            "ring-2 ring-[var(--md-sys-color-primary)] border-[var(--md-sys-color-primary)]/50",
+            "ring-1 ring-[#1D9BF0]/70 bg-[#1D9BF0]/[0.04]",
           post.postType === "SENSITIVE" && !isRevealed && "opacity-95",
           className
         )}
@@ -980,47 +992,125 @@ export function PostCard({
                     </div>
                   )}
 
-                  {post.quotedPost && (
-                    <div
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        navigate(`/post/${post.quotedPost.publicId || post.quotedPost.id}`);
-                      }}
-                      className="mt-2.5 mb-2 border border-[var(--lg-border)] rounded-2xl p-3.5 bg-[var(--md-sys-color-surface-container)]/70 hover:bg-[var(--md-sys-color-surface-container)] hover:border-[var(--lg-border-outer)] cursor-pointer transition-all duration-200 active:scale-[0.99]"
-                    >
-                      <div className="flex items-center gap-2 mb-2">
-                        <Avatar
-                          url={post.quotedPost.user?.avatarUrl}
-                          name={
-                            post.quotedPost.user?.displayName ||
-                            post.quotedPost.user?.username
+                  {post.quotedPost && (() => {
+                    const qp = post.quotedPost;
+                    const isRestrictedQuote =
+                      !qp.user ||
+                      Boolean(qp.deletedAt) ||
+                      Boolean(qp.isHidden) ||
+                      qp.moderationStatus === "REJECTED" ||
+                      qp.moderationStatus === "PENDING";
+
+                    if (isRestrictedQuote) {
+                      return (
+                        <div
+                          onClick={(e) => e.stopPropagation()}
+                          className="mt-2.5 mb-2 border border-[var(--lg-border)] rounded-2xl px-3.5 py-3 bg-[var(--md-sys-color-surface-container)]/45 flex items-center gap-2 text-xs text-[var(--md-sys-color-on-surface-variant)]"
+                        >
+                          <Lock className="w-3.5 h-3.5 shrink-0 opacity-75" />
+                          <span>Bu alıntılanan gönderi şu anda görüntülenemiyor.</span>
+                        </div>
+                      );
+                    }
+
+                    const firstQuoteMedia =
+                      Array.isArray(qp.media) && qp.media.length > 0 ? qp.media[0] : null;
+                    const quoteMediaUrl =
+                      typeof firstQuoteMedia === "string"
+                        ? firstQuoteMedia
+                        : firstQuoteMedia?.url || firstQuoteMedia?.mediaUrl || null;
+                    const quoteMediaType =
+                      typeof firstQuoteMedia === "object"
+                        ? String(firstQuoteMedia?.type || firstQuoteMedia?.mediaType || "").toLowerCase()
+                        : "";
+                    const isQuoteVideo =
+                      quoteMediaType.includes("video") ||
+                      (typeof quoteMediaUrl === "string" &&
+                        /\.(mp4|webm|mov|m4v)(\?|$)/i.test(quoteMediaUrl));
+                    const quoteThumbUrl =
+                      (typeof firstQuoteMedia === "object" &&
+                        (firstQuoteMedia?.thumbnailUrl || firstQuoteMedia?.posterUrl)) ||
+                      (!isQuoteVideo ? quoteMediaUrl : null);
+
+                    return (
+                      <div
+                        role="link"
+                        tabIndex={0}
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          navigate(`/post/${qp.publicId || qp.id}`);
+                        }}
+                        onKeyDown={(e) => {
+                          if (e.key === "Enter" || e.key === " ") {
+                            e.preventDefault();
+                            e.stopPropagation();
+                            navigate(`/post/${qp.publicId || qp.id}`);
                           }
-                          size="xs"
-                          className="w-6 h-6"
-                        />
-                        <div className="flex items-center gap-1.5 text-[12.5px] min-w-0">
-                          <span className="font-bold text-[var(--md-sys-color-on-surface)] truncate">
-                            {post.quotedPost.user?.displayName ||
-                              post.quotedPost.user?.username}
-                          </span>
-                          <span className="text-[var(--md-sys-color-on-surface-variant)] truncate">
-                            @{post.quotedPost.user?.username}
-                          </span>
-                          <span className="text-[var(--md-sys-color-on-surface-variant)] opacity-65 shrink-0">
-                            · {formatTimeAgo(post.quotedPost.createdAt)}
-                          </span>
+                        }}
+                        className="mt-2.5 mb-2.5 border border-[var(--lg-border-outer)]/75 rounded-2xl p-3 bg-[var(--md-sys-color-surface-container)]/55 hover:bg-[var(--md-sys-color-surface-container)]/90 hover:border-[var(--md-sys-color-primary)]/35 cursor-pointer transition-all duration-150 active:scale-[0.99] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#3478F6]"
+                      >
+                        <div className="flex items-center gap-2 mb-1.5 min-w-0">
+                          <Avatar
+                            url={qp.user?.avatarUrl}
+                            name={qp.user?.displayName || qp.user?.username}
+                            size="xs"
+                            className="w-5 h-5 shrink-0"
+                          />
+                          <div className="flex items-center gap-1.5 text-[12px] min-w-0 flex-1">
+                            <span className="font-bold text-[var(--md-sys-color-on-surface)] truncate">
+                              {qp.user?.displayName || qp.user?.username}
+                            </span>
+                            {qp.user?.isVerified && (
+                              <VerifiedBadge
+                                iconClassName="w-3 h-3 text-[var(--md-sys-color-primary)] shrink-0"
+                                withModal={false}
+                              />
+                            )}
+                            <span className="text-[var(--md-sys-color-on-surface-variant)] truncate">
+                              @{qp.user?.username}
+                            </span>
+                            {qp.createdAt && (
+                              <span className="text-[var(--md-sys-color-on-surface-variant)] opacity-65 shrink-0">
+                                · {formatTimeAgo(qp.createdAt)}
+                              </span>
+                            )}
+                          </div>
                         </div>
+
+                        {qp.content && (
+                          <p className="text-[13.5px] text-[var(--md-sys-color-on-surface)]/92 line-clamp-3 leading-relaxed break-words">
+                            {qp.content}
+                          </p>
+                        )}
+
+                        {quoteThumbUrl ? (
+                          <div className="mt-2 relative rounded-xl overflow-hidden bg-[var(--md-sys-color-surface-container-high)] border border-[var(--lg-border)] aspect-[16/9] max-h-[168px] w-full">
+                            <img
+                              src={quoteThumbUrl}
+                              alt={qp.content?.slice(0, 60) || "Alıntılanan gönderi medyası"}
+                              loading="lazy"
+                              decoding="async"
+                              className="w-full h-full object-cover"
+                            />
+                            {isQuoteVideo && (
+                              <span className="absolute bottom-2 right-2 w-7 h-7 rounded-full bg-black/60 text-white flex items-center justify-center">
+                                <Play className="w-3.5 h-3.5 fill-white ml-0.5" />
+                              </span>
+                            )}
+                          </div>
+                        ) : quoteMediaUrl ? (
+                          <div className="mt-2 inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-[var(--md-sys-color-primary-container)] text-[11.5px] font-semibold text-[var(--md-sys-color-primary)]">
+                            {isQuoteVideo ? (
+                              <Play className="w-3 h-3 fill-current" />
+                            ) : (
+                              <ImageIcon className="w-3 h-3" />
+                            )}
+                            <span>{isQuoteVideo ? "Video eklentisi" : "Medya eklentisi"}</span>
+                          </div>
+                        ) : null}
                       </div>
-                      <div className="text-[13.5px] text-[var(--md-sys-color-on-surface)]/90 line-clamp-3 leading-relaxed">
-                        {post.quotedPost.content}
-                      </div>
-                      {post.quotedPost.media && post.quotedPost.media.length > 0 && (
-                        <div className="mt-2 text-xs font-semibold text-[var(--md-sys-color-primary)] flex items-center gap-1">
-                          <ImageIcon className="w-3.5 h-3.5" /> Medya eklentisi
-                        </div>
-                      )}
-                    </div>
-                  )}
+                    );
+                  })()}
 
                   {post.media && post.media.length > 0 && (
                     <div className="mt-1 rounded-[18px] overflow-hidden ring-1 ring-black/5 dark:ring-white/[0.06]">
@@ -1059,225 +1149,231 @@ export function PostCard({
             </div>
           )}
 
-          {/* Modern Tactile Pill Action Dock */}
-          <div className="flex items-center justify-between text-[var(--md-sys-color-on-surface-variant)] pt-2.5 mt-3 border-t border-[var(--lg-border)]/65 select-none">
-            <div className="flex items-center gap-1 sm:gap-1.5">
-              {/* Reaction / Like */}
-              <div
-                className="relative"
-                onMouseEnter={handleMouseEnterPicker}
-                onMouseLeave={handleMouseLeavePicker}
-              >
-                <AnimatePresence>
-                  {showReactionPicker && (
-                    <motion.div
-                      initial={{ opacity: 0, y: 10, scale: 0.9 }}
-                      animate={{ opacity: 1, y: 0, scale: 1 }}
-                      exit={{ opacity: 0, y: 8, scale: 0.92 }}
-                      transition={{ type: "spring", stiffness: 460, damping: 28 }}
-                      className="absolute bottom-full left-0 mb-2 flex items-center gap-1 p-1.5 liquid-glass-strong border border-[var(--lg-border-outer)] shadow-xl rounded-full z-50"
-                    >
-                      {[
-                        { type: "like", label: "Beğen", Icon: ThumbsUp, color: "text-sky-500 hover:bg-sky-500/15" },
-                        { type: "love", label: "Sevgi", Icon: Heart, color: "text-rose-500 hover:bg-rose-500/15" },
-                        { type: "haha", label: "Güldürdü", Icon: Laugh, color: "text-amber-500 hover:bg-amber-500/15" },
-                        { type: "wow", label: "Harika", Icon: Sparkles, color: "text-violet-500 hover:bg-violet-500/15" },
-                        { type: "sad", label: "Üzücü", Icon: Frown, color: "text-indigo-400 hover:bg-indigo-500/15" },
-                        { type: "angry", label: "Ateşli", Icon: Flame, color: "text-orange-500 hover:bg-orange-500/15" },
-                      ].map(({ type, label, Icon, color }) => (
-                        <button
-                          key={type}
-                          type="button"
-                          onClick={(e) => handleReaction(e, type)}
-                          className={cn(
-                            "w-8 h-8 rounded-full inline-flex items-center justify-center hover:scale-125 transition-transform duration-150 origin-bottom active:scale-90 cursor-pointer",
-                            color,
-                            reactionType === type && "bg-[var(--md-sys-color-primary-container)] ring-1 ring-[var(--md-sys-color-primary)]/40"
-                          )}
-                          title={label}
-                          aria-label={label}
-                        >
-                          <Icon className={cn("w-4 h-4", type === "love" && "fill-current")} />
-                        </button>
-                      ))}
-                    </motion.div>
-                  )}
-                </AnimatePresence>
+          {/* Balanced Single-Row 6-Action Bar: Yorum · Yeniden Paylaşım · Beğeni · Görüntülenme · Kaydetme · Paylaşma */}
+          <div className="flex items-center justify-between gap-1 text-[var(--md-sys-color-on-surface-variant)] pt-2.5 mt-3 border-t border-[var(--lg-border)]/70 select-none">
+            {/* 1. Yorum */}
+            <button
+              type="button"
+              onClick={(e) => {
+                e.stopPropagation();
+                navigate(`/post/${postPublicId}`);
+              }}
+              aria-label={`${post.commentCount || 0} yorum. Yorum yap.`}
+              className="group/btn inline-flex items-center justify-center gap-1 min-h-[36px] px-2 sm:px-2.5 rounded-full text-[var(--md-sys-color-on-surface-variant)] hover:text-[var(--md-sys-color-primary)] hover:bg-[var(--md-sys-color-primary)]/10 transition-colors duration-100 cursor-pointer"
+            >
+              <MessageCircle className="w-[17px] h-[17px] stroke-[1.85] shrink-0" />
+              <span className="text-[11.5px] sm:text-[12px] font-semibold tabular-nums">
+                {formatCompactCount(post.commentCount || 0)}
+              </span>
+            </button>
 
-                <button
-                  type="button"
-                  onClick={(e) => handleReaction(e, reactionType || "like")}
-                  aria-label={`${likeCount} tepki.`}
-                  className={cn(
-                    "group/btn inline-flex items-center gap-1.5 h-8 px-2.5 sm:px-3 rounded-full transition-all duration-150 active:scale-95 cursor-pointer",
-                    reactionType
-                      ? "text-rose-500 bg-rose-500/12 ring-1 ring-rose-500/20 font-semibold"
-                      : "text-[var(--md-sys-color-on-surface-variant)] hover:text-rose-500 hover:bg-rose-500/10"
-                  )}
-                >
-                  <span
-                    key={`reaction-${reactionType || "none"}`}
+            {/* 2. Yeniden Paylaşım */}
+            <div onClick={(e) => e.stopPropagation()}>
+              <Dropdown>
+                <DropdownTrigger>
+                  <button
+                    type="button"
+                    aria-label={`${repostCount} yeniden paylaşım.`}
                     className={cn(
-                      "inline-flex items-center justify-center",
-                      reactionType && "icon-anim-heart gs-heart-burst"
+                      "group/btn inline-flex items-center justify-center gap-1 min-h-[36px] px-2 sm:px-2.5 rounded-full transition-colors duration-100 cursor-pointer",
+                      reposted
+                        ? "text-[#35C6D8] bg-[#35C6D8]/12 ring-1 ring-[#35C6D8]/25 font-semibold"
+                        : "text-[var(--md-sys-color-on-surface-variant)] hover:text-[#35C6D8] hover:bg-[#35C6D8]/10"
                     )}
                   >
-                    {reactionType === "love" ? (
-                      <Heart className="w-[16px] h-[16px] fill-rose-500 stroke-rose-500 icon-hover-lift" />
-                    ) : reactionType === "haha" ? (
-                      <Laugh className="w-[16px] h-[16px] text-amber-500 icon-hover-lift" />
-                    ) : reactionType === "wow" ? (
-                      <Sparkles className="w-[16px] h-[16px] text-violet-500 icon-hover-lift" />
-                    ) : reactionType === "sad" ? (
-                      <Frown className="w-[16px] h-[16px] text-indigo-400 icon-hover-lift" />
-                    ) : reactionType === "angry" ? (
-                      <Flame className="w-[16px] h-[16px] text-orange-500 fill-orange-500/30 icon-hover-lift" />
-                    ) : reactionType === "like" ? (
-                      <ThumbsUp className="w-[16px] h-[16px] text-sky-500 fill-sky-500/20 icon-hover-lift" />
-                    ) : (
-                      <Heart className="w-[16px] h-[16px] stroke-[1.9] icon-hover-lift" />
-                    )}
-                  </span>
-                  <span className="text-[12px] font-semibold tabular-nums">{likeCount}</span>
-                </button>
-              </div>
-
-              {/* Comment */}
-              <button
-                type="button"
-                onClick={(e) => {
-                  e.stopPropagation();
-                  navigate(`/post/${postPublicId}`);
-                }}
-                aria-label={`${post.commentCount || 0} yorum. Yorum yap.`}
-                className="group/btn inline-flex items-center gap-1.5 h-8 px-2.5 sm:px-3 rounded-full text-[var(--md-sys-color-on-surface-variant)] hover:text-[var(--md-sys-color-primary)] hover:bg-[var(--md-sys-color-primary)]/10 transition-all duration-150 active:scale-95 cursor-pointer"
-              >
-                <MessageCircle className="w-[16px] h-[16px] stroke-[1.9] icon-hover-lift" />
-                <span className="text-[12px] font-semibold tabular-nums">
-                  {post.commentCount || 0}
-                </span>
-              </button>
-
-              {/* Repost / Quote / Hikâyeye Ekle */}
-              <div onClick={(e) => e.stopPropagation()}>
-                <Dropdown>
-                  <DropdownTrigger>
-                    <button
-                      type="button"
-                      aria-label={`${repostCount} yeniden paylaşım.`}
-                      className={cn(
-                        "group/btn inline-flex items-center gap-1.5 h-8 px-2.5 sm:px-3 rounded-full transition-all duration-150 active:scale-95 cursor-pointer",
-                        reposted
-                          ? "text-emerald-500 bg-emerald-500/12 ring-1 ring-emerald-500/20 font-semibold"
-                          : "text-[var(--md-sys-color-on-surface-variant)] hover:text-emerald-500 hover:bg-emerald-500/10"
-                      )}
+                    <span
+                      key={`repost-${reposted ? "on" : "off"}`}
+                      className={cn("inline-flex items-center justify-center", reposted && "icon-anim-repost")}
                     >
-                      <span
-                        key={`repost-${reposted ? "on" : "off"}`}
-                        className={cn("inline-flex items-center justify-center", reposted && "icon-anim-repost")}
+                      <Repeat2
+                        className={cn(
+                          "w-[17px] h-[17px] shrink-0",
+                          reposted ? "stroke-[2.2]" : "stroke-[1.85]"
+                        )}
+                      />
+                    </span>
+                    <span className="text-[11.5px] sm:text-[12px] font-semibold tabular-nums">
+                      {formatCompactCount(repostCount)}
+                    </span>
+                  </button>
+                </DropdownTrigger>
+                <DropdownContent align="left" className="w-48 rounded-2xl p-1">
+                  <DropdownItem
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      handleRepost(e);
+                    }}
+                  >
+                    <div className="flex items-center gap-2">
+                      <Repeat2 className="w-4 h-4" />
+                      <span>{reposted ? "Repost'u Geri Al" : "Repost"}</span>
+                    </div>
+                  </DropdownItem>
+                  <DropdownItem
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      navigate(`/create?quoteId=${post.id}`);
+                    }}
+                  >
+                    <div className="flex items-center gap-2">
+                      <svg
+                        xmlns="http://www.w3.org/2000/svg"
+                        width="16"
+                        height="16"
+                        viewBox="0 0 24 24"
+                        fill="none"
+                        stroke="currentColor"
+                        strokeWidth="2"
+                        strokeLinecap="round"
+                        strokeLinejoin="round"
                       >
-                        <Repeat2
-                          className={cn(
-                            "w-[16px] h-[16px] transition-transform duration-200 group-hover/btn:rotate-45",
-                            reposted ? "stroke-[2.2]" : "stroke-[1.9]"
-                          )}
-                        />
-                      </span>
-                      <span className="text-[12px] font-semibold tabular-nums">
-                        {repostCount}
-                      </span>
-                    </button>
-                  </DropdownTrigger>
-                  <DropdownContent align="left" className="w-48 rounded-2xl p-1">
-                    <DropdownItem
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        handleRepost(e);
-                      }}
-                    >
-                      <div className="flex items-center gap-2">
-                        <Repeat2 className="w-4 h-4" />
-                        <span>{reposted ? "Repost'u Geri Al" : "Repost"}</span>
-                      </div>
-                    </DropdownItem>
-                    <DropdownItem
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        navigate(`/create?quoteId=${post.id}`);
-                      }}
-                    >
-                      <div className="flex items-center gap-2">
-                        <svg
-                          xmlns="http://www.w3.org/2000/svg"
-                          width="16"
-                          height="16"
-                          viewBox="0 0 24 24"
-                          fill="none"
-                          stroke="currentColor"
-                          strokeWidth="2"
-                          strokeLinecap="round"
-                          strokeLinejoin="round"
-                        >
-                          <path d="M17 3a2.85 2.83 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5Z" />
-                          <path d="m15 5 4 4" />
-                        </svg>
-                        <span>Alıntıla</span>
-                      </div>
-                    </DropdownItem>
-                    <DropdownItem onClick={handleShareToStory}>
-                      <div className="flex items-center gap-2 text-[var(--md-sys-color-primary)] font-semibold">
-                        <Sparkles className="w-4 h-4" />
-                        <span>Hikâyeye Ekle</span>
-                      </div>
-                    </DropdownItem>
-                  </DropdownContent>
-                </Dropdown>
-              </div>
+                        <path d="M17 3a2.85 2.83 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5Z" />
+                        <path d="m15 5 4 4" />
+                      </svg>
+                      <span>Alıntıla</span>
+                    </div>
+                  </DropdownItem>
+                  <DropdownItem onClick={handleShareToStory}>
+                    <div className="flex items-center gap-2 text-[var(--md-sys-color-primary)] font-semibold">
+                      <Sparkles className="w-4 h-4" />
+                      <span>Hikâyeye Ekle</span>
+                    </div>
+                  </DropdownItem>
+                </DropdownContent>
+              </Dropdown>
             </div>
 
-            <div className="flex items-center gap-1" onClick={(e) => e.stopPropagation()}>
-              <div
-                className="hidden sm:inline-flex items-center gap-1 px-2 h-7 rounded-full bg-[var(--md-sys-color-surface-container)]/70 text-[var(--md-sys-color-on-surface-variant)] text-[11px] font-semibold tabular-nums mr-0.5"
-                title={`${post.viewCount || 0} görüntülenme`}
-              >
-                <Eye className="w-3.5 h-3.5 stroke-[1.8]" />
-                <span>{post.viewCount || 0}</span>
-              </div>
+            {/* 3. Beğeni (Nova Blue Active Highlight + Micro Scale Animation) */}
+            <div
+              className="relative"
+              onMouseEnter={handleMouseEnterPicker}
+              onMouseLeave={handleMouseLeavePicker}
+            >
+              <AnimatePresence>
+                {showReactionPicker && (
+                  <motion.div
+                    initial={{ opacity: 0, y: 8, scale: 0.92 }}
+                    animate={{ opacity: 1, y: 0, scale: 1 }}
+                    exit={{ opacity: 0, y: 6, scale: 0.94 }}
+                    transition={{ duration: 0.14 }}
+                    className="absolute bottom-full left-1/2 -translate-x-1/2 mb-2 flex items-center gap-1 p-1.5 liquid-glass-strong border border-[var(--lg-border-outer)] shadow-xl rounded-full z-50"
+                  >
+                    {[
+                      { type: "like", label: "Beğen", Icon: ThumbsUp, color: "text-[#3478F6] hover:bg-[#3478F6]/15" },
+                      { type: "love", label: "Sevgi", Icon: Heart, color: "text-rose-500 hover:bg-rose-500/15" },
+                      { type: "haha", label: "Güldürdü", Icon: Laugh, color: "text-amber-500 hover:bg-amber-500/15" },
+                      { type: "wow", label: "Harika", Icon: Sparkles, color: "text-violet-500 hover:bg-violet-500/15" },
+                      { type: "sad", label: "Üzücü", Icon: Frown, color: "text-indigo-400 hover:bg-indigo-500/15" },
+                      { type: "angry", label: "Ateşli", Icon: Flame, color: "text-orange-500 hover:bg-orange-500/15" },
+                    ].map(({ type, label, Icon, color }) => (
+                      <button
+                        key={type}
+                        type="button"
+                        onClick={(e) => handleReaction(e, type)}
+                        className={cn(
+                          "w-8 h-8 rounded-full inline-flex items-center justify-center hover:scale-120 transition-transform duration-150 origin-bottom active:scale-90 cursor-pointer",
+                          color,
+                          reactionType === type && "bg-[var(--md-sys-color-primary-container)] ring-1 ring-[var(--md-sys-color-primary)]/40"
+                        )}
+                        title={label}
+                        aria-label={label}
+                      >
+                        <Icon className={cn("w-4 h-4", type === "love" && "fill-current")} />
+                      </button>
+                    ))}
+                  </motion.div>
+                )}
+              </AnimatePresence>
 
               <button
                 type="button"
-                onClick={handleBookmark}
-                aria-label={saved ? "Kaydedilenlerden kaldır" : "Kaydet"}
+                onClick={(e) => handleReaction(e, reactionType || "like")}
+                aria-label={`${likeCount} beğeni.`}
+                aria-pressed={Boolean(reactionType)}
                 className={cn(
-                  "group/btn w-8 h-8 rounded-full transition-all duration-150 active:scale-90 flex items-center justify-center cursor-pointer",
-                  saved
-                    ? "text-[var(--md-sys-color-primary)] bg-[var(--md-sys-color-primary)]/14 ring-1 ring-[var(--md-sys-color-primary)]/25"
-                    : "text-[var(--md-sys-color-on-surface-variant)] hover:text-[var(--md-sys-color-primary)] hover:bg-[var(--md-sys-color-primary)]/10"
+                  "group/btn inline-flex items-center justify-center gap-1 min-h-[36px] px-2 sm:px-2.5 rounded-full transition-colors duration-100 cursor-pointer",
+                  reactionType
+                    ? "text-[#1D9BF0] bg-[#1D9BF0]/14 ring-1 ring-[#1D9BF0]/30 font-semibold"
+                    : "text-[var(--md-sys-color-on-surface-variant)] hover:text-[#1D9BF0] hover:bg-[#1D9BF0]/10"
                 )}
               >
                 <span
-                  key={`bookmark-${saved ? "on" : "off"}`}
-                  className={cn("inline-flex items-center justify-center", saved && "icon-anim-bookmark")}
+                  key={`reaction-${reactionType || "none"}`}
+                  className={cn(
+                    "inline-flex items-center justify-center",
+                    reactionType && "icon-anim-heart"
+                  )}
                 >
-                  <Bookmark
-                    className={cn(
-                      "w-[16px] h-[16px] icon-hover-lift",
-                      saved
-                        ? "fill-[var(--md-sys-color-primary)] stroke-[var(--md-sys-color-primary)]"
-                        : "stroke-[1.9]"
-                    )}
-                  />
+                  {reactionType === "love" ? (
+                    <Heart className="w-[17px] h-[17px] fill-[#1D9BF0] stroke-[#1D9BF0] shrink-0" />
+                  ) : reactionType === "haha" ? (
+                    <Laugh className="w-[17px] h-[17px] text-amber-500 shrink-0" />
+                  ) : reactionType === "wow" ? (
+                    <Sparkles className="w-[17px] h-[17px] text-violet-500 shrink-0" />
+                  ) : reactionType === "sad" ? (
+                    <Frown className="w-[17px] h-[17px] text-indigo-400 shrink-0" />
+                  ) : reactionType === "angry" ? (
+                    <Flame className="w-[17px] h-[17px] text-orange-500 fill-orange-500/30 shrink-0" />
+                  ) : reactionType === "like" ? (
+                    <Heart className="w-[17px] h-[17px] fill-[#1D9BF0] stroke-[#1D9BF0] shrink-0" />
+                  ) : (
+                    <Heart className="w-[17px] h-[17px] stroke-[1.85] shrink-0" />
+                  )}
+                </span>
+                <span className="text-[11.5px] sm:text-[12px] font-semibold tabular-nums">
+                  {formatCompactCount(likeCount)}
                 </span>
               </button>
+            </div>
 
+            {/* 4. Görüntülenme */}
+            <div
+              className="inline-flex items-center justify-center gap-1 min-h-[36px] px-1.5 sm:px-2 text-[var(--md-sys-color-on-surface-variant)] text-[11.5px] sm:text-[12px] font-medium tabular-nums"
+              title={`${post.viewCount || 0} görüntülenme`}
+              aria-label={`${post.viewCount || 0} görüntülenme`}
+            >
+              <Eye className="w-[16px] h-[16px] stroke-[1.85] shrink-0 opacity-85" />
+              <span>{formatCompactCount(post.viewCount || 0)}</span>
+            </div>
+
+            {/* 5. Kaydetme */}
+            <button
+              type="button"
+              onClick={handleBookmark}
+              aria-label={saved ? "Kaydedilenlerden kaldır" : "Kaydet"}
+              aria-pressed={saved}
+              className={cn(
+                "group/btn min-w-[36px] min-h-[36px] rounded-full transition-colors duration-100 inline-flex items-center justify-center cursor-pointer",
+                saved
+                  ? "text-[var(--md-sys-color-primary)] bg-[var(--md-sys-color-primary)]/14 ring-1 ring-[var(--md-sys-color-primary)]/30"
+                  : "text-[var(--md-sys-color-on-surface-variant)] hover:text-[var(--md-sys-color-primary)] hover:bg-[var(--md-sys-color-primary)]/10"
+              )}
+            >
+              <span
+                key={`bookmark-${saved ? "on" : "off"}`}
+                className={cn("inline-flex items-center justify-center", saved && "icon-anim-bookmark")}
+              >
+                <Bookmark
+                  className={cn(
+                    "w-[17px] h-[17px] shrink-0",
+                    saved
+                      ? "fill-[var(--md-sys-color-primary)] stroke-[var(--md-sys-color-primary)]"
+                      : "stroke-[1.85]"
+                  )}
+                />
+              </span>
+            </button>
+
+            {/* 6. Paylaşma */}
+            <div onClick={(e) => e.stopPropagation()}>
               <Dropdown>
                 <DropdownTrigger>
                   <button
                     type="button"
                     aria-label="Paylaş"
-                    className="group/btn w-8 h-8 rounded-full text-[var(--md-sys-color-on-surface-variant)] hover:text-[var(--md-sys-color-primary)] hover:bg-[var(--md-sys-color-primary)]/10 transition-all duration-150 active:scale-90 flex items-center justify-center cursor-pointer"
+                    className="group/btn min-w-[36px] min-h-[36px] rounded-full text-[var(--md-sys-color-on-surface-variant)] hover:text-[var(--md-sys-color-primary)] hover:bg-[var(--md-sys-color-primary)]/10 transition-colors duration-100 inline-flex items-center justify-center cursor-pointer"
                   >
-                    <Share2 className="w-[16px] h-[16px] stroke-[1.9] icon-hover-tilt" />
+                    <Share2 className="w-[17px] h-[17px] stroke-[1.85] shrink-0" />
                   </button>
                 </DropdownTrigger>
                 <DropdownContent align="right" className="w-52 rounded-2xl p-1">
@@ -1311,13 +1407,17 @@ export function PostCard({
           </div>
         </div>
 
-        <ReportDialog
-          isOpen={showReportDialog}
-          onClose={() => setShowReportDialog(false)}
-          targetType="post"
-          targetId={post.id}
-        />
+        {showReportDialog && (
+          <Suspense fallback={null}>
+            <ReportDialog
+              isOpen={showReportDialog}
+              onClose={() => setShowReportDialog(false)}
+              targetType="post"
+              targetId={post.id}
+            />
+          </Suspense>
+        )}
       </article>
     </div>
   );
-}
+});

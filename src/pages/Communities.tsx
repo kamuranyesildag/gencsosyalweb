@@ -1,44 +1,41 @@
-import { useSEO } from "../hooks/useSEO";
-import React, { useEffect, useState, useMemo } from "react";
+import React, {
+  useCallback,
+  useDeferredValue,
+  useEffect,
+  useMemo,
+  useState,
+} from "react";
 import { useNavigate, useSearchParams } from "react-router";
-import { motion, AnimatePresence } from "motion/react";
+import { motion, AnimatePresence, useReducedMotion } from "motion/react";
 import {
   Users,
   Plus,
   X,
-  ArrowUpRight,
   Search,
   Lock,
   Globe,
-  Crown,
-  Shield,
-  SlidersHorizontal,
-  UserPlus,
   Check,
   Clock,
   Image as ImageIcon,
-  FileText,
-  LayoutGrid,
-  List,
-  PenSquare,
   Camera,
   Loader2,
-  Compass,
-  FolderGit2,
-  TrendingUp,
+  AlertCircle,
+  RefreshCw,
+  ArrowUpDown,
+  ChevronRight,
 } from "lucide-react";
+import { useSEO } from "../hooks/useSEO";
 import { fetchApi } from "../lib/api";
 import { toast } from "../components/ui/Toast";
 import { Button } from "../components/ui/Button";
-import { EmptyState } from "../components/ui/EmptyState";
-import { SkeletonList } from "../components/ui/Skeleton";
+import { confirmDialog } from "../components/ui/ConfirmDialog";
 import { useAuthStore } from "../context/useAuth";
 import { useAuthModalStore } from "../context/useAuthModal";
 import { backdropVariants, modalVariants } from "../lib/motion";
+import { triggerHaptic } from "../utils/haptics";
 import { cn } from "../lib/utils";
 
-const CATEGORIES = [
-  "Tümü",
+const CREATE_CATEGORIES = [
   "Yazılım",
   "Yapay Zeka",
   "Tasarım",
@@ -58,48 +55,117 @@ const QUICK_RULE_TEMPLATES = [
   "Proje geri bildirimi isterken kullanılan teknoloji yığınını ve amacını belirtin.",
 ];
 
-type ViewMode = "all" | "joined" | "managed" | "public" | "private";
-type SortMode = "popular" | "active" | "newest" | "alphabetical";
-type LayoutMode = "grid" | "list";
+interface CommunityItem {
+  id: number;
+  name: string;
+  slug: string;
+  description?: string | null;
+  avatarUrl?: string | null;
+  coverUrl?: string | null;
+  category?: string | null;
+  isPrivate?: boolean;
+  ownerId?: number;
+  createdAt?: string;
+  memberCount?: number;
+  postCount?: number;
+  isMember?: boolean;
+  role?: string | null;
+  isOwner?: boolean;
+  isModerator?: boolean;
+}
 
-function getCategoryCoverGradient(category?: string): string {
-  switch (category) {
-    case "Yazılım":
-      return "from-blue-600/25 via-indigo-600/15 to-slate-900/10";
-    case "Yapay Zeka":
-      return "from-indigo-600/25 via-blue-500/15 to-cyan-500/10";
-    case "Tasarım":
-      return "from-rose-500/20 via-amber-500/15 to-orange-500/10";
-    case "Girişimcilik":
-      return "from-emerald-600/25 via-teal-500/15 to-blue-600/10";
-    case "Robotik":
-      return "from-cyan-600/25 via-blue-600/15 to-slate-800/15";
-    case "Oyun":
-      return "from-violet-600/25 via-indigo-500/15 to-blue-500/10";
-    case "Bilim":
-      return "from-teal-600/25 via-emerald-500/15 to-cyan-500/10";
-    default:
-      return "from-blue-600/20 via-indigo-500/12 to-transparent";
-  }
+type PrimaryTab = "discover" | "joined";
+type SortMode = "popular" | "active" | "newest" | "alphabetical";
+
+function normalizeTr(value: string): string {
+  return value.toLocaleLowerCase("tr-TR").trim();
+}
+
+function formatCompactCount(count: number): string {
+  const n = Number(count || 0);
+  if (!Number.isFinite(n) || n <= 0) return "0";
+  if (n >= 1_000_000) return `${(n / 1_000_000).toFixed(1).replace(/\.0$/, "")}M`;
+  if (n >= 1_000) return `${(n / 1_000).toFixed(1).replace(/\.0$/, "")}B`;
+  return n.toLocaleString("tr-TR");
+}
+
+function generateSlug(str: string): string {
+  return str
+    .toLowerCase()
+    .replace(/ğ/g, "g")
+    .replace(/ü/g, "u")
+    .replace(/ş/g, "s")
+    .replace(/ı/g, "i")
+    .replace(/ö/g, "o")
+    .replace(/ç/g, "c")
+    .replace(/[^a-z0-9]/g, "-")
+    .replace(/-+/g, "-")
+    .replace(/^-|-$/g, "");
+}
+
+function CommunityCardsSkeleton() {
+  return (
+    <div
+      className="grid grid-cols-1 md:grid-cols-2 gap-3 sm:gap-3.5"
+      aria-busy="true"
+      aria-label="Topluluklar yükleniyor"
+    >
+      {[1, 2, 3, 4, 5, 6].map((i) => (
+        <div
+          key={i}
+          className="rounded-2xl bg-[var(--md-sys-color-surface-container-low)] border border-[var(--lg-border)] p-4 flex flex-col gap-3"
+        >
+          <div className="flex items-start gap-3">
+            <div className="w-12 h-12 rounded-2xl gs-skeleton shrink-0" />
+            <div className="flex-1 min-w-0 space-y-2 pt-0.5">
+              <div className="h-4 w-2/3 rounded-md gs-skeleton" />
+              <div className="h-3 w-1/2 rounded-md gs-skeleton" />
+            </div>
+            <div className="h-9 w-20 rounded-full gs-skeleton shrink-0" />
+          </div>
+          <div className="space-y-1.5">
+            <div className="h-3 w-full rounded-md gs-skeleton" />
+            <div className="h-3 w-4/5 rounded-md gs-skeleton" />
+          </div>
+        </div>
+      ))}
+    </div>
+  );
 }
 
 export function Communities() {
   useSEO({
     title: "Topluluklar — İlgi Alanına Göre Gruplar | Genç Sosyal",
     description:
-      "Yazılım, yapay zekâ, tasarım, robotik, üniversite kulüpleri ve girişimcilik topluluklarına katıl; etkinlikler düzenle ve birlikte üret.",
+      "İlgi alanlarını keşfet, topluluklara katıl ve birlikte üret.",
     canonicalPath: "/communities",
     allowIndexing: true,
   });
 
-  const [communities, setCommunities] = useState<any[]>([]);
+  const { isAuthenticated, user } = useAuthStore();
+  const { openModal } = useAuthModalStore();
+  const navigate = useNavigate();
+  const [searchParams, setSearchParams] = useSearchParams();
+  const prefersReducedMotion = useReducedMotion();
+
+  const [communities, setCommunities] = useState<CommunityItem[]>([]);
   const [loading, setLoading] = useState(true);
-  const [showCreate, setShowCreate] = useState(false);
-  const [joiningId, setJoiningId] = useState<number | null>(null);
+  const [loadError, setLoadError] = useState<string | null>(null);
+
+  // Membership mutation guards (prevent duplicate concurrent requests per community)
+  const [busyCommunityId, setBusyCommunityId] = useState<number | null>(null);
   const [pendingIds, setPendingIds] = useState<Record<number, boolean>>({});
   const [failedImages, setFailedImages] = useState<Record<string, boolean>>({});
 
-  // Create Community Studio State
+  // Navigation / Discovery Filters
+  const [activeTab, setActiveTab] = useState<PrimaryTab>("discover");
+  const [searchQuery, setSearchQuery] = useState("");
+  const deferredSearch = useDeferredValue(searchQuery);
+  const [selectedCategory, setSelectedCategory] = useState("Tümü");
+  const [sortMode, setSortMode] = useState<SortMode>("popular");
+
+  // Create Community Modal State
+  const [showCreate, setShowCreate] = useState(false);
   const [newName, setNewName] = useState("");
   const [newDesc, setNewDesc] = useState("");
   const [newSlug, setNewSlug] = useState("");
@@ -111,18 +177,6 @@ export function Communities() {
   const [uploadingAvatar, setUploadingAvatar] = useState(false);
   const [uploadingCover, setUploadingCover] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
-
-  // Filter, Sort & Layout State
-  const [viewMode, setViewMode] = useState<ViewMode>("all");
-  const [sortMode, setSortMode] = useState<SortMode>("popular");
-  const [layoutMode, setLayoutMode] = useState<LayoutMode>("grid");
-  const [searchQuery, setSearchQuery] = useState("");
-  const [selectedCategory, setSelectedCategory] = useState("Tümü");
-
-  const { isAuthenticated, user } = useAuthStore();
-  const { openModal } = useAuthModalStore();
-  const navigate = useNavigate();
-  const [searchParams, setSearchParams] = useSearchParams();
 
   useEffect(() => {
     if (searchParams.get("create") === "1") {
@@ -137,36 +191,227 @@ export function Communities() {
     }
   }, [searchParams, isAuthenticated, openModal, setSearchParams]);
 
-  const loadCommunities = async () => {
+  useEffect(() => {
+    if (!showCreate) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape") setShowCreate(false);
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [showCreate]);
+
+  const loadCommunities = useCallback(async () => {
+    setLoading(true);
+    setLoadError(null);
     try {
       const res = await fetchApi("/communities?limit=50");
-      const json = await res.json();
-      if (json.success) setCommunities(json.data || []);
-    } catch (e) {
-      console.error(e);
+      const json = await res.json().catch(() => null);
+      if (!res.ok || !json?.success) {
+        throw new Error(
+          json?.error?.message || "Topluluklar yüklenirken bir sorun oluştu."
+        );
+      }
+      setCommunities(Array.isArray(json.data) ? json.data : []);
+    } catch (err: any) {
+      setLoadError(
+        err?.message || "Sunucuya bağlanılamadı. İnternet bağlantını kontrol et."
+      );
     } finally {
       setLoading(false);
     }
-  };
+  }, []);
 
   useEffect(() => {
     loadCommunities();
-  }, []);
+  }, [loadCommunities, user?.id]);
 
-  const generateSlug = (str: string) => {
-    return str
-      .toLowerCase()
-      .replace(/ğ/g, "g")
-      .replace(/ü/g, "u")
-      .replace(/ş/g, "s")
-      .replace(/ı/g, "i")
-      .replace(/ö/g, "o")
-      .replace(/ç/g, "c")
-      .replace(/[^a-z0-9]/g, "-")
-      .replace(/-+/g, "-")
-      .replace(/^-|-$/g, "");
+  // Real categories present in loaded communities (never render dead 0-count chips)
+  const availableCategories = useMemo(() => {
+    const counts = new Map<string, number>();
+    for (const c of communities) {
+      const cat = (c.category || "Genel").trim();
+      counts.set(cat, (counts.get(cat) || 0) + 1);
+    }
+    const sortedCats = Array.from(counts.entries())
+      .sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0], "tr"))
+      .map(([name, count]) => ({ name, count }));
+
+    return [{ name: "Tümü", count: communities.length }, ...sortedCats];
+  }, [communities]);
+
+  const joinedCount = useMemo(
+    () => communities.filter((c) => Boolean(c.isMember)).length,
+    [communities]
+  );
+
+  // Ensure selectedCategory stays valid if list reloads
+  useEffect(() => {
+    if (
+      selectedCategory !== "Tümü" &&
+      !availableCategories.some((cat) => cat.name === selectedCategory)
+    ) {
+      setSelectedCategory("Tümü");
+    }
+  }, [availableCategories, selectedCategory]);
+
+  const filteredCommunities = useMemo(() => {
+    const q = normalizeTr(deferredSearch);
+    const list = communities.filter((c) => {
+      if (activeTab === "joined" && !c.isMember) return false;
+
+      if (
+        selectedCategory !== "Tümü" &&
+        (c.category || "Genel").trim() !== selectedCategory
+      ) {
+        return false;
+      }
+
+      if (!q) return true;
+      return (
+        normalizeTr(c.name || "").includes(q) ||
+        normalizeTr(c.description || "").includes(q) ||
+        normalizeTr(c.slug || "").includes(q) ||
+        normalizeTr(c.category || "").includes(q)
+      );
+    });
+
+    return [...list].sort((a, b) => {
+      if (sortMode === "popular") {
+        return (b.memberCount || 0) - (a.memberCount || 0);
+      }
+      if (sortMode === "active") {
+        return (b.postCount || 0) - (a.postCount || 0);
+      }
+      if (sortMode === "alphabetical") {
+        return (a.name || "").localeCompare(b.name || "", "tr");
+      }
+      const dateA = a.createdAt ? new Date(a.createdAt).getTime() : 0;
+      const dateB = b.createdAt ? new Date(b.createdAt).getTime() : 0;
+      return dateB - dateA;
+    });
+  }, [communities, activeTab, selectedCategory, deferredSearch, sortMode]);
+
+  const hasActiveFilters =
+    Boolean(searchQuery.trim()) || selectedCategory !== "Tümü";
+
+  const handleResetFilters = () => {
+    setSearchQuery("");
+    setSelectedCategory("Tümü");
   };
 
+  const handleSelectTab = (tab: PrimaryTab) => {
+    triggerHaptic("selection");
+    if (tab === "joined" && !isAuthenticated) {
+      openModal();
+      return;
+    }
+    setActiveTab(tab);
+  };
+
+  const handleJoinCommunity = async (
+    e: React.MouseEvent,
+    community: CommunityItem
+  ) => {
+    e.stopPropagation();
+    if (!isAuthenticated) {
+      openModal();
+      return;
+    }
+    if (busyCommunityId !== null || pendingIds[community.id]) return;
+
+    triggerHaptic("medium");
+    setBusyCommunityId(community.id);
+    try {
+      const res = await fetchApi(`/communities/${community.id}/join`, {
+        method: "POST",
+      });
+      const json = await res.json().catch(() => null);
+      if (!res.ok || !json?.success) {
+        throw new Error(json?.error?.message || "Katılma işlemi tamamlanamadı.");
+      }
+
+      if (json.data?.status === "PENDING") {
+        setPendingIds((prev) => ({ ...prev, [community.id]: true }));
+        toast.success("Üyelik isteğin topluluk yöneticilerine iletildi.");
+      } else {
+        setCommunities((prev) =>
+          prev.map((item) =>
+            item.id === community.id
+              ? {
+                  ...item,
+                  isMember: true,
+                  role: "MEMBER",
+                  memberCount: Number(item.memberCount || 0) + 1,
+                }
+              : item
+          )
+        );
+        toast.success(`${community.name} topluluğuna katıldın.`);
+      }
+    } catch (err: any) {
+      toast.error(err?.message || "Bağlantı hatası oluştu.");
+    } finally {
+      setBusyCommunityId(null);
+    }
+  };
+
+  const handleLeaveCommunity = async (
+    e: React.MouseEvent,
+    community: CommunityItem
+  ) => {
+    e.stopPropagation();
+    if (!isAuthenticated || busyCommunityId !== null) return;
+
+    const isOwner =
+      Boolean(community.isOwner) ||
+      community.ownerId === user?.id ||
+      community.role === "OWNER";
+    if (isOwner) {
+      navigate(`/communities/${community.slug}`);
+      return;
+    }
+
+    const confirmed = await confirmDialog({
+      title: "Topluluktan Ayrıl",
+      message: `${community.name} topluluğundan ayrılmak istediğine emin misin?`,
+      confirmLabel: "Ayrıl",
+      cancelLabel: "Vazgeç",
+      variant: "danger",
+    });
+    if (!confirmed) return;
+
+    triggerHaptic("light");
+    setBusyCommunityId(community.id);
+    try {
+      const res = await fetchApi(`/communities/${community.id}/leave`, {
+        method: "DELETE",
+      });
+      const json = await res.json().catch(() => null);
+      if (!res.ok || !json?.success) {
+        throw new Error(json?.error?.message || "Ayrılma işlemi başarısız oldu.");
+      }
+
+      setCommunities((prev) =>
+        prev.map((item) =>
+          item.id === community.id
+            ? {
+                ...item,
+                isMember: false,
+                role: null,
+                memberCount: Math.max(0, Number(item.memberCount || 1) - 1),
+              }
+            : item
+        )
+      );
+      toast.success(`${community.name} topluluğundan ayrıldın.`);
+    } catch (err: any) {
+      toast.error(err?.message || "İşlem sırasında bir hata oluştu.");
+    } finally {
+      setBusyCommunityId(null);
+    }
+  };
+
+  // Create Community Handlers (preserving existing API & upload flows)
   const handleNameChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const val = e.target.value;
     setNewName(val);
@@ -206,10 +451,10 @@ export function Communities() {
       if (json.success && json.data?.url) {
         if (target === "avatar") {
           setNewAvatarUrl(json.data.url);
-          toast.success("Topluluk simgesi yüklendi.");
+          toast.success("Topluluk görseli yüklendi.");
         } else {
           setNewCoverUrl(json.data.url);
-          toast.success("Topluluk kapak görseli yüklendi.");
+          toast.success("Kapak görseli yüklendi.");
         }
       } else {
         toast.error(json.error?.message || "Görsel yüklenemedi.");
@@ -230,15 +475,14 @@ export function Communities() {
         .split("\n")
         .map((l) => l.trim())
         .filter(Boolean);
-      const nextNum = lines.length + 1;
-      return [...lines, `${nextNum}. ${ruleText}`].join("\n");
+      return [...lines, `${lines.length + 1}. ${ruleText}`].join("\n");
     });
   };
 
   const handleCreate = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!isAuthenticated) return openModal();
-    if (!newName.trim() || !newSlug.trim()) return;
+    if (!newName.trim() || !newSlug.trim() || isSubmitting) return;
 
     setIsSubmitting(true);
     try {
@@ -259,7 +503,7 @@ export function Communities() {
       if (json.success) {
         toast.success("Topluluk başarıyla kuruldu!");
         setShowCreate(false);
-        setCommunities([json.data, ...communities]);
+        setCommunities((prev) => [json.data, ...prev]);
         navigate(`/communities/${json.data.slug}`);
       } else {
         toast.error(json.error?.message || "Topluluk oluşturulamadı.");
@@ -271,910 +515,504 @@ export function Communities() {
     }
   };
 
-  const handleQuickJoin = async (e: React.MouseEvent, community: any) => {
-    e.stopPropagation();
-    if (!isAuthenticated) return openModal();
-    if (community.isMember || pendingIds[community.id]) {
-      navigate(`/communities/${community.slug}`);
-      return;
-    }
-
-    setJoiningId(community.id);
-    try {
-      const res = await fetchApi(`/communities/${community.id}/join`, {
-        method: "POST",
-      });
-      const json = await res.json();
-      if (json.success) {
-        if (json.data?.status === "PENDING") {
-          setPendingIds((prev) => ({ ...prev, [community.id]: true }));
-          toast.success("Katılım isteğiniz topluluk yöneticilerine iletildi.");
-        } else {
-          setCommunities((prev) =>
-            prev.map((item) =>
-              item.id === community.id
-                ? {
-                    ...item,
-                    isMember: true,
-                    role: "MEMBER",
-                    memberCount: (item.memberCount || 0) + 1,
-                  }
-                : item
-            )
-          );
-          toast.success(`${community.name} topluluğuna katıldınız!`);
-        }
-      } else {
-        toast.error(json.error?.message || "İşlem gerçekleştirilemedi.");
-      }
-    } catch {
-      toast.error("Bağlantı hatası oluştu.");
-    } finally {
-      setJoiningId(null);
-    }
-  };
-
-  // Ecosystem summary metrics
-  const ecosystemStats = useMemo(() => {
-    const joined = communities.filter((c) => Boolean(c.isMember)).length;
-    const managed = communities.filter(
-      (c) =>
-        Boolean(c.isOwner) ||
-        Boolean(c.isModerator) ||
-        c.ownerId === user?.id ||
-        ["OWNER", "MODERATOR", "admin"].includes(c.role)
-    ).length;
-    const totalMembers = communities.reduce(
-      (acc, c) => acc + (Number(c.memberCount) || 0),
-      0
-    );
-    const totalPosts = communities.reduce(
-      (acc, c) => acc + (Number(c.postCount) || 0),
-      0
-    );
-    const publicCount = communities.filter((c) => !c.isPrivate).length;
-    const privateCount = communities.filter((c) => Boolean(c.isPrivate)).length;
-
-    const categoryMap: Record<string, number> = { Tümü: communities.length };
-    for (const c of communities) {
-      const cat = c.category || "Genel";
-      categoryMap[cat] = (categoryMap[cat] || 0) + 1;
-    }
-
-    return {
-      all: communities.length,
-      joined,
-      managed,
-      totalMembers,
-      totalPosts,
-      publicCount,
-      privateCount,
-      categoryMap,
-    };
-  }, [communities, user?.id]);
-
-  // Top 3 Spotlight Communities
-  const spotlightCommunities = useMemo(() => {
-    if (communities.length < 3) return [];
-    return [...communities]
-      .sort(
-        (a, b) =>
-          (b.memberCount || 0) * 2 +
-          (b.postCount || 0) -
-          ((a.memberCount || 0) * 2 + (a.postCount || 0))
-      )
-      .slice(0, 3);
-  }, [communities]);
-
-  const filteredCommunities = useMemo(() => {
-    const list = communities.filter((c) => {
-      const q = searchQuery.trim().toLowerCase();
-      const matchesSearch =
-        !q ||
-        c.name?.toLowerCase().includes(q) ||
-        c.description?.toLowerCase().includes(q) ||
-        c.slug?.toLowerCase().includes(q) ||
-        c.category?.toLowerCase().includes(q);
-
-      const matchesCategory =
-        selectedCategory === "Tümü" ||
-        (c.category || "Genel") === selectedCategory;
-
-      const isManaged =
-        Boolean(c.isOwner) ||
-        Boolean(c.isModerator) ||
-        c.ownerId === user?.id ||
-        ["OWNER", "MODERATOR", "admin"].includes(c.role);
-
-      const matchesView =
-        viewMode === "all" ||
-        (viewMode === "joined" && Boolean(c.isMember)) ||
-        (viewMode === "managed" && isManaged) ||
-        (viewMode === "public" && !c.isPrivate) ||
-        (viewMode === "private" && Boolean(c.isPrivate));
-
-      return matchesSearch && matchesCategory && matchesView;
-    });
-
-    return [...list].sort((a, b) => {
-      if (sortMode === "popular") {
-        return (b.memberCount || 0) - (a.memberCount || 0);
-      }
-      if (sortMode === "active") {
-        return (b.postCount || 0) - (a.postCount || 0);
-      }
-      if (sortMode === "alphabetical") {
-        return (a.name || "").localeCompare(b.name || "", "tr");
-      }
-      const dateA = a.createdAt ? new Date(a.createdAt).getTime() : 0;
-      const dateB = b.createdAt ? new Date(b.createdAt).getTime() : 0;
-      return dateB - dateA;
-    });
-  }, [
-    communities,
-    searchQuery,
-    selectedCategory,
-    viewMode,
-    sortMode,
-    user?.id,
-  ]);
-
   return (
-    <div className="flex flex-col w-full max-w-6xl mx-auto min-h-screen pb-28">
-      {/* =================================================================
-          1. STICKY TOP HEADER BAR
-         ================================================================= */}
-      <header className="sticky top-[58px] z-20 liquid-glass-header px-4 sm:px-6 py-4 flex items-center justify-between gap-4">
-        <div className="min-w-0">
-          <div className="flex items-center gap-2">
-            <h1 className="text-lg sm:text-xl font-extrabold text-[var(--md-sys-color-on-surface)] tracking-tight truncate">
-              Topluluklar ve Üretim Kulüpleri
+    <div className="flex flex-col w-full max-w-5xl mx-auto min-h-screen gs-scroll-clearance overflow-x-clip">
+      {/* ===================================================================
+          1. COMPACT HEADER AREA
+         =================================================================== */}
+      <header className="sticky top-[58px] z-20 liquid-glass-header px-4 sm:px-6 py-3.5">
+        <div className="flex items-center justify-between gap-3">
+          <div className="min-w-0">
+            <h1 className="text-[19px] sm:text-[22px] font-bold text-[var(--md-sys-color-on-surface)] tracking-tight leading-tight truncate">
+              Topluluklar
             </h1>
-            <span className="text-xs font-medium text-[var(--md-sys-color-on-surface-variant)] tabular-nums shrink-0">
-              · {ecosystemStats.all} kulüp
-            </span>
+            <p className="text-xs sm:text-[13px] text-[var(--md-sys-color-on-surface-variant)] mt-0.5 truncate">
+              İlgi alanlarını keşfet, topluluklara katıl ve birlikte üret.
+            </p>
           </div>
-          <p className="text-xs text-[var(--md-sys-color-on-surface-variant)] mt-0.5 hidden sm:block">
-            Teknoloji, yazılım, yapay zeka ve tasarım topluluklarına katılın,
-            ortak projeler üretin.
-          </p>
-        </div>
-
-        <div className="flex items-center gap-2 shrink-0">
-          <button
-            type="button"
-            onClick={() => {
-              if (!isAuthenticated) openModal();
-              else navigate("/create");
-            }}
-            className="hidden sm:inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-[var(--md-sys-color-surface-container)] hover:bg-[var(--md-sys-color-surface-container-high)] border border-[var(--lg-border)] text-xs font-semibold text-[var(--md-sys-color-on-surface)] transition-colors cursor-pointer"
-          >
-            <PenSquare className="w-3.5 h-3.5 text-[var(--md-sys-color-primary)]" />
-            <span>Gönderi Paylaş</span>
-          </button>
 
           <Button
             variant="primary"
             size="sm"
-            leftIcon={<Plus className="w-4 h-4" />}
+            leftIcon={<Plus className="w-4 h-4 shrink-0" />}
             onClick={() => {
+              triggerHaptic("selection");
               if (!isAuthenticated) openModal();
               else setShowCreate(true);
             }}
-            className="rounded-xl font-bold shrink-0"
+            className="rounded-full font-semibold px-3.5 sm:px-4 min-h-[38px] shrink-0"
           >
-            Yeni Topluluk Kur
+            <span>Topluluk Kur</span>
           </Button>
         </div>
       </header>
 
-      <div className="px-4 sm:px-6 pt-5 space-y-6">
-        {/* =================================================================
-            2. ECOSYSTEM METRICS STRIP (4-COLUMN KPI SUMMARY)
-           ================================================================= */}
-        <section className="grid grid-cols-2 lg:grid-cols-4 gap-3">
-          <div className="m3-card rounded-2xl p-4 flex items-center justify-between">
-            <div>
-              <div className="text-xs font-medium text-[var(--md-sys-color-on-surface-variant)]">
-                Aktif Topluluklar
-              </div>
-              <div className="text-xl sm:text-2xl font-extrabold text-[var(--md-sys-color-on-surface)] tabular-nums mt-0.5">
-                {ecosystemStats.all}
-              </div>
-              <div className="text-[11px] text-[var(--md-sys-color-on-surface-variant)] mt-0.5 tabular-nums">
-                {ecosystemStats.publicCount} açık · {ecosystemStats.privateCount}{" "}
-                özel
-              </div>
+      <div className="px-4 sm:px-6 pt-4 space-y-4">
+        {/* ===================================================================
+            2. SEARCH, TABS (KEŞFET / ÜYELİKLERİM) & REAL CATEGORY FILTERS
+           =================================================================== */}
+        <section aria-label="Topluluk arama ve filtreleme" className="space-y-3">
+          {/* Search + Sort Row */}
+          <div className="flex items-center gap-2">
+            <div className="relative flex-1 min-w-0">
+              <Search className="w-4 h-4 text-[var(--md-sys-color-on-surface-variant)] absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+              <input
+                type="search"
+                value={searchQuery}
+                onChange={(e) => setSearchQuery(e.target.value)}
+                placeholder="Topluluk ara..."
+                aria-label="Topluluk ara"
+                className="liquid-glass-input w-full h-11 pl-10 pr-9 rounded-2xl text-sm text-[var(--md-sys-color-on-surface)] placeholder:text-[var(--md-sys-color-on-surface-variant)]"
+              />
+              {searchQuery && (
+                <button
+                  type="button"
+                  onClick={() => setSearchQuery("")}
+                  aria-label="Aramayı temizle"
+                  className="w-7 h-7 rounded-full hover:bg-[var(--glass-tint-hover)] text-[var(--md-sys-color-on-surface-variant)] hover:text-[var(--md-sys-color-on-surface)] flex items-center justify-center absolute right-2 top-1/2 -translate-y-1/2 transition-colors cursor-pointer"
+                >
+                  <X className="w-3.5 h-3.5" />
+                </button>
+              )}
             </div>
-            <div className="w-10 h-10 rounded-xl bg-[var(--md-sys-color-primary-container)] border border-[var(--md-sys-color-primary)]/25 flex items-center justify-center text-[var(--md-sys-color-primary)]">
-              <Compass className="w-5 h-5" />
-            </div>
-          </div>
 
-          <div className="m3-card rounded-2xl p-4 flex items-center justify-between">
-            <div>
-              <div className="text-xs font-medium text-[var(--md-sys-color-on-surface-variant)]">
-                Topluluk Üye Ağı
-              </div>
-              <div className="text-xl sm:text-2xl font-extrabold text-[var(--md-sys-color-on-surface)] tabular-nums mt-0.5">
-                {ecosystemStats.totalMembers}
-              </div>
-              <div className="text-[11px] text-[var(--md-sys-color-on-surface-variant)] mt-0.5">
-                Toplam katılımcı
-              </div>
-            </div>
-            <div className="w-10 h-10 rounded-xl bg-emerald-500/10 border border-emerald-500/20 flex items-center justify-center text-emerald-600 dark:text-emerald-400">
-              <Users className="w-5 h-5" />
-            </div>
-          </div>
-
-          <div className="m3-card rounded-2xl p-4 flex items-center justify-between">
-            <div>
-              <div className="text-xs font-medium text-[var(--md-sys-color-on-surface-variant)]">
-                Topluluk Gönderileri
-              </div>
-              <div className="text-xl sm:text-2xl font-extrabold text-[var(--md-sys-color-on-surface)] tabular-nums mt-0.5">
-                {ecosystemStats.totalPosts}
-              </div>
-              <div className="text-[11px] text-[var(--md-sys-color-on-surface-variant)] mt-0.5">
-                Tartışma ve proje
-              </div>
-            </div>
-            <div className="w-10 h-10 rounded-xl bg-indigo-500/10 border border-indigo-500/20 flex items-center justify-center text-indigo-600 dark:text-indigo-400">
-              <FileText className="w-5 h-5" />
+            <div className="relative shrink-0">
+              <ArrowUpDown className="w-3.5 h-3.5 text-[var(--md-sys-color-on-surface-variant)] absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+              <select
+                value={sortMode}
+                onChange={(e) => setSortMode(e.target.value as SortMode)}
+                aria-label="Toplulukları sırala"
+                className="liquid-glass-input h-11 pl-8 pr-3 rounded-2xl text-xs sm:text-[13px] font-semibold text-[var(--md-sys-color-on-surface)] cursor-pointer"
+              >
+                <option value="popular">Popüler</option>
+                <option value="active">En Aktif</option>
+                <option value="newest">En Yeni</option>
+                <option value="alphabetical">A–Z</option>
+              </select>
             </div>
           </div>
 
-          <div className="m3-card rounded-2xl p-4 flex items-center justify-between">
-            <div>
-              <div className="text-xs font-medium text-[var(--md-sys-color-on-surface-variant)]">
-                Üyelik &amp; Yönetim
-              </div>
-              <div className="text-xl sm:text-2xl font-extrabold text-[var(--md-sys-color-on-surface)] tabular-nums mt-0.5">
-                {ecosystemStats.joined}
-              </div>
-              <div className="text-[11px] text-[var(--md-sys-color-on-surface-variant)] mt-0.5 tabular-nums">
-                {ecosystemStats.managed} yönettiğin kulüp
-              </div>
+          {/* Primary Tabs: Keşfet & Üyeliklerim */}
+          <div className="flex items-center justify-between gap-2 flex-wrap">
+            <div
+              role="tablist"
+              aria-label="Topluluk görünümleri"
+              className="inline-flex items-center gap-1 p-1 rounded-full bg-[var(--md-sys-color-surface-container)] border border-[var(--lg-border)]"
+            >
+              <button
+                type="button"
+                role="tab"
+                aria-selected={activeTab === "discover"}
+                data-active={activeTab === "discover" ? "true" : "false"}
+                onClick={() => handleSelectTab("discover")}
+                className={cn(
+                  "h-8 px-4 rounded-full text-xs sm:text-[13px] font-semibold transition-all cursor-pointer inline-flex items-center gap-1.5 whitespace-nowrap",
+                  activeTab === "discover"
+                    ? "gs-selective-glass-tab text-[var(--md-sys-color-primary)] font-bold"
+                    : "text-[var(--md-sys-color-on-surface-variant)] hover:text-[var(--md-sys-color-on-surface)]"
+                )}
+              >
+                <span>Keşfet</span>
+                {!loading && communities.length > 0 && (
+                  <span className="text-[11px] opacity-75 tabular-nums">
+                    {communities.length}
+                  </span>
+                )}
+              </button>
+
+              <button
+                type="button"
+                role="tab"
+                aria-selected={activeTab === "joined"}
+                data-active={activeTab === "joined" ? "true" : "false"}
+                onClick={() => handleSelectTab("joined")}
+                className={cn(
+                  "h-8 px-4 rounded-full text-xs sm:text-[13px] font-semibold transition-all cursor-pointer inline-flex items-center gap-1.5 whitespace-nowrap",
+                  activeTab === "joined"
+                    ? "gs-selective-glass-tab text-[var(--md-sys-color-primary)] font-bold"
+                    : "text-[var(--md-sys-color-on-surface-variant)] hover:text-[var(--md-sys-color-on-surface)]"
+                )}
+              >
+                <span>Üyeliklerim</span>
+                {isAuthenticated && !loading && (
+                  <span className="text-[11px] opacity-75 tabular-nums">
+                    {joinedCount}
+                  </span>
+                )}
+              </button>
             </div>
-            <div className="w-10 h-10 rounded-xl bg-amber-500/10 border border-amber-500/20 flex items-center justify-center text-amber-600 dark:text-amber-400">
-              <Crown className="w-5 h-5" />
-            </div>
+
+            {hasActiveFilters && (
+              <button
+                type="button"
+                onClick={handleResetFilters}
+                className="text-xs font-semibold text-[var(--md-sys-color-primary)] hover:underline px-2 py-1 cursor-pointer"
+              >
+                Filtreleri temizle
+              </button>
+            )}
           </div>
-        </section>
 
-        {/* =================================================================
-            3. SPOTLIGHT COMMUNITIES SHOWCASE (ÖNE ÇIKAN TOPLULUKLAR)
-           ================================================================= */}
-        {!loading &&
-          viewMode === "all" &&
-          selectedCategory === "Tümü" &&
-          !searchQuery.trim() &&
-          spotlightCommunities.length === 3 && (
-            <section className="space-y-3">
-              <div className="flex items-center justify-between px-1">
-                <div className="flex items-center gap-2">
-                  <TrendingUp className="w-4 h-4 text-[var(--md-sys-color-primary)]" />
-                  <h2 className="text-sm font-extrabold text-[var(--md-sys-color-on-surface)]">
-                    Öne Çıkan Aktif Topluluklar
-                  </h2>
-                </div>
-                <span className="text-xs text-[var(--md-sys-color-on-surface-variant)]">
-                  Üye ve paylaşım yoğunluğuna göre ilk 3 kulüp
-                </span>
-              </div>
-
-              <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-                {spotlightCommunities.map((c, idx) => {
-                  const hasValidCover =
-                    c.coverUrl && !failedImages[`cover_${c.id}`];
-                  const hasValidAvatar =
-                    c.avatarUrl && !failedImages[`avatar_${c.id}`];
-
-                  return (
-                    <div
-                      key={`spot_${c.id}`}
-                      onClick={() => navigate(`/communities/${c.slug}`)}
-                      className="m3-card rounded-[24px] overflow-hidden hover:border-[var(--md-sys-color-primary)]/50 transition-all cursor-pointer group flex flex-col justify-between"
-                    >
-                      <div>
-                        <div
-                          className={cn(
-                            "relative h-24 w-full bg-gradient-to-r border-b border-[var(--lg-border)] overflow-hidden",
-                            getCategoryCoverGradient(c.category)
-                          )}
-                        >
-                          {hasValidCover && (
-                            <img
-                              src={c.coverUrl}
-                              alt={c.name}
-                              referrerPolicy="no-referrer"
-                              onError={() =>
-                                setFailedImages((p) => ({
-                                  ...p,
-                                  [`cover_${c.id}`]: true,
-                                }))
-                              }
-                              className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
-                            />
-                          )}
-                          <div className="absolute top-2.5 right-2.5 px-2.5 py-0.5 rounded-lg bg-black/65 text-white text-[10.5px] font-bold backdrop-blur-md tabular-nums">
-                            0{idx + 1}. Öne Çıkan
-                          </div>
-                        </div>
-
-                        <div className="p-4 pt-0">
-                          <div className="flex items-end justify-between gap-2 -mt-6 mb-2.5">
-                            <div className="w-12 h-12 rounded-2xl bg-[var(--md-sys-color-primary-container)] text-[var(--md-sys-color-on-primary-container)] ring-4 ring-[var(--md-sys-color-surface-container-low)] flex items-center justify-center font-extrabold text-base overflow-hidden shrink-0">
-                              {hasValidAvatar ? (
-                                <img
-                                  src={c.avatarUrl}
-                                  alt={c.name}
-                                  referrerPolicy="no-referrer"
-                                  onError={() =>
-                                    setFailedImages((p) => ({
-                                      ...p,
-                                      [`avatar_${c.id}`]: true,
-                                    }))
-                                  }
-                                  className="w-full h-full object-cover"
-                                />
-                              ) : (
-                                <span>
-                                  {(c.name || "T").trim().charAt(0).toUpperCase()}
-                                </span>
-                              )}
-                            </div>
-
-                            <span className="text-xs text-[var(--md-sys-color-on-surface-variant)] tabular-nums">
-                              {c.memberCount || 0} üye · {c.postCount || 0} gönderi
-                            </span>
-                          </div>
-
-                          <h3 className="text-sm sm:text-base font-bold text-[var(--md-sys-color-on-surface)] group-hover:text-[var(--md-sys-color-primary)] transition-colors truncate">
-                            {c.name}
-                          </h3>
-                          <p className="text-xs text-[var(--md-sys-color-on-surface-variant)] mt-0.5">
-                            c/{c.slug} · {c.category || "Genel"} ·{" "}
-                            {c.isPrivate ? "Özel Kulüp" : "Herkese Açık"}
-                          </p>
-                          <p className="text-xs text-[var(--md-sys-color-on-surface-variant)] line-clamp-2 mt-2 leading-relaxed">
-                            {c.description ||
-                              "Ortak ilgi alanları ve proje üretimi için oluşturulan Genç Sosyal topluluğu."}
-                          </p>
-                        </div>
-                      </div>
-
-                      <div className="px-4 py-3 border-t border-[var(--lg-border)] bg-[var(--md-sys-color-surface-container)] flex items-center justify-between">
-                        <span className="text-xs font-semibold text-[var(--md-sys-color-primary)] flex items-center gap-1">
-                          <span>
-                            {c.isMember ? "Topluluğa Git" : "İncele ve Katıl"}
-                          </span>
-                          <ArrowUpRight className="w-3.5 h-3.5" />
-                        </span>
-                      </div>
-                    </div>
-                  );
-                })}
-              </div>
-            </section>
-          )}
-
-        {/* =================================================================
-            4. DISCOVERY COMMAND BAR (TABS, SEARCH, SORT, CATEGORIES)
-           ================================================================= */}
-        <section className="m3-card rounded-[24px] p-4 sm:p-5 space-y-4">
-          <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
-            {/* Segmented Filter Views */}
-            <div className="flex items-center gap-1 p-1 rounded-xl bg-[var(--md-sys-color-surface-container)] border border-[var(--lg-border)] overflow-x-auto no-scrollbar">
-              {(
-                [
-                  {
-                    id: "all",
-                    label: "Tüm Topluluklar",
-                    count: ecosystemStats.all,
-                    auth: false,
-                  },
-                  {
-                    id: "joined",
-                    label: "Katıldıklarım",
-                    count: ecosystemStats.joined,
-                    auth: true,
-                  },
-                  {
-                    id: "managed",
-                    label: "Yönettiklerim",
-                    count: ecosystemStats.managed,
-                    auth: true,
-                  },
-                  {
-                    id: "public",
-                    label: "Herkese Açık",
-                    count: ecosystemStats.publicCount,
-                    auth: false,
-                  },
-                  {
-                    id: "private",
-                    label: "Özel Kulüpler",
-                    count: ecosystemStats.privateCount,
-                    auth: false,
-                  },
-                ] as {
-                  id: ViewMode;
-                  label: string;
-                  count: number;
-                  auth: boolean;
-                }[]
-              ).map((tab) => {
-                const active = viewMode === tab.id;
+          {/* Horizontal Scrollable Real Category Filter Chips */}
+          {availableCategories.length > 1 && (
+            <div
+              role="group"
+              aria-label="Topluluk kategorileri"
+              className="flex items-center gap-1.5 overflow-x-auto no-scrollbar touch-pan-x overscroll-x-contain pb-0.5 -mx-4 px-4 sm:mx-0 sm:px-0"
+            >
+              {availableCategories.map((cat) => {
+                const isSelected = selectedCategory === cat.name;
                 return (
                   <button
-                    key={tab.id}
+                    key={cat.name}
                     type="button"
+                    aria-pressed={isSelected}
                     onClick={() => {
-                      if (tab.auth && !isAuthenticated) {
-                        openModal();
-                        return;
-                      }
-                      setViewMode(tab.id);
+                      triggerHaptic("selection");
+                      setSelectedCategory(cat.name);
                     }}
                     className={cn(
-                      "px-3 py-1.5 rounded-lg text-xs font-semibold transition-all cursor-pointer whitespace-nowrap shrink-0",
-                      active
-                        ? "bg-[var(--md-sys-color-primary)] text-[var(--md-sys-color-on-primary)] shadow-xs"
-                        : "text-[var(--md-sys-color-on-surface-variant)] hover:text-[var(--md-sys-color-on-surface)]"
+                      "h-8 px-3.5 rounded-full text-xs font-semibold shrink-0 whitespace-nowrap border transition-colors cursor-pointer inline-flex items-center gap-1.5",
+                      isSelected
+                        ? "bg-[var(--md-sys-color-primary)] text-[var(--md-sys-color-on-primary)] border-transparent"
+                        : "bg-[var(--md-sys-color-surface-container-low)] text-[var(--md-sys-color-on-surface-variant)] border-[var(--lg-border)] hover:text-[var(--md-sys-color-on-surface)] hover:border-[var(--lg-border-outer)]"
                     )}
                   >
-                    {tab.label}{" "}
-                    <span className="opacity-80 tabular-nums">
-                      ({tab.count})
+                    <span>{cat.name}</span>
+                    <span
+                      className={cn(
+                        "text-[11px] tabular-nums",
+                        isSelected ? "opacity-90" : "opacity-65"
+                      )}
+                    >
+                      {cat.count}
                     </span>
                   </button>
                 );
               })}
             </div>
-
-            {/* Search, Sort & Layout Switcher */}
-            <div className="flex items-center gap-2 flex-1 lg:max-w-md">
-              <div className="relative flex-1 flex items-center">
-                <Search className="w-4 h-4 absolute left-3.5 text-[var(--md-sys-color-on-surface-variant)] pointer-events-none" />
-                <input
-                  type="search"
-                  value={searchQuery}
-                  onChange={(e) => setSearchQuery(e.target.value)}
-                  placeholder="Topluluk adı, konu veya c/adres ara..."
-                  className="liquid-glass-input w-full pl-9 pr-8 py-2 rounded-xl text-xs sm:text-sm text-[var(--md-sys-color-on-surface)]"
-                />
-                {searchQuery && (
-                  <button
-                    type="button"
-                    onClick={() => setSearchQuery("")}
-                    aria-label="Aramayı Temizle"
-                    className="absolute right-2.5 text-[var(--md-sys-color-on-surface-variant)] hover:text-[var(--md-sys-color-on-surface)] cursor-pointer"
-                  >
-                    <X className="w-3.5 h-3.5" />
-                  </button>
-                )}
-              </div>
-
-              <div className="relative shrink-0 flex items-center">
-                <SlidersHorizontal className="w-3.5 h-3.5 absolute left-3 text-[var(--md-sys-color-on-surface-variant)] pointer-events-none" />
-                <select
-                  value={sortMode}
-                  onChange={(e) => setSortMode(e.target.value as SortMode)}
-                  aria-label="Sıralama ölçütü"
-                  className="liquid-glass-input pl-8 pr-3 py-2 rounded-xl text-xs font-semibold text-[var(--md-sys-color-on-surface)] cursor-pointer"
-                >
-                  <option value="popular">En Çok Üye</option>
-                  <option value="active">En Aktif</option>
-                  <option value="newest">En Yeni</option>
-                  <option value="alphabetical">A - Z Sırala</option>
-                </select>
-              </div>
-
-              {/* Grid / List View Switcher */}
-              <div className="hidden sm:flex items-center p-1 rounded-xl bg-[var(--md-sys-color-surface-container)] border border-[var(--lg-border)] shrink-0">
-                <button
-                  type="button"
-                  onClick={() => setLayoutMode("grid")}
-                  aria-label="Kart görünümü"
-                  className={cn(
-                    "p-1.5 rounded-lg transition-colors cursor-pointer",
-                    layoutMode === "grid"
-                      ? "bg-[var(--md-sys-color-surface-container-lowest)] text-[var(--md-sys-color-primary)] shadow-2xs"
-                      : "text-[var(--md-sys-color-on-surface-variant)]"
-                  )}
-                >
-                  <LayoutGrid className="w-4 h-4" />
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setLayoutMode("list")}
-                  aria-label="Liste görünümü"
-                  className={cn(
-                    "p-1.5 rounded-lg transition-colors cursor-pointer",
-                    layoutMode === "list"
-                      ? "bg-[var(--md-sys-color-surface-container-lowest)] text-[var(--md-sys-color-primary)] shadow-2xs"
-                      : "text-[var(--md-sys-color-on-surface-variant)]"
-                  )}
-                >
-                  <List className="w-4 h-4" />
-                </button>
-              </div>
-            </div>
-          </div>
-
-          {/* Category Filter Buttons with Live Counts */}
-          <div className="flex items-center gap-1.5 overflow-x-auto pb-0.5 no-scrollbar pt-2 border-t border-[var(--lg-border)]">
-            {CATEGORIES.map((cat) => {
-              const active = selectedCategory === cat;
-              const count = ecosystemStats.categoryMap[cat] || 0;
-              return (
-                <button
-                  key={cat}
-                  type="button"
-                  onClick={() => setSelectedCategory(cat)}
-                  className={cn(
-                    "px-3 py-1.5 rounded-xl text-xs font-semibold transition-all shrink-0 cursor-pointer border whitespace-nowrap",
-                    active
-                      ? "bg-[var(--md-sys-color-secondary-container)] text-[var(--md-sys-color-on-secondary-container)] border-transparent"
-                      : "bg-[var(--md-sys-color-surface-container)] text-[var(--md-sys-color-on-surface-variant)] border-[var(--lg-border)] hover:text-[var(--md-sys-color-on-surface)]"
-                  )}
-                >
-                  <span>{cat}</span>
-                  {count > 0 && (
-                    <span className="ml-1.5 text-[11px] opacity-75 tabular-nums">
-                      {count}
-                    </span>
-                  )}
-                </button>
-              );
-            })}
-          </div>
+          )}
         </section>
 
-        {/* =================================================================
-            5. DIRECTORY LISTING (GRID OR COMPACT LIST)
-           ================================================================= */}
-        <div>
+        {/* ===================================================================
+            3. COMMUNITY CARDS DIRECTORY (LOADING / ERROR / EMPTY / LIST)
+           =================================================================== */}
+        <section aria-label="Topluluk listesi">
           {loading ? (
-            <SkeletonList count={4} />
+            <CommunityCardsSkeleton />
+          ) : loadError ? (
+            <div className="rounded-2xl bg-[var(--md-sys-color-surface-container-low)] border border-[var(--lg-border)] p-8 text-center space-y-3">
+              <div className="w-11 h-11 rounded-2xl bg-rose-500/12 text-rose-500 flex items-center justify-center mx-auto">
+                <AlertCircle className="w-5 h-5" />
+              </div>
+              <div className="space-y-1">
+                <h2 className="text-base font-bold text-[var(--md-sys-color-on-surface)]">
+                  Topluluklar yüklenemedi
+                </h2>
+                <p className="text-xs sm:text-sm text-[var(--md-sys-color-on-surface-variant)] max-w-sm mx-auto leading-relaxed">
+                  {loadError}
+                </p>
+              </div>
+              <Button
+                variant="primary"
+                size="sm"
+                leftIcon={<RefreshCw className="w-3.5 h-3.5" />}
+                onClick={loadCommunities}
+                className="rounded-full px-5"
+              >
+                Tekrar Dene
+              </Button>
+            </div>
           ) : filteredCommunities.length > 0 ? (
-            <div
-              className={cn(
-                layoutMode === "grid"
-                  ? "grid grid-cols-1 md:grid-cols-2 gap-4"
-                  : "space-y-3"
-              )}
-            >
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-3 sm:gap-3.5">
               {filteredCommunities.map((c) => {
                 const isOwner =
+                  Boolean(c.isOwner) ||
                   c.ownerId === user?.id ||
-                  c.role === "OWNER" ||
-                  Boolean(c.isOwner);
-                const isMod =
-                  isOwner ||
-                  Boolean(c.isModerator) ||
-                  ["OWNER", "MODERATOR", "admin"].includes(c.role);
+                  c.role === "OWNER";
                 const isMember = Boolean(c.isMember);
                 const isPending = Boolean(pendingIds[c.id]);
-                const hasValidCover =
-                  c.coverUrl && !failedImages[`cover_${c.id}`];
-                const hasValidAvatar =
-                  c.avatarUrl && !failedImages[`avatar_${c.id}`];
-
-                if (layoutMode === "list") {
-                  return (
-                    <article
-                      key={c.id}
-                      onClick={() => navigate(`/communities/${c.slug}`)}
-                      className="m3-card rounded-2xl p-4 hover:border-[var(--md-sys-color-primary)]/50 transition-all cursor-pointer flex flex-col sm:flex-row sm:items-center justify-between gap-4 group"
-                    >
-                      <div className="flex items-center gap-3.5 min-w-0">
-                        <div className="w-12 h-12 rounded-2xl bg-[var(--md-sys-color-primary-container)] text-[var(--md-sys-color-on-primary-container)] flex items-center justify-center shrink-0 overflow-hidden font-extrabold text-base">
-                          {hasValidAvatar ? (
-                            <img
-                              src={c.avatarUrl}
-                              alt={c.name}
-                              referrerPolicy="no-referrer"
-                              onError={() =>
-                                setFailedImages((p) => ({
-                                  ...p,
-                                  [`avatar_${c.id}`]: true,
-                                }))
-                              }
-                              className="w-full h-full object-cover"
-                            />
-                          ) : (
-                            <span>
-                              {(c.name || "T").trim().charAt(0).toUpperCase()}
-                            </span>
-                          )}
-                        </div>
-
-                        <div className="min-w-0">
-                          <h2 className="font-bold text-[var(--md-sys-color-on-surface)] text-sm sm:text-base group-hover:text-[var(--md-sys-color-primary)] transition-colors truncate">
-                            {c.name}
-                          </h2>
-                          <div className="flex items-center gap-1.5 flex-wrap text-xs text-[var(--md-sys-color-on-surface-variant)] mt-0.5 tabular-nums">
-                            <span className="font-semibold text-[var(--md-sys-color-on-surface)]">
-                              c/{c.slug}
-                            </span>
-                            <span>·</span>
-                            <span>{c.category || "Genel"}</span>
-                            <span>·</span>
-                            <span>{c.isPrivate ? "Özel" : "Açık"}</span>
-                            <span>·</span>
-                            <span>{c.memberCount || 0} üye</span>
-                            <span>·</span>
-                            <span>{c.postCount || 0} gönderi</span>
-                          </div>
-                        </div>
-                      </div>
-
-                      <div className="flex items-center gap-2 shrink-0">
-                        {isMember && (
-                          <button
-                            type="button"
-                            onClick={(e) => {
-                              e.stopPropagation();
-                              navigate(`/create?communityId=${c.id}`);
-                            }}
-                            className="px-3 py-1.5 rounded-xl bg-[var(--md-sys-color-surface-container)] hover:bg-[var(--md-sys-color-surface-container-high)] border border-[var(--lg-border)] text-xs font-semibold text-[var(--md-sys-color-on-surface)] cursor-pointer"
-                          >
-                            Gönderi Yaz
-                          </button>
-                        )}
-
-                        {isMember ? (
-                          <span className="inline-flex items-center gap-1 px-3 py-1.5 text-xs font-bold text-[var(--md-sys-color-primary)]">
-                            <span>Görüntüle</span>
-                            <ArrowUpRight className="w-3.5 h-3.5" />
-                          </span>
-                        ) : isPending ? (
-                          <span className="text-xs font-semibold text-amber-600 dark:text-amber-400">
-                            Onay Bekliyor
-                          </span>
-                        ) : (
-                          <button
-                            type="button"
-                            disabled={joiningId === c.id}
-                            onClick={(e) => handleQuickJoin(e, c)}
-                            className="px-4 py-1.5 rounded-xl bg-[var(--md-sys-color-primary)] text-[var(--md-sys-color-on-primary)] text-xs font-bold cursor-pointer"
-                          >
-                            {c.isPrivate ? "İstek Gönder" : "Katıl"}
-                          </button>
-                        )}
-                      </div>
-                    </article>
-                  );
-                }
+                const isBusy = busyCommunityId === c.id;
+                const visualUrl =
+                  (c.avatarUrl && !failedImages[`avatar_${c.id}`]
+                    ? c.avatarUrl
+                    : null) ||
+                  (c.coverUrl && !failedImages[`cover_${c.id}`]
+                    ? c.coverUrl
+                    : null);
+                const visualKey =
+                  c.avatarUrl && !failedImages[`avatar_${c.id}`]
+                    ? `avatar_${c.id}`
+                    : `cover_${c.id}`;
+                const cleanDescription = (c.description || "").trim();
 
                 return (
                   <article
                     key={c.id}
+                    role="link"
+                    tabIndex={0}
                     onClick={() => navigate(`/communities/${c.slug}`)}
-                    className="m3-card rounded-[24px] hover:border-[var(--md-sys-color-primary)]/50 transition-all cursor-pointer flex flex-col justify-between overflow-hidden group"
+                    onKeyDown={(e) => {
+                      if (e.key === "Enter" || e.key === " ") {
+                        e.preventDefault();
+                        navigate(`/communities/${c.slug}`);
+                      }
+                    }}
+                    aria-label={`${c.name} topluluğunu aç`}
+                    className="group rounded-2xl bg-[var(--md-sys-color-surface-container-low)] border border-[var(--lg-border)] [@media(hover:hover)]:hover:border-[var(--md-sys-color-primary)]/45 p-4 flex flex-col justify-between gap-3 cursor-pointer transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#3478F6]"
                   >
-                    <div>
-                      {/* Cover Strip with Resilient Category Gradient Fallback */}
-                      <div
-                        className={cn(
-                          "h-24 w-full bg-gradient-to-r overflow-hidden border-b border-[var(--lg-border)] relative",
-                          getCategoryCoverGradient(c.category)
-                        )}
-                      >
-                        {hasValidCover && (
+                    {/* Top Row: Avatar + Title/Meta + Membership Action */}
+                    <div className="flex items-start gap-3 min-w-0">
+                      {/* Community Visual */}
+                      <div className="w-12 h-12 rounded-2xl bg-[var(--md-sys-color-primary-container)] text-[var(--md-sys-color-primary)] border border-[var(--lg-border)] flex items-center justify-center font-bold text-base overflow-hidden shrink-0">
+                        {visualUrl ? (
                           <img
-                            src={c.coverUrl}
+                            src={visualUrl}
                             alt={c.name}
+                            loading="lazy"
+                            decoding="async"
                             referrerPolicy="no-referrer"
                             onError={() =>
-                              setFailedImages((p) => ({
-                                ...p,
-                                [`cover_${c.id}`]: true,
+                              setFailedImages((prev) => ({
+                                ...prev,
+                                [visualKey]: true,
                               }))
                             }
-                            className="w-full h-full object-cover group-hover:scale-[1.03] transition-transform duration-300"
+                            className="w-full h-full object-cover"
                           />
-                        )}
-                      </div>
-
-                      <div className="p-5 pt-0">
-                        <div className="flex items-end justify-between gap-3 -mt-6 mb-3">
-                          <div className="w-13 h-13 rounded-2xl bg-[var(--md-sys-color-primary-container)] text-[var(--md-sys-color-on-primary-container)] ring-4 ring-[var(--md-sys-color-surface-container-low)] flex items-center justify-center shrink-0 overflow-hidden font-extrabold text-base">
-                            {hasValidAvatar ? (
-                              <img
-                                src={c.avatarUrl}
-                                alt={c.name}
-                                referrerPolicy="no-referrer"
-                                onError={() =>
-                                  setFailedImages((p) => ({
-                                    ...p,
-                                    [`avatar_${c.id}`]: true,
-                                  }))
-                                }
-                                className="w-full h-full object-cover"
-                              />
-                            ) : (
-                              <span>
-                                {(c.name || "T").trim().charAt(0).toUpperCase()}
-                              </span>
-                            )}
-                          </div>
-
-                          {/* Clean Unboxed Status Line */}
-                          <div className="text-xs text-[var(--md-sys-color-on-surface-variant)] flex items-center gap-1.5">
-                            {c.isPrivate ? (
-                              <span className="inline-flex items-center gap-1 text-amber-600 dark:text-amber-400 font-medium">
-                                <Lock className="w-3 h-3" />
-                                Özel Kulüp
-                              </span>
-                            ) : (
-                              <span className="inline-flex items-center gap-1 text-emerald-600 dark:text-emerald-400 font-medium">
-                                <Globe className="w-3 h-3" />
-                                Herkese Açık
-                              </span>
-                            )}
-                            {isMember && (
-                              <>
-                                <span aria-hidden="true">·</span>
-                                <span className="font-bold text-[var(--md-sys-color-primary)]">
-                                  {isOwner
-                                    ? "Kurucu"
-                                    : isMod
-                                    ? "Yönetici"
-                                    : "Üye"}
-                                </span>
-                              </>
-                            )}
-                          </div>
-                        </div>
-
-                        <h2 className="font-bold text-[var(--md-sys-color-on-surface)] text-base group-hover:text-[var(--md-sys-color-primary)] transition-colors truncate">
-                          {c.name}
-                        </h2>
-
-                        <div className="flex items-center gap-1.5 text-xs text-[var(--md-sys-color-on-surface-variant)] mt-0.5">
-                          <span className="font-semibold text-[var(--md-sys-color-on-surface)]">
-                            c/{c.slug}
+                        ) : (
+                          <span aria-hidden="true">
+                            {(c.name || "T").trim().charAt(0).toUpperCase()}
                           </span>
-                          <span aria-hidden="true">·</span>
-                          <span>{c.category || "Genel"}</span>
+                        )}
+                      </div>
+
+                      {/* Title & Compact Meta */}
+                      <div className="min-w-0 flex-1 pt-0.5">
+                        <div className="flex items-center gap-1.5 min-w-0">
+                          <h2 className="text-[15px] font-bold text-[var(--md-sys-color-on-surface)] [@media(hover:hover)]:group-hover:text-[var(--md-sys-color-primary)] transition-colors truncate leading-snug">
+                            {c.name}
+                          </h2>
+                          {c.isPrivate && (
+                            <Lock
+                              className="w-3.5 h-3.5 text-[var(--md-sys-color-on-surface-variant)] shrink-0"
+                              aria-label="Özel topluluk"
+                            />
+                          )}
                         </div>
 
-                        <p className="text-xs sm:text-sm text-[var(--md-sys-color-on-surface-variant)] line-clamp-2 leading-relaxed mt-2.5">
-                          {c.description ||
-                            "Bu topluluk için henüz bir açıklama girilmemiş."}
-                        </p>
+                        <div className="flex items-center gap-1.5 flex-wrap text-[12px] text-[var(--md-sys-color-on-surface-variant)] mt-0.5 leading-tight">
+                          <span className="truncate max-w-[120px]">
+                            {c.category || "Genel"}
+                          </span>
+                          <span aria-hidden="true" className="opacity-45">
+                            ·
+                          </span>
+                          <span className="tabular-nums shrink-0">
+                            {formatCompactCount(c.memberCount || 0)} üye
+                          </span>
+                          {Number(c.postCount || 0) > 0 && (
+                            <>
+                              <span aria-hidden="true" className="opacity-45">
+                                ·
+                              </span>
+                              <span className="tabular-nums shrink-0">
+                                {formatCompactCount(c.postCount || 0)} gönderi
+                              </span>
+                            </>
+                          )}
+                        </div>
                       </div>
-                    </div>
 
-                    {/* Card Footer */}
-                    <div className="px-5 py-3.5 border-t border-[var(--lg-border)] bg-[var(--md-sys-color-surface-container)] flex items-center justify-between gap-3">
-                      <div className="flex items-center gap-2 text-xs text-[var(--md-sys-color-on-surface-variant)] tabular-nums">
-                        <span className="inline-flex items-center gap-1 font-semibold text-[var(--md-sys-color-on-surface)]">
-                          <Users className="w-3.5 h-3.5 text-[var(--md-sys-color-on-surface-variant)]" />
-                          {c.memberCount || 0} üye
-                        </span>
-                        <span aria-hidden="true">·</span>
-                        <span className="inline-flex items-center gap-1">
-                          <FileText className="w-3.5 h-3.5 text-[var(--md-sys-color-on-surface-variant)]" />
-                          {c.postCount || 0} gönderi
-                        </span>
-                      </div>
-
-                      <div className="flex items-center gap-2">
-                        {isMember && (
-                          <button
-                            type="button"
-                            onClick={(e) => {
-                              e.stopPropagation();
-                              navigate(`/create?communityId=${c.id}`);
-                            }}
-                            title="Bu toplulukta gönderi paylaş"
-                            className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl bg-[var(--md-sys-color-surface-container-low)] hover:bg-[var(--md-sys-color-surface-container-high)] border border-[var(--lg-border)] text-xs font-semibold text-[var(--md-sys-color-on-surface)] transition-colors cursor-pointer"
-                          >
-                            <PenSquare className="w-3 h-3 text-[var(--md-sys-color-primary)]" />
-                            <span>Paylaş</span>
-                          </button>
-                        )}
-
+                      {/* Membership Status / Action Button */}
+                      <div
+                        className="shrink-0"
+                        onClick={(e) => e.stopPropagation()}
+                      >
                         {isMember ? (
-                          <span className="inline-flex items-center gap-1 text-xs font-bold text-[var(--md-sys-color-primary)] group-hover:translate-x-0.5 transition-transform">
-                            <span>Görüntüle</span>
-                            <ArrowUpRight className="w-3.5 h-3.5" />
-                          </span>
+                          isOwner ? (
+                            <button
+                              type="button"
+                              onClick={() => navigate(`/communities/${c.slug}`)}
+                              aria-label={`${c.name} topluluğunu yönet`}
+                              className="min-h-[36px] px-3 rounded-full bg-[var(--md-sys-color-surface-container)] hover:bg-[var(--md-sys-color-surface-container-high)] border border-[var(--lg-border)] text-xs font-semibold text-[var(--md-sys-color-on-surface)] inline-flex items-center gap-1 cursor-pointer transition-colors whitespace-nowrap"
+                            >
+                              <span>Üyesin</span>
+                              <ChevronRight className="w-3.5 h-3.5 opacity-70" />
+                            </button>
+                          ) : (
+                            <button
+                              type="button"
+                              disabled={isBusy}
+                              onClick={(e) => handleLeaveCommunity(e, c)}
+                              aria-label={`${c.name} topluluğundan ayrıl`}
+                              title="Üyesin — ayrılmak için dokun"
+                              className="min-h-[36px] px-3 rounded-full bg-[var(--md-sys-color-surface-container)] hover:bg-[var(--md-sys-color-surface-container-high)] border border-[var(--lg-border)] text-xs font-semibold text-[var(--md-sys-color-on-surface)] inline-flex items-center gap-1.5 cursor-pointer transition-colors disabled:opacity-60 whitespace-nowrap"
+                            >
+                              {isBusy ? (
+                                <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                              ) : (
+                                <Check className="w-3.5 h-3.5 text-[var(--md-sys-color-primary)]" />
+                              )}
+                              <span>Üyesin</span>
+                            </button>
+                          )
                         ) : isPending ? (
-                          <span className="inline-flex items-center gap-1 text-xs font-semibold text-amber-600 dark:text-amber-400">
+                          <span className="min-h-[36px] px-3 rounded-full bg-amber-500/12 border border-amber-500/25 text-amber-600 dark:text-amber-400 text-xs font-semibold inline-flex items-center gap-1.5 whitespace-nowrap">
                             <Clock className="w-3.5 h-3.5" />
-                            <span>Onay Bekliyor</span>
+                            <span>İstek Gönderildi</span>
                           </span>
                         ) : (
                           <button
                             type="button"
-                            disabled={joiningId === c.id}
-                            onClick={(e) => handleQuickJoin(e, c)}
-                            className="inline-flex items-center gap-1.5 px-4 py-1.5 rounded-xl bg-[var(--md-sys-color-primary)] hover:opacity-95 text-[var(--md-sys-color-on-primary)] text-xs font-bold transition-all cursor-pointer disabled:opacity-60"
+                            disabled={isBusy || busyCommunityId !== null}
+                            onClick={(e) => handleJoinCommunity(e, c)}
+                            aria-label={
+                              c.isPrivate
+                                ? `${c.name} topluluğuna katılma isteği gönder`
+                                : `${c.name} topluluğuna katıl`
+                            }
+                            className={cn(
+                              "min-h-[36px] px-4 rounded-full text-xs font-bold inline-flex items-center justify-center gap-1.5 cursor-pointer transition-all active:scale-95 disabled:opacity-60 whitespace-nowrap",
+                              c.isPrivate
+                                ? "bg-[var(--md-sys-color-primary-container)] text-[var(--md-sys-color-primary)] border border-[var(--md-sys-color-primary)]/35 hover:bg-[var(--md-sys-color-primary)] hover:text-white"
+                                : "bg-[var(--md-sys-color-primary)] text-[var(--md-sys-color-on-primary)] hover:brightness-110"
+                            )}
                           >
-                            <UserPlus className="w-3.5 h-3.5" />
+                            {isBusy && (
+                              <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                            )}
                             <span>{c.isPrivate ? "İstek Gönder" : "Katıl"}</span>
                           </button>
                         )}
                       </div>
                     </div>
+
+                    {/* Readable Clamped Description */}
+                    {cleanDescription && (
+                      <p className="text-[13px] text-[var(--md-sys-color-on-surface-variant)] leading-relaxed line-clamp-2 break-words">
+                        {cleanDescription}
+                      </p>
+                    )}
                   </article>
                 );
               })}
             </div>
           ) : (
-            <div className="py-12">
-              <EmptyState
-                icon={<Users className="w-8 h-8" />}
-                title={
-                  viewMode === "joined"
-                    ? "Henüz Bir Topluluğa Katılmadınız"
-                    : viewMode === "managed"
-                    ? "Yönettiğiniz Bir Topluluk Yok"
-                    : "Topluluk Bulunamadı"
-                }
-                description={
-                  viewMode === "joined"
-                    ? "İlgi alanınıza uygun çalışma gruplarına katılarak tartışmalara dahil olabilirsiniz."
-                    : viewMode === "managed"
-                    ? "Kendi topluluğunuzu kurarak genç üreticileri bir araya getirebilirsiniz."
-                    : "Arama veya kategori filtrelerinize uygun topluluk bulunamadı."
-                }
-                action={{
-                  label:
-                    viewMode === "joined"
-                      ? "Tüm Toplulukları Gör"
-                      : "Yeni Topluluk Kur",
-                  onClick: () => {
-                    if (viewMode === "joined") {
-                      setViewMode("all");
-                    } else if (!isAuthenticated) {
-                      openModal();
-                    } else {
-                      setShowCreate(true);
-                    }
-                  },
-                }}
-              />
+            /* Clean Honest Empty States */
+            <div className="rounded-2xl bg-[var(--md-sys-color-surface-container-low)] border border-[var(--lg-border)] p-8 sm:p-10 text-center space-y-3">
+              <div className="w-11 h-11 rounded-2xl bg-[var(--md-sys-color-surface-container)] border border-[var(--lg-border)] text-[var(--md-sys-color-on-surface-variant)] flex items-center justify-center mx-auto">
+                <Users className="w-5 h-5" />
+              </div>
+
+              {hasActiveFilters ? (
+                <>
+                  <h2 className="text-base font-bold text-[var(--md-sys-color-on-surface)]">
+                    Aramana uygun topluluk bulamadık.
+                  </h2>
+                  <p className="text-xs sm:text-sm text-[var(--md-sys-color-on-surface-variant)] max-w-sm mx-auto leading-relaxed">
+                    Farklı bir anahtar kelime deneyebilir veya aktif kategori
+                    filtresini kaldırabilirsin.
+                  </p>
+                  <div className="pt-1">
+                    <Button
+                      variant="primary"
+                      size="sm"
+                      onClick={handleResetFilters}
+                      className="rounded-full px-5"
+                    >
+                      Aramayı Temizle
+                    </Button>
+                  </div>
+                </>
+              ) : activeTab === "joined" ? (
+                <>
+                  <h2 className="text-base font-bold text-[var(--md-sys-color-on-surface)]">
+                    Henüz bir topluluğa katılmadın
+                  </h2>
+                  <p className="text-xs sm:text-sm text-[var(--md-sys-color-on-surface-variant)] max-w-sm mx-auto leading-relaxed">
+                    İlgi alanlarına uygun toplulukları keşfedip tek dokunuşla
+                    katılabilirsin.
+                  </p>
+                  <div className="pt-1">
+                    <Button
+                      variant="primary"
+                      size="sm"
+                      onClick={() => setActiveTab("discover")}
+                      className="rounded-full px-5"
+                    >
+                      Toplulukları Keşfet
+                    </Button>
+                  </div>
+                </>
+              ) : (
+                <>
+                  <h2 className="text-base font-bold text-[var(--md-sys-color-on-surface)]">
+                    Henüz topluluk bulunmuyor
+                  </h2>
+                  <p className="text-xs sm:text-sm text-[var(--md-sys-color-on-surface-variant)] max-w-sm mx-auto leading-relaxed">
+                    İlgi alanın için ilk topluluğu sen kurarak diğer üyeleri bir
+                    araya getirebilirsin.
+                  </p>
+                  <div className="pt-1">
+                    <Button
+                      variant="primary"
+                      size="sm"
+                      leftIcon={<Plus className="w-4 h-4" />}
+                      onClick={() => {
+                        if (!isAuthenticated) openModal();
+                        else setShowCreate(true);
+                      }}
+                      className="rounded-full px-5"
+                    >
+                      İlk Topluluğu Kur
+                    </Button>
+                  </div>
+                </>
+              )}
             </div>
           )}
-        </div>
+        </section>
       </div>
 
-      {/* =================================================================
-          6. STUDIO COMMUNITY CREATION MODAL (WITH REAL UPLOAD & LIVE PREVIEW)
-         ================================================================= */}
+      {/* ===================================================================
+          4. CREATE COMMUNITY MODAL (EXISTING API & UPLOAD FLOW PRESERVED)
+         =================================================================== */}
       <AnimatePresence>
         {showCreate && (
-          <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
+          <div
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="create-community-title"
+            className="fixed inset-0 z-50 flex items-end sm:items-center justify-center p-0 sm:p-4"
+          >
             <motion.div
               variants={backdropVariants}
               initial="initial"
               animate="animate"
               exit="exit"
+              transition={prefersReducedMotion ? { duration: 0 } : undefined}
               onClick={() => setShowCreate(false)}
-              className="fixed inset-0 bg-slate-950/65 backdrop-blur-xs"
+              className="fixed inset-0 bg-black/70"
             />
             <motion.div
               variants={modalVariants}
               initial="initial"
               animate="animate"
               exit="exit"
-              className="relative w-full max-w-3xl bg-[var(--md-sys-color-surface-container-high)] border border-[var(--lg-border)] rounded-[28px] p-5 sm:p-7 shadow-2xl z-10 max-h-[92vh] overflow-y-auto"
+              transition={prefersReducedMotion ? { duration: 0 } : undefined}
+              className="relative w-full max-w-2xl bg-[var(--md-sys-color-surface-container-low)] border border-[var(--lg-border-outer)] rounded-t-[26px] sm:rounded-[24px] p-5 sm:p-6 shadow-2xl z-10 max-h-[90dvh] overflow-y-auto"
             >
-              <div className="flex items-center justify-between pb-4 border-b border-[var(--lg-border)] mb-5">
-                <div>
-                  <h2 className="text-lg sm:text-xl font-extrabold text-[var(--md-sys-color-on-surface)] tracking-tight">
-                    Yeni Topluluk ve Üretim Kulübü Kur
+              <div className="flex items-center justify-between gap-3 pb-4 border-b border-[var(--lg-border)] mb-5">
+                <div className="min-w-0">
+                  <h2
+                    id="create-community-title"
+                    className="text-base sm:text-lg font-bold text-[var(--md-sys-color-on-surface)] tracking-tight truncate"
+                  >
+                    Yeni Topluluk Kur
                   </h2>
                   <p className="text-xs text-[var(--md-sys-color-on-surface-variant)] mt-0.5">
-                    Görsel kimliğini yükleyin, erişim yapısını seçin ve kuralları
-                    belirleyin.
+                    Topluluk bilgilerini gir, erişim türünü seç ve hemen başlat.
                   </p>
                 </div>
 
@@ -1182,35 +1020,30 @@ export function Communities() {
                   type="button"
                   onClick={() => setShowCreate(false)}
                   aria-label="Kapat"
-                  className="w-9 h-9 rounded-xl flex items-center justify-center text-[var(--md-sys-color-on-surface-variant)] hover:text-[var(--md-sys-color-on-surface)] bg-[var(--md-sys-color-surface-container)] border border-[var(--lg-border)] transition-colors cursor-pointer"
+                  className="w-9 h-9 rounded-full flex items-center justify-center text-[var(--md-sys-color-on-surface-variant)] hover:text-[var(--md-sys-color-on-surface)] bg-[var(--md-sys-color-surface-container)] border border-[var(--lg-border)] transition-colors cursor-pointer shrink-0"
                 >
                   <X className="w-4 h-4" />
                 </button>
               </div>
 
-              <form onSubmit={handleCreate} className="space-y-5">
-                {/* Live Interactive Cover & Avatar Upload Header */}
+              <form onSubmit={handleCreate} className="space-y-4">
+                {/* Live Cover & Avatar Upload */}
                 <div className="rounded-2xl border border-[var(--lg-border)] bg-[var(--md-sys-color-surface-container)] overflow-hidden">
-                  <div
-                    className={cn(
-                      "relative h-28 sm:h-32 w-full bg-gradient-to-r border-b border-[var(--lg-border)]",
-                      getCategoryCoverGradient(newCategory)
-                    )}
-                  >
+                  <div className="relative h-24 sm:h-28 w-full bg-gradient-to-r from-[#3478F6]/20 via-[#1B2330] to-[#35C6D8]/20 border-b border-[var(--lg-border)]">
                     {newCoverUrl && (
                       <img
                         src={newCoverUrl}
-                        alt="Kapak Önizleme"
+                        alt="Kapak önizleme"
                         className="w-full h-full object-cover"
                       />
                     )}
-                    <label className="absolute top-3 right-3 inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-black/65 hover:bg-black/80 text-white text-xs font-semibold backdrop-blur-md cursor-pointer">
+                    <label className="absolute top-2.5 right-2.5 inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-black/65 hover:bg-black/80 text-white text-xs font-semibold cursor-pointer">
                       {uploadingCover ? (
                         <Loader2 className="w-3.5 h-3.5 animate-spin" />
                       ) : (
                         <Camera className="w-3.5 h-3.5" />
                       )}
-                      <span>Kapak Görseli Yükle</span>
+                      <span>Kapak</span>
                       <input
                         type="file"
                         accept="image/jpeg,image/png,image/gif,image/webp"
@@ -1221,13 +1054,13 @@ export function Communities() {
                     </label>
                   </div>
 
-                  <div className="p-4 pt-0 flex flex-col sm:flex-row sm:items-end justify-between gap-3">
-                    <div className="flex items-end gap-3.5 -mt-8">
-                      <div className="relative w-16 h-16 rounded-2xl bg-[var(--md-sys-color-primary-container)] text-[var(--md-sys-color-on-primary-container)] ring-4 ring-[var(--md-sys-color-surface-container)] flex items-center justify-center font-extrabold text-xl overflow-hidden group shrink-0">
+                  <div className="p-3.5 pt-0 flex items-end justify-between gap-3">
+                    <div className="flex items-end gap-3 -mt-7 min-w-0">
+                      <div className="relative w-14 h-14 rounded-2xl bg-[var(--md-sys-color-primary-container)] text-[var(--md-sys-color-primary)] ring-4 ring-[var(--md-sys-color-surface-container)] flex items-center justify-center font-bold text-lg overflow-hidden shrink-0">
                         {newAvatarUrl ? (
                           <img
                             src={newAvatarUrl}
-                            alt="Simge"
+                            alt="Topluluk görseli"
                             className="w-full h-full object-cover"
                           />
                         ) : (
@@ -1235,40 +1068,25 @@ export function Communities() {
                             {(newName || "T").trim().charAt(0).toUpperCase()}
                           </span>
                         )}
-                        <label className="absolute inset-0 bg-black/55 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center cursor-pointer">
-                          {uploadingAvatar ? (
-                            <Loader2 className="w-4 h-4 text-white animate-spin" />
-                          ) : (
-                            <Camera className="w-4 h-4 text-white" />
-                          )}
-                          <input
-                            type="file"
-                            accept="image/jpeg,image/png,image/gif,image/webp"
-                            className="hidden"
-                            disabled={uploadingAvatar}
-                            onChange={(e) => handleMediaFileUpload(e, "avatar")}
-                          />
-                        </label>
                       </div>
 
                       <div className="pb-0.5 min-w-0">
-                        <div className="text-sm sm:text-base font-bold text-[var(--md-sys-color-on-surface)] truncate">
-                          {newName.trim() || "Yeni Topluluk Adı"}
+                        <div className="text-sm font-bold text-[var(--md-sys-color-on-surface)] truncate">
+                          {newName.trim() || "Yeni Topluluk"}
                         </div>
                         <div className="text-xs text-[var(--md-sys-color-on-surface-variant)] truncate">
-                          c/{newSlug || "topluluk-adresi"} · {newCategory} ·{" "}
-                          {newIsPrivate ? "Özel Kulüp" : "Herkese Açık"}
+                          c/{newSlug || "topluluk-adresi"} · {newCategory}
                         </div>
                       </div>
                     </div>
 
-                    <label className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-[var(--md-sys-color-surface-container-low)] hover:bg-[var(--md-sys-color-surface-container-highest)] border border-[var(--lg-border)] text-xs font-semibold text-[var(--md-sys-color-on-surface)] cursor-pointer self-start sm:self-auto">
+                    <label className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-[var(--md-sys-color-surface-container-low)] hover:bg-[var(--md-sys-color-surface-container-high)] border border-[var(--lg-border)] text-xs font-semibold text-[var(--md-sys-color-on-surface)] cursor-pointer shrink-0">
                       {uploadingAvatar ? (
                         <Loader2 className="w-3.5 h-3.5 animate-spin" />
                       ) : (
                         <ImageIcon className="w-3.5 h-3.5 text-[var(--md-sys-color-primary)]" />
                       )}
-                      <span>Simge Seç</span>
+                      <span>Görsel Seç</span>
                       <input
                         type="file"
                         accept="image/jpeg,image/png,image/gif,image/webp"
@@ -1281,52 +1099,62 @@ export function Communities() {
                 </div>
 
                 {/* Name, Slug & Category */}
-                <div className="grid grid-cols-1 sm:grid-cols-3 gap-3.5">
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                   <div>
-                    <label className="block text-xs font-bold text-[var(--md-sys-color-on-surface)] mb-1.5">
+                    <label
+                      htmlFor="community-name-input"
+                      className="block text-xs font-semibold text-[var(--md-sys-color-on-surface)] mb-1.5"
+                    >
                       Topluluk Adı *
                     </label>
                     <input
+                      id="community-name-input"
                       type="text"
                       required
                       value={newName}
                       onChange={handleNameChange}
                       placeholder="Örn: Açık Kaynak Türkiye"
-                      className="liquid-glass-input w-full px-3.5 py-2.5 rounded-xl text-sm font-medium text-[var(--md-sys-color-on-surface)]"
+                      className="liquid-glass-input w-full h-10 px-3 rounded-xl text-sm text-[var(--md-sys-color-on-surface)]"
                     />
                   </div>
 
                   <div>
-                    <label className="block text-xs font-bold text-[var(--md-sys-color-on-surface)] mb-1.5">
-                      Topluluk Adresi (Slug) *
+                    <label
+                      htmlFor="community-slug-input"
+                      className="block text-xs font-semibold text-[var(--md-sys-color-on-surface)] mb-1.5"
+                    >
+                      Adres (Slug) *
                     </label>
                     <div className="flex items-center">
-                      <span className="px-3 py-2.5 bg-[var(--md-sys-color-surface-container-highest)] border border-r-0 border-[var(--lg-border)] rounded-l-xl text-xs font-bold text-[var(--md-sys-color-on-surface-variant)]">
+                      <span className="h-10 px-2.5 inline-flex items-center bg-[var(--md-sys-color-surface-container)] border border-r-0 border-[var(--lg-border)] rounded-l-xl text-xs font-semibold text-[var(--md-sys-color-on-surface-variant)]">
                         c/
                       </span>
                       <input
+                        id="community-slug-input"
                         type="text"
                         required
                         value={newSlug}
-                        onChange={(e) =>
-                          setNewSlug(generateSlug(e.target.value))
-                        }
-                        placeholder="acik-kaynak-turkiye"
-                        className="liquid-glass-input w-full px-3 py-2.5 rounded-r-xl text-sm font-medium text-[var(--md-sys-color-on-surface)]"
+                        onChange={(e) => setNewSlug(generateSlug(e.target.value))}
+                        placeholder="acik-kaynak"
+                        className="liquid-glass-input w-full h-10 px-3 rounded-r-xl text-sm text-[var(--md-sys-color-on-surface)]"
                       />
                     </div>
                   </div>
 
                   <div>
-                    <label className="block text-xs font-bold text-[var(--md-sys-color-on-surface)] mb-1.5">
+                    <label
+                      htmlFor="community-cat-input"
+                      className="block text-xs font-semibold text-[var(--md-sys-color-on-surface)] mb-1.5"
+                    >
                       Kategori
                     </label>
                     <select
+                      id="community-cat-input"
                       value={newCategory}
                       onChange={(e) => setNewCategory(e.target.value)}
-                      className="liquid-glass-input w-full px-3.5 py-2.5 rounded-xl text-sm font-medium text-[var(--md-sys-color-on-surface)] cursor-pointer"
+                      className="liquid-glass-input w-full h-10 px-3 rounded-xl text-sm text-[var(--md-sys-color-on-surface)] cursor-pointer"
                     >
-                      {CATEGORIES.filter((c) => c !== "Tümü").map((c) => (
+                      {CREATE_CATEGORIES.map((c) => (
                         <option key={c} value={c}>
                           {c}
                         </option>
@@ -1335,118 +1163,117 @@ export function Communities() {
                   </div>
                 </div>
 
-                {/* Privacy Mode Selector */}
-                <div>
-                  <label className="block text-xs font-bold text-[var(--md-sys-color-on-surface)] mb-1.5">
-                    Erişim ve Üyelik Yapısı
-                  </label>
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                    <button
-                      type="button"
-                      onClick={() => setNewIsPrivate(false)}
-                      className={cn(
-                        "p-3.5 rounded-2xl border text-left transition-all cursor-pointer flex items-start gap-3",
-                        !newIsPrivate
-                          ? "border-[var(--md-sys-color-primary)] bg-[var(--md-sys-color-primary-container)]"
-                          : "border-[var(--lg-border)] bg-[var(--md-sys-color-surface-container)]"
-                      )}
-                    >
-                      <Globe className="w-4 h-4 mt-0.5 shrink-0 text-[var(--md-sys-color-primary)]" />
-                      <div className="min-w-0 flex-1">
-                        <div className="text-xs font-bold text-[var(--md-sys-color-on-surface)] flex items-center justify-between">
-                          <span>Herkese Açık Topluluk</span>
-                          {!newIsPrivate && (
-                            <Check className="w-3.5 h-3.5 text-[var(--md-sys-color-primary)]" />
-                          )}
-                        </div>
-                        <p className="text-[11px] text-[var(--md-sys-color-on-surface-variant)] mt-0.5 leading-snug">
-                          Herkes gönderileri okuyabilir ve tek tıkla doğrudan
-                          üye olabilir.
-                        </p>
+                {/* Access Type */}
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                  <button
+                    type="button"
+                    onClick={() => setNewIsPrivate(false)}
+                    className={cn(
+                      "p-3 rounded-2xl border text-left transition-colors cursor-pointer flex items-start gap-2.5",
+                      !newIsPrivate
+                        ? "border-[var(--md-sys-color-primary)] bg-[var(--md-sys-color-primary-container)]"
+                        : "border-[var(--lg-border)] bg-[var(--md-sys-color-surface-container)]"
+                    )}
+                  >
+                    <Globe className="w-4 h-4 mt-0.5 shrink-0 text-[var(--md-sys-color-primary)]" />
+                    <div className="min-w-0 flex-1">
+                      <div className="text-xs font-bold text-[var(--md-sys-color-on-surface)] flex items-center justify-between">
+                        <span>Herkese Açık</span>
+                        {!newIsPrivate && (
+                          <Check className="w-3.5 h-3.5 text-[var(--md-sys-color-primary)]" />
+                        )}
                       </div>
-                    </button>
+                      <p className="text-[11px] text-[var(--md-sys-color-on-surface-variant)] mt-0.5 leading-snug">
+                        Herkes içeriği görebilir ve doğrudan katılabilir.
+                      </p>
+                    </div>
+                  </button>
 
-                    <button
-                      type="button"
-                      onClick={() => setNewIsPrivate(true)}
-                      className={cn(
-                        "p-3.5 rounded-2xl border text-left transition-all cursor-pointer flex items-start gap-3",
-                        newIsPrivate
-                          ? "border-[var(--md-sys-color-primary)] bg-[var(--md-sys-color-primary-container)]"
-                          : "border-[var(--lg-border)] bg-[var(--md-sys-color-surface-container)]"
-                      )}
-                    >
-                      <Lock className="w-4 h-4 mt-0.5 shrink-0 text-amber-500" />
-                      <div className="min-w-0 flex-1">
-                        <div className="text-xs font-bold text-[var(--md-sys-color-on-surface)] flex items-center justify-between">
-                          <span>Özel Üretim Kulübü</span>
-                          {newIsPrivate && (
-                            <Check className="w-3.5 h-3.5 text-[var(--md-sys-color-primary)]" />
-                          )}
-                        </div>
-                        <p className="text-[11px] text-[var(--md-sys-color-on-surface-variant)] mt-0.5 leading-snug">
-                          Katılım yönetici onayına tabidir, paylaşımlar yalnızca
-                          üyelere açıktır.
-                        </p>
+                  <button
+                    type="button"
+                    onClick={() => setNewIsPrivate(true)}
+                    className={cn(
+                      "p-3 rounded-2xl border text-left transition-colors cursor-pointer flex items-start gap-2.5",
+                      newIsPrivate
+                        ? "border-[var(--md-sys-color-primary)] bg-[var(--md-sys-color-primary-container)]"
+                        : "border-[var(--lg-border)] bg-[var(--md-sys-color-surface-container)]"
+                    )}
+                  >
+                    <Lock className="w-4 h-4 mt-0.5 shrink-0 text-amber-500" />
+                    <div className="min-w-0 flex-1">
+                      <div className="text-xs font-bold text-[var(--md-sys-color-on-surface)] flex items-center justify-between">
+                        <span>Özel Topluluk</span>
+                        {newIsPrivate && (
+                          <Check className="w-3.5 h-3.5 text-[var(--md-sys-color-primary)]" />
+                        )}
                       </div>
-                    </button>
-                  </div>
+                      <p className="text-[11px] text-[var(--md-sys-color-on-surface-variant)] mt-0.5 leading-snug">
+                        Katılım için yönetici onayı gerekir.
+                      </p>
+                    </div>
+                  </button>
                 </div>
 
                 {/* Description */}
                 <div>
-                  <label className="block text-xs font-bold text-[var(--md-sys-color-on-surface)] mb-1.5">
-                    Topluluk Vizyonu ve Açıklaması
+                  <label
+                    htmlFor="community-desc-input"
+                    className="block text-xs font-semibold text-[var(--md-sys-color-on-surface)] mb-1.5"
+                  >
+                    Açıklama
                   </label>
                   <textarea
+                    id="community-desc-input"
                     rows={3}
                     value={newDesc}
                     onChange={(e) => setNewDesc(e.target.value)}
-                    placeholder="Topluluğun amacını, odaklandığı teknolojileri ve üretilecek projeleri anlatın..."
+                    placeholder="Topluluğun amacını ve odaklandığı konuları kısaca anlat..."
                     className="liquid-glass-input w-full px-3.5 py-2.5 rounded-2xl text-sm text-[var(--md-sys-color-on-surface)] resize-none"
                   />
                 </div>
 
-                {/* Interactive Rules Builder */}
+                {/* Rules */}
                 <div className="space-y-2">
-                  <div className="flex items-center justify-between">
-                    <label className="block text-xs font-bold text-[var(--md-sys-color-on-surface)]">
-                      Topluluk Kuralları ve İlkeleri
+                  <div className="flex items-center justify-between gap-2">
+                    <label
+                      htmlFor="community-rules-input"
+                      className="block text-xs font-semibold text-[var(--md-sys-color-on-surface)]"
+                    >
+                      Kurallar (İsteğe bağlı)
                     </label>
                     <span className="text-[11px] text-[var(--md-sys-color-on-surface-variant)]">
-                      Hızlı şablon eklemek için tıklayın
+                      Hızlı ekle
                     </span>
                   </div>
-
                   <div className="flex flex-wrap gap-1.5">
                     {QUICK_RULE_TEMPLATES.map((tpl, i) => (
                       <button
                         key={i}
                         type="button"
                         onClick={() => handleAddRuleTemplate(tpl)}
-                        className="px-2.5 py-1 rounded-lg bg-[var(--md-sys-color-surface-container)] hover:bg-[var(--md-sys-color-surface-container-highest)] border border-[var(--lg-border)] text-[11px] font-semibold text-[var(--md-sys-color-on-surface-variant)] hover:text-[var(--md-sys-color-on-surface)] cursor-pointer"
+                        className="px-2.5 py-1 rounded-lg bg-[var(--md-sys-color-surface-container)] hover:bg-[var(--md-sys-color-surface-container-high)] border border-[var(--lg-border)] text-[11px] font-medium text-[var(--md-sys-color-on-surface-variant)] hover:text-[var(--md-sys-color-on-surface)] cursor-pointer"
                       >
-                        + Kural Şablonu {i + 1}
+                        + Şablon {i + 1}
                       </button>
                     ))}
                   </div>
-
                   <textarea
-                    rows={3}
+                    id="community-rules-input"
+                    rows={2}
                     value={newRules}
                     onChange={(e) => setNewRules(e.target.value)}
                     placeholder="1. Yapıcı ve saygılı iletişim kurun..."
-                    className="liquid-glass-input w-full px-3.5 py-2.5 rounded-2xl text-xs sm:text-sm text-[var(--md-sys-color-on-surface)] resize-none"
+                    className="liquid-glass-input w-full px-3.5 py-2 rounded-2xl text-xs sm:text-sm text-[var(--md-sys-color-on-surface)] resize-none"
                   />
                 </div>
 
-                <div className="flex items-center justify-end gap-2.5 pt-3 border-t border-[var(--lg-border)]">
+                <div className="flex items-center justify-end gap-2 pt-3 border-t border-[var(--lg-border)] pb-[env(safe-area-inset-bottom,0px)]">
                   <Button
                     type="button"
                     variant="ghost"
                     size="sm"
                     onClick={() => setShowCreate(false)}
-                    className="rounded-xl"
+                    className="rounded-full"
                   >
                     Vazgeç
                   </Button>
@@ -1461,9 +1288,9 @@ export function Communities() {
                       uploadingAvatar ||
                       uploadingCover
                     }
-                    className="rounded-xl font-bold px-5"
+                    className="rounded-full font-bold px-5"
                   >
-                    Topluluğu Kur ve Başlat
+                    Topluluğu Kur
                   </Button>
                 </div>
               </form>

@@ -13,6 +13,7 @@ export interface User {
   role: string;
   isVerified: boolean;
   twoFactorEnabled?: boolean;
+  mobileLoginApprovalEnabled?: boolean;
   isActive?: boolean;
   bannedAt?: string | null;
   banReason?: string | null;

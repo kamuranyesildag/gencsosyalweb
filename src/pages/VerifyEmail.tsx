@@ -1,10 +1,11 @@
 import React, { useEffect, useState } from 'react';
 import { useSearchParams, Link } from 'react-router';
 import { motion } from 'motion/react';
-import { CheckCircle2, XCircle, Hexagon, ArrowRight, Loader2 } from 'lucide-react';
+import { Hexagon, ArrowRight, Loader2 } from 'lucide-react';
 import { fetchApi } from '../lib/api';
 import { Button } from '../components/ui/Button';
 import { Card } from '../components/ui/Card';
+import { StateAnimation } from '../components/ui/StateAnimation';
 import { useSEO } from '../hooks/useSEO';
 
 export function VerifyEmail() {
@@ -80,9 +81,7 @@ export function VerifyEmail() {
 
           {status === 'success' && (
             <div className="flex flex-col items-center gap-3 py-4">
-              <div className="w-16 h-16 rounded-[22px] bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 flex items-center justify-center mb-2">
-                <CheckCircle2 className="w-8 h-8" />
-              </div>
+              <StateAnimation variant="success" size="lg" className="mb-1" />
               <h2 className="text-lg font-bold text-[var(--md-sys-color-on-surface)]">Doğrulama Başarılı!</h2>
               <p className="text-xs sm:text-sm text-[var(--md-sys-color-on-surface-variant)] leading-relaxed mb-4">
                 {message}
@@ -97,9 +96,7 @@ export function VerifyEmail() {
 
           {status === 'error' && (
             <div className="flex flex-col items-center gap-3 py-4">
-              <div className="w-16 h-16 rounded-[22px] bg-rose-500/15 text-rose-600 dark:text-rose-400 flex items-center justify-center mb-2">
-                <XCircle className="w-8 h-8" />
-              </div>
+              <StateAnimation variant="error" size="lg" className="mb-1" />
               <h2 className="text-lg font-bold text-[var(--md-sys-color-on-surface)]">Doğrulama Başarısız</h2>
               <p className="text-xs sm:text-sm text-[var(--md-sys-color-on-surface-variant)] leading-relaxed mb-4">
                 {message}

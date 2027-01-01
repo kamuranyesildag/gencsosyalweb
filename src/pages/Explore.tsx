@@ -479,7 +479,7 @@ export function Explore() {
               </div>
             ) : searchError ? (
               <EmptyState
-                icon={<AlertCircle className="w-8 h-8 text-rose-500" />}
+                animation="error"
                 title="Arama Başarısız"
                 description={searchError}
               />
@@ -624,7 +624,7 @@ export function Explore() {
                   (activeTab === "tags" && tagResults.length === 0) ||
                   (activeTab === "posts" && postResults.length === 0)) && (
                   <EmptyState
-                    icon={<Search className="w-8 h-8" />}
+                    animation="empty-search"
                     title="Sonuç Bulunamadı"
                     description={`"${query}" aramasıyla eşleşen bir kayıt bulunamadı.`}
                   />
@@ -690,7 +690,7 @@ export function Explore() {
             ) : mosaicPosts.length === 0 ? (
               <div className="px-4 py-12">
                 <EmptyState
-                  icon={<FileText className="w-8 h-8" />}
+                  animation="empty-feed"
                   title="Bu kategoride henüz paylaşım yok"
                   description="Farklı bir kategori seçebilir veya kendi paylaşımını oluşturabilirsin."
                   action={{

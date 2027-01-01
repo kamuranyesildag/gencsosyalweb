@@ -22,6 +22,15 @@ export default defineConfig(() => {
               if (id.includes('lucide-react')) {
                 return 'vendor-icons';
               }
+              if (id.includes('date-fns')) {
+                return 'vendor-date';
+              }
+              if (id.includes('@tanstack/react-virtual')) {
+                return 'vendor-virtual';
+              }
+              if (id.includes('qrcode.react')) {
+                return 'vendor-qr';
+              }
               if (id.includes('zustand')) {
                 return 'vendor-state';
               }

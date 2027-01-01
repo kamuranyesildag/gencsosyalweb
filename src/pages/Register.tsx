@@ -27,6 +27,7 @@ import {
   type TurnstileWidgetHandle,
 } from "../components/auth/TurnstileWidget";
 import { Avatar } from "../components/ui/Avatar";
+import { StateAnimation } from "../components/ui/StateAnimation";
 
 const INPUT_CLASS =
   "w-full h-11 rounded-lg liquid-glass-input text-[var(--md-sys-color-on-surface)] placeholder:text-[var(--md-sys-color-on-surface-variant)] text-sm focus:outline-none";
@@ -500,9 +501,7 @@ export function Register() {
             </button>
 
             <div className="flex items-center gap-3.5 pt-1">
-              <div className="w-12 h-12 rounded-2xl bg-[var(--md-sys-color-primary-container)] text-[var(--md-sys-color-on-primary-container)] flex items-center justify-center shrink-0">
-                <KeyRound className="w-5 h-5" />
-              </div>
+              <StateAnimation variant="otp-sent" size="sm" />
               <div>
                 <h1 className="text-xl sm:text-2xl font-extrabold text-[var(--md-sys-color-on-surface)] tracking-tight">
                   E-postanı Doğrula

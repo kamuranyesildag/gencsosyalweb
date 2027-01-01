@@ -10,6 +10,11 @@ import { z } from "zod";
 import { sendNewMessageEmail, getEmailRecipientIfAllowed } from "../utils/mailer.js";
 import { broadcastToUsers, isUserOnline } from "../services/messagesWebSocket.js";
 import { sendWebPushToUser } from "../services/webPush.js";
+import {
+  buildGShieldHttpErrorBody,
+  evaluateWithGShield,
+} from "../services/gShieldService.js";
+import { getClientIp } from "../middleware/securityPolicy.js";
 
 export const messagesRouter = Router();
 
@@ -725,6 +730,18 @@ messagesRouter.post("/conversations/group", requireAuth, standardLimiter, async 
     }
 
     const { name, description, avatarUrl } = parsed.data;
+    const gShieldGroup = await evaluateWithGShield({
+      userId: currentUserId,
+      userRole: req.user?.role,
+      targetType: "GROUP",
+      content: `${name} ${description || ""}`.trim(),
+      ipAddress: getClientIp(req),
+    });
+    if (!gShieldGroup.allowed) {
+      return res
+        .status(gShieldGroup.httpStatus)
+        .json(buildGShieldHttpErrorBody(gShieldGroup));
+    }
     const uniqueMemberIds = Array.from(
       new Set(parsed.data.memberIds.filter((uid) => uid !== currentUserId))
     );
@@ -1313,6 +1330,21 @@ messagesRouter.post("/conversations/:id/messages", requireAuth, standardLimiter,
     }
 
     // Sender status & Child Protection check
+    if (trimmedContent) {
+      const gShieldMsg = await evaluateWithGShield({
+        userId: currentUserId,
+        userRole: req.user?.role,
+        targetType: "MESSAGE",
+        targetId: conversationId,
+        content: trimmedContent,
+        ipAddress: getClientIp(req),
+      });
+      if (!gShieldMsg.allowed) {
+        return res
+          .status(gShieldMsg.httpStatus)
+          .json(buildGShieldHttpErrorBody(gShieldMsg));
+      }
+    }
     const [senderUser] = await db
       .select({
         id: users.id,

@@ -4,6 +4,7 @@ import { announcements, announcementViews } from "../../src/db/schema.js";
 import { eq, and, or, sql, isNull, lte, gt, notInArray, desc } from "drizzle-orm";
 import { optionalAuth } from "../middleware/auth.js";
 import { readAnnouncementMetaMap } from "../utils/announcementMeta.js";
+import { getCachedValue, setCachedValue } from "../utils/readCache.js";
 
 export const announcementsRouter = Router();
 
@@ -13,6 +14,15 @@ announcementsRouter.get("/active", optionalAuth, async (req: Request, res: Respo
     const now = new Date();
     const currentUserId = req.user?.userId;
     const currentUserRole = req.user?.role?.toUpperCase();
+
+    if (!currentUserId) {
+      const cachedGuest = getCachedValue<unknown[]>("announcements:active:guest");
+      if (cachedGuest) {
+        res.setHeader("Cache-Control", "public, max-age=25, stale-while-revalidate=60");
+        res.json({ success: true, data: cachedGuest });
+        return;
+      }
+    }
 
     // Base conditions for active published announcements
     // 1. status is 'published'
@@ -85,6 +95,11 @@ announcementsRouter.get("/active", optionalAuth, async (req: Request, res: Respo
       ...item,
       tourMeta: metaMap[String(item.id)] || null,
     }));
+
+    if (!currentUserId) {
+      setCachedValue("announcements:active:guest", enrichedItems, 25_000);
+      res.setHeader("Cache-Control", "public, max-age=25, stale-while-revalidate=60");
+    }
 
     res.json({
       success: true,

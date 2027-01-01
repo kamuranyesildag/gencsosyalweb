@@ -100,16 +100,16 @@ export function SplashScreen({ onComplete }: { onComplete?: () => void }) {
       };
     }
 
-    // 1750ms: start 380ms cross-fade (after 800ms hold + 500ms text wipe + 300ms logo unwind + 150ms signature hold)
+    // 960ms: start 260ms cross-fade (320ms hold + 340ms text wipe + 220ms logo unwind + 80ms signature beat)
     const fadeTimer = window.setTimeout(() => {
       setFadingOut(true);
-    }, 1750);
+    }, 960);
 
-    // 2150ms: remove completely from DOM once cross-fade has settled
+    // 1240ms: remove completely from DOM once cross-fade has settled
     const unmountTimer = window.setTimeout(() => {
       setMounted(false);
       onCompleteRef.current?.();
-    }, 2150);
+    }, 1240);
 
     return () => {
       window.clearTimeout(fadeTimer);
@@ -130,8 +130,8 @@ export function SplashScreen({ onComplete }: { onComplete?: () => void }) {
         backgroundColor: "#0C1311",
         opacity: fadingOut ? 0 : 1,
         transition: reducedMotion
-          ? "opacity 220ms ease-out"
-          : "opacity 380ms cubic-bezier(0.22, 1, 0.36, 1)",
+          ? "opacity 180ms ease-out"
+          : "opacity 260ms cubic-bezier(0.22, 1, 0.36, 1)",
         willChange: "opacity",
       }}
     >
@@ -174,19 +174,19 @@ export function SplashScreen({ onComplete }: { onComplete?: () => void }) {
         .gs-splash-wordmark {
           clip-path: inset(0 0% 0 0);
           -webkit-clip-path: inset(0 0% 0 0);
-          animation: gsSplashWordmarkWipe 500ms cubic-bezier(0.65, 0, 0.35, 1) 800ms forwards;
+          animation: gsSplashWordmarkWipe 340ms cubic-bezier(0.65, 0, 0.35, 1) 320ms forwards;
           will-change: clip-path;
         }
 
         .gs-splash-logo-wrap {
-          animation: gsSplashLogoDissolve 300ms cubic-bezier(0.65, 0, 0.35, 1) 1300ms forwards;
+          animation: gsSplashLogoDissolve 220ms cubic-bezier(0.65, 0, 0.35, 1) 660ms forwards;
           will-change: transform, opacity;
         }
 
         .gs-splash-logo-stroke {
           stroke-dasharray: 102;
           stroke-dashoffset: 0;
-          animation: gsSplashLogoUnwind 300ms cubic-bezier(0.65, 0, 0.35, 1) 1300ms forwards;
+          animation: gsSplashLogoUnwind 220ms cubic-bezier(0.65, 0, 0.35, 1) 660ms forwards;
           will-change: stroke-dashoffset;
         }
       `}</style>

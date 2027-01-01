@@ -3,38 +3,71 @@ import React, { Suspense, lazy, useEffect } from "react";
 import { BrowserRouter, Routes, Route, Navigate, useParams, useLocation } from "react-router";
 import { MotionConfig } from "motion/react";
 import { AppLayout } from "./layouts/AppLayout";
-import { Feed } from "./pages/Feed";
 import { AuthWrapper } from "./components/AuthWrapper";
 import { useAuthStore } from "./context/useAuth";
-import { BaseLayout } from "./layouts/BaseLayout";
-import { AuthLayout } from "./layouts/AuthLayout";
-import { GencAiStandaloneLayout, isGenAiSubdomain } from "./layouts/GencAiStandaloneLayout";
+import { useGShieldStore } from "./context/useGShieldStore";
 import { ToastContainer } from "./components/ui/Toast";
 import { ConfirmDialogContainer } from "./components/ui/ConfirmDialog";
 import { SplashScreen } from "./components/ui/SplashScreen";
 import { BrandGLogoAnimation, BrandGLogoLoader } from "./components/ui/BrandGLogoAnimation";
 import { RouteLoadingBar } from "./components/ui/RouteLoadingBar";
-import { OfflineGlassOverlay } from "./components/ui/OfflineGlassOverlay";
 import { FeatureTourProvider } from "./components/feature-tour/FeatureTourProvider";
 import { useFeedMusicPlayer } from "./context/useFeedMusicPlayer";
+import { routeLoaders } from "./lib/routePrefetch";
+
+const BaseLayout = lazy(() =>
+  import("./layouts/BaseLayout").then((m) => ({ default: m.BaseLayout }))
+);
+const AuthLayout = lazy(() =>
+  import("./layouts/AuthLayout").then((m) => ({ default: m.AuthLayout }))
+);
+const GencAiStandaloneLayout = lazy(() =>
+  import("./layouts/GencAiStandaloneLayout").then((m) => ({
+    default: m.GencAiStandaloneLayout,
+  }))
+);
+const GShieldGlobalHost = lazy(() =>
+  import("./components/gshield/GShieldComponents").then((m) => ({
+    default: m.GShieldGlobalHost,
+  }))
+);
+
+function LazyGShieldHost() {
+  const hasActiveGShield = useGShieldStore(
+    (s) => Boolean(s.modalPayload || s.bannerPayload || s.appealOpen)
+  );
+  if (!hasActiveGShield) return null;
+  return (
+    <Suspense fallback={null}>
+      <GShieldGlobalHost />
+    </Suspense>
+  );
+}
+
+const OfflineGlassOverlay = lazy(() =>
+  import("./components/ui/OfflineGlassOverlay").then((m) => ({
+    default: m.OfflineGlassOverlay,
+  }))
+);
 
 // Route-level code splitting to keep initial bundle lean and fast
-const CreatePostPage = lazy(() => import("./pages/CreatePostPage").then((m) => ({ default: m.CreatePostPage })));
-const Explore = lazy(() => import("./pages/Explore").then((m) => ({ default: m.Explore })));
-const ScrollFeed = lazy(() => import("./pages/ScrollFeed").then((m) => ({ default: m.ScrollFeed })));
-const Notifications = lazy(() => import("./pages/Notifications").then((m) => ({ default: m.Notifications })));
-const Messages = lazy(() => import("./pages/Messages").then((m) => ({ default: m.Messages })));
+const Feed = lazy(() => routeLoaders.feed().then((m) => ({ default: m.Feed })));
+const CreatePostPage = lazy(() => routeLoaders.create().then((m) => ({ default: m.CreatePostPage })));
+const Explore = lazy(() => routeLoaders.explore().then((m) => ({ default: m.Explore })));
+const ScrollFeed = lazy(() => routeLoaders.scroll().then((m) => ({ default: m.ScrollFeed })));
+const Notifications = lazy(() => routeLoaders.notifications().then((m) => ({ default: m.Notifications })));
+const Messages = lazy(() => routeLoaders.messages().then((m) => ({ default: m.Messages })));
 const MessageDetail = lazy(() => import("./pages/MessageDetail").then((m) => ({ default: m.MessageDetail })));
-const Bookmarks = lazy(() => import("./pages/Bookmarks").then((m) => ({ default: m.Bookmarks })));
-const Communities = lazy(() => import("./pages/Communities").then((m) => ({ default: m.Communities })));
+const Bookmarks = lazy(() => routeLoaders.bookmarks().then((m) => ({ default: m.Bookmarks })));
+const Communities = lazy(() => routeLoaders.communities().then((m) => ({ default: m.Communities })));
 const CommunityDetail = lazy(() => import("./pages/CommunityDetail").then((m) => ({ default: m.CommunityDetail })));
-const Profile = lazy(() => import("./pages/Profile").then((m) => ({ default: m.Profile })));
+const Profile = lazy(() => routeLoaders.profile().then((m) => ({ default: m.Profile })));
 const PostDetail = lazy(() => import("./pages/PostDetail").then((m) => ({ default: m.PostDetail })));
 const ProjectDetail = lazy(() => import("./pages/ProjectDetail").then((m) => ({ default: m.ProjectDetail })));
-const Projects = lazy(() => import("./pages/Projects").then((m) => ({ default: m.Projects })));
+const Projects = lazy(() => routeLoaders.projects().then((m) => ({ default: m.Projects })));
 const HashtagDetail = lazy(() => import("./pages/HashtagDetail").then((m) => ({ default: m.HashtagDetail })));
-const Settings = lazy(() => import("./pages/Settings").then((m) => ({ default: m.Settings })));
-const Analytics = lazy(() => import("./pages/Analytics").then((m) => ({ default: m.Analytics })));
+const Settings = lazy(() => routeLoaders.settings().then((m) => ({ default: m.Settings })));
+const Analytics = lazy(() => routeLoaders.analytics().then((m) => ({ default: m.Analytics })));
 const SupportDetail = lazy(() => import("./pages/SupportDetail").then((m) => ({ default: m.SupportDetail })));
 const NotFound = lazy(() => import("./pages/NotFound"));
 const ServerErrorPage = lazy(() => import("./pages/ServerErrorPage").then((m) => ({ default: m.ServerErrorPage })));
@@ -53,18 +86,18 @@ const DeleteAccount = lazy(() => import("./pages/DeleteAccount").then((m) => ({ 
 const ChildSafety = lazy(() => import("./pages/ChildSafety").then((m) => ({ default: m.ChildSafety })));
 const AccountSuspended = lazy(() => import("./pages/AccountSuspended").then((m) => ({ default: m.AccountSuspended })));
 const HtmlSitemap = lazy(() => import("./pages/HtmlSitemap").then((m) => ({ default: m.HtmlSitemap })));
-const YouthLeague = lazy(() => import("./pages/YouthLeague"));
+const YouthLeague = lazy(() => routeLoaders.youthLeague());
 const YouthLeagueMatch = lazy(() => import("./pages/YouthLeagueMatch"));
 const YouthLeagueLeaderboard = lazy(() => import("./pages/YouthLeagueLeaderboard"));
 const YouthLeagueArchive = lazy(() => import("./pages/YouthLeagueArchive"));
-const GencQuiz = lazy(() => import("./pages/GencQuiz").then((m) => ({ default: m.GencQuiz })));
+const GencQuiz = lazy(() => routeLoaders.quiz().then((m) => ({ default: m.GencQuiz })));
 const QuizRoom = lazy(() => import("./pages/QuizRoom").then((m) => ({ default: m.QuizRoom })));
-const Teknofest = lazy(() => import("./pages/Teknofest"));
-const Teams = lazy(() => import("./pages/Teams").then((m) => ({ default: m.Teams })));
+const Teknofest = lazy(() => routeLoaders.teknofest());
+const Teams = lazy(() => routeLoaders.teams().then((m) => ({ default: m.Teams })));
 const TeamDetail = lazy(() => import("./pages/TeamDetail").then((m) => ({ default: m.TeamDetail })));
-const Guides = lazy(() => import("./pages/Guides").then((m) => ({ default: m.Guides })));
+const Guides = lazy(() => routeLoaders.guides().then((m) => ({ default: m.Guides })));
 const GuideDetail = lazy(() => import("./pages/GuideDetail").then((m) => ({ default: m.GuideDetail })));
-const GencAiPage = lazy(() => import("./pages/GencAiPage").then((m) => ({ default: m.GencAiPage })));
+const GencAiPage = lazy(() => routeLoaders.ai().then((m) => ({ default: m.GencAiPage })));
 const InviteFriends = lazy(() => import("./pages/InviteFriends").then((m) => ({ default: m.InviteFriends })));
 
 function RouteFallback() {
@@ -143,7 +176,9 @@ const HomeEntry = () => {
 };
 
 export default function App() {
-  const aiSubdomain = isGenAiSubdomain();
+  const aiSubdomain =
+    typeof window !== "undefined" &&
+    window.location.hostname.toLowerCase().startsWith("ai.");
 
   return (
     <MotionConfig reducedMotion="user">
@@ -152,7 +187,9 @@ export default function App() {
         <ErrorBoundary>
           <SplashScreen />
           <RouteLoadingBar />
-          <OfflineGlassOverlay />
+          <Suspense fallback={null}>
+            <OfflineGlassOverlay />
+          </Suspense>
           <FeatureTourProvider>
             <AuthWrapper>
               <Suspense fallback={<RouteFallback />}>
@@ -264,6 +301,7 @@ export default function App() {
         </ErrorBoundary>
         <ToastContainer />
         <ConfirmDialogContainer />
+        <LazyGShieldHost />
       </BrowserRouter>
     </MotionConfig>
   );

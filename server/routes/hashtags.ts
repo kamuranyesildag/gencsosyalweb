@@ -7,11 +7,20 @@ import { normalizeHashtag } from "../utils/hashtags.js";
 import { optionalAuth } from "../middleware/auth.js";
 import { paginationSchema } from "../validators/api.js";
 import { populatePostStats } from "../utils/postStats.js";
+import { getCachedValue, setCachedValue } from "../utils/readCache.js";
 
 export const hashtagsRouter = Router();
 
-hashtagsRouter.get("/trending/top", optionalAuth, async (req, res) => {
+hashtagsRouter.get("/trending/top", optionalAuth, async (_req, res) => {
   try {
+    const cacheKey = "hashtags:trending:top";
+    const cached = getCachedValue<Array<{ name: string; normalizedName: string; count: number }>>(cacheKey);
+    if (cached) {
+      res.setHeader("Cache-Control", "public, max-age=30, stale-while-revalidate=60");
+      res.json({ success: true, data: cached });
+      return;
+    }
+
     const trending = await db.select({
       name: hashtags.name,
       normalizedName: hashtags.normalizedName,
@@ -21,6 +30,8 @@ hashtagsRouter.get("/trending/top", optionalAuth, async (req, res) => {
     .orderBy(desc(hashtags.usageCount))
     .limit(5);
 
+    setCachedValue(cacheKey, trending, 30_000);
+    res.setHeader("Cache-Control", "public, max-age=30, stale-while-revalidate=60");
     res.json({ success: true, data: trending });
   } catch (error) {
     console.error("Trending hashtags error:", error);

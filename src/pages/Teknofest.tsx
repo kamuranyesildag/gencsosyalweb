@@ -34,7 +34,7 @@ import { Avatar } from "../components/ui/Avatar";
 import { showToast } from "../components/ui/Toast";
 import { fetchApi, requestTokenRefresh } from "../lib/api";
 import { motion, AnimatePresence } from "motion/react";
-import teknofestHeroImg from "../assets/images/teknofest_archive_hero_1795243079458.jpg";
+import teknofestHeroImg from "../assets/images/teknofest_archive_hero_1795243079458.webp";
 
 interface TeknofestEvent {
   id: number;

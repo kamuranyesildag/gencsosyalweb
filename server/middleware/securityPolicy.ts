@@ -4,6 +4,7 @@ import { eq } from "drizzle-orm";
 import { db } from "../../src/db/index.js";
 import { systemSettings, users } from "../../src/db/schema.js";
 import { verifyAccessToken } from "../utils/jwt.js";
+import { buildGShieldRateLimitPayload } from "../services/gShieldService.js";
 
 export interface SecurityPolicy {
   registrationsEnabled: boolean;
@@ -85,6 +86,15 @@ export function normalizeClientIp(raw: string): string {
 }
 
 export function getClientIp(req: Request): string {
+  // 1. Primary source: Cloudflare edge real client IP (prevents Docker/Nginx proxy IP collision)
+  const cfIp = req.headers["cf-connecting-ip"];
+  if (typeof cfIp === "string" && cfIp.trim()) {
+    return normalizeClientIp(cfIp);
+  }
+  if (Array.isArray(cfIp) && cfIp[0]) {
+    return normalizeClientIp(cfIp[0]);
+  }
+  // 2. Fallback: first IP in X-Forwarded-For
   const forwarded = req.headers["x-forwarded-for"];
   if (typeof forwarded === "string" && forwarded.trim()) {
     return normalizeClientIp(forwarded);
@@ -92,6 +102,7 @@ export function getClientIp(req: Request): string {
   if (Array.isArray(forwarded) && forwarded[0]) {
     return normalizeClientIp(forwarded[0]);
   }
+  // 3. Direct socket / Express req.ip
   return normalizeClientIp(req.ip || req.socket.remoteAddress || "");
 }
 
@@ -104,6 +115,16 @@ export function invalidateSecurityPolicyCache(): void {
   cachedPolicy = null;
   cachedBlocklist = null;
   cacheLoadedAt = 0;
+}
+
+export function __overrideSecurityPolicyCacheForTest(
+  policy: Partial<SecurityPolicy>,
+  blocklist: IpBlockEntry[] = []
+): void {
+  cachedPolicy = { ...DEFAULT_SECURITY_POLICY, ...policy };
+  cachedBlocklist = blocklist;
+  cacheLoadedAt = Date.now() + 60_000;
+  strictRateMap.clear();
 }
 
 export function recordSecurityEvent(
@@ -349,7 +370,11 @@ export const securityPolicyMiddleware = async (
   const clientIp = getClientIp(req);
   const { policy, blocklist } = await ensureCacheLoaded();
   const tokenUser = extractOptionalTokenRole(req);
-  const isAdmin = tokenUser?.role === "ADMIN";
+  const roleUpper = (tokenUser?.role || "").toUpperCase();
+  const isAdmin =
+    roleUpper === "ADMIN" ||
+    roleUpper === "SUPERADMIN" ||
+    roleUpper === "MODERATOR";
 
   // 1. IP Blocklist Enforcement (never blocks loopback or admin routes for authenticated admins)
   if (blocklist.length > 0 && !isLoopbackIp(clientIp)) {
@@ -379,10 +404,25 @@ export const securityPolicyMiddleware = async (
   }
 
   // 2. Strict Global Rate Limit Mode (Anti-Spam / DDoS Throttle when toggled by Admin)
-  if (policy.strictRateLimitMode && !isAdmin && !req.originalUrl.startsWith("/api/v1/admin")) {
+  // - Admin/Moderator sessions are ALWAYS exempt (especially on /admin/*, /analytics/*, /g-shield/admin/*)
+  // - Separate buckets for READ (GET/HEAD/OPTIONS) vs WRITE (POST/PUT/PATCH/DELETE) so parallel analytics GETs never collide
+  const isAnalyticsOrAdminReadPath =
+    req.originalUrl.startsWith("/api/v1/admin") ||
+    req.originalUrl.startsWith("/api/v1/analytics") ||
+    req.originalUrl.startsWith("/api/v1/users/me/analytics") ||
+    req.originalUrl.startsWith("/api/v1/g-shield/admin");
+
+  if (policy.strictRateLimitMode && !isAdmin && !isAnalyticsOrAdminReadPath) {
     const now = Date.now();
     const windowMs = 60_000;
-    const maxPerMin = 35;
+    const methodUpper = req.method.toUpperCase();
+    const isReadMethod =
+      methodUpper === "GET" ||
+      methodUpper === "HEAD" ||
+      methodUpper === "OPTIONS";
+    const bucketType = isReadMethod ? "READ" : "WRITE";
+    const maxPerMin = isReadMethod ? 140 : 35;
+    const bucketKey = `${bucketType}:${clientIp}`;
 
     if (strictRateMap.size > 5000) {
       for (const [k, v] of strictRateMap.entries()) {
@@ -390,27 +430,25 @@ export const securityPolicyMiddleware = async (
       }
     }
 
-    const bucket = strictRateMap.get(clientIp);
+    const bucket = strictRateMap.get(bucketKey);
     if (!bucket || bucket.resetAt <= now) {
-      strictRateMap.set(clientIp, { count: 1, resetAt: now + windowMs });
+      strictRateMap.set(bucketKey, { count: 1, resetAt: now + windowMs });
     } else {
       bucket.count += 1;
       if (bucket.count > maxPerMin) {
+        const retryAfterSec = Math.max(
+          1,
+          Math.ceil((bucket.resetAt - now) / 1000)
+        );
         recordSecurityEvent({
           type: "STRICT_RATE_LIMIT",
           ip: clientIp,
           path: req.originalUrl,
           method: req.method,
-          detail: `Sıkı hız sınırı aşıldı (${bucket.count}/${maxPerMin} dk)`,
+          detail: `G-Shield hız koruması aşıldı [${bucketType}] (${bucket.count}/${maxPerMin} dk)`,
         });
-        res.status(429).json({
-          success: false,
-          error: {
-            code: "STRICT_RATE_LIMITED",
-            message:
-              "Platform şu anda yoğun güvenlik koruması altındadır. Lütfen bir dakika sonra tekrar deneyin.",
-          },
-        });
+        res.setHeader("Retry-After", String(retryAfterSec));
+        res.status(429).json(buildGShieldRateLimitPayload(retryAfterSec));
         return;
       }
     }

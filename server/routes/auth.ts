@@ -1,4 +1,5 @@
 import { Router, Request, Response } from "express";
+import { z } from "zod";
 import * as jwt from "jsonwebtoken";
 import argon2 from "argon2";
 import crypto from "crypto";
@@ -27,6 +28,16 @@ import { authRateLimiter, loginRateLimiter, registerRateLimiter, otpSendRateLimi
 import { verifyTurnstile } from "../middleware/turnstile.js";
 import { requireAuth, requireAuthContext, optionalAuthContext } from "../middleware/auth.js";
 import { recordVerifiedReferralAndAwardBadges } from "../services/referralService.js";
+import {
+  createLoginApprovalRequest,
+  getActiveMobileDeviceCount,
+  getAndMaybeConsumeApprovalStatus,
+  getPendingApprovalForUser,
+  isLoginIpTemporarilyBlocked,
+  resendLoginApprovalNotification,
+  respondToMobileApproval,
+} from "../services/loginApprovalService.js";
+import { getClientIp } from "../middleware/securityPolicy.js";
 
 authenticator.options = { window: 1 };
 
@@ -250,6 +261,7 @@ async function fetchHydratedAuthUser(userId: number) {
       coverUrl: profiles.coverUrl,
       location: profiles.location,
       website: profiles.website,
+      phoneNumber: profiles.phoneNumber,
       onboardingCompleted: profiles.onboardingCompleted,
       birthDate: profiles.birthDate,
       isScreenshotProtected: profiles.isScreenshotProtected,
@@ -888,6 +900,19 @@ authRouter.post("/register", registerRateLimiter, verifyTurnstile("register"), a
 
 authRouter.post("/login", loginRateLimiter, verifyTurnstile("login"), async (req, res) => {
   try {
+    const loginClientIp = getClientIp(req);
+    const ipBlockStatus = isLoginIpTemporarilyBlocked(loginClientIp);
+    if (ipBlockStatus.blocked) {
+      res.status(403).json({
+        success: false,
+        error: {
+          code: "LOGIN_IP_BLOCKED",
+          message: `Bu cihazdan yapılan giriş hesap sahibi tarafından engellendi. Lütfen ${Math.ceil(ipBlockStatus.retryAfterSec / 60)} dakika sonra tekrar deneyin.`,
+        },
+      });
+      return;
+    }
+
     const parsed = loginSchema.safeParse(req.body);
     if (!parsed.success) {
       res.status(400).json({
@@ -969,6 +994,34 @@ authRouter.post("/login", loginRateLimiter, verifyTurnstile("login"), async (req
       }
     }
 
+    const preferTwoFactor = Boolean(req.body?.preferTwoFactor === true);
+
+    // G-Shield Mobil Onay (Evet / Hayır):
+    // If enabled on account AND user has at least 1 active mobile FCM device registered
+    // (and didn't explicitly pick 2FA TOTP fallback while 2FA is active), create a 90s PENDING request.
+    if (user.mobileLoginApprovalEnabled && !(preferTwoFactor && user.twoFactorEnabled)) {
+      const mobileDevicesCount = await getActiveMobileDeviceCount(user.id);
+      if (mobileDevicesCount > 0) {
+        const { request: approvalReq, approvalToken } = await createLoginApprovalRequest(user.id, req);
+        res.json({
+          success: true,
+          data: {
+            requiresMobileApproval: true,
+            requestId: approvalReq.id,
+            approvalToken,
+            matchCode: approvalReq.matchCode,
+            expiresAt: approvalReq.expiresAt.toISOString(),
+            deviceInfo: approvalReq.deviceInfo,
+            browser: approvalReq.browser,
+            approxLocation: approvalReq.approxLocation,
+            hasTwoFactorFallback: Boolean(user.twoFactorEnabled),
+            message: "Telefonunuza G-Shield giriş onay bildirimi gönderildi.",
+          },
+        });
+        return;
+      }
+    }
+
     if (user.twoFactorEnabled) {
       // We need generateTwoFactorToken imported at the top!
       const { generateTwoFactorToken } = await import("../utils/jwt.js");
@@ -1036,7 +1089,8 @@ authRouter.post("/login", loginRateLimiter, verifyTurnstile("login"), async (req
           email: user.email,
           role: user.role,
           isVerified: Boolean(user.isVerified),
-          twoFactorEnabled: Boolean(user.twoFactorEnabled)
+          twoFactorEnabled: Boolean(user.twoFactorEnabled),
+          mobileLoginApprovalEnabled: Boolean(user.mobileLoginApprovalEnabled)
         }
       }
     });
@@ -1046,6 +1100,315 @@ authRouter.post("/login", loginRateLimiter, verifyTurnstile("login"), async (req
     res.status(500).json({
       success: false,
       error: { code: "INTERNAL_SERVER_ERROR", message: "Giriş işlemi sırasında bir hata oluştu." }
+    });
+  }
+});
+
+// ============================================================================
+// G-SHIELD MOBILE LOGIN APPROVAL (EVET / HAYIR) ENDPOINTS
+// ============================================================================
+
+const mobileApprovalRespondSchema = z.object({
+  requestId: z.string().trim().min(8).max(64),
+  action: z.enum(["APPROVE", "REJECT"]),
+});
+
+const mobileApprovalSettingsSchema = z.object({
+  enabled: z.boolean(),
+});
+
+// 1. Web polls this endpoint (or listens) until status becomes APPROVED / REJECTED / EXPIRED.
+//    When APPROVED, atomically consumes the request (one-time only!) and issues JWT + cookies.
+authRouter.get("/login-approval/:requestId/status", async (req, res) => {
+  try {
+    const requestId = String(req.params.requestId || "").trim();
+    const approvalToken = String(
+      req.headers["x-approval-token"] || req.query.token || ""
+    ).trim();
+
+    if (!requestId || !approvalToken) {
+      res.status(400).json({
+        success: false,
+        error: { code: "MISSING_APPROVAL_TOKEN", message: "Onay kimliği veya güvenlik anahtarı eksik." },
+      });
+      return;
+    }
+
+    const result = await getAndMaybeConsumeApprovalStatus(requestId, approvalToken);
+    if (result.kind === "INVALID") {
+      res.status(404).json({
+        success: false,
+        error: { code: "NOT_FOUND", message: "Giriş onay talebi bulunamadı." },
+      });
+      return;
+    }
+
+    if (result.kind === "ALREADY_CONSUMED") {
+      res.status(410).json({
+        success: false,
+        error: { code: "ALREADY_CONSUMED", message: "Bu giriş onay talebi daha önce kullanılmış." },
+      });
+      return;
+    }
+
+    if (result.kind === "STATUS") {
+      res.json({
+        success: true,
+        data: {
+          status: result.row.status,
+          requestId: result.row.id,
+          matchCode: result.row.matchCode,
+          expiresAt: result.row.expiresAt.toISOString(),
+          remainingSec: result.remainingSec,
+        },
+      });
+      return;
+    }
+
+    // result.kind === "CONSUMED_APPROVED": issue single-use session tokens now!
+    const [user] = await db
+      .select()
+      .from(users)
+      .where(eq(users.id, result.row.userId))
+      .limit(1);
+
+    if (!user || !user.isActive) {
+      res.status(403).json({
+        success: false,
+        error: { code: "ACCOUNT_SUSPENDED", message: "Hesap aktif değil." },
+      });
+      return;
+    }
+
+    const accessToken = generateAccessToken(user.id, user.role);
+    const refreshToken = generateRefreshToken(user.id, user.role);
+    const tokenHash = hashRefreshToken(refreshToken);
+
+    const ua = req.headers["user-agent"] || result.row.deviceInfo || "";
+    const os = result.row.deviceInfo.split("·")[0]?.trim() || "Web";
+    const browser = result.row.browser || "Tarayıcı";
+    const ipAddress = result.row.ipAddress || getClientIp(req);
+
+    const expiresAt = new Date();
+    expiresAt.setDate(expiresAt.getDate() + 30);
+
+    await db.insert(refreshTokens).values({
+      userId: user.id,
+      tokenHash,
+      expiresAt,
+      deviceInfo: ua.substring(0, 200),
+      browser: browser.substring(0, 80),
+      os: os.substring(0, 80),
+      ipAddress: ipAddress.substring(0, 45),
+      lastActiveAt: new Date(),
+    });
+
+    res.cookie("refreshToken", refreshToken, getRefreshTokenCookieOptions(req));
+    upsertLinkedAccountCookie(req, res, { userId: user.id, refreshToken });
+
+    sendSecurityAlertEmail(
+      user.email,
+      user.username,
+      "Mobil Onay ile Web Girişi",
+      new Date().toLocaleString("tr-TR"),
+      ua.substring(0, 50),
+      os,
+      browser,
+      ipAddress
+    ).catch(console.error);
+
+    res.json({
+      success: true,
+      data: {
+        status: "APPROVED",
+        accessToken,
+        refreshToken,
+        user: {
+          id: user.id,
+          username: user.username,
+          email: user.email,
+          role: user.role,
+          isVerified: Boolean(user.isVerified),
+          twoFactorEnabled: Boolean(user.twoFactorEnabled),
+          mobileLoginApprovalEnabled: Boolean(user.mobileLoginApprovalEnabled),
+        },
+      },
+    });
+  } catch (error) {
+    console.error("[LoginApproval] status error:", error);
+    res.status(500).json({
+      success: false,
+      error: { code: "INTERNAL_SERVER_ERROR", message: "Giriş onay durumu kontrol edilemedi." },
+    });
+  }
+});
+
+// 2. Resend FCM push notification while PENDING (15s cooldown)
+authRouter.post("/login-approval/:requestId/resend", authRateLimiter, async (req, res) => {
+  try {
+    const requestId = String(req.params.requestId || "").trim();
+    const approvalToken = String(
+      req.headers["x-approval-token"] || req.body?.approvalToken || ""
+    ).trim();
+
+    if (!requestId || !approvalToken) {
+      res.status(400).json({
+        success: false,
+        error: { code: "MISSING_APPROVAL_TOKEN", message: "Onay kimliği veya güvenlik anahtarı eksik." },
+      });
+      return;
+    }
+
+    const out = await resendLoginApprovalNotification(requestId, approvalToken);
+    if (!out.ok) {
+      res.status(out.status).json({
+        success: false,
+        error: { code: out.code || "RESEND_FAILED", message: out.message, retryAfterSec: out.retryAfterSec },
+      });
+      return;
+    }
+
+    res.json({ success: true, data: { message: out.message } });
+  } catch (error) {
+    console.error("[LoginApproval] resend error:", error);
+    res.status(500).json({
+      success: false,
+      error: { code: "INTERNAL_SERVER_ERROR", message: "Bildirim tekrar gönderilemedi." },
+    });
+  }
+});
+
+// 3. Mobile app fetches any active PENDING web login request on open / resume / push tap
+authRouter.get("/mobile-approval/pending", requireAuth, async (req, res) => {
+  try {
+    const userId = requireAuthContext(req);
+    const pending = await getPendingApprovalForUser(userId);
+    res.json({
+      success: true,
+      data: pending,
+    });
+  } catch (error) {
+    console.error("[LoginApproval] pending error:", error);
+    res.status(500).json({
+      success: false,
+      error: { code: "INTERNAL_SERVER_ERROR", message: "Bekleyen giriş talepleri alınamadı." },
+    });
+  }
+});
+
+// 4. Mobile app responds APPROVE or REJECT with user's authenticated JWT
+authRouter.post("/mobile-approval/respond", requireAuth, async (req, res) => {
+  try {
+    const userId = requireAuthContext(req);
+    const parsed = mobileApprovalRespondSchema.safeParse(req.body);
+    if (!parsed.success) {
+      res.status(400).json({
+        success: false,
+        error: { code: "VALIDATION_ERROR", message: parsed.error.issues[0]?.message || "Geçersiz istek." },
+      });
+      return;
+    }
+
+    const result = await respondToMobileApproval({
+      userId,
+      requestId: parsed.data.requestId,
+      action: parsed.data.action,
+    });
+
+    if (!result.ok) {
+      res.status(result.status).json({
+        success: false,
+        error: { code: result.code, message: result.message },
+      });
+      return;
+    }
+
+    res.json({
+      success: true,
+      data: {
+        status: result.status,
+        requestId: result.request.id,
+        ipBlockedMinutes: result.ipBlockedMinutes ?? null,
+        suggestPasswordChange: Boolean(result.suggestPasswordChange),
+        message:
+          result.status === "APPROVED"
+            ? "Web girişi onaylandı! Oturumunuz tarayıcıda açılıyor."
+            : "Giriş engellendi ve ilgili IP adresi geçici olarak kısıtlandı. Güvenliğiniz için şifrenizi değiştirmeniz önerilir.",
+      },
+    });
+  } catch (error) {
+    console.error("[LoginApproval] respond error:", error);
+    res.status(500).json({
+      success: false,
+      error: { code: "INTERNAL_SERVER_ERROR", message: "Giriş onayı yanıtlanamadı." },
+    });
+  }
+});
+
+// 5. Read / Toggle "Web Girişlerinde Mobil Onay (Evet/Hayır)" setting (used by Mobile & Web Settings)
+authRouter.get("/mobile-approval/settings", requireAuth, async (req, res) => {
+  try {
+    const userId = requireAuthContext(req);
+    const [u] = await db
+      .select({ mobileLoginApprovalEnabled: users.mobileLoginApprovalEnabled })
+      .from(users)
+      .where(eq(users.id, userId))
+      .limit(1);
+    const activeMobileDevicesCount = await getActiveMobileDeviceCount(userId);
+
+    res.json({
+      success: true,
+      data: {
+        enabled: Boolean(u?.mobileLoginApprovalEnabled),
+        activeMobileDevicesCount,
+      },
+    });
+  } catch (error) {
+    console.error("[LoginApproval] settings get error:", error);
+    res.status(500).json({
+      success: false,
+      error: { code: "INTERNAL_SERVER_ERROR", message: "Mobil onay ayarları alınamadı." },
+    });
+  }
+});
+
+authRouter.patch("/mobile-approval/settings", requireAuth, async (req, res) => {
+  try {
+    const userId = requireAuthContext(req);
+    const parsed = mobileApprovalSettingsSchema.safeParse(req.body);
+    if (!parsed.success) {
+      res.status(400).json({
+        success: false,
+        error: { code: "VALIDATION_ERROR", message: "Geçersiz ayar değeri." },
+      });
+      return;
+    }
+
+    const activeMobileDevicesCount = await getActiveMobileDeviceCount(userId);
+    await db
+      .update(users)
+      .set({
+        mobileLoginApprovalEnabled: parsed.data.enabled,
+        updatedAt: new Date(),
+      })
+      .where(eq(users.id, userId));
+
+    res.json({
+      success: true,
+      data: {
+        enabled: parsed.data.enabled,
+        activeMobileDevicesCount,
+        warning:
+          parsed.data.enabled && activeMobileDevicesCount === 0
+            ? "Mobil onay etkinleştirildi ancak hesabınızda henüz kayıtlı bir Android bildirim cihazı görünmüyor. Mobil uygulamadan giriş yaptığınızda otomatik etkinleşecektir."
+            : null,
+      },
+    });
+  } catch (error) {
+    console.error("[LoginApproval] settings patch error:", error);
+    res.status(500).json({
+      success: false,
+      error: { code: "INTERNAL_SERVER_ERROR", message: "Mobil onay ayarı güncellenemedi." },
     });
   }
 });
@@ -1881,6 +2244,7 @@ authRouter.get("/me", requireAuth, async (req, res) => {
       banExpiresAt: users.banExpiresAt,
       isVerified: users.isVerified,
       twoFactorEnabled: users.twoFactorEnabled,
+      mobileLoginApprovalEnabled: users.mobileLoginApprovalEnabled,
       isMinor: users.isMinor,
       ageVerificationStatus: users.ageVerificationStatus,
       ageVerifiedAt: users.ageVerifiedAt,
@@ -1892,6 +2256,7 @@ authRouter.get("/me", requireAuth, async (req, res) => {
       coverUrl: profiles.coverUrl,
       location: profiles.location,
       website: profiles.website,
+      phoneNumber: profiles.phoneNumber,
       isPrivate: profiles.isPrivate,
       allowSearchEngineIndexing: profiles.allowSearchEngineIndexing,
       messagePreference: profiles.messagePreference,

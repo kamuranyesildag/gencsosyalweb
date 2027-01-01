@@ -158,8 +158,8 @@ export function ScrollSilhouette({ showTopBar = true }: { showTopBar?: boolean }
           </div>
         )}
 
-        {/* Right Vertical Action Rail Silhouette */}
-        <div className="absolute right-3.5 bottom-[calc(96px+env(safe-area-inset-bottom,0px))] md:bottom-8 flex flex-col items-center gap-5">
+        {/* Right Vertical Action Rail Silhouette (aligned with slim 50px /scroll bar) */}
+        <div className="absolute right-3.5 bottom-[calc(60px+env(safe-area-inset-bottom,0px))] md:bottom-8 flex flex-col items-center gap-5">
           {[0, 1, 2, 3].map((i) => (
             <div key={i} className="flex flex-col items-center gap-1.5">
               <div className="w-11 h-11 rounded-full bg-white/12 gs-skeleton" />
@@ -170,7 +170,7 @@ export function ScrollSilhouette({ showTopBar = true }: { showTopBar?: boolean }
         </div>
 
         {/* Bottom-Left Author, Caption & Music Silhouette */}
-        <div className="absolute left-4 right-20 bottom-[calc(96px+env(safe-area-inset-bottom,0px))] md:bottom-8 space-y-3">
+        <div className="absolute left-4 right-20 bottom-[calc(60px+env(safe-area-inset-bottom,0px))] md:bottom-8 space-y-3">
           <div className="flex items-center gap-2.5">
             <div className="w-10 h-10 rounded-full bg-white/15 ring-2 ring-white/15 gs-skeleton shrink-0" />
             <div className="space-y-1.5 flex-1 max-w-[150px]">

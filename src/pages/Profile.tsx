@@ -101,6 +101,8 @@ import { getAccountTypeMeta } from "../constants/accountTypes";
 export type ProfileTab =
   | "posts"
   | "media"
+  | "replies"
+  | "about"
   | "projects"
   | "followers"
   | "following"
@@ -140,7 +142,7 @@ export function Profile() {
   const [notificationPref, setNotificationPref] = useState<"none" | "standard" | "all">("standard");
   const [isFollowLoading, setIsFollowLoading] = useState(false);
   const [activeTab, setActiveTab] = useState<ProfileTab>("posts");
-  const [postsViewMode, setPostsViewMode] = useState<PostsViewMode>("grid");
+  const [postsViewMode, setPostsViewMode] = useState<PostsViewMode>("feed");
   const [mediaSubFilter, setMediaSubFilter] = useState<MediaSubFilter>("media");
 
   const [showShare, setShowShare] = useState(false);
@@ -742,12 +744,11 @@ export function Profile() {
   );
 
   const visibleTabs: { id: ProfileTab; label: string; count?: number }[] = [
-    { id: "posts", label: "Gönderiler", count: profile.postsCount },
+    { id: "posts", label: "Zaman Çizelgesi" },
     { id: "media", label: "Medya" },
+    { id: "replies", label: "Yanıtlar" },
+    { id: "about", label: "Hakkında" },
     { id: "projects", label: "Projeler", count: profile.projectsCount },
-    { id: "followers", label: "Takipçiler", count: profile.followersCount },
-    { id: "following", label: "Takip Edilenler", count: profile.followingCount },
-    { id: "quiz", label: "Başarılar & Quiz" },
     ...(isMe
       ? [{ id: "likes" as ProfileTab, label: "Beğenilenler" }]
       : []),
@@ -781,7 +782,7 @@ export function Profile() {
                   src={mediaUrl}
                   muted
                   playsInline
-                  preload="metadata"
+                  preload="none"
                   className="w-full h-full object-cover group-hover:scale-[1.04] transition-transform duration-300"
                 />
               ) : (
@@ -789,6 +790,7 @@ export function Profile() {
                   src={mediaUrl}
                   alt={post.content?.slice(0, 60) || "Gönderi görseli"}
                   loading="lazy"
+                  decoding="async"
                   referrerPolicy="no-referrer"
                   className="w-full h-full object-cover group-hover:scale-[1.04] transition-transform duration-300"
                 />
@@ -811,11 +813,11 @@ export function Profile() {
             )}
 
             {isVideo ? (
-              <div className="absolute top-2.5 right-2.5 w-8 h-8 rounded-full bg-black/60 backdrop-blur-sm text-white flex items-center justify-center">
+              <div className="absolute top-2.5 right-2.5 w-8 h-8 rounded-full bg-black/70 text-white flex items-center justify-center">
                 <Play className="w-4 h-4 fill-white ml-0.5" />
               </div>
             ) : mediaList.length > 1 ? (
-              <div className="absolute top-2.5 right-2.5 w-8 h-8 rounded-full bg-black/60 backdrop-blur-sm text-white flex items-center justify-center">
+              <div className="absolute top-2.5 right-2.5 w-8 h-8 rounded-full bg-black/70 text-white flex items-center justify-center">
                 <Layers className="w-4 h-4" />
               </div>
             ) : null}
@@ -858,84 +860,85 @@ export function Profile() {
         </>
       )}
 
-      {/* AGROSOSYAL DARK PINE PROFILE STREAM */}
+      {/* PURE OLED PROFILE STREAM */}
       <div className="w-full gs-scroll-clearance flex flex-col flex-1">
-        {/* 1. ROUNDED COVER + BALANCED OVERLAPPING AVATAR PROFILE HEADER */}
+        {/* 1. EDGE-TO-EDGE DARK COVER + OVERLAPPING BOTTOM-LEFT AVATAR */}
         <section
           aria-label="Profil Özeti"
           className="border-b border-[var(--lg-border)] flex flex-col"
         >
-          {/* Rounded Cover Photo with Dark Translucent Top-Right Controls */}
-          <div className="px-3.5 sm:px-5 pt-3.5 sm:pt-5">
-            <div className="relative w-full h-[156px] sm:h-[200px] rounded-[22px] sm:rounded-[26px] overflow-hidden bg-[var(--md-sys-color-surface-container-low)] border border-[var(--lg-border)]">
-              {profile.coverUrl ? (
-                <img
-                  src={profile.coverUrl}
-                  alt="Profil kapağı"
-                  referrerPolicy="no-referrer"
-                  className="w-full h-full object-cover object-center"
-                />
-              ) : (
-                <div className="absolute inset-0 bg-gradient-to-br from-[#141D1A] via-[#1B2622] to-[#0C1311] dark:from-[#141D1A] dark:via-[#1B2622] dark:to-[#0C1311]" />
-              )}
+          {/* Full-Bleed Edge-to-Edge Dark Cover Photo */}
+          <div className="relative w-full h-[148px] sm:h-[192px] overflow-hidden bg-[#121418] border-b border-[var(--lg-border)]">
+            {profile.coverUrl ? (
+              <img
+                src={profile.coverUrl}
+                alt="Profil kapağı"
+                loading="eager"
+                decoding="async"
+                referrerPolicy="no-referrer"
+                className="w-full h-full object-cover object-center"
+              />
+            ) : (
+              <div className="absolute inset-0 bg-gradient-to-b from-[#1A1D24] via-[#121418] to-[#000000]" />
+            )}
 
-              {/* Top-Left Translucent Back Button */}
-              {!isMe && (
+            {/* Top-Left Back Button */}
+            {!isMe && (
+              <button
+                type="button"
+                onClick={() => {
+                  if (window.history.length > 1) navigate(-1);
+                  else navigate("/");
+                }}
+                aria-label="Geri Dön"
+                className="absolute top-3 left-3 sm:top-3.5 sm:left-4 z-10 w-9 h-9 rounded-full bg-black/65 hover:bg-black/85 text-white border border-white/15 flex items-center justify-center transition-colors active:scale-95 cursor-pointer"
+              >
+                <ArrowLeft className="w-[18px] h-[18px] stroke-[2.2]" />
+              </button>
+            )}
+
+            {/* Cover Uploading Feedback */}
+            {uploadingCover && (
+              <div className="absolute bottom-3 right-3 z-10 h-8 px-3 rounded-full bg-black/80 border border-white/15 text-white text-xs font-semibold inline-flex items-center gap-2">
+                <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                <span>Kapak güncelleniyor...</span>
+              </div>
+            )}
+
+            {/* Top-Right Circular Settings & More Controls */}
+            <div className="absolute top-3 right-3 sm:top-3.5 sm:right-4 z-10 flex items-center gap-2">
+              {isMe ? (
                 <button
                   type="button"
-                  onClick={() => {
-                    if (window.history.length > 1) navigate(-1);
-                    else navigate("/");
-                  }}
-                  aria-label="Geri Dön"
-                  className="absolute top-3 left-3 sm:top-3.5 sm:left-3.5 z-10 w-10 h-10 rounded-full bg-black/48 hover:bg-black/68 text-white border border-white/15 backdrop-blur-md flex items-center justify-center transition-all active:scale-95 cursor-pointer"
+                  onClick={() => navigate("/settings")}
+                  aria-label="Ayarlar"
+                  title="Hesap ve Profil Ayarları"
+                  className="w-9 h-9 rounded-full bg-black/65 hover:bg-black/85 text-white border border-white/15 flex items-center justify-center transition-colors active:scale-95 cursor-pointer"
                 >
-                  <ArrowLeft className="w-[19px] h-[19px] stroke-[2.2]" />
+                  <Settings className="w-[18px] h-[18px] stroke-[2]" />
+                </button>
+              ) : (
+                <button
+                  type="button"
+                  onClick={() => setShowShare(true)}
+                  aria-label="Profili Paylaş"
+                  title="Profili Paylaş"
+                  className="w-9 h-9 rounded-full bg-black/65 hover:bg-black/85 text-white border border-white/15 flex items-center justify-center transition-colors active:scale-95 cursor-pointer"
+                >
+                  <Share2 className="w-[17px] h-[17px] stroke-[2]" />
                 </button>
               )}
 
-              {/* Cover Uploading Feedback */}
-              {uploadingCover && (
-                <div className="absolute bottom-3 right-3 z-10 h-9 px-3.5 rounded-full bg-black/65 backdrop-blur-md border border-white/15 text-white text-xs font-semibold inline-flex items-center gap-2">
-                  <Loader2 className="w-3.5 h-3.5 animate-spin" />
-                  <span>Kapak güncelleniyor...</span>
-                </div>
-              )}
-
-              {/* Top-Right Translucent Circular Settings & More Controls */}
-              <div className="absolute top-3 right-3 sm:top-3.5 sm:right-3.5 z-10 flex items-center gap-2">
-                {isMe ? (
-                  <button
-                    type="button"
-                    onClick={() => navigate("/settings")}
-                    aria-label="Ayarlar"
-                    title="Hesap ve Profil Ayarları"
-                    className="w-10 h-10 rounded-full bg-black/48 hover:bg-black/68 text-white border border-white/15 backdrop-blur-md flex items-center justify-center transition-all active:scale-95 cursor-pointer"
+              <Dropdown>
+                <DropdownTrigger>
+                  <div
+                    role="button"
+                    aria-label="Profil seçenekleri"
+                    className="w-9 h-9 rounded-full bg-black/65 hover:bg-black/85 text-white border border-white/15 flex items-center justify-center transition-colors active:scale-95 cursor-pointer"
                   >
-                    <Settings className="w-[19px] h-[19px] stroke-[2]" />
-                  </button>
-                ) : (
-                  <button
-                    type="button"
-                    onClick={() => setShowShare(true)}
-                    aria-label="Profili Paylaş"
-                    title="Profili Paylaş"
-                    className="w-10 h-10 rounded-full bg-black/48 hover:bg-black/68 text-white border border-white/15 backdrop-blur-md flex items-center justify-center transition-all active:scale-95 cursor-pointer"
-                  >
-                    <Share2 className="w-[18px] h-[18px] stroke-[2]" />
-                  </button>
-                )}
-
-                <Dropdown>
-                  <DropdownTrigger>
-                    <div
-                      role="button"
-                      aria-label="Profil seçenekleri"
-                      className="w-10 h-10 rounded-full bg-black/48 hover:bg-black/68 text-white border border-white/15 backdrop-blur-md flex items-center justify-center transition-all active:scale-95 cursor-pointer"
-                    >
-                      <MoreHorizontal className="w-[19px] h-[19px] stroke-[2.2]" />
-                    </div>
-                  </DropdownTrigger>
+                    <MoreHorizontal className="w-[18px] h-[18px] stroke-[2.2]" />
+                  </div>
+                </DropdownTrigger>
                   <DropdownContent align="right" width="w-60">
                     {isMe && (
                       <>
@@ -1021,12 +1024,11 @@ export function Profile() {
                   </DropdownContent>
                 </Dropdown>
               </div>
-            </div>
           </div>
 
-          {/* 2. AVATAR OVERLAPPING BOTTOM-LEFT OF COVER + RIGHT "PROFİLİ DÜZENLE" PILL */}
-          <div className="px-5 sm:px-7 pb-5">
-            <div className="flex items-end justify-between gap-3 -mt-11 sm:-mt-14 mb-3.5 relative z-10">
+          {/* 2. AVATAR OVERLAPPING BOTTOM-LEFT OF COVER + BLUE (+) BADGE ON OWN PROFILE */}
+          <div className="px-4 sm:px-5 pb-4">
+            <div className="flex items-end justify-between gap-3 -mt-11 sm:-mt-13 mb-3 relative z-10">
               <div className="relative shrink-0">
                 <div
                   onClick={hasStories ? (e) => handleOpenProfileStory(e) : undefined}
@@ -1047,8 +1049,8 @@ export function Profile() {
                     "rounded-full p-[3px] transition-transform ring-[4px] ring-[var(--md-sys-color-surface)]",
                     hasStories
                       ? hasUnviewedStories
-                        ? "bg-gradient-to-tr from-[var(--gs-accent-from)] to-[var(--gs-accent-to)] cursor-pointer hover:scale-[1.03] active:scale-95"
-                        : "bg-slate-400/50 dark:bg-slate-600/70 cursor-pointer"
+                        ? "bg-[#1D9BF0] cursor-pointer hover:scale-[1.03] active:scale-95"
+                        : "bg-slate-600/70 cursor-pointer"
                       : "bg-[var(--md-sys-color-surface)]"
                   )}
                 >
@@ -1057,7 +1059,7 @@ export function Profile() {
                       url={profile.avatarUrl}
                       name={profile.displayName || profile.username}
                       size="xl"
-                      className="w-[86px] h-[86px] sm:w-[104px] sm:h-[104px] rounded-full bg-[var(--md-sys-color-surface-container)]"
+                      className="w-[84px] h-[84px] sm:w-[98px] sm:h-[98px] rounded-full bg-[var(--md-sys-color-surface-container)]"
                     />
                   </div>
                 </div>
@@ -1072,12 +1074,12 @@ export function Profile() {
                     }}
                     aria-label="Profil fotoğrafını değiştir"
                     title="Profil fotoğrafını değiştir"
-                    className="absolute bottom-0 right-0 w-8 h-8 rounded-full gs-fab border-2 border-[var(--md-sys-color-surface)] flex items-center justify-center cursor-pointer transition-transform hover:scale-105"
+                    className="absolute bottom-0.5 right-0.5 w-7 h-7 rounded-full bg-[#1D9BF0] text-white border-[2.5px] border-[var(--md-sys-color-surface)] flex items-center justify-center cursor-pointer transition-transform hover:scale-105 active:scale-95"
                   >
                     {uploadingAvatar ? (
                       <Loader2 className="w-3.5 h-3.5 animate-spin" />
                     ) : (
-                      <Camera className="w-3.5 h-3.5" />
+                      <Plus className="w-4 h-4 stroke-[2.75]" />
                     )}
                   </button>
                 )}
@@ -1337,77 +1339,46 @@ export function Profile() {
               </div>
             )}
 
-            {/* Clean Inline Stats Bar with Vertical Dividers */}
-            <div className="mt-6 flex items-center flex-wrap gap-y-2">
+            {/* Single-Row Bold White Counters: Takip edilen · Takipçi · Gönderi */}
+            <div className="mt-4 flex items-center flex-wrap gap-x-5 gap-y-2">
               <button
                 type="button"
                 onClick={() => jumpToTab("following")}
                 className="inline-flex items-baseline gap-1.5 group cursor-pointer"
               >
-                <span className="text-[18px] sm:text-[20px] font-bold tabular-nums text-[var(--md-sys-color-on-surface)] group-hover:text-[var(--md-sys-color-primary)] transition-colors">
+                <span className="text-[16px] sm:text-[17px] font-extrabold tabular-nums text-[var(--md-sys-color-on-surface)] group-hover:text-[#1D9BF0] transition-colors">
                   {profile.followingCount ?? 0}
                 </span>
-                <span className="text-[14px] sm:text-[15px] text-[var(--md-sys-color-on-surface-variant)]">
-                  Takip
+                <span className="text-[13.5px] sm:text-[14px] text-[var(--md-sys-color-on-surface-variant)]">
+                  Takip edilen
                 </span>
               </button>
-
-              <span
-                className="h-4 w-px bg-[var(--lg-border)] mx-4 sm:mx-5"
-                aria-hidden="true"
-              />
 
               <button
                 type="button"
                 onClick={() => jumpToTab("followers")}
                 className="inline-flex items-baseline gap-1.5 group cursor-pointer"
               >
-                <span className="text-[18px] sm:text-[20px] font-bold tabular-nums text-[var(--md-sys-color-on-surface)] group-hover:text-[var(--md-sys-color-primary)] transition-colors">
+                <span className="text-[16px] sm:text-[17px] font-extrabold tabular-nums text-[var(--md-sys-color-on-surface)] group-hover:text-[#1D9BF0] transition-colors">
                   {profile.followersCount ?? 0}
                 </span>
-                <span className="text-[14px] sm:text-[15px] text-[var(--md-sys-color-on-surface-variant)]">
+                <span className="text-[13.5px] sm:text-[14px] text-[var(--md-sys-color-on-surface-variant)]">
                   Takipçi
                 </span>
               </button>
-
-              <span
-                className="h-4 w-px bg-[var(--lg-border)] mx-4 sm:mx-5"
-                aria-hidden="true"
-              />
 
               <button
                 type="button"
                 onClick={() => jumpToTab("posts")}
                 className="inline-flex items-baseline gap-1.5 group cursor-pointer"
               >
-                <span className="text-[18px] sm:text-[20px] font-bold tabular-nums text-[var(--md-sys-color-on-surface)] group-hover:text-[var(--md-sys-color-primary)] transition-colors">
+                <span className="text-[16px] sm:text-[17px] font-extrabold tabular-nums text-[var(--md-sys-color-on-surface)] group-hover:text-[#1D9BF0] transition-colors">
                   {profile.postsCount ?? 0}
                 </span>
-                <span className="text-[14px] sm:text-[15px] text-[var(--md-sys-color-on-surface-variant)]">
+                <span className="text-[13.5px] sm:text-[14px] text-[var(--md-sys-color-on-surface-variant)]">
                   Gönderi
                 </span>
               </button>
-
-              {(profile.projectsCount ?? 0) > 0 && (
-                <>
-                  <span
-                    className="h-4 w-px bg-[var(--lg-border)] mx-4 sm:mx-5"
-                    aria-hidden="true"
-                  />
-                  <button
-                    type="button"
-                    onClick={() => jumpToTab("projects")}
-                    className="inline-flex items-baseline gap-1.5 group cursor-pointer"
-                  >
-                    <span className="text-[18px] sm:text-[20px] font-bold tabular-nums text-[var(--md-sys-color-on-surface)] group-hover:text-[var(--md-sys-color-primary)] transition-colors">
-                      {profile.projectsCount}
-                    </span>
-                    <span className="text-[14px] sm:text-[15px] text-[var(--md-sys-color-on-surface-variant)]">
-                      Proje
-                    </span>
-                  </button>
-                </>
-              )}
             </div>
 
             {/* Full-Width Large Paylaş Button */}
@@ -1737,11 +1708,11 @@ export function Profile() {
                         aria-label="Yeni öne çıkan oluştur"
                         className="flex flex-col items-center gap-2 shrink-0 group cursor-pointer"
                       >
-                        <div className="w-[72px] h-[72px] sm:w-[82px] sm:h-[82px] rounded-full border-[1.5px] border-dashed border-[var(--lg-border)] group-hover:border-[var(--md-sys-color-primary)] bg-[var(--md-sys-color-surface-container-low)] flex items-center justify-center text-[var(--md-sys-color-on-surface-variant)] group-hover:text-[var(--md-sys-color-primary)] transition-all active:scale-95">
+                        <div className="w-[62px] h-[62px] sm:w-[68px] sm:h-[68px] rounded-full border border-[var(--lg-border-outer)] group-hover:border-[#1D9BF0] bg-transparent flex items-center justify-center text-[var(--md-sys-color-on-surface)] group-hover:text-[#1D9BF0] transition-colors active:scale-95">
                           <Plus className="w-6 h-6 stroke-[1.9]" />
                         </div>
-                        <span className="text-xs font-medium text-[var(--md-sys-color-on-surface-variant)] group-hover:text-[var(--md-sys-color-on-surface)] truncate max-w-[82px] text-center leading-tight">
-                          Yeni
+                        <span className="text-xs font-medium text-[var(--md-sys-color-on-surface-variant)] group-hover:text-[var(--md-sys-color-on-surface)] truncate max-w-[74px] text-center leading-tight">
+                          + Yeni
                         </span>
                       </button>
                     )}
@@ -2019,14 +1990,14 @@ export function Profile() {
                         )}
                       </div>
                     ) : (
-                      <div className="w-full px-2.5 sm:px-3.5 py-2.5">
+                      <div className="w-full">
                         <InfiniteScroll
                           items={postsQuery.data}
                           hasMore={postsQuery.hasMore}
                           isLoading={postsQuery.loadingMore}
                           onLoadMore={postsQuery.loadMore}
                           renderItem={(post, idx) => (
-                            <div key={post.id} className="mb-3 last:mb-0">
+                            <div key={post.id}>
                               <PostCard
                                 post={post.user ? post : { ...post, user: profile }}
                                 index={idx}
@@ -2187,6 +2158,135 @@ export function Profile() {
                       />
                     </div>
                   )}
+                </div>
+              )}
+
+              {/* 2.5 Replies Tab (Yanıtlar & Alıntılar) */}
+              {activeTab === "replies" && (() => {
+                const replyPosts = postsQuery.data.filter(
+                  (p: any) => Boolean(p.quotedPost || p.parentId || p.replyToId || (typeof p.content === "string" && p.content.trim().startsWith("@")))
+                );
+                return (
+                  <div className="w-full">
+                    {postsQuery.loading ? (
+                      <div className="p-4">
+                        <SkeletonList count={3} />
+                      </div>
+                    ) : replyPosts.length > 0 ? (
+                      <div className="w-full flex flex-col">
+                        {replyPosts.map((post: any, idx: number) => (
+                          <PostCard
+                            key={post.id}
+                            post={post.user ? post : { ...post, user: profile }}
+                            index={idx}
+                            onPostDeleted={(id) =>
+                              postsQuery.setData((prev) => prev.filter((p) => p.id !== id))
+                            }
+                          />
+                        ))}
+                      </div>
+                    ) : (
+                      <div className="py-12 px-4 max-w-md mx-auto text-center">
+                        <EmptyState
+                          icon={<MessageCircle className="w-8 h-8" />}
+                          title="Henüz Yanıt Yok"
+                          description={
+                            isMe
+                              ? "Gönderilere yanıt verdiğinde veya alıntıladığında burada listelenir."
+                              : "Bu kullanıcının henüz yanıt veya alıntı paylaşımı bulunmuyor."
+                          }
+                        />
+                      </div>
+                    )}
+                  </div>
+                );
+              })()}
+
+              {/* 2.6 About Tab (Hakkında) */}
+              {activeTab === "about" && (
+                <div className="p-4 sm:p-5 space-y-5">
+                  <div className="space-y-3 border-b border-[var(--lg-border)] pb-4">
+                    <h3 className="text-sm font-bold text-[var(--md-sys-color-on-surface)]">
+                      Profil Bilgileri
+                    </h3>
+                    {profile.bio && (
+                      <p className="text-sm text-[var(--md-sys-color-on-surface)]/90 leading-relaxed whitespace-pre-wrap">
+                        {profile.bio}
+                      </p>
+                    )}
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-sm text-[var(--md-sys-color-on-surface-variant)] pt-1">
+                      <div className="flex items-center gap-2">
+                        <Calendar className="w-4 h-4 text-[#1D9BF0] shrink-0" />
+                        <span>
+                          {new Date(profile.createdAt).toLocaleDateString("tr-TR", {
+                            day: "numeric",
+                            month: "long",
+                            year: "numeric",
+                          })}{" "}
+                          tarihinde katıldı
+                        </span>
+                      </div>
+                      {profile.location && (
+                        <div className="flex items-center gap-2">
+                          <MapPin className="w-4 h-4 text-[#1D9BF0] shrink-0" />
+                          <span>{profile.location}</span>
+                        </div>
+                      )}
+                      {profile.website && (
+                        <div className="flex items-center gap-2 min-w-0">
+                          <LinkIcon className="w-4 h-4 text-[#1D9BF0] shrink-0" />
+                          <a
+                            href={
+                              profile.website.startsWith("http")
+                                ? profile.website
+                                : `https://${profile.website}`
+                            }
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="text-[#1D9BF0] hover:underline truncate"
+                          >
+                            {profile.website.replace(/^https?:\/\//, "")}
+                          </a>
+                        </div>
+                      )}
+                    </div>
+                  </div>
+
+                  {interests.length > 0 && (
+                    <div className="space-y-2.5 border-b border-[var(--lg-border)] pb-4">
+                      <h3 className="text-sm font-bold text-[var(--md-sys-color-on-surface)]">
+                        İlgi Alanları
+                      </h3>
+                      <div className="flex flex-wrap gap-2">
+                        {interests.map((topic) => (
+                          <button
+                            key={topic}
+                            type="button"
+                            onClick={() => navigate(`/explore?q=${encodeURIComponent(topic)}`)}
+                            className="gs-chip text-xs"
+                          >
+                            {topic}
+                          </button>
+                        ))}
+                      </div>
+                    </div>
+                  )}
+
+                  <div className="space-y-3">
+                    <div className="flex items-center justify-between">
+                      <h3 className="text-sm font-bold text-[var(--md-sys-color-on-surface)]">
+                        Rozetler &amp; Genç Quiz
+                      </h3>
+                      <button
+                        type="button"
+                        onClick={() => setActiveTab("quiz")}
+                        className="text-xs font-semibold text-[#1D9BF0] hover:underline cursor-pointer"
+                      >
+                        Detayları Gör →
+                      </button>
+                    </div>
+                    <UserBadges userId={profile.id} holderUsername={profile.username} />
+                  </div>
                 </div>
               )}
 

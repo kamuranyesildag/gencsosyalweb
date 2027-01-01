@@ -17,8 +17,9 @@ import {
 import { fetchApi } from "../../lib/api";
 import { useAuthStore } from "../../context/useAuth";
 import { formatDistanceToNow } from "date-fns";
-import { tr } from "date-fns/locale";
+import { tr } from "date-fns/locale/tr";
 import { confirmDialog } from "../ui/ConfirmDialog";
+import { StateAnimation } from "../ui/StateAnimation";
 
 interface SettingsSecurityProps {
   showMsg: (text: string, type?: "success" | "error") => void;
@@ -67,6 +68,61 @@ export function SettingsSecurity({
   const [disableMode, setDisableMode] = useState(false);
   const [disablePassword, setDisablePassword] = useState("");
   const [disableCode, setDisableCode] = useState("");
+
+  // G-Shield Mobile Approval (Evet / Hayır) state
+  const [mobileApprovalEnabled, setMobileApprovalEnabled] = useState(false);
+  const [mobileApprovalDevices, setMobileApprovalDevices] = useState<number | null>(null);
+  const [mobileApprovalBusy, setMobileApprovalBusy] = useState(false);
+
+  const loadMobileApprovalSettings = useCallback(async () => {
+    try {
+      const res = await fetchApi("/auth/mobile-approval/settings");
+      const json = await res.json().catch(() => null);
+      if (json?.success && json.data) {
+        setMobileApprovalEnabled(Boolean(json.data.enabled));
+        setMobileApprovalDevices(Number(json.data.activeMobileDevicesCount ?? 0));
+      }
+    } catch {}
+  }, []);
+
+  useEffect(() => {
+    loadMobileApprovalSettings();
+  }, [loadMobileApprovalSettings]);
+
+  const handleToggleMobileApproval = async () => {
+    if (mobileApprovalBusy) return;
+    const next = !mobileApprovalEnabled;
+    setMobileApprovalBusy(true);
+    setMobileApprovalEnabled(next);
+    try {
+      const res = await fetchApi("/auth/mobile-approval/settings", {
+        method: "PATCH",
+        data: { enabled: next },
+      });
+      const json = await res.json().catch(() => null);
+      if (res.ok && json?.success) {
+        setMobileApprovalEnabled(Boolean(json.data?.enabled));
+        setMobileApprovalDevices(Number(json.data?.activeMobileDevicesCount ?? 0));
+        if (json.data?.warning) {
+          showMsg(json.data.warning, "success");
+        } else {
+          showMsg(
+            next
+              ? "Web girişlerinde G-Shield Mobil Onay (Evet/Hayır) etkinleştirildi."
+              : "Web girişlerinde G-Shield Mobil Onay kapatıldı."
+          );
+        }
+      } else {
+        setMobileApprovalEnabled(!next);
+        showMsg(json?.error?.message || "Ayar güncellenemedi.", "error");
+      }
+    } catch {
+      setMobileApprovalEnabled(!next);
+      showMsg("Bağlantı hatası oluştu.", "error");
+    } finally {
+      setMobileApprovalBusy(false);
+    }
+  };
 
   const on2FAChangeRef = useRef(on2FAChange);
   on2FAChangeRef.current = on2FAChange;
@@ -375,6 +431,47 @@ export function SettingsSecurity({
 
   return (
     <div className="space-y-5">
+      {/* 0. G-SHIELD MOBILE LOGIN APPROVAL (EVET / HAYIR) */}
+      <div className="m3-card rounded-[24px] p-5 sm:p-6 space-y-4">
+        <div className="flex items-start justify-between gap-4">
+          <div className="space-y-1">
+            <h3 className="text-base font-bold text-[var(--md-sys-color-on-surface)] flex items-center gap-2">
+              <Smartphone className="w-4 h-4 text-[#3478F6]" />
+              <span>Web Girişlerinde Mobil Onay (Evet / Hayır)</span>
+            </h3>
+            <p className="text-xs text-[var(--md-sys-color-on-surface-variant)] leading-relaxed">
+              Web tarayıcısından şifrenizle giriş yapıldığında telefonunuzdaki Genç Sosyal uygulamasına anlık onay bildirimi gönderilir. Siz &ldquo;Evet, Benim&rdquo; demeden oturum açılmaz.
+            </p>
+            {mobileApprovalDevices !== null && (
+              <p className="text-[11.5px] font-medium text-[var(--md-sys-color-on-surface-variant)] pt-0.5">
+                Kayıtlı mobil bildirim cihazı:{" "}
+                <span className="font-bold text-[var(--md-sys-color-on-surface)]">
+                  {mobileApprovalDevices}
+                </span>
+              </p>
+            )}
+          </div>
+          <button
+            type="button"
+            role="switch"
+            aria-checked={mobileApprovalEnabled}
+            disabled={mobileApprovalBusy}
+            onClick={handleToggleMobileApproval}
+            className={`relative inline-flex h-7 w-12 shrink-0 cursor-pointer items-center rounded-full border transition-colors ${
+              mobileApprovalEnabled
+                ? "bg-[#3478F6] border-[#3478F6]"
+                : "bg-[var(--md-sys-color-surface-container-high)] border-[var(--lg-border)]"
+            } ${mobileApprovalBusy ? "opacity-60" : ""}`}
+          >
+            <span
+              className={`inline-block h-5 w-5 transform rounded-full bg-white shadow transition-transform ${
+                mobileApprovalEnabled ? "translate-x-6" : "translate-x-1"
+              }`}
+            />
+          </button>
+        </div>
+      </div>
+
       {/* 1. PASSWORD CHANGE */}
       <form
         onSubmit={handleChangePassword}
@@ -535,15 +632,18 @@ export function SettingsSecurity({
               )}
 
               <div className="md:col-span-8 space-y-3">
-                <div className="space-y-1">
-                  <span className="text-[11px] font-bold uppercase tracking-wider text-[var(--md-sys-color-primary)]">
-                    Adım 1 — QR Kodu Taratın
-                  </span>
-                  <p className="text-xs text-[var(--md-sys-color-on-surface-variant)] leading-relaxed">
-                    Google Authenticator, Microsoft Authenticator veya Authy
-                    uygulamasından QR kodu taratın ya da aşağıdaki kurulum
-                    anahtarını manuel girin:
-                  </p>
+                <div className="flex items-start gap-3">
+                  <StateAnimation variant="otp-sent" size="sm" />
+                  <div className="space-y-1">
+                    <span className="text-[11px] font-bold uppercase tracking-wider text-[var(--md-sys-color-primary)]">
+                      Adım 1 — QR Kodu Taratın
+                    </span>
+                    <p className="text-xs text-[var(--md-sys-color-on-surface-variant)] leading-relaxed">
+                      Google Authenticator, Microsoft Authenticator veya Authy
+                      uygulamasından QR kodu taratın ya da aşağıdaki kurulum
+                      anahtarını manuel girin:
+                    </p>
+                  </div>
                 </div>
 
                 <code className="block px-3.5 py-2.5 rounded-xl bg-[var(--md-sys-color-surface-container-low)] border border-[var(--lg-border)] text-xs sm:text-sm font-mono font-bold text-[var(--md-sys-color-on-surface)] break-all select-all">
@@ -592,7 +692,7 @@ export function SettingsSecurity({
         {recoveryCodes.length > 0 && (
           <div className="p-4 sm:p-5 rounded-2xl bg-amber-500/10 border border-amber-500/35 space-y-4">
             <div className="flex items-start gap-3">
-              <AlertCircle className="w-5 h-5 text-amber-600 dark:text-amber-400 shrink-0 mt-0.5" />
+              <StateAnimation variant="success" size="sm" />
               <div>
                 <h4 className="text-sm font-bold text-amber-900 dark:text-amber-200">
                   Yedek Kurtarma Kodlarınızı Saklayın

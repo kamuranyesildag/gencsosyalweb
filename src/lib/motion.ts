@@ -29,10 +29,10 @@ export const springGentle: Transition = {
 // ==========================================
 // TRANSITIONS
 // ==========================================
-export const microTransition: Transition = { duration: 0.16, ease: easeFluid };
-export const standardTransition: Transition = { duration: 0.22, ease: easeFluid };
-export const standardExitTransition: Transition = { duration: 0.14, ease: easeExit };
-export const pageTransition: Transition = { duration: 0.22, ease: easeFluid };
+export const microTransition: Transition = { duration: 0.12, ease: easeFluid };
+export const standardTransition: Transition = { duration: 0.17, ease: easeFluid };
+export const standardExitTransition: Transition = { duration: 0.11, ease: easeExit };
+export const pageTransition: Transition = { duration: 0.15, ease: easeFluid };
 
 // ==========================================
 // VARIANTS

@@ -1,4 +1,7 @@
-export const ANDROID_APK_URL = "https://gencsosyal.com/genc-sosyal.apk";
+export const GOOGLE_PLAY_URL =
+  "https://play.google.com/store/apps/details?id=com.gencsosyal.app";
+/** @deprecated Google Play Store yayında; tüm Android yönlendirmeleri Google Play'e gider. */
+export const ANDROID_APK_URL = GOOGLE_PLAY_URL;
 export const LINUX_DEB_URL = "https://gencsosyal.com/genc-sosyal-linux-x64.deb";
 export const LINUX_TAR_URL = "https://gencsosyal.com/genc-sosyal-linux-x64.tar.gz";
 

@@ -20,6 +20,11 @@ import {
 } from "../../src/db/schema.js";
 import { eq, inArray, gt, desc, asc, and, sql } from "drizzle-orm";
 import {
+  buildGShieldHttpErrorBody,
+  evaluateWithGShield,
+} from "../services/gShieldService.js";
+import { getClientIp } from "../middleware/securityPolicy.js";
+import {
   requireAuth,
   requireAuthContext,
   optionalAuth,
@@ -197,6 +202,21 @@ storiesRouter.post("/", requireAuth, strictLimiter, async (req, res) => {
     }
 
     const { mediaUrl, mediaType, caption, sharedPostId, audience, musicTitle, musicMeta } = parsed.data;
+
+    if (caption && caption.trim().length > 0) {
+      const gShieldStory = await evaluateWithGShield({
+        userId: currentUserId,
+        userRole: req.user?.role,
+        targetType: "STORY",
+        content: caption.trim(),
+        ipAddress: getClientIp(req),
+      });
+      if (!gShieldStory.allowed) {
+        return res
+          .status(gShieldStory.httpStatus)
+          .json(buildGShieldHttpErrorBody(gShieldStory));
+      }
+    }
 
     // 1. Verify mediaType matches file extension strictly
     if (

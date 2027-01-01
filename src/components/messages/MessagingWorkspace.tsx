@@ -9,12 +9,14 @@ import {
   MessageSquare,
   UserPlus,
   Image as ImageIcon,
+  Sparkles,
 } from "lucide-react";
 import { fetchApi } from "../../lib/api";
 import { useAuthStore } from "../../context/useAuth";
 import { useUnreadStore } from "../../context/useUnreadStore";
 import { useMessagesSocket } from "../../hooks/useMessagesSocket";
 import { Avatar } from "../ui/Avatar";
+import { StateAnimation } from "../ui/StateAnimation";
 import { VerifiedBadge } from "../VerifiedBadge";
 import { Skeleton, SkeletonCircle } from "../ui/Skeleton";
 import { NewMessageDialog } from "../NewMessageDialog";
@@ -31,7 +33,187 @@ import type {
   TypingUserEvent,
 } from "./types";
 
-type InboxFilter = "all" | "groups" | "direct";
+type InboxFilter = "primary" | "requests" | "general";
+
+interface ConversationRowProps {
+  conv: ConversationSummary;
+  isSelected: boolean;
+  isOtherOnline: boolean;
+  typingList?: TypingUserEvent[];
+  currentUserId?: number;
+  onSelect: (conversationId: number) => void;
+}
+
+const ConversationRow = React.memo(function ConversationRow({
+  conv,
+  isSelected,
+  isOtherOnline,
+  typingList,
+  currentUserId,
+  onSelect,
+}: ConversationRowProps) {
+  const hasUnread = conv.unreadCount > 0 && !isSelected;
+  const otherUser = conv.otherUser;
+
+  const renderPreview = () => {
+    if (typingList && typingList.length > 0) {
+      const label = conv.isGroup
+        ? `${typingList[0].displayName || typingList[0].username} yazıyor...`
+        : "yazıyor...";
+      return (
+        <span className="text-[var(--md-sys-color-primary)] font-semibold truncate">
+          {label}
+        </span>
+      );
+    }
+
+    const lm = conv.lastMessage;
+    if (!lm) {
+      return (
+        <span className="text-slate-400 dark:text-slate-500 italic truncate">
+          Sohbeti başlatın
+        </span>
+      );
+    }
+
+    if (lm.messageType === "SYSTEM") {
+      return <span className="truncate">{lm.content}</span>;
+    }
+
+    const isMine = lm.senderId === currentUserId;
+    const prefix = conv.isGroup
+      ? isMine
+        ? "Siz: "
+        : `${lm.sender?.displayName?.split(" ")[0] || lm.sender?.username || ""}: `
+      : "";
+
+    return (
+      <span className="flex items-center gap-1 min-w-0 truncate">
+        {isMine && !conv.isGroup && (
+          <CheckCheck
+            className={cn(
+              "w-3.5 h-3.5 shrink-0",
+              lm.isRead ? "text-[var(--md-sys-color-primary)]" : "text-slate-400"
+            )}
+          />
+        )}
+        {lm.mediaUrl && !lm.content ? (
+          <span className="inline-flex items-center gap-1 truncate">
+            {prefix && <span>{prefix}</span>}
+            <ImageIcon className="w-3.5 h-3.5 shrink-0" />
+            <span>Fotoğraf</span>
+          </span>
+        ) : (
+          <span className="truncate">
+            {prefix}
+            {lm.content}
+          </span>
+        )}
+      </span>
+    );
+  };
+
+  return (
+    <button
+      type="button"
+      onClick={() => onSelect(conv.id)}
+      style={{ contentVisibility: "auto", containIntrinsicSize: "auto 72px" }}
+      className={cn(
+        "w-full flex items-center gap-3.5 px-4 py-3.5 min-h-[72px] text-left transition-colors duration-100 cursor-pointer relative",
+        isSelected
+          ? "bg-[#1D9BF0]/12"
+          : "bg-transparent hover:bg-[var(--glass-tint-hover)]"
+      )}
+    >
+      {/* Avatar */}
+      {conv.isGroup ? (
+        <GroupAvatar
+          avatarUrl={conv.avatarUrl}
+          name={conv.name}
+          members={conv.membersPreview}
+          size="lg"
+        />
+      ) : (
+        <div className="relative shrink-0">
+          <Avatar
+            url={otherUser?.avatarUrl}
+            name={otherUser?.displayName || otherUser?.username}
+            size="lg"
+            className="w-12 h-12 ring-1 ring-[var(--md-sys-color-outline-variant)]"
+          />
+          {isOtherOnline && (
+            <span
+              title="Çevrimiçi"
+              className="absolute bottom-0 right-0 w-3 h-3 rounded-full bg-emerald-500 ring-2 ring-[var(--md-sys-color-surface)]"
+            />
+          )}
+        </div>
+      )}
+
+      {/* Content */}
+      <div className="flex-1 min-w-0">
+        <div className="flex items-baseline justify-between gap-2 mb-0.5">
+          <div className="flex items-center gap-1.5 min-w-0">
+            <span
+              className={cn(
+                "truncate text-sm sm:text-[15px] tracking-tight",
+                isSelected
+                  ? "font-extrabold text-[var(--md-sys-color-on-secondary-container)]"
+                  : hasUnread
+                  ? "font-extrabold text-[var(--md-sys-color-on-surface)]"
+                  : "font-bold text-[var(--md-sys-color-on-surface)]"
+              )}
+            >
+              {conv.isGroup
+                ? conv.name || "Grup Sohbeti"
+                : otherUser?.displayName || otherUser?.username || "Kullanıcı"}
+            </span>
+
+            {!conv.isGroup && otherUser?.isVerified && (
+              <VerifiedBadge iconClassName="w-3.5 h-3.5" withModal={false} />
+            )}
+
+            {conv.isGroup && (
+              <span className="text-[11px] font-medium text-[var(--md-sys-color-on-surface-variant)] shrink-0 tabular-nums">
+                · {conv.memberCount} üye
+              </span>
+            )}
+          </div>
+
+          <span
+            className={cn(
+              "text-[11px] shrink-0 tabular-nums",
+              hasUnread
+                ? "text-[var(--md-sys-color-primary)] font-bold"
+                : "text-[var(--md-sys-color-on-surface-variant)] font-medium"
+            )}
+          >
+            {formatTimeAgo(conv.updatedAt)}
+          </span>
+        </div>
+
+        <div className="flex items-center justify-between gap-2">
+          <p
+            className={cn(
+              "text-xs sm:text-[13px] truncate flex-1",
+              hasUnread
+                ? "font-semibold text-[var(--md-sys-color-on-surface)]"
+                : "text-[var(--md-sys-color-on-surface-variant)]"
+            )}
+          >
+            {renderPreview()}
+          </p>
+
+          {hasUnread && (
+            <span className="min-w-[20px] h-5 px-1.5 rounded-full bg-[var(--md-sys-color-primary)] text-[var(--md-sys-color-on-primary)] text-[11px] font-bold flex items-center justify-center shrink-0 tabular-nums">
+              {conv.unreadCount}
+            </span>
+          )}
+        </div>
+      </div>
+    </button>
+  );
+});
 
 interface MessagingWorkspaceProps {
   activeConversationId: number | null;
@@ -44,8 +226,17 @@ export function MessagingWorkspace({ activeConversationId }: MessagingWorkspaceP
   const [conversations, setConversations] = useState<ConversationSummary[]>([]);
   const [loading, setLoading] = useState(true);
   const [searchQuery, setSearchQuery] = useState("");
-  const [filter, setFilter] = useState<InboxFilter>("all");
+  const [debouncedQuery, setDebouncedQuery] = useState("");
+  const [filter, setFilter] = useState<InboxFilter>("primary");
   const [quickContacts, setQuickContacts] = useState<MessageUserBrief[]>([]);
+
+  // 350ms search debounce for ultra-smooth OLED typing
+  useEffect(() => {
+    const timer = setTimeout(() => {
+      setDebouncedQuery(searchQuery);
+    }, 350);
+    return () => clearTimeout(timer);
+  }, [searchQuery]);
 
   const [showNewMsg, setShowNewMsg] = useState(false);
   const [showCreateGroup, setShowCreateGroup] = useState(false);
@@ -304,25 +495,25 @@ export function MessagingWorkspace({ activeConversationId }: MessagingWorkspaceP
   );
 
   const unreadTotals = useMemo(() => {
-    let all = 0;
-    let groups = 0;
-    let direct = 0;
+    let primary = 0;
+    let requests = 0;
+    let general = 0;
     for (const c of conversations) {
       const count = c.unreadCount || 0;
-      all += count;
-      if (c.isGroup) groups += count;
-      else direct += count;
+      if (!c.isGroup) primary += count;
+      if (count > 0) requests += 1;
+      if (c.isGroup) general += count;
     }
-    return { all, groups, direct };
+    return { primary, requests, general };
   }, [conversations]);
 
   const filteredConversations = useMemo(() => {
     return conversations.filter((c) => {
-      if (filter === "groups" && !c.isGroup) return false;
-      if (filter === "direct" && c.isGroup) return false;
+      if (filter === "requests" && (c.unreadCount || 0) <= 0) return false;
+      if (filter === "general" && !c.isGroup) return false;
 
-      if (searchQuery.trim()) {
-        const q = searchQuery.toLowerCase().trim();
+      if (debouncedQuery.trim()) {
+        const q = debouncedQuery.toLowerCase().trim();
         const title = c.isGroup
           ? (c.name || "").toLowerCase()
           : (c.otherUser?.displayName || c.otherUser?.username || "").toLowerCase();
@@ -332,70 +523,11 @@ export function MessagingWorkspace({ activeConversationId }: MessagingWorkspaceP
       }
       return true;
     });
-  }, [conversations, filter, searchQuery]);
+  }, [conversations, filter, debouncedQuery]);
 
   const activeTypingUsers = activeConversationId
     ? typingByConv[activeConversationId] || []
     : [];
-
-  const renderLastMessagePreview = (conv: ConversationSummary) => {
-    const typingList = typingByConv[conv.id];
-    if (typingList && typingList.length > 0) {
-      const label = conv.isGroup
-        ? `${typingList[0].displayName || typingList[0].username} yazıyor...`
-        : "yazıyor...";
-      return (
-        <span className="text-[var(--md-sys-color-primary)] font-semibold truncate">
-          {label}
-        </span>
-      );
-    }
-
-    const lm = conv.lastMessage;
-    if (!lm) {
-      return (
-        <span className="text-slate-400 dark:text-slate-500 italic truncate">
-          Sohbeti başlatın
-        </span>
-      );
-    }
-
-    if (lm.messageType === "SYSTEM") {
-      return <span className="truncate">{lm.content}</span>;
-    }
-
-    const isMine = lm.senderId === currentUser?.id;
-    const prefix = conv.isGroup
-      ? isMine
-        ? "Siz: "
-        : `${lm.sender?.displayName?.split(" ")[0] || lm.sender?.username || ""}: `
-      : "";
-
-    return (
-      <span className="flex items-center gap-1 min-w-0 truncate">
-        {isMine && !conv.isGroup && (
-          <CheckCheck
-            className={cn(
-              "w-3.5 h-3.5 shrink-0",
-              lm.isRead ? "text-[var(--md-sys-color-primary)]" : "text-slate-400"
-            )}
-          />
-        )}
-        {lm.mediaUrl && !lm.content ? (
-          <span className="inline-flex items-center gap-1 truncate">
-            {prefix && <span>{prefix}</span>}
-            <ImageIcon className="w-3.5 h-3.5 shrink-0" />
-            <span>Fotoğraf</span>
-          </span>
-        ) : (
-          <span className="truncate">
-            {prefix}
-            {lm.content}
-          </span>
-        )}
-      </span>
-    );
-  };
 
   return (
     <div
@@ -414,19 +546,12 @@ export function MessagingWorkspace({ activeConversationId }: MessagingWorkspaceP
           activeConversationId ? "hidden md:flex" : "flex"
         )}
       >
-        {/* Inbox Header */}
-        <div className="px-3.5 sm:px-4 pt-3 sm:pt-4 pb-2.5 sm:pb-3 liquid-glass-header space-y-2.5 sm:space-y-3 shrink-0 sticky top-0 md:static z-10">
+        {/* Inbox Header (OLED Flat) */}
+        <div className="px-4 pt-3.5 pb-2.5 bg-[var(--md-sys-color-surface)] border-b border-[var(--lg-border)] space-y-3 shrink-0 sticky top-0 md:static z-10">
           <div className="flex items-center justify-between gap-2">
-            <div>
-              <h1 className="text-xl font-extrabold text-[var(--md-sys-color-on-surface)] tracking-tight">
-                Mesajlar
-              </h1>
-              <p className="text-xs text-[var(--md-sys-color-on-surface-variant)] tabular-nums">
-                {conversations.length > 0
-                  ? `${conversations.length} sohbet`
-                  : "Doğrudan ve grup sohbetleri"}
-              </p>
-            </div>
+            <h1 className="text-[20px] font-extrabold text-[var(--md-sys-color-on-surface)] tracking-tight">
+              Mesajlar
+            </h1>
 
             <div className="flex items-center gap-2">
               <button
@@ -434,9 +559,9 @@ export function MessagingWorkspace({ activeConversationId }: MessagingWorkspaceP
                 onClick={() => setShowCreateGroup(true)}
                 aria-label="Yeni Grup Oluştur"
                 title="Yeni Grup Oluştur"
-                className="lg-btn-outline inline-flex items-center gap-1.5 h-9 px-3 rounded-lg text-xs font-semibold cursor-pointer"
+                className="inline-flex items-center gap-1.5 h-8.5 px-3 rounded-full bg-[var(--md-sys-color-surface-container-low)] border border-[var(--lg-border)] text-xs font-semibold text-[var(--md-sys-color-on-surface)] hover:bg-[var(--md-sys-color-surface-container)] cursor-pointer transition-colors"
               >
-                <Users className="w-4 h-4" />
+                <Users className="w-3.5 h-3.5" />
                 <span>Grup</span>
               </button>
               <button
@@ -444,74 +569,59 @@ export function MessagingWorkspace({ activeConversationId }: MessagingWorkspaceP
                 onClick={() => setShowNewMsg(true)}
                 aria-label="Yeni Sohbet Başlat"
                 title="Yeni Sohbet Başlat"
-                className="lg-btn-primary w-9 h-9 rounded-lg flex items-center justify-center cursor-pointer"
+                className="w-8.5 h-8.5 rounded-full bg-[#1D9BF0] text-white flex items-center justify-center cursor-pointer active:scale-95 transition-transform"
               >
                 <SquarePen className="w-4 h-4" />
               </button>
             </div>
           </div>
 
-          {/* Crisp Search Bar */}
-          <div className="relative group">
-            <Search className="w-4 h-4 absolute left-3.5 top-1/2 -translate-y-1/2 text-[var(--md-sys-color-on-surface-variant)] pointer-events-none" />
+          {/* Full-Width Rounded "Ara veya Genç AI'a sor" Capsule */}
+          <div className="relative flex items-center">
+            <Search className="w-4 h-4 absolute left-3.5 text-[var(--md-sys-color-on-surface-variant)] pointer-events-none" />
             <input
               type="text"
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
-              placeholder="Sohbet veya grup ara..."
-              aria-label="Sohbet veya grup ara"
-              className="w-full liquid-glass-input rounded-lg pl-9 pr-9 h-9 text-sm text-[var(--md-sys-color-on-surface)] placeholder:text-[var(--md-sys-color-on-surface-variant)] outline-none"
+              placeholder="Ara veya Genç AI'a sor"
+              aria-label="Ara veya Genç AI'a sor"
+              className="w-full rounded-full bg-[var(--md-sys-color-surface-container-low)] focus:bg-[var(--md-sys-color-surface-container)] border border-[var(--lg-border)] focus:border-[#1D9BF0]/55 pl-10 pr-20 h-10 text-sm text-[var(--md-sys-color-on-surface)] placeholder:text-[var(--md-sys-color-on-surface-variant)] outline-none transition-colors"
             />
-            {searchQuery && (
+            <div className="absolute right-1.5 flex items-center gap-1">
+              {searchQuery && (
+                <button
+                  type="button"
+                  onClick={() => setSearchQuery("")}
+                  aria-label="Aramayı temizle"
+                  className="w-7 h-7 rounded-full flex items-center justify-center text-[var(--md-sys-color-on-surface-variant)] hover:text-[var(--md-sys-color-on-surface)] cursor-pointer"
+                >
+                  <X className="w-3.5 h-3.5" />
+                </button>
+              )}
               <button
                 type="button"
-                onClick={() => setSearchQuery("")}
-                aria-label="Aramayı temizle"
-                className="absolute right-2 top-1/2 -translate-y-1/2 w-6 h-6 rounded flex items-center justify-center text-[var(--md-sys-color-on-surface-variant)] hover:text-[var(--md-sys-color-on-surface)] cursor-pointer"
+                onClick={() =>
+                  navigate(
+                    searchQuery.trim()
+                      ? `/ai?q=${encodeURIComponent(searchQuery.trim())}`
+                      : "/ai"
+                  )
+                }
+                title="Genç AI'a sor"
+                aria-label="Genç AI'a sor"
+                className="h-7 px-2.5 rounded-full bg-[#1D9BF0]/16 text-[#1D9BF0] hover:bg-[#1D9BF0]/24 text-[11px] font-bold inline-flex items-center gap-1 cursor-pointer transition-colors"
               >
-                <X className="w-3.5 h-3.5" />
+                <Sparkles className="w-3 h-3" />
+                <span>AI</span>
               </button>
-            )}
-          </div>
-
-          {/* Clean Segmented Filter: Tümü | Gruplar | Kişiler */}
-          <div className="gs-tabs grid grid-cols-3 w-full">
-            {(
-              [
-                { id: "all", label: "Tümü", badge: unreadTotals.all },
-                { id: "groups", label: "Gruplar", badge: unreadTotals.groups },
-                { id: "direct", label: "Kişiler", badge: unreadTotals.direct },
-              ] as const
-            ).map((tab) => {
-              const active = filter === tab.id;
-              return (
-                <button
-                  key={tab.id}
-                  type="button"
-                  onClick={() => setFilter(tab.id)}
-                  className={cn(
-                    "min-h-[34px] px-2 rounded-xl text-xs font-semibold transition-all flex items-center justify-center gap-1.5 cursor-pointer",
-                    active
-                      ? "liquid-glass-lens text-[var(--md-sys-color-on-surface)] font-bold"
-                      : "text-[var(--md-sys-color-on-surface-variant)] hover:text-[var(--md-sys-color-on-surface)]"
-                  )}
-                >
-                  <span>{tab.label}</span>
-                  {tab.badge > 0 && (
-                    <span className="px-1.5 py-0.5 rounded-full bg-[var(--md-sys-color-primary)] text-[var(--md-sys-color-on-primary)] text-[10px] font-extrabold leading-none tabular-nums">
-                      {tab.badge}
-                    </span>
-                  )}
-                </button>
-              );
-            })}
+            </div>
           </div>
         </div>
 
         {/* Scrollable Inbox Body with gs-scroll-clearance on mobile so floating dock never clips */}
         <div className="flex-1 overflow-y-auto gs-scroll-clearance md:pb-4">
-          {/* Instagram-style Story-Integrated Notes Tray */}
-          {!searchQuery && filter !== "groups" && (
+          {/* Active Contacts & 24h Notes Strip */}
+          {!debouncedQuery && (
             <MessageNotesTray
               onlineUserIds={onlineUserIds}
               quickContacts={quickContacts}
@@ -524,11 +634,51 @@ export function MessagingWorkspace({ activeConversationId }: MessagingWorkspaceP
             />
           )}
 
-          {/* Conversations List */}
+          {/* Compact Pill Filters: Birincil | İstekler | Genel */}
+          <div className="px-4 py-2.5 flex items-center gap-2 border-b border-[var(--lg-border)] overflow-x-auto no-scrollbar">
+            {(
+              [
+                { id: "primary", label: "Birincil", badge: unreadTotals.primary },
+                { id: "requests", label: "İstekler", badge: unreadTotals.requests },
+                { id: "general", label: "Genel", badge: unreadTotals.general },
+              ] as const
+            ).map((tab) => {
+              const active = filter === tab.id;
+              return (
+                <button
+                  key={tab.id}
+                  type="button"
+                  onClick={() => React.startTransition(() => setFilter(tab.id))}
+                  className={cn(
+                    "h-8 px-3.5 rounded-full text-xs font-semibold transition-colors duration-100 inline-flex items-center gap-1.5 cursor-pointer shrink-0 border",
+                    active
+                      ? "bg-[#1D9BF0] border-[#1D9BF0] text-white font-bold"
+                      : "bg-[var(--md-sys-color-surface-container-low)] border-[var(--lg-border)] text-[var(--md-sys-color-on-surface-variant)] hover:text-[var(--md-sys-color-on-surface)]"
+                  )}
+                >
+                  <span>{tab.label}</span>
+                  {tab.badge > 0 && (
+                    <span
+                      className={cn(
+                        "px-1.5 py-0.5 rounded-full text-[10px] font-extrabold leading-none tabular-nums",
+                        active
+                          ? "bg-white/25 text-white"
+                          : "bg-[#1D9BF0]/18 text-[#1D9BF0]"
+                      )}
+                    >
+                      {tab.badge}
+                    </span>
+                  )}
+                </button>
+              );
+            })}
+          </div>
+
+          {/* Conversations List — Flat Boxless OLED Rows with 1px Hairline Dividers */}
           {loading ? (
-            <div className="p-2 space-y-1">
+            <div className="divide-y divide-[var(--lg-border)]">
               {[1, 2, 3, 4, 5].map((i) => (
-                <div key={i} className="flex items-center gap-3.5 p-3">
+                <div key={i} className="flex items-center gap-3.5 px-4 py-3.5">
                   <SkeletonCircle size="lg" />
                   <div className="flex-1 space-y-2">
                     <div className="flex justify-between">
@@ -541,10 +691,9 @@ export function MessagingWorkspace({ activeConversationId }: MessagingWorkspaceP
               ))}
             </div>
           ) : filteredConversations.length > 0 ? (
-            <div className="p-2 space-y-1">
+            <div className="divide-y divide-[var(--lg-border)]">
               {filteredConversations.map((conv) => {
                 const isSelected = activeConversationId === conv.id;
-                const hasUnread = conv.unreadCount > 0 && !isSelected;
                 const otherUser = conv.otherUser;
                 const isOtherOnline = Boolean(
                   !conv.isGroup &&
@@ -553,141 +702,52 @@ export function MessagingWorkspace({ activeConversationId }: MessagingWorkspaceP
                 );
 
                 return (
-                  <button
+                  <ConversationRow
                     key={conv.id}
-                    type="button"
-                    onClick={() => openConversation(conv.id)}
-                    className={cn(
-                      "w-full flex items-center gap-3.5 px-3 py-3 min-h-[72px] rounded-2xl text-left transition-all cursor-pointer relative border",
-                      isSelected
-                        ? "liquid-glass-lens text-[var(--md-sys-color-on-surface)]"
-                        : hasUnread
-                        ? "liquid-glass border-[var(--lg-pill-active-border)] shadow-[inset_3px_0_0_var(--md-sys-color-primary)]"
-                        : "border-transparent hover:bg-[var(--glass-tint-hover)]"
-                    )}
-                  >
-                    {/* Avatar */}
-                    {conv.isGroup ? (
-                      <GroupAvatar
-                        avatarUrl={conv.avatarUrl}
-                        name={conv.name}
-                        members={conv.membersPreview}
-                        size="lg"
-                      />
-                    ) : (
-                      <div className="relative shrink-0">
-                        <Avatar
-                          url={otherUser?.avatarUrl}
-                          name={otherUser?.displayName || otherUser?.username}
-                          size="lg"
-                          className="w-12 h-12 ring-1 ring-[var(--md-sys-color-outline-variant)]"
-                        />
-                        {isOtherOnline && (
-                          <span
-                            title="Çevrimiçi"
-                            className="absolute bottom-0 right-0 w-3 h-3 rounded-full bg-emerald-500 ring-2 ring-[var(--md-sys-color-surface-container-low)]"
-                          />
-                        )}
-                      </div>
-                    )}
-
-                    {/* Content */}
-                    <div className="flex-1 min-w-0">
-                      <div className="flex items-baseline justify-between gap-2 mb-0.5">
-                        <div className="flex items-center gap-1.5 min-w-0">
-                          <span
-                            className={cn(
-                              "truncate text-sm sm:text-[15px] tracking-tight",
-                              isSelected
-                                ? "font-extrabold text-[var(--md-sys-color-on-secondary-container)]"
-                                : hasUnread
-                                ? "font-extrabold text-[var(--md-sys-color-on-surface)]"
-                                : "font-bold text-[var(--md-sys-color-on-surface)]"
-                            )}
-                          >
-                            {conv.isGroup
-                              ? conv.name || "Grup Sohbeti"
-                              : otherUser?.displayName || otherUser?.username || "Kullanıcı"}
-                          </span>
-
-                          {!conv.isGroup && otherUser?.isVerified && (
-                            <VerifiedBadge iconClassName="w-3.5 h-3.5" withModal={false} />
-                          )}
-
-                          {conv.isGroup && (
-                            <span className="text-[11px] font-medium text-[var(--md-sys-color-on-surface-variant)] shrink-0 tabular-nums">
-                              · {conv.memberCount} üye
-                            </span>
-                          )}
-                        </div>
-
-                        <span
-                          className={cn(
-                            "text-[11px] shrink-0 tabular-nums",
-                            hasUnread
-                              ? "text-[var(--md-sys-color-primary)] font-bold"
-                              : "text-[var(--md-sys-color-on-surface-variant)] font-medium"
-                          )}
-                        >
-                          {formatTimeAgo(conv.updatedAt)}
-                        </span>
-                      </div>
-
-                      <div className="flex items-center justify-between gap-2">
-                        <p
-                          className={cn(
-                            "text-xs sm:text-[13px] truncate flex-1",
-                            hasUnread
-                              ? "font-semibold text-[var(--md-sys-color-on-surface)]"
-                              : "text-[var(--md-sys-color-on-surface-variant)]"
-                          )}
-                        >
-                          {renderLastMessagePreview(conv)}
-                        </p>
-
-                        {hasUnread && (
-                          <span className="min-w-[20px] h-5 px-1.5 rounded-full bg-[var(--md-sys-color-primary)] text-[var(--md-sys-color-on-primary)] text-[11px] font-bold flex items-center justify-center shrink-0 tabular-nums">
-                            {conv.unreadCount}
-                          </span>
-                        )}
-                      </div>
-                    </div>
-                  </button>
+                    conv={conv}
+                    isSelected={isSelected}
+                    isOtherOnline={isOtherOnline}
+                    typingList={typingByConv[conv.id]}
+                    currentUserId={currentUser?.id}
+                    onSelect={openConversation}
+                  />
                 );
               })}
             </div>
           ) : (
             <div className="px-6 py-14 text-center flex flex-col items-center">
-              <div className="w-14 h-14 rounded-3xl bg-[var(--md-sys-color-secondary-container)] text-[var(--md-sys-color-on-secondary-container)] flex items-center justify-center mb-3.5">
-                {filter === "groups" ? (
-                  <Users className="w-6 h-6" />
-                ) : (
-                  <MessageSquare className="w-6 h-6" />
-                )}
-              </div>
+              <StateAnimation
+                variant={searchQuery.trim() ? "empty-search" : "empty-messages"}
+                size="md"
+                className="mb-4"
+              />
               <h3 className="text-sm font-bold text-[var(--md-sys-color-on-surface)]">
                 {searchQuery.trim()
                   ? "Sonuç Bulunamadı"
-                  : filter === "groups"
+                  : filter === "requests"
+                  ? "Okunmamış İstek Yok"
+                  : filter === "general"
                   ? "Henüz Grup Sohbetiniz Yok"
                   : "Mesaj Kutunuz Boş"}
               </h3>
               <p className="text-xs text-[var(--md-sys-color-on-surface-variant)] mt-1 max-w-[240px] leading-relaxed">
                 {searchQuery.trim()
                   ? `"${searchQuery}" ile eşleşen sohbet bulunamadı.`
-                  : filter === "groups"
+                  : filter === "requests"
+                  ? "Tüm mesajlarınız okundu. Yeni bir mesaj geldiğinde burada görünür."
+                  : filter === "general"
                   ? "Arkadaşlarınız veya proje ekibinizle hemen bir grup sohbeti oluşturun."
                   : "Yeni bir sohbet veya grup oluşturarak konuşmaya başlayın."}
               </p>
-              {!searchQuery.trim() && (
+              {!searchQuery.trim() && filter !== "requests" && (
                 <button
                   type="button"
                   onClick={() =>
-                    filter === "groups" ? setShowCreateGroup(true) : setShowNewMsg(true)
+                    filter === "general" ? setShowCreateGroup(true) : setShowNewMsg(true)
                   }
                   className="lg-btn-primary mt-4 inline-flex items-center gap-2 min-h-[42px] px-5 rounded-full text-xs font-semibold cursor-pointer"
                 >
-                  {filter === "groups" ? (
+                  {filter === "general" ? (
                     <>
                       <Users className="w-4 h-4" />
                       <span>İlk Grubu Oluştur</span>
@@ -732,9 +792,11 @@ export function MessagingWorkspace({ activeConversationId }: MessagingWorkspaceP
         ) : (
           <div className="flex-1 flex flex-col items-center justify-center p-8 text-center bg-transparent">
             <div className="liquid-glass rounded-[28px] p-8 max-w-md flex flex-col items-center">
-              <div className="w-16 h-16 rounded-[24px] bg-[var(--md-sys-color-primary-container)] border border-[var(--lg-pill-active-border)] text-[var(--md-sys-color-primary)] flex items-center justify-center mb-4">
-                <MessageSquare className="w-8 h-8" />
-              </div>
+              <StateAnimation
+                variant="empty-messages"
+                size="lg"
+                className="mb-4"
+              />
               <h2 className="text-xl font-extrabold text-[var(--md-sys-color-on-surface)] tracking-tight">
                 Mesajlarınız Burada
               </h2>

@@ -12,6 +12,7 @@ import {
 } from "lucide-react";
 import { motion } from "motion/react";
 import { useSEO } from "../hooks/useSEO";
+import { StateAnimation } from "../components/ui/StateAnimation";
 
 const INPUT_CLASS =
   "w-full h-12 rounded-2xl liquid-glass-input focus:border-[var(--md-sys-color-primary)] focus:ring-4 focus:ring-[var(--md-sys-color-primary)]/15 text-[var(--md-sys-color-on-surface)] placeholder:text-[var(--md-sys-color-on-surface-variant)]/80 text-sm font-medium focus:outline-none transition-all";
@@ -70,9 +71,7 @@ export function ForgotPassword() {
           transition={{ duration: 0.22 }}
           className="liquid-glass-strong rounded-[28px] p-6 sm:p-8 space-y-6 text-center"
         >
-          <div className="mx-auto flex items-center justify-center w-14 h-14 rounded-2xl bg-emerald-500/15 border border-emerald-500/25 text-emerald-600 dark:text-emerald-400">
-            <MailCheck className="w-7 h-7" />
-          </div>
+          <StateAnimation variant="otp-sent" size="lg" className="mx-auto" />
 
           <div className="space-y-2">
             <h1 className="text-2xl font-extrabold text-[var(--md-sys-color-on-surface)] tracking-tight">

@@ -37,7 +37,7 @@ import { useThemeStore } from "../context/useTheme";
 import { useAuthStore } from "../context/useAuth";
 import { fetchApi } from "../lib/api";
 import {
-  ANDROID_APK_URL,
+  GOOGLE_PLAY_URL,
   LINUX_DEB_URL,
   LINUX_TAR_URL,
   LINUX_PACKAGES,
@@ -719,7 +719,7 @@ export function Landing() {
     },
     {
       q: "Android uygulamasını nasıl kurabilirim?",
-      a: "Sayfadaki 'Android APK İndir' butonuna tıklayarak resmi genc-sosyal.apk paketini cihazına indir. İndirme tamamlandığında dosyayı açıp Android'in 'Bilinmeyen kaynaklardan uygulama yükleme' iznini onaylayarak kurulumu birkaç saniyede tamamlayabilirsin.",
+      a: "Sayfadaki 'Google Play'den İndir' butonuna tıklayarak resmi Genç Sosyal (com.gencsosyal.app) uygulamasını Google Play Store üzerinden tek dokunuşla ve otomatik güncellemelerle güvenle kurabilirsin.",
     },
     {
       q: "Linux, App Store ve Windows sürümleri nasıl kurulur?",
@@ -1026,13 +1026,13 @@ export function Landing() {
                     Genç Sosyal&apos;i cihazına indir.
                   </h2>
                   <p className="text-[15px] sm:text-base leading-relaxed text-[var(--md-sys-color-on-surface-variant)] max-w-2xl">
-                    Android mobil uygulaması ve tüm Ubuntu/Debian sürümleriyle uyumlu Linux
-                    masaüstü (.deb ve .tar.gz) kurulum paketlerini resmî sunucumuzdan doğrudan
-                    indirebilirsin.
+                    Android mobil uygulamamızı Google Play Store&apos;dan, tüm Ubuntu/Debian
+                    sürümleriyle uyumlu Linux masaüstü (.deb ve .tar.gz) paketlerimizi ise resmî
+                    sunucumuzdan güvenle indirebilirsin.
                   </p>
                 </div>
 
-                {/* Primary Active Download: Android APK */}
+                {/* Primary Active Download: Android Google Play */}
                 <div className="m3-card p-5 sm:p-6 space-y-4">
                   <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
                     <div className="flex items-start gap-4 min-w-0">
@@ -1045,15 +1045,15 @@ export function Landing() {
                             Android Uygulaması
                           </h3>
                           <span className="px-2 py-0.5 rounded-md bg-emerald-500/12 text-emerald-700 dark:text-emerald-400 text-[11px] font-semibold">
-                            İndirmeye Hazır
+                            Google Play&apos;de Yayında
                           </span>
                         </div>
                         <p className="text-xs sm:text-[13px] text-[var(--md-sys-color-on-surface-variant)] mt-1">
-                          genc-sosyal.apk
+                          Google Play Store
                           <span className="mx-1.5" aria-hidden="true">
                             ·
                           </span>
-                          Resmî İmza (v2/v3)
+                          com.gencsosyal.app
                           <span className="mx-1.5" aria-hidden="true">
                             ·
                           </span>
@@ -1063,13 +1063,14 @@ export function Landing() {
                     </div>
 
                     <a
-                      href={ANDROID_APK_URL}
-                      download="genc-sosyal.apk"
+                      href={GOOGLE_PLAY_URL}
+                      target="_blank"
+                      rel="noopener noreferrer"
                       onClick={() => setApkDownloadStarted(true)}
                       className="lg-btn-primary inline-flex items-center justify-center gap-2 px-5 min-h-[42px] rounded-full text-sm font-semibold whitespace-nowrap shrink-0"
                     >
                       <Download className="w-4 h-4" />
-                      <span>APK İndir</span>
+                      <span>Google Play&apos;den İndir</span>
                     </a>
                   </div>
 
@@ -1078,12 +1079,12 @@ export function Landing() {
                       <ShieldCheck className="w-4 h-4 text-emerald-600 dark:text-emerald-400 shrink-0" />
                       <span>
                         {apkDownloadStarted
-                          ? "İndirme başlatıldı. Dosyayı açarak kurulumu tamamlayabilirsin."
-                          : "Resmî gencsosyal.com sunucusundan güvenli doğrudan indirme."}
+                          ? "Google Play Store açıldı. Kurulumu tek dokunuşla tamamlayabilirsin."
+                          : "Google Play Store üzerinden güvenli kurulum ve otomatik güncellemeler."}
                       </span>
                     </span>
                     <span className="font-mono text-[11px] opacity-80 truncate">
-                      gencsosyal.com/genc-sosyal.apk
+                      play.google.com · com.gencsosyal.app
                     </span>
                   </div>
                 </div>
@@ -1589,13 +1590,14 @@ export function Landing() {
                 <ArrowRight className="w-4 h-4" />
               </Link>
               <a
-                href={ANDROID_APK_URL}
-                download="genc-sosyal.apk"
+                href={GOOGLE_PLAY_URL}
+                target="_blank"
+                rel="noopener noreferrer"
                 onClick={() => setApkDownloadStarted(true)}
                 className="lg-btn-outline inline-flex items-center justify-center gap-2 px-5 min-h-[46px] rounded-full text-sm sm:text-[15px] font-semibold whitespace-nowrap shrink-0"
               >
                 <Download className="w-4 h-4" />
-                <span>Android APK İndir</span>
+                <span>Google Play&apos;den İndir</span>
               </a>
             </div>
           </div>
@@ -1656,11 +1658,12 @@ export function Landing() {
               <ul className="space-y-2 text-[var(--md-sys-color-on-surface-variant)]">
                 <li>
                   <a
-                    href={ANDROID_APK_URL}
-                    download="genc-sosyal.apk"
+                    href={GOOGLE_PLAY_URL}
+                    target="_blank"
+                    rel="noopener noreferrer"
                     className="text-[var(--md-sys-color-primary)] font-medium hover:underline"
                   >
-                    Android (APK İndir)
+                    Android (Google Play)
                   </a>
                 </li>
                 <li>

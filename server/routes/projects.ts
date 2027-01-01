@@ -8,6 +8,11 @@ import { notify } from "../utils/notifications.js";
 import { DbTransaction } from "../../src/db/index.js";
 import { projectSchema } from "../validators/project.js";
 import { moderateContent } from "../services/moderation/index.js";
+import {
+  buildGShieldHttpErrorBody,
+  evaluateWithGShield,
+} from "../services/gShieldService.js";
+import { getClientIp } from "../middleware/securityPolicy.js";
 import { getBlockedIds } from "../utils/blocks.js";
 import { notInArray } from "drizzle-orm";
 
@@ -234,7 +239,22 @@ projectsRouter.post("/", requireAuth, async (req: Request, res: Response): Promi
 
     const currentUserId = requireAuthContext(req);
     const contentToModerate = `${data.title} ${data.description} ${data.detailedDescription || ""}`;
-    const modResult = await moderateContent(contentToModerate);
+    const gShieldProj = await evaluateWithGShield({
+      userId: currentUserId,
+      userRole: (req as any).user?.role,
+      targetType: "PROJECT",
+      content: contentToModerate,
+      ipAddress: getClientIp(req),
+    });
+    if (!gShieldProj.allowed) {
+      res.status(gShieldProj.httpStatus).json(buildGShieldHttpErrorBody(gShieldProj));
+      return;
+    }
+    const modResult = {
+      riskLevel: gShieldProj.action === "REVIEW" ? "MEDIUM_RISK" : "SAFE",
+      category: gShieldProj.primaryCategory,
+      reason: gShieldProj.reasonTr,
+    };
     
     let isRejected = false;
     let isPending = false;
@@ -339,7 +359,22 @@ projectsRouter.patch("/:id", requireAuth, async (req: Request, res: Response): P
 
     const currentUserId = requireAuthContext(req);
     const contentToModerate = `${data.title} ${data.description} ${data.detailedDescription || ""}`;
-    const modResult = await moderateContent(contentToModerate);
+    const gShieldProj = await evaluateWithGShield({
+      userId: currentUserId,
+      userRole: (req as any).user?.role,
+      targetType: "PROJECT",
+      content: contentToModerate,
+      ipAddress: getClientIp(req),
+    });
+    if (!gShieldProj.allowed) {
+      res.status(gShieldProj.httpStatus).json(buildGShieldHttpErrorBody(gShieldProj));
+      return;
+    }
+    const modResult = {
+      riskLevel: gShieldProj.action === "REVIEW" ? "MEDIUM_RISK" : "SAFE",
+      category: gShieldProj.primaryCategory,
+      reason: gShieldProj.reasonTr,
+    };
     
     if (modResult.riskLevel === 'HIGH_RISK') {
       await db.insert(moderationLogs).values({
@@ -604,8 +639,27 @@ projectsRouter.post("/:id/comments", requireAuth, strictLimiter, async (req: Req
       return;
     }
 
-    const modResult = await moderateContent(content.trim());
-    const modStatus = modResult.riskLevel === 'HIGH_RISK' ? 'REJECTED' : (modResult.riskLevel === 'MEDIUM_RISK' ? 'PENDING' : 'APPROVED');
+    const gShieldProjComment = await evaluateWithGShield({
+      userId,
+      userRole: (req as any).user?.role,
+      targetType: "COMMENT",
+      targetId: projectId,
+      content: content.trim(),
+      ipAddress: getClientIp(req),
+    });
+    if (!gShieldProjComment.allowed) {
+      res
+        .status(gShieldProjComment.httpStatus)
+        .json(buildGShieldHttpErrorBody(gShieldProjComment));
+      return;
+    }
+
+    const modResult = {
+      riskLevel: gShieldProjComment.action === "REVIEW" ? "MEDIUM_RISK" : "SAFE",
+      category: gShieldProjComment.primaryCategory,
+      reason: gShieldProjComment.reasonTr,
+    };
+    const modStatus = gShieldProjComment.action === "REVIEW" ? "PENDING" : "APPROVED";
 
     const newComment = await db.insert(projectComments).values({
       projectId,
@@ -619,17 +673,12 @@ projectsRouter.post("/:id/comments", requireAuth, strictLimiter, async (req: Req
          entityType: 'PROJECT_COMMENT',
          entityId: newComment[0].id,
          userId,
-         status: modStatus === 'PENDING' ? 'PENDING' : 'RESOLVED',
-         actionTaken: modStatus === 'REJECTED' ? 'REJECTED' : null,
+         status: 'PENDING',
+         actionTaken: null,
          riskLevel: modResult.riskLevel,
          category: modResult.category,
          reason: modResult.reason || null
       });
-    }
-
-    if (modStatus === 'REJECTED') {
-      res.status(403).json({ error: { message: "Yorumunuz topluluk kurallarına aykırı olduğu için yayınlanamadı." } });
-      return;
     }
     
     // Create notification

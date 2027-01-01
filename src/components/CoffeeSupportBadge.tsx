@@ -19,7 +19,7 @@ import {
   type ActiveSupportBadge,
   type CoffeeTierWebSpec,
 } from "../constants/coffeeSupport";
-import { ANDROID_APK_URL } from "../constants/appDownloads";
+import { GOOGLE_PLAY_URL } from "../constants/appDownloads";
 import { cn } from "../lib/utils";
 
 interface CoffeeBadgeDetailModalProps {
@@ -226,12 +226,13 @@ export function CoffeeBadgeDetailModal({
               </button>
             ) : (
               <a
-                href={ANDROID_APK_URL}
-                download="genc-sosyal.apk"
+                href={GOOGLE_PLAY_URL}
+                target="_blank"
+                rel="noopener noreferrer"
                 className="flex-1 lg-btn-primary inline-flex items-center justify-center gap-2 h-10 px-4 rounded-xl text-sm font-semibold"
               >
                 <Download className="w-4 h-4" />
-                <span>Android Uygulamasını İndir</span>
+                <span>Google Play&apos;den İndir</span>
               </a>
             )}
             <button

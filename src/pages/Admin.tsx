@@ -51,6 +51,7 @@ import { AdminEmergencyAlerts } from "../components/admin/AdminEmergencyAlerts";
 import { AdminLeague } from "../components/admin/AdminLeague";
 import { AdminTeknofest } from "../components/admin/AdminTeknofest";
 import { AdminGencAi } from "../components/admin/AdminGencAi";
+import { AdminGShield } from "../components/admin/AdminGShield";
 
 export type AdminTab =
   | "stats"
@@ -58,6 +59,7 @@ export type AdminTab =
   | "verifications"
   | "official-accounts"
   | "auto-follow"
+  | "g-shield"
   | "security"
   | "reports"
   | "moderation"
@@ -100,6 +102,7 @@ const NAV_GROUPS: NavGroup[] = [
   {
     title: "Güvenlik & Moderasyon",
     items: [
+      { id: "g-shield", label: "G-Shield", description: "Genç AI destekli 4 katmanlı moderasyon, itiraz ve kural komuta merkezi", icon: ShieldCheck },
       { id: "security", label: "Güvenlik Merkezi", description: "Kayıt kilidi, IP engel listesi ve hız sınırları", icon: ShieldAlert },
       { id: "reports", label: "Raporlar", description: "Kullanıcı şikayetleri ve içerik inceleme", icon: AlertTriangle, countKey: "reports" },
       { id: "moderation", label: "Moderasyon", description: "Otomatik ve manuel içerik moderasyon kuyruğu", icon: Gavel, countKey: "moderation" },
@@ -444,6 +447,7 @@ export function Admin() {
             {activeTab === "verifications" && <AdminVerification />}
             {activeTab === "official-accounts" && <AdminOfficialAccounts />}
             {activeTab === "auto-follow" && <AdminAutoFollow />}
+            {activeTab === "g-shield" && <AdminGShield />}
             {activeTab === "security" && (
               <AdminSecurityCenter onPolicyChanged={loadSidebarStats} />
             )}
